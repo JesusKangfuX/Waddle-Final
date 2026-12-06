@@ -57,6 +57,9 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
   const tokenHash = link.data?.properties?.hashed_token;
+  // บัญชีที่ยังไม่ยืนยันอีเมล (เช่น คนนอก x9) GoTrue จะออกลิงก์ชนิด "signup" แทน "magiclink" — ต้อง verify ด้วยชนิดเดียวกัน
+  const linkType = link.data?.properties?.verification_type;
+  const otpType = linkType === "signup" || linkType === "magiclink" ? linkType : "magiclink";
   if (link.error || !tokenHash) {
     console.error(`[api/auth/demo] generateLink: ${link.error?.message ?? "no hashed_token"}`);
     return reply(500, { error: "เข้าบัญชีตัวอย่างไม่สำเร็จ (ตรวจว่าโหลด seed.sql แล้ว)" });
@@ -66,7 +69,7 @@ export async function POST(request: NextRequest) {
   const anon = createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const verified = await anon.auth.verifyOtp({ type: "magiclink", token_hash: tokenHash });
+  const verified = await anon.auth.verifyOtp({ type: otpType, token_hash: tokenHash });
   const session = verified.data?.session;
   if (verified.error || !session) {
     console.error(`[api/auth/demo] verifyOtp: ${verified.error?.message ?? "no session"}`);
