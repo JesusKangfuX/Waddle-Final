@@ -146,12 +146,31 @@ const emailOf = (id: string) => (id === ME_ID ? meUser.email : USER_UUID[id] && 
 const nameOf = (id: string) => knownUsers.find((u) => u.id === id)?.name ?? `ผู้ใช้ตัวอย่าง ${slug(id)}`;
 const studentIdOf = (id: string, i: number) => (id === ME_ID ? meUser.account.studentId : id === "u-admin" ? undefined : `660705000${String(i + 1).padStart(2, "0")}`);
 
+/** --reset: เขียน supabase/reset-demo.sql = ล้างข้อมูลแอปทั้งหมด (เก็บบัญชีผู้ใช้) แล้วโหลดข้อมูลตัวอย่างใหม่ */
+const RESET = process.argv.includes("--reset");
+const RESET_NOTE = `-- ⚠ ไฟล์รีเซ็ตเดโม: ล้างข้อมูลแอปทุกตารางใน public ยกเว้น profiles/accounts/user_prefs แล้วโหลดข้อมูลตัวอย่างใหม่ (เวลาสดตาม now())
+--   บัญชีผู้ใช้ทุกคน (auth.users) อยู่ครบ · บัญชีตัวอย่างกลับเป็นค่าเริ่มต้น · ไฟล์ใน Storage ไม่ถูกลบ
+--   ใช้ก่อนนำเสนอ: วางทั้งไฟล์ใน Supabase Dashboard → SQL Editor แล้วกด Run (ทั้งไฟล์เป็น transaction เดียว ล้มก็ไม่เสียอะไร)
+--   สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --reset > supabase/reset-demo.sql`;
+const RESET_SQL = `
+-- ล้างข้อมูลแอป (ทุกตารางใน public ยกเว้นบัญชีผู้ใช้) — หาเองจาก catalog ตารางใหม่ที่เพิ่มทีหลังจึงโดนล้างด้วย
+do $reset$
+declare v_tables text;
+begin
+  select string_agg(format('public.%I', c.relname), ', ' order by c.relname) into v_tables
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relname not in ('profiles', 'accounts', 'user_prefs');
+  execute 'truncate table ' || v_tables || ' restart identity cascade';
+end $reset$;
+update public.user_prefs set pinned_thread_ids = '{}' where pinned_thread_ids <> '{}';
+`;
+
 /* ================================================================== */
 /* เขียน SQL                                                           */
 /* ================================================================== */
 emit(`-- Waddle · ข้อมูลตัวอย่าง (สร้างอัตโนมัติ — อย่าแก้ด้วยมือ)
 -- ต้นฉบับ: lib/data/mock/seed.ts (DB_VERSION ${DB_VERSION}) · สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts > supabase/seed.sql
--- เวลาทั้งหมดเทียบกับ now() ตอนโหลด · ใช้กับฐานข้อมูลใหม่หลัง migrations เท่านั้น (supabase db reset)
+${RESET ? RESET_NOTE : "-- เวลาทั้งหมดเทียบกับ now() ตอนโหลด · ใช้กับฐานข้อมูลใหม่หลัง migrations (supabase db reset) · รันซ้ำบนฐานที่มีข้อมูลแล้วให้ใช้ reset-demo.sql"}
 --
 -- id ผู้ใช้ใน mock → uuid
 ${Object.entries(USER_UUID)
@@ -162,7 +181,7 @@ ${Object.entries(USER_UUID)
 ${placeholders.map(([id, p]) => `--   ${id}  ${p.title} · ${p.status}`).join("\n")}
 
 begin;
-`);
+${RESET ? RESET_SQL : ""}`);
 
 /* ---------- auth.users (trigger ใน migration 300 สร้าง profiles/accounts/user_prefs ให้) ---------- */
 emit("-- ผู้ใช้ (auth.users ก่อน แล้ว upsert profiles/accounts/user_prefs ทับค่าที่ trigger สร้าง)");
@@ -173,7 +192,7 @@ emit(
       const joined = u?.joinedAt ?? minAgo(60 * 24 * 30);
       return `(${uid(id)}, ${str(emailOf(id))}, ${phantomIds.includes(id) ? "null" : ts(joined)}, ${jsonLit({ name: nameOf(id) })}, ${jsonLit({ provider: "email", providers: ["email"] })}, ${ts(joined)})`;
     })
-    .join(",\n  ")};\n`,
+    .join(",\n  ")}\non conflict (id) do nothing;\n`,
 );
 
 insert(

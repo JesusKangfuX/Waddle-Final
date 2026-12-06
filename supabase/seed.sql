@@ -1,6 +1,6 @@
 -- Waddle · ข้อมูลตัวอย่าง (สร้างอัตโนมัติ — อย่าแก้ด้วยมือ)
 -- ต้นฉบับ: lib/data/mock/seed.ts (DB_VERSION 11) · สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts > supabase/seed.sql
--- เวลาทั้งหมดเทียบกับ now() ตอนโหลด · ใช้กับฐานข้อมูลใหม่หลัง migrations เท่านั้น (supabase db reset)
+-- เวลาทั้งหมดเทียบกับ now() ตอนโหลด · ใช้กับฐานข้อมูลใหม่หลัง migrations (supabase db reset) · รันซ้ำบนฐานที่มีข้อมูลแล้วให้ใช้ reset-demo.sql
 --
 -- id ผู้ใช้ใน mock → uuid
 --   u-me     00000000-0000-4000-8000-000000000001  ฟ้า
@@ -50,7 +50,8 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, raw_a
   ('00000000-0000-4000-8000-000000000014'::uuid, 'x4.demo@example.com', null, '{"name":"ผู้ใช้ตัวอย่าง x4"}'::jsonb, '{"provider":"email","providers":["email"]}'::jsonb, (now() + interval '-2592000 seconds')),
   ('00000000-0000-4000-8000-000000000017'::uuid, 'x7.demo@example.com', null, '{"name":"ผู้ใช้ตัวอย่าง x7"}'::jsonb, '{"provider":"email","providers":["email"]}'::jsonb, (now() + interval '-2592000 seconds')),
   ('00000000-0000-4000-8000-000000000018'::uuid, 'x8.demo@example.com', null, '{"name":"ผู้ใช้ตัวอย่าง x8"}'::jsonb, '{"provider":"email","providers":["email"]}'::jsonb, (now() + interval '-2592000 seconds')),
-  ('00000000-0000-4000-8000-000000000019'::uuid, 'x9.demo@example.com', null, '{"name":"ผู้ใช้ตัวอย่าง x9"}'::jsonb, '{"provider":"email","providers":["email"]}'::jsonb, (now() + interval '-2592000 seconds'));
+  ('00000000-0000-4000-8000-000000000019'::uuid, 'x9.demo@example.com', null, '{"name":"ผู้ใช้ตัวอย่าง x9"}'::jsonb, '{"provider":"email","providers":["email"]}'::jsonb, (now() + interval '-2592000 seconds'))
+on conflict (id) do nothing;
 
 insert into public.profiles (id, name, faculty, year, tone, bio, avatar, rating, review_count, ant_jobs_done, requests_done, verified, is_admin, joined_at) values
   ('00000000-0000-4000-8000-000000000001'::uuid, 'ฟ้า', 'คณะวิศวกรรมศาสตร์', 2, 'sky', 'ติดแล็บบ่อย ชอบข้าวแกง รับหิ้วช่วงเย็น ๆ', null, 4.9, 23, 24, 9, true, false, ((date_trunc('day', now() at time zone 'Asia/Bangkok') + interval '-120 days 9 hours 0 minutes') at time zone 'Asia/Bangkok')),
