@@ -117,9 +117,14 @@ select pg_temp.as_admin_db();
 -- เริ่ม → ส่ง → ได้รับของ → โอน
 select start_job(:A, (select v from ids where k = 't1'));
 select pg_temp.fails(format('select release_task(%L, %L)', :A, (select v from ids where k = 't1')), 'ยืนยันได้เฉพาะงานของคุณ');
-select deliver_job(:A, (select v from ids where k = 't1'), 'handoff/t1.jpg');
+-- รูปส่งของต้องเป็นไฟล์ที่อัปโหลดจริงในโฟลเดอร์ของงาน
+select pg_temp.fails(format('select deliver_job(%L, %L, %L)', :A, (select v from ids where k = 't1'), 'handoff.png'), 'รูปส่งของไม่ถูกต้อง');
+select pg_temp.fails(format('select deliver_job(%L, %L, %L)', :A, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/missing.jpg'), 'รูปส่งของไม่ถูกต้อง');
+select pg_temp.fails(format('select deliver_job(%L, %L, %L)', :A, (select v from ids where k = 't1'), 'other-task/a.jpg'), 'รูปส่งของไม่ถูกต้อง');
+insert into storage.objects (bucket_id, name, owner) values ('handoff', (select v from ids where k = 't1') || '/a.jpg', :A);
+select deliver_job(:A, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/a.jpg');
 select release_task(:R, (select v from ids where k = 't1'));
-select pg_temp.ok((select status = 'released' and handoff_photo = 'handoff/t1.jpg' from tasks where id = (select v from ids where k = 't1')), 'released');
+select pg_temp.ok((select status = 'released' and handoff_photo = id || '/a.jpg' from tasks where id = (select v from ids where k = 't1')), 'released');
 select pg_temp.ok((select kind = 'release' from wallet_entries where task_id = (select v from ids where k = 't1') and user_id = :A), 'funds released');
 select pg_temp.ok((select ant_jobs_done = 1 from profiles where id = :A) and (select requests_done = 1 from profiles where id = :R), 'counters bumped');
 select pg_temp.ok((select array_agg(status order by at, id) from task_events where task_id = (select v from ids where k = 't1'))

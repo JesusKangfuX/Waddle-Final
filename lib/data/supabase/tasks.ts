@@ -174,11 +174,12 @@ export const tasksPart: Pick<
   async startJob(id) {
     await rpc("start_job", { p_task: id });
   },
-  /** รูปส่งของ (data URL) อัปขึ้น bucket handoff/<taskId>/ ก่อน แล้วส่ง path ให้ deliver_job */
+  /** รูปส่งของ (data URL) อัปขึ้น bucket handoff/<taskId>/ ก่อน แล้วส่ง path ให้ deliver_job
+   *  ค่าอื่นที่ไม่ใช่รูปจริง (เช่น ชื่อไฟล์แบบ mock) ไม่ส่งไป — DB ตรวจว่าไฟล์ต้องมีอยู่จริงในโฟลเดอร์ของงาน */
   async deliverJob(id, photo) {
     let path: string | null = null;
     if (photo && photo.startsWith("data:")) path = await uploadDataUrl("handoff", `${id}/`, photo);
-    else if (photo) path = photo;
+    else if (photo && photo.startsWith(`${id}/`)) path = photo;
     await rpc("deliver_job", { p_task: id, p_photo: path });
   },
   async withdrawJob(id, reason, note) {

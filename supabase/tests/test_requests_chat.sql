@@ -147,8 +147,12 @@ select pg_temp.ok((select count(*) = 0 from notifications where kind = 'chat' an
 select pg_temp.as_admin_db();
 
 -- ข้อความเสียง: ตัดที่ 60 วินาที
-select send_voice_message(:A, (select v from ids where k = 'thA'), 75, 'voice/x.webm');
-select pg_temp.ok((select voice_duration = 60 and voice_path = 'voice/x.webm' and text = '' from messages
+select pg_temp.fails(format('select send_voice_message(%L, %L, 10, %L)', :A, (select v from ids where k = 'thA'), 'voice/x.webm'), 'ไฟล์เสียงไม่ถูกต้อง');
+select send_voice_message(:A, (select v from ids where k = 'thA'), 3, null);
+select pg_temp.ok((select count(*) = 1 from messages where thread_id = (select v from ids where k = 'thA') and voice_path is null and voice_duration = 3), 'voice without file still allowed');
+insert into storage.objects (bucket_id, name, owner) values ('voice', (select v from ids where k = 'thA') || '/x.webm', :A);
+select send_voice_message(:A, (select v from ids where k = 'thA'), 75, (select v from ids where k = 'thA') || '/x.webm');
+select pg_temp.ok((select voice_duration = 60 and voice_path = (select v from ids where k = 'thA') || '/x.webm' and text = '' from messages
   where thread_id = (select v from ids where k = 'thA') order by at desc limit 1), 'voice message clamped');
 select pg_temp.ok((select last_message = 'ข้อความเสียง 1:00' from chat_threads where id = (select v from ids where k = 'thA')), 'voice last message');
 

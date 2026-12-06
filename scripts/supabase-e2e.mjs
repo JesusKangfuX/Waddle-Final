@@ -7,8 +7,36 @@
 //       เงินเข้ากระเป๋ามด · คนนอกล็อกอินได้แต่ฝากงานไม่ได้ · ไม่มี error ในคอนโซล
 //   HEADED=1 = เปิดหน้าต่าง Chrome ให้เห็น
 import { chromium } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
+
+/** ตรวจผลในฐานข้อมูล/Storage ตรง ๆ ด้วย key ฝั่ง server จาก .env.local (อยู่ในเครื่องนี้เท่านั้น ไม่พิมพ์ออกมา) */
+function loadEnvLocal() {
+  try {
+    return Object.fromEntries(
+      readFileSync(".env.local", "utf8")
+        .split(/\r?\n/)
+        .map((l) => /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(l))
+        .filter(Boolean)
+        .map((m) => [m[1], m[2].replace(/^["']|["']$/g, "")]),
+    );
+  } catch {
+    return {};
+  }
+}
+const envLocal = { ...loadEnvLocal(), ...process.env };
+const admin =
+  envLocal.NEXT_PUBLIC_SUPABASE_URL && envLocal.SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(envLocal.NEXT_PUBLIC_SUPABASE_URL, envLocal.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+    : null;
+const X9 = "00000000-0000-4000-8000-000000000019";
+const listFiles = async (bucket, folder) => {
+  const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 100 });
+  if (error) throw new Error(`list ${bucket}/${folder}: ${error.message}`);
+  return (data ?? []).filter((f) => f.id);
+};
 const headless = process.env.HEADED ? false : true;
 const browser = await chromium.launch({ channel: "chrome", headless });
 const viewport = { width: 390, height: 844 };
@@ -170,6 +198,16 @@ await step("มดแนบรูปแล้วแจ้งส่งของ�
   await req.getByText("ส่งของแล้ว").first().waitFor({ timeout: 20_000 });
 });
 
+await step("รูปส่งของอยู่ใน Storage จริง (handoff/<งาน>/…) และงานชี้ไปที่ไฟล์นั้น", async () => {
+  if (!admin) throw new Error("ข้าม — ไม่พบ SUPABASE_SERVICE_ROLE_KEY ใน .env.local");
+  const { data: row, error } = await admin.from("tasks").select("handoff_photo").eq("id", taskId).single();
+  if (error) throw new Error(error.message);
+  const photo = row?.handoff_photo ?? "";
+  if (!photo.startsWith(`${taskId}/`)) throw new Error(`handoff_photo = ${JSON.stringify(photo)}`);
+  const files = await listFiles("handoff", taskId);
+  if (!files.some((f) => `${taskId}/${f.name}` === photo)) throw new Error(`ไม่พบไฟล์ ${photo} ใน bucket handoff`);
+});
+
 await step("แชทสด: ผู้ฝากเปิดห้องแชทของงาน", async () => {
   await req.getByRole("button", { name: "แชทกับมด" }).click();
   await req.waitForURL(/\/chat\//, { timeout: 15_000 });
@@ -206,6 +244,41 @@ await step("คนนอก (x9) ล็อกอินเดโมได้ แ�
   await ext.waitForTimeout(1500);
   if (await ext.getByText(PRIVATE).count()) throw new Error("คนนอกเห็นรายละเอียดส่วนตัวของงานคนอื่น");
   if (extErrors.length) console.log(`  (คอนโซลฝั่งคนนอก: ${extErrors.slice(0, 2).join(" | ")})`);
+});
+
+await step("คนนอกส่งบัตรประชาชน + เซลฟี่ → ไฟล์เข้า Storage ส่วนตัว → อนุมัติแล้วไฟล์ถูกลบ (PDPA)", async () => {
+  if (!admin) throw new Error("ข้าม — ไม่พบ SUPABASE_SERVICE_ROLE_KEY ใน .env.local");
+  const ext = await (await browser.newContext({ viewport, locale: "th-TH" })).newPage();
+  const extErrors = [];
+  watch("คนนอก", ext, extErrors);
+  await autoCloseGooseEvolution(ext);
+  const before = (await listFiles("id-docs", X9)).length;
+  try {
+    await login(ext, "คนนอก");
+    await ext.goto(`${base}/verify`, { waitUntil: "networkidle" });
+    await ext.locator("#idno").fill("1234567890121");
+    await ext.locator("#id-card").setInputFiles({ ...png, name: "card.png" });
+    await ext.locator("#selfie").setInputFiles({ ...png, name: "selfie.png" });
+    await ext.locator("#pdpa").click();
+    await ext.waitForTimeout(500);
+    await ext.getByRole("button", { name: "ส่งตรวจ" }).click();
+    await ext.getByRole("button", { name: "DEMO: อนุมัติแทนแอดมิน" }).waitFor({ timeout: 20_000 });
+    const uploaded = (await listFiles("id-docs", X9)).length - before;
+    if (uploaded < 2) throw new Error(`ไฟล์บัตรเข้า Storage ${uploaded} ไฟล์ (ต้องได้ 2)`);
+    await ext.getByRole("button", { name: "DEMO: อนุมัติแทนแอดมิน" }).click();
+    await ext.getByText("ยืนยันตัวตนสำเร็จ").first().waitFor({ timeout: 20_000 });
+    await ext.waitForTimeout(1500);
+    const left = (await listFiles("id-docs", X9)).length;
+    if (left > before) throw new Error(`อนุมัติแล้วยังเหลือไฟล์บัตร ${left - before} ไฟล์`);
+  } finally {
+    // คืนสถานะ x9 เป็นคนนอกที่ยังไม่ยืนยัน เพื่อให้รันซ้ำได้ (เหมือนหลังรัน reset-demo.sql)
+    const r1 = await admin.from("accounts").update({ id_card: "none", consent_at: null }).eq("user_id", X9);
+    const r2 = await admin.from("verification_requests").delete().eq("user_id", X9);
+    const r3 = await admin.from("profiles").update({ verified: false }).eq("id", X9);
+    const err = r1.error ?? r2.error ?? r3.error;
+    if (err) console.log(`  (คืนสถานะ x9 ไม่สำเร็จ: ${err.message} — รัน supabase/reset-demo.sql ก่อนรันทดสอบรอบหน้า)`);
+    if (extErrors.length) console.log(`  (คอนโซลฝั่งคนนอก: ${extErrors.slice(0, 2).join(" | ")})`);
+  }
 });
 
 check("ไม่มี error ในคอนโซล", errors.length === 0, errors.slice(0, 3).join(" | "));
