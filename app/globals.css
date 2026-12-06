@@ -1,0 +1,336 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Waddle design tokens — แหล่งความจริง: docs/DESIGN.md
+ * ล้างสีเริ่มต้นของ Tailwind ทั้งหมด เพื่อบังคับให้ใช้เฉพาะ token ของเรา
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-ink: #1f2a4a;
+  --color-ink-soft: #3b4767;
+  --color-ink-muted: #5f6884;
+  --color-line: rgb(31 42 74 / 0.08);
+  --color-line-strong: rgb(31 42 74 / 0.18);
+
+  --color-cream: #faf7f2;
+  --color-cream-deep: #f2ede5;
+  --color-surface: #ffffff;
+
+  --color-orange-50: #fff5ea;
+  --color-orange-100: #ffe8d1;
+  --color-orange-500: #f5922a;
+  --color-orange-600: #e27a12;
+  --color-orange-700: #a65307;
+
+  --color-sky-100: #e9f4fc;
+  --color-sky-300: #a9d3f0;
+  --color-sky-500: #3a9ad9;
+  --color-sky-700: #165f8f;
+
+  --color-grass-100: #e8f4e8;
+  --color-grass-300: #a9d7ae;
+  --color-grass-500: #62b06e;
+  --color-grass-700: #2c6e37;
+
+  --color-sun-100: #fff4d6;
+  --color-sun-400: #f6c445;
+  --color-sun-700: #7f5600;
+
+  --color-red-100: #fde9e7;
+  --color-red-600: #cf3a32;
+  --color-red-700: #b0302a;
+
+  --color-cheek: #f8b5b0;
+
+  /* ธีม Cartoon Pop: สีสดสำหรับโปสเตอร์/สติกเกอร์ (ใช้เป็นจุดเด่น ไม่ใช้เป็นพื้นทั้งหน้า) */
+  --color-sun-300: #ffe17a;
+  --color-pink-100: #ffe4f0;
+  --color-pink-400: #ff8cc0;
+  --color-pink-600: #b8306c;
+  --color-grape-100: #eee8ff;
+  --color-grape-400: #a68cff;
+  --color-grape-700: #5a3fb5;
+  --color-mint-100: #dcf7ef;
+  --color-mint-400: #5fd3b2;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
+
+  --shadow-pop: 0 1px 2px rgb(31 42 74 / 0.05), 0 6px 16px -8px rgb(31 42 74 / 0.14);
+  --shadow-pop-sm: 0 1px 2px rgb(31 42 74 / 0.05), 0 3px 10px -6px rgb(31 42 74 / 0.14);
+  --shadow-card: 0 1px 2px rgb(31 42 74 / 0.04), 0 8px 24px -18px rgb(31 42 74 / 0.22);
+  --shadow-float: 0 10px 30px -12px rgb(31 42 74 / 0.3);
+  /*
+   * ธีม "Soft Pop" (11 พ.ย. 2026): เงานุ่มทั้งแอป ไม่มีเงาแข็ง/ขอบ ink หนา
+   * token เดิม (sticker/chunky) ยังอยู่เพื่อไม่ให้โค้ดเก่าพัง แต่ชี้ไปที่เงานุ่มแล้ว
+   */
+  --shadow-soft: 0 12px 28px -16px rgb(31 42 74 / 0.22), 0 2px 6px -2px rgb(31 42 74 / 0.06);
+  --shadow-sticker: var(--shadow-soft);
+  --shadow-sticker-sm: 0 6px 16px -10px rgb(31 42 74 / 0.24), 0 1px 3px rgb(31 42 74 / 0.06);
+  --shadow-chunky: var(--shadow-soft);
+  --shadow-chunky-sm: var(--shadow-sticker-sm);
+  /* ปุ่มหลักสีส้ม: เงาสีส้มจาง ๆ ให้ดูลอยแต่ไม่หนัก */
+  --shadow-cta: 0 10px 22px -10px rgb(226 122 18 / 0.75), 0 2px 4px -1px rgb(166 83 7 / 0.18);
+
+  --text-xs: 12px;
+  --text-xs--line-height: 1.45;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.55;
+  --text-base: 16px;
+  --text-base--line-height: 1.6;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.45;
+  --text-xl: 20px;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 1.3;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 1.2;
+
+  --ease-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-float: float 3.2s ease-in-out infinite;
+  --animate-wiggle: wiggle 0.6s ease-in-out;
+  --animate-pop-in: pop-in 0.38s var(--ease-pop) both;
+  --animate-bob: bob 0.42s var(--ease-pop);
+  --animate-spin-slow: spin 14s linear infinite;
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    100% {
+      rotate: 0deg;
+    }
+    25% {
+      rotate: -7deg;
+    }
+    75% {
+      rotate: 7deg;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.86);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes bob {
+    0% {
+      transform: translateY(0) scale(1);
+    }
+    40% {
+      transform: translateY(-4px) scale(1.08);
+    }
+    100% {
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes shimmer {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-prompt), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-prompt), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-prompt), sans-serif;
+  /* Mali เฉพาะตัวหนังสือสติกเกอร์บนโปสเตอร์/หัวหน้า */
+  --font-cute: var(--font-mali), var(--font-prompt), ui-rounded, sans-serif;
+
+  /* map ตัวแปรของ shadcn/ui → token ของ ModHiw */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+}
+
+:root {
+  --background: var(--color-cream);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-orange-500);
+  --primary-foreground: var(--color-ink);
+  --secondary: var(--color-surface);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-cream-deep);
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-orange-50);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-red-600);
+  --border: var(--color-line);
+  --input: var(--color-line-strong);
+  --ring: var(--color-orange-500);
+  --radius: 20px;
+  --nav-space: calc(96px + env(safe-area-inset-bottom));
+  --action-space: calc(104px + env(safe-area-inset-bottom));
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-orange-500);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-orange-100);
+  }
+}
+
+@layer utilities {
+  /*
+   * ตัวหนังสือสติกเกอร์แบบโปสเตอร์การ์ตูน: ขอบหนาสี ink + เงาแข็งด้านล่าง
+   * ใช้เฉพาะหัวเรื่องสั้น ๆ (ชื่อหน้า/โปสเตอร์) และกำหนดสีตัวอักษรเองด้วย text-*
+   */
+  .text-sticker {
+    font-family: var(--font-cute);
+    font-weight: 700;
+    /* ขอบบาง + เว้นตัวอักษร/บรรทัด กันสระ วรรณยุกต์ และตัวอักษรไทยติดกันจนอ่านไม่ออก */
+    letter-spacing: 0.035em;
+    line-height: 1.38;
+    -webkit-text-stroke: 0.1em var(--color-ink);
+    paint-order: stroke fill;
+    text-shadow: 0 0.07em 0 var(--color-ink);
+  }
+  /* พื้นตารางหมากรุกนุ่ม ๆ (ตั้งสีด้วย --checker-a/--checker-b) */
+  .bg-checker {
+    background-color: var(--checker-b, var(--color-orange-50));
+    background-image: repeating-conic-gradient(var(--checker-a, var(--color-orange-100)) 0 25%, transparent 0 50%);
+    background-size: var(--checker-size, 34px) var(--checker-size, 34px);
+  }
+  /* จุดฮาล์ฟโทนจาง ๆ */
+  .bg-dots {
+    background-image: radial-gradient(var(--dot-color, rgb(31 42 74 / 0.09)) 1.3px, transparent 1.6px);
+    background-size: 14px 14px;
+  }
+  /* ปุ่ม/การ์ดนูน: กดแล้วยุบลงตามความสูงเงา */
+  .press-3d {
+    transition:
+      scale 140ms var(--ease-pop),
+      box-shadow 90ms var(--ease-pop),
+      background-color 160ms var(--ease-pop),
+      border-color 160ms var(--ease-pop),
+      filter 160ms var(--ease-pop);
+  }
+  .press-3d:not(:disabled):not([aria-disabled="true"]):active {
+    scale: 0.97;
+  }
+  /* (เดิม: หัวเรื่องอ้วนมีขอบ) — ธีมมินิมอลใช้ตัวหนาธรรมดา */
+  .text-outline {
+    font-weight: 700;
+    color: var(--color-ink);
+    letter-spacing: -0.01em;
+  }
+  .text-outline-sun {
+    color: var(--color-ink);
+  }
+  .pb-nav {
+    padding-bottom: var(--nav-space);
+  }
+  .pb-action {
+    padding-bottom: var(--action-space);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  /* กดแล้วยุบเล็กน้อย */
+  .press {
+    transition:
+      transform 140ms var(--ease-pop),
+      background-color 160ms var(--ease-pop),
+      border-color 160ms var(--ease-pop),
+      box-shadow 160ms var(--ease-pop);
+  }
+  .press:not(:disabled):active,
+  .press[data-pressed="true"] {
+    transform: scale(0.97);
+  }
+}
+
+/* ลดการเคลื่อนไหว: ระบบปฏิบัติการ หรือสวิตช์ในหน้าตั้งค่า */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] ::before,
+html[data-reduce-motion="true"] ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@keyframes mh-drift {
+  from {
+    transform: translateX(-10px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}

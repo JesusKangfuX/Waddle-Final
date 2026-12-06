@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ModHiw — Software Specification</title>
+<style>
+  @page { size: A4; }
+  :root { --ink:#1f2a4a; --soft:#3b4767; --muted:#5f6884; --line:#d9d5cc; --tint:#f4f1ea; --accent:#f5922a; --accent-soft:#fff1e2; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.45; }
+  h1.doc { font-size: 22pt; margin: 0 0 2pt; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 11pt; margin: 0 0 10pt; }
+  .meta { display: flex; gap: 18pt; font-size: 8.5pt; color: var(--muted); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6pt 0; margin-bottom: 14pt; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  h2 { font-size: 14pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  h2 .n { color: var(--accent); margin-right: 6pt; }
+  h3 { font-size: 10.5pt; margin: 11pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
+  li { margin: 1.5pt 0; }
+  table.keep { break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin: 2pt 0 8pt; break-inside: auto; }
+  th { background: var(--tint); text-align: left; font-weight: 600; }
+  th, td { border: 1px solid var(--line); padding: 3.5pt 5pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td.id { white-space: nowrap; font-weight: 600; }
+  .pri { font-weight: 600; white-space: nowrap; }
+  .must { color: #b0302a; } .should { color: #8a5a00; } .could { color: #165f8f; }
+  figure { margin: 6pt 0 10pt; break-inside: avoid; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 3pt; }
+  figcaption b { color: var(--ink); }
+  .note { font-size: 8.8pt; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .page-break { break-before: page; }
+  code { font-family: Consolas, monospace; font-size: 8.6pt; background: var(--tint); padding: 0 2pt; border-radius: 2pt; }
+  .check li { list-style: none; position: relative; }
+  .check li::before { content: ""; position: absolute; left: -13pt; top: 3pt; width: 8pt; height: 8pt; border: 1.2px solid var(--muted); border-radius: 2pt; }
+  /* SVG diagram styles */
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  .bx { fill: #fff; stroke: #8b93a7; stroke-width: 1.2; }
+  .bx-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+  .bx-later { fill: #fff; stroke: #8b93a7; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .lane { fill: none; stroke: #e2ded5; stroke-width: 1; }
+  .edge { fill: none; stroke: #8b93a7; stroke-width: 1.2; }
+  .edge-d { fill: none; stroke: #8b93a7; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .t { font-size: 12px; font-weight: 600; fill: var(--ink); }
+  .s { font-size: 10.5px; fill: var(--muted); }
+  .lbl { font-size: 10px; fill: var(--muted); }
+  .hd { font-size: 12px; font-weight: 600; fill: var(--muted); }
+  .er-h { fill: var(--ink); }
+  .er-ht { font-size: 11.5px; font-weight: 600; fill: #fff; }
+  .er-f { font-size: 10px; fill: var(--ink); }
+  .er-k { font-size: 10px; fill: var(--accent); font-weight: 600; }
+  /* Wireframes */
+  .wf-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10pt 8pt; margin-top: 4pt; }
+  .wf { break-inside: avoid; }
+  .phone { width: 100%; aspect-ratio: 9 / 16; border: 1.4px solid var(--ink); border-radius: 14px; padding: 7px 7px 0; font-size: 6.8pt; line-height: 1.3; position: relative; overflow: hidden; background: #fff; }
+  .phone .bar { height: 4px; width: 32px; margin: 0 auto 6px; border-radius: 4px; background: #c9c5bc; }
+  .phone h5 { margin: 0 0 4px; font-size: 8pt; }
+  .phone .muted { color: var(--muted); }
+  .b { background: #eceae5; border-radius: 5px; padding: 4px 5px; margin-bottom: 4px; }
+  .bo { border: 1px solid #cfcac0; border-radius: 5px; padding: 4px 5px; margin-bottom: 4px; }
+  .btn { background: var(--accent); border-radius: 10px; text-align: center; font-weight: 600; padding: 3px; margin: 3px 0; }
+  .btn2 { border: 1px solid #b9b4a9; border-radius: 10px; text-align: center; padding: 3px; margin: 3px 0; }
+  .row { display: flex; gap: 4px; align-items: center; }
+  .row > * { flex: 1; } .row > .grow { flex: 2.4; }
+  .chip { border: 1px solid #b9b4a9; border-radius: 8px; text-align: center; padding: 1px 0; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .ic { width: 22px; height: 22px; border-radius: 6px; background: #eceae5; flex: none; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
+  .grid4 .ic { margin: 0 auto 1px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; border-top: 1px solid #ddd; display: flex; justify-content: space-around; align-items: center; font-size: 5.8pt; color: var(--muted); background: #fff; }
+  .nav .plus { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--ink); text-align: center; font-weight: 700; line-height: 18px; margin-top: -8px; }
+  .ok { background: #e8f4e8; border-radius: 5px; padding: 3px 5px; margin: 3px 0; }
+  .warn { background: #fff4d6; border-radius: 5px; padding: 3px 5px; margin: 3px 0; }
+  .price { font-weight: 700; font-size: 9pt; }
+  .bubble { background: #eceae5; border-radius: 8px; padding: 3px 5px; margin: 3px 0; width: 75%; }
+  .bubble.me { margin-left: auto; background: #ffe8d1; }
+  .code { display: flex; gap: 3px; } .code span { flex: 1; text-align: center; border: 1px solid #b9b4a9; border-radius: 4px; font-weight: 700; font-size: 9pt; }
+  .step { display: flex; gap: 4px; align-items: center; margin: 2px 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #b9b4a9; flex: none; }
+  .dot.done { background: #62b06e; border-color: #62b06e; } .dot.now { background: var(--accent); border-color: var(--accent); }
+  .wf .cap { font-size: 8pt; margin-top: 3pt; } .wf .cap b { display: block; }
+</style>
+</head>
+<body>
+
+<h1 class="doc">ModHiw — Software Specification</h1>
+<p class="sub">A campus request and errand marketplace for KMUTT Bangmod</p>
+<div class="meta">
+  <span>Version <b>1.0</b></span>
+  <span>Date <b>10 November 2026</b></span>
+  <span>Status <b>Draft for review</b></span>
+  <span>Team <b>[team member names]</b></span>
+</div>
+
+<!-- ============================ 1 ============================ -->
+<h2><span class="n">1</span>Introduction</h2>
+
+<h3>1.1 Overview</h3>
+<p>ModHiw (Thai: “the ant carries it”) is a mobile-first web app for KMUTT Bangmod students and staff. A user posts what they need right now — buy something, deliver, carry, queue, print, borrow — and fellow students (“ants”) send price offers in a private chat. The requester accepts one offer, pays into a demo escrow, and the ant completes the job using a 4-digit handoff code.</p>
+
+<h3>1.2 Purpose of the software</h3>
+<ul>
+  <li>Get small campus errands done quickly when users are stuck in class or lab.</li>
+  <li>Let students earn by running errands on routes they already walk.</li>
+  <li>Be safer than ad-hoc LINE / Facebook groups: screened posts, prices agreed in-app, escrow and a handoff code.</li>
+</ul>
+
+<h3>1.3 Scope of the project</h3>
+<table>
+  <tr><th style="width:50%">In scope (this phase)</th><th>Out of scope (later phases)</th></tr>
+  <tr><td>Post a request, automatic post screening, admin review queue</td><td>Real backend, database and real-time chat</td></tr>
+  <tr><td>Runner request board, price offers, offer cards in chat</td><td>Real payments, payment provider, service fees</td></tr>
+  <tr><td>Task tracking, demo escrow, handoff code + photo, reviews, disputes</td><td>Real sign-in with KMUTT accounts</td></tr>
+  <tr><td>Ready-made services: food (incl. group rounds), parcel, gift, laundry, library seat</td><td>AI model for post screening</td></tr>
+  <tr><td>Student market, lost &amp; found, activity board; safety tools; admin demo</td><td>Live maps / GPS tracking; native iOS / Android apps</td></tr>
+</table>
+
+<h3>1.4 References</h3>
+<ul>
+  <li>Course handout: “Guidelines / Outline for Software Specification Document”.</li>
+  <li>Project repository documentation: <code>docs/BRIEF.md</code>, <code>docs/REDESIGN.md</code>.</li>
+  <li>W3C Web Content Accessibility Guidelines (WCAG) 2.1, level AA.</li>
+</ul>
+
+<!-- ============================ 2 ============================ -->
+<h2><span class="n">2</span>Overall Description</h2>
+
+<h3>2.1 Product perspective</h3>
+<p>ModHiw is a new, self-contained web application. The front end is complete and runs on mock data stored in the browser. Every screen reads and writes data through one interface (<code>DataSource</code>), so a real backend can replace the mock later without changing the screens. It does not connect to existing KMUTT systems in this phase.</p>
+
+<h3>2.2 Product functions</h3>
+<ul>
+  <li><b>Requests:</b> post a request in one of 7 categories with a meeting point, deadline and optional budget (max ฿500).</li>
+  <li><b>Screening:</b> every post is checked before it goes live — blocked, held for admin review, or published.</li>
+  <li><b>Offers:</b> runners browse the board and send one offer per request; requester and runner negotiate in a private chat.</li>
+  <li><b>Tasks:</b> accepting an offer creates a task with demo escrow, status tracking, handoff code + photo, review and dispute.</li>
+  <li><b>Ready-made services:</b> food ordering (with group rounds), parcel, gift, laundry and library seat.</li>
+  <li><b>Community boards:</b> student market, lost &amp; found, activity buddies.</li>
+  <li><b>Safety and admin:</b> SOS, report, block, contact-sharing warning; admin review of posts, reports and disputes.</li>
+</ul>
+
+<h3>2.3 User characteristics and roles</h3>
+<table>
+  <tr><th style="width:17%">Role</th><th style="width:33%">Who</th><th>Main actions</th></tr>
+  <tr><td><b>Requester</b></td><td>KMUTT student or staff on a smartphone; Thai-speaking; no training needed</td><td>Post requests, compare and accept offers, pay (demo), confirm receipt, review</td></tr>
+  <tr><td><b>Runner (“Ant”)</b></td><td>The same users, switched to runner mode</td><td>Go online, browse the board, send / revise offers, accept service jobs, deliver with code + photo</td></tr>
+  <tr><td><b>Admin</b></td><td>Project team members</td><td>Approve or reject held posts, handle reports and disputes, block users</td></tr>
+</table>
+<p class="note">One account can switch between Requester and Runner at any time.</p>
+
+<!-- ============================ 3 ============================ -->
+<h2><span class="n">3</span>Operating Environment</h2>
+
+<table>
+  <tr><th style="width:17%">Item</th><th>Requirement</th></tr>
+  <tr><td>Client</td><td>Mobile browsers (Chrome on Android, Safari on iOS), latest two versions. Designed for 390 px width; works on desktop as a centred column.</td></tr>
+  <tr><td>Server</td><td>Node.js 20+ running Next.js (development or production build).</td></tr>
+  <tr><td>Data</td><td>Browser localStorage in this phase; Supabase (PostgreSQL) in the next phase.</td></tr>
+  <tr><td>Language</td><td>Thai user interface; documentation in English.</td></tr>
+</table>
+
+<h3>3.1 Assumptions and constraints</h3>
+<ul>
+  <li>All users are KMUTT members (verified by university email once real sign-in is added).</li>
+  <li>All money is simulated; payment screens show a “DEMO” banner and no fees are charged.</li>
+  <li>Price per job is capped at ฿500; meetings default to official campus pickup points.</li>
+  <li>No backend in this phase: data lives in one browser, and other users’ offers are simulated for the demo.</li>
+  <li>Store, menu and pickup-point data are examples until real data is collected.</li>
+</ul>
+
+<h3>3.2 Functional requirements (what the system must do)</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>The system shall…</th><th style="width:10%">Priority</th></tr>
+  <tr><td class="id">FR-01</td><td>Let a user post a request by choosing a category and entering a title, details, meeting point, deadline (30 min / today / this week) and optional budget up to ฿500.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-02</td><td>Screen every post before publishing: block clear violations (academic dishonesty, prohibited items, credential requests) with a reason; hold risky posts, the “Other” category and new accounts for admin review; publish the rest immediately.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-03</td><td>Let an admin approve or reject held posts, with a reason shown to the requester.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-04</td><td>Show runners a board of open, approved requests and let each runner send one offer (price, time to arrive, message) per request.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-05</td><td>Open a private chat for each runner–request pair; offers appear as cards the requester can accept, and a revised offer replaces the previous card.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-06</td><td>On acceptance, close all other offers, create a task and require a demo payment held in escrow.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-07</td><td>Track task status (paid → accepted → in progress → delivered → released) and hide phone number and room until a runner accepts.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-08</td><td>Allow delivery only with the requester’s 4-digit code and a photo; release payment when the requester confirms receipt.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-09</td><td>Provide review, dispute, report, block and SOS on every task and chat.</td><td class="pri must">Must</td></tr>
+  <tr><td class="id">FR-10</td><td>Expire a request at its deadline and let the requester extend or delete it.</td><td class="pri should">Should</td></tr>
+  <tr><td class="id">FR-11</td><td>Warn in chat when a phone number, social-media ID or bank account number is typed.</td><td class="pri should">Should</td></tr>
+  <tr><td class="id">FR-12</td><td>Provide ready-made services: food ordering with group rounds, parcel, gift, laundry and library seat.</td><td class="pri should">Should</td></tr>
+  <tr><td class="id">FR-13</td><td>Provide student market, lost &amp; found and activity boards.</td><td class="pri could">Could</td></tr>
+  <tr><td class="id">FR-14</td><td>Show a personal mascot that levels up at 3 / 10 / 25 / 50 completed jobs (separate levels for requester and runner).</td><td class="pri could">Could</td></tr>
+</table>
+
+<!-- ============================ 4 ============================ -->
+<h2><span class="n">4</span>User Interactions</h2>
+
+<h3>4.1 External interface requirements</h3>
+<p>Users interact only through the web interface on their phone. There are no hardware interfaces. Software interfaces are listed in 4.3.</p>
+
+<h3>4.2 User interface</h3>
+<ul>
+  <li>Mobile-first layout at 390 px; bottom navigation with a central “+” button to post a request from any screen.</li>
+  <li>One primary action per screen; tap targets of at least 44 px; text contrast meets WCAG AA.</li>
+  <li>Money screens always show the “DEMO” banner; a “reduce motion” setting stops animations.</li>
+</ul>
+<div class="wf-grid">
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <div class="muted">Hi, Fah</div><h5>What do you need today?</h5>
+      <div class="bo row"><span class="btn" style="flex:none;width:18px;margin:0">+</span><span><b>What do you need now?</b><br><span class="muted">Runners send offers in chat</span></span></div>
+      <div class="muted" style="margin-top:4px"><b>In progress</b></div>
+      <div class="bo">Borrow calculator · <b>2 offers</b></div>
+      <div class="bo">Lecture notes · Paid</div>
+      <div class="muted"><b>Services</b></div>
+      <div class="grid4"><div><div class="ic"></div>Food</div><div><div class="ic"></div>Parcel</div><div><div class="ic"></div>Gift</div><div><div class="ic"></div>Laundry</div></div>
+      <div class="nav"><span>Home</span><span>Tasks</span><span class="plus">+</span><span>Chat</span><span>Me</span></div>
+    </div>
+    <div class="cap"><b>A. Home</b>Ask first; services as shortcuts</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>What do you need?</h5>
+      <div class="grid2">
+        <div class="bo">Buy</div><div class="bo">Deliver</div><div class="bo">Carry</div><div class="bo">Queue</div><div class="bo">Print</div><div class="bo">Borrow</div>
+      </div>
+      <div class="bo">Other <span class="muted">— reviewed before posting</span></div>
+      <div class="ok">Every post is screened before it goes live</div>
+    </div>
+    <div class="cap"><b>B. Post — category</b>7 fixed categories</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>Buy something</h5>
+      <div class="muted">What do you need?</div><div class="bo">Buy 3 highlighters at the co-op</div>
+      <div class="muted">Details</div><div class="bo" style="height:22px"></div>
+      <div class="muted">Meet at</div><div class="bo">Lecture Building</div>
+      <div class="row"><span class="chip">Urgent</span><span class="chip on">Today</span><span class="chip">Week</span></div>
+      <div class="muted" style="margin-top:3px">Budget (max ฿500)</div><div class="bo">฿ 40</div>
+      <div class="ok">✓ Passed screening — goes live now</div>
+      <div class="btn">Post request</div>
+    </div>
+    <div class="cap"><b>C. Post — details</b>Live screening while typing</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>My request</h5>
+      <div class="bo"><b>Buy 3 highlighters</b><br><span class="muted">Lecture Building · 8 h left · ฿40</span></div>
+      <div class="b muted" style="height:70px;display:flex;align-items:center;justify-content:center;text-align:center">[mascot walking back and forth]</div>
+      <div style="text-align:center"><b>Waiting for offers…</b><br><span class="muted">Offers appear here and in chat</span></div>
+      <div class="btn2" style="margin-top:6px">Delete request</div>
+    </div>
+    <div class="cap"><b>D. Waiting for offers</b>Animated waiting state</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>Offers (3)</h5>
+      <div class="bo"><div class="row"><span class="ic" style="flex:none"></span><span class="grow"><b>Nut</b> · Cheapest<br><span class="muted">★4.7 · 21 jobs</span></span><span class="price" style="text-align:right">฿35</span></div><div class="row"><span class="btn2">Chat</span><span class="btn">Accept ฿35</span></div></div>
+      <div class="bo"><div class="row"><span class="ic" style="flex:none"></span><span class="grow"><b>Ton</b><br><span class="muted">★4.8 · 128 jobs</span></span><span class="price" style="text-align:right">฿40</span></div><div class="row"><span class="btn2">Chat</span><span class="btn">Accept ฿40</span></div></div>
+      <div class="bo"><div class="row"><span class="ic" style="flex:none"></span><span class="grow"><b>Bank</b><br><span class="muted">★4.6 · 74 jobs</span></span><span class="price" style="text-align:right">฿50</span></div></div>
+    </div>
+    <div class="cap"><b>E. Compare offers</b>Sorted by price</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>Ton · chat</h5>
+      <div class="b muted" style="text-align:center">Agree prices with offer cards only</div>
+      <div class="bo"><div class="row"><span class="grow"><b>Offer from Ton</b><br><span class="muted">arrives in 15 min</span></span><span class="price" style="text-align:right">฿40</span></div><div class="btn">Accept ฿40</div></div>
+      <div class="bubble">Can you do ฿35?</div>
+      <div class="bubble me">Sure, sending a new card</div>
+      <div class="warn">⚠ Looks like a phone number — deals outside the app are not protected</div>
+      <div class="bo muted" style="margin-top:4px">Type a message…</div>
+    </div>
+    <div class="cap"><b>F. Chat + offer card</b>Price lives in the card</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>Find jobs <span class="muted" style="font-weight:400">· runner mode</span></h5>
+      <div class="bo row"><span>Online, taking jobs</span><span class="chip on" style="flex:none;width:22px">on</span></div>
+      <div class="row"><span class="chip on">Requests (4)</span><span class="chip">Service jobs</span></div>
+      <div class="bo" style="margin-top:4px"><div class="row"><b>Borrow USB-C cable</b><span class="price" style="text-align:right;flex:none">฿20</span></div><span class="muted">Canteen · Urgent · 29 min left</span><div class="btn">Send offer</div></div>
+      <div class="bo"><div class="row"><b>Carry 2 boxes</b><span class="price" style="text-align:right;flex:none">฿40</span></div><span class="muted">Library · 30 min</span><div class="btn">Send offer</div></div>
+    </div>
+    <div class="cap"><b>G. Runner board</b>One offer per request</div>
+  </div>
+  <div class="wf">
+    <div class="phone"><div class="bar"></div>
+      <h5>Task status</h5>
+      <div class="b"><b>Runner accepted</b> · arrives in ~25 min</div>
+      <div class="muted"><b>Handoff code — tell the runner at pickup</b></div>
+      <div class="code"><span>8</span><span>1</span><span>8</span><span>6</span></div>
+      <div style="margin-top:5px">
+        <div class="step"><span class="dot done"></span>Awaiting payment</div>
+        <div class="step"><span class="dot done"></span>Paid (escrow)</div>
+        <div class="step"><span class="dot now"></span><b>Accepted</b></div>
+        <div class="step"><span class="dot"></span>In progress</div>
+        <div class="step"><span class="dot"></span>Delivered</div>
+        <div class="step"><span class="dot"></span>Released</div>
+      </div>
+      <div class="btn2">SOS · Report · Block</div>
+    </div>
+    <div class="cap"><b>H. Task tracker</b>Code + status timeline</div>
+  </div>
+</div>
+<p class="note">Wireframes use English labels for this document; the app’s interface language is Thai.</p>
+
+<h3>4.3 Software interfaces</h3>
+<table class="keep">
+  <tr><th style="width:30%">Interface</th><th>Purpose</th><th style="width:16%">Phase</th></tr>
+  <tr><td><code>DataSource</code> (<code>lib/data</code>)</td><td>Single API for all reads and writes: users, requests, offers, tasks, chat, reviews, reports</td><td>Now (mock)</td></tr>
+  <tr><td>Browser localStorage</td><td>Stores the demo data on the device</td><td>Now</td></tr>
+  <tr><td>Supabase (PostgreSQL, Realtime, Storage)</td><td>Database, live chat updates, handoff photos</td><td>Next phase</td></tr>
+  <tr><td>Microsoft Entra ID (KMUTT accounts)</td><td>Sign-in and university-email verification</td><td>Next phase</td></tr>
+  <tr><td>Moderation service</td><td>Server-side, intent-based post screening</td><td>Future</td></tr>
+</table>
+
+<!-- ============================ 5 ============================ -->
+<h2><span class="n">5</span>System Models and Diagrams</h2>
+
+<h3>5.1 Use cases</h3>
+<figure>
+<svg viewBox="0 0 720 520" width="100%">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker></defs>
+  <rect x="210" y="14" width="300" height="498" rx="14" fill="#faf8f4" stroke="#cfcac0"/>
+  <text x="360" y="34" text-anchor="middle" class="hd">ModHiw system</text>
+  <!-- actor lines: requester (left) -->
+  <g class="edge">
+    <path d="M96 190L242 60"/><path d="M96 190L242 132"/><path d="M96 190L242 168"/><path d="M96 190L242 240"/><path d="M96 190L242 312"/><path d="M96 190L242 348"/><path d="M96 190L242 384"/>
+    <path d="M624 230L478 168"/><path d="M624 230L478 204"/><path d="M624 230L478 276"/><path d="M624 230L478 384"/>
+    <path d="M96 450L242 420"/><path d="M96 450L242 456"/><path d="M624 230L478 492"/>
+  </g>
+  <!-- include -->
+  <path d="M360 75V81" class="edge-d" marker-end="url(#ar)"/>
+  <text x="370" y="82" class="lbl">«include»</text>
+  <!-- use cases -->
+  <g>
+    <ellipse cx="360" cy="60" rx="118" ry="14" class="bx"/><text x="360" y="64" text-anchor="middle" class="t">Post request</text>
+    <ellipse cx="360" cy="96" rx="118" ry="14" class="bx"/><text x="360" y="100" text-anchor="middle" class="t">Screen post (automatic)</text>
+    <ellipse cx="360" cy="132" rx="118" ry="14" class="bx"/><text x="360" y="136" text-anchor="middle" class="t">Compare &amp; accept offer</text>
+    <ellipse cx="360" cy="168" rx="118" ry="14" class="bx-accent"/><text x="360" y="172" text-anchor="middle" class="t">Chat about a request</text>
+    <ellipse cx="360" cy="204" rx="118" ry="14" class="bx"/><text x="360" y="208" text-anchor="middle" class="t">Browse request board</text>
+    <ellipse cx="360" cy="240" rx="118" ry="14" class="bx"/><text x="360" y="244" text-anchor="middle" class="t">Pay into escrow (demo)</text>
+    <ellipse cx="360" cy="276" rx="118" ry="14" class="bx"/><text x="360" y="280" text-anchor="middle" class="t">Send / revise offer</text>
+    <ellipse cx="360" cy="312" rx="118" ry="14" class="bx"/><text x="360" y="316" text-anchor="middle" class="t">Confirm receipt &amp; review</text>
+    <ellipse cx="360" cy="348" rx="118" ry="14" class="bx"/><text x="360" y="352" text-anchor="middle" class="t">Order ready-made service</text>
+    <ellipse cx="360" cy="384" rx="118" ry="14" class="bx"/><text x="360" y="388" text-anchor="middle" class="t">Report · SOS · Block</text>
+    <ellipse cx="360" cy="420" rx="118" ry="14" class="bx"/><text x="360" y="424" text-anchor="middle" class="t">Review held posts</text>
+    <ellipse cx="360" cy="456" rx="118" ry="14" class="bx"/><text x="360" y="460" text-anchor="middle" class="t">Resolve reports &amp; disputes</text>
+    <ellipse cx="360" cy="492" rx="118" ry="14" class="bx"/><text x="360" y="496" text-anchor="middle" class="t">Deliver with code + photo</text>
+  </g>
+  <!-- runner deliver use case (right side note) -->
+  <!-- actors -->
+  <g stroke="#1f2a4a" stroke-width="1.6" fill="none">
+    <circle cx="80" cy="168" r="9"/><path d="M80 177V203M66 186H94M80 203L69 220M80 203L91 220"/>
+    <circle cx="640" cy="208" r="9"/><path d="M640 217V243M626 226H654M640 243L629 260M640 243L651 260"/>
+    <circle cx="80" cy="428" r="9"/><path d="M80 437V463M66 446H94M80 463L69 480M80 463L91 480"/>
+  </g>
+  <text x="80" y="236" text-anchor="middle" class="t">Requester</text>
+  <text x="640" y="276" text-anchor="middle" class="t">Runner (“Ant”)</text>
+  <text x="80" y="496" text-anchor="middle" class="t">Admin</text>
+</svg>
+<figcaption><b>Figure 1.</b> Use case diagram. Highlighted: the chat is shared by requester and runner.</figcaption>
+</figure>
+
+<h3>5.2 User flows</h3>
+<figure>
+<svg viewBox="0 0 760 640" width="100%">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker></defs>
+  <rect x="16" y="8" width="226" height="624" rx="12" class="lane"/><rect x="262" y="8" width="236" height="624" rx="12" class="lane"/><rect x="518" y="8" width="226" height="624" rx="12" class="lane"/>
+  <text x="129" y="32" text-anchor="middle" class="hd">Requester</text><text x="380" y="32" text-anchor="middle" class="hd">System + Admin</text><text x="631" y="32" text-anchor="middle" class="hd">Runner (“Ant”)</text>
+  <g class="edge" marker-end="url(#ar2)">
+    <path d="M229 76H380V128" marker-end="url(#ar2)"/>
+    <path d="M300 166H231" marker-end="url(#ar2)"/>
+    <path d="M380 202V226" marker-end="url(#ar2)"/>
+    <path d="M460 166H492V328H482" marker-end="url(#ar2)"/>
+    <path d="M380 278V306" marker-end="url(#ar2)"/>
+    <path d="M480 352H529" marker-end="url(#ar2)"/>
+    <path d="M631 364V420H482" marker-end="url(#ar2)"/>
+    <path d="M280 420H231" marker-end="url(#ar2)"/>
+    <path d="M129 444V474" marker-end="url(#ar2)"/>
+    <path d="M229 498H278" marker-end="url(#ar2)"/>
+    <path d="M480 498H529" marker-end="url(#ar2)"/>
+    <path d="M631 522V548H129V572" marker-end="url(#ar2)"/>
+    <path d="M229 596H278" marker-end="url(#ar2)"/>
+  </g>
+  <g>
+    <rect x="29" y="52" width="200" height="48" rx="8" class="bx"/><text x="129" y="72" text-anchor="middle" class="t">Post request</text><text x="129" y="89" text-anchor="middle" class="s">category · details · budget ≤ ฿500</text>
+    <polygon points="300,166 380,130 460,166 380,202" class="bx"/><text x="380" y="164" text-anchor="middle" class="t">Screen post</text><text x="380" y="180" text-anchor="middle" class="s">automatic</text>
+    <rect x="29" y="142" width="200" height="48" rx="8" class="bx"/><text x="129" y="162" text-anchor="middle" class="t">Rejected</text><text x="129" y="179" text-anchor="middle" class="s">reason shown; edit &amp; resubmit</text>
+    <rect x="280" y="230" width="200" height="48" rx="8" class="bx"/><text x="380" y="250" text-anchor="middle" class="t">Admin review</text><text x="380" y="267" text-anchor="middle" class="s">approve or reject with reason</text>
+    <rect x="280" y="310" width="200" height="48" rx="8" class="bx"/><text x="380" y="330" text-anchor="middle" class="t">Published on board</text><text x="380" y="347" text-anchor="middle" class="s">expires at the chosen deadline</text>
+    <rect x="531" y="316" width="200" height="48" rx="8" class="bx"/><text x="631" y="336" text-anchor="middle" class="t">Send offer</text><text x="631" y="353" text-anchor="middle" class="s">price · ETA · one per request</text>
+    <rect x="280" y="396" width="200" height="48" rx="8" class="bx-accent"/><text x="380" y="416" text-anchor="middle" class="t">Private chat + offer card</text><text x="380" y="433" text-anchor="middle" class="s">warns on phone / bank numbers</text>
+    <rect x="29" y="396" width="200" height="48" rx="8" class="bx"/><text x="129" y="416" text-anchor="middle" class="t">Compare offers</text><text x="129" y="433" text-anchor="middle" class="s">chat; runner may send a new card</text>
+    <rect x="29" y="474" width="200" height="48" rx="8" class="bx"/><text x="129" y="494" text-anchor="middle" class="t">Accept card + pay</text><text x="129" y="511" text-anchor="middle" class="s">other offers close</text>
+    <rect x="280" y="474" width="200" height="48" rx="8" class="bx"/><text x="380" y="494" text-anchor="middle" class="t">Escrow (demo)</text><text x="380" y="511" text-anchor="middle" class="s">task created as “accepted”</text>
+    <rect x="531" y="474" width="200" height="48" rx="8" class="bx"/><text x="631" y="494" text-anchor="middle" class="t">Do job + deliver</text><text x="631" y="511" text-anchor="middle" class="s">4-digit code + photo</text>
+    <rect x="29" y="572" width="200" height="48" rx="8" class="bx"/><text x="129" y="592" text-anchor="middle" class="t">Confirm receipt</text><text x="129" y="609" text-anchor="middle" class="s">both sides leave a review</text>
+    <rect x="280" y="572" width="200" height="48" rx="8" class="bx"/><text x="380" y="592" text-anchor="middle" class="t">Release payment</text><text x="380" y="609" text-anchor="middle" class="s">job counts +1 for both users</text>
+  </g>
+  <g class="lbl">
+    <text x="282" y="158" text-anchor="middle">violation</text>
+    <text x="390" y="218">risky / “Other”</text>
+    <text x="476" y="158" text-anchor="middle">pass</text>
+    <text x="390" y="296">approve</text>
+    <text x="556" y="412" text-anchor="middle">offer card</text>
+    <text x="380" y="543" text-anchor="middle">delivered</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.</b> Main flow: post a request → receive offers → deliver. Ready-made services (food, parcel, laundry, library) skip the offer step: choose service → pay → a runner accepts → same delivery and release steps.</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 760 250" width="100%">
+  <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker></defs>
+  <g class="edge">
+    <path d="M124 60H140" marker-end="url(#ar3)"/><path d="M246 60H262" marker-end="url(#ar3)"/><path d="M368 60H384" marker-end="url(#ar3)"/><path d="M490 60H506" marker-end="url(#ar3)"/><path d="M612 60H628" marker-end="url(#ar3)"/>
+    <path d="M71 84V179H138" marker-end="url(#ar3)"/>
+    <path d="M193 84V164"  marker-end="url(#ar3)"/>
+    <path d="M315 84L520 164" marker-end="url(#ar3)"/>
+    <path d="M437 84L560 164" marker-end="url(#ar3)"/>
+    <path d="M559 84L600 164" marker-end="url(#ar3)"/>
+    <path d="M660 178H700V86" marker-end="url(#ar3)"/>
+    <path d="M520 202V226H193V194" marker-end="url(#ar3)"/>
+  </g>
+  <g>
+    <rect x="18" y="36" width="106" height="48" rx="8" class="bx"/><text x="71" y="57" text-anchor="middle" class="t">Awaiting</text><text x="71" y="72" text-anchor="middle" class="t">payment</text>
+    <rect x="140" y="36" width="106" height="48" rx="8" class="bx"/><text x="193" y="57" text-anchor="middle" class="t">Paid</text><text x="193" y="72" text-anchor="middle" class="s">(escrow)</text>
+    <rect x="262" y="36" width="106" height="48" rx="8" class="bx"/><text x="315" y="64" text-anchor="middle" class="t">Accepted</text>
+    <rect x="384" y="36" width="106" height="48" rx="8" class="bx"/><text x="437" y="64" text-anchor="middle" class="t">In progress</text>
+    <rect x="506" y="36" width="106" height="48" rx="8" class="bx"/><text x="559" y="64" text-anchor="middle" class="t">Delivered</text>
+    <rect x="628" y="36" width="106" height="48" rx="8" class="bx-accent"/><text x="681" y="64" text-anchor="middle" class="t">Released</text>
+    <rect x="140" y="164" width="106" height="30" rx="8" class="bx"/><text x="193" y="184" text-anchor="middle" class="t">Cancelled</text>
+    <rect x="480" y="164" width="180" height="38" rx="8" class="bx"/><text x="570" y="188" text-anchor="middle" class="t">Disputed (admin)</text>
+  </g>
+  <g class="lbl">
+    <text x="78" y="172">cancel</text>
+    <text x="200" y="128">cancel before a runner accepts</text>
+    <text x="706" y="140">pay runner</text>
+    <text x="340" y="220" text-anchor="middle">refund requester</text>
+    <text x="606" y="128">dispute</text>
+  </g>
+</svg>
+<figcaption><b>Figure 3.</b> Task status lifecycle. Payment is released only after the requester confirms receipt or an admin resolves a dispute.</figcaption>
+</figure>
+
+<h3>5.3 Data flows</h3>
+<figure>
+<svg viewBox="0 0 760 420" width="100%">
+  <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker></defs>
+  <g class="edge">
+    <path d="M100 82V140" marker-end="url(#ar4)"/>
+    <path d="M148 188H200" marker-end="url(#ar4)"/>
+    <path d="M250 236V298" marker-end="url(#ar4)"/>
+    <path d="M216 222L152 298" marker-start="url(#ar4)" marker-end="url(#ar4)"/>
+    <path d="M300 300L370 234" marker-end="url(#ar4)"/>
+    <path d="M370 150L162 74" marker-start="url(#ar4)" marker-end="url(#ar4)"/>
+        <path d="M600 72L432 148" marker-end="url(#ar4)"/>
+    <path d="M400 236V298" marker-end="url(#ar4)"/>
+    <path d="M448 188H500" marker-end="url(#ar4)"/>
+    <path d="M550 236V298" marker-end="url(#ar4)"/>
+    <path d="M598 188H640" marker-end="url(#ar4)"/>
+    <path d="M690 82V138" marker-end="url(#ar4)"/>
+    <path d="M100 42V18H748V188H740" marker-end="url(#ar4)"/>
+    <path d="M660 228L640 298" marker-end="url(#ar4)"/>
+    <path d="M706 234V368" marker-end="url(#ar4)"/>
+  </g>
+  <!-- external entities -->
+  <rect x="40" y="42" width="122" height="40" class="bx" rx="2" style="stroke:#1f2a4a"/><text x="101" y="66" text-anchor="middle" class="t">Requester</text>
+  <rect x="600" y="42" width="128" height="40" class="bx" rx="2" style="stroke:#1f2a4a"/><text x="664" y="66" text-anchor="middle" class="t">Runner</text>
+  <rect x="30" y="300" width="122" height="40" class="bx" rx="2" style="stroke:#1f2a4a"/><text x="91" y="324" text-anchor="middle" class="t">Admin</text>
+  <!-- processes -->
+  <g>
+    <circle cx="100" cy="188" r="48" class="bx"/><text x="100" y="180" text-anchor="middle" class="s">P1</text><text x="100" y="196" text-anchor="middle" class="t">Post request</text>
+    <circle cx="250" cy="188" r="48" class="bx"/><text x="250" y="180" text-anchor="middle" class="s">P2</text><text x="250" y="196" text-anchor="middle" class="t">Screen post</text>
+    <circle cx="400" cy="188" r="48" class="bx-accent"/><text x="400" y="176" text-anchor="middle" class="s">P3</text><text x="400" y="192" text-anchor="middle" class="t">Offer, chat</text><text x="400" y="206" text-anchor="middle" class="t">&amp; accept</text>
+    <circle cx="550" cy="188" r="48" class="bx"/><text x="550" y="176" text-anchor="middle" class="s">P4</text><text x="550" y="192" text-anchor="middle" class="t">Escrow &amp;</text><text x="550" y="206" text-anchor="middle" class="t">task</text>
+    <circle cx="690" cy="188" r="48" class="bx"/><text x="690" y="176" text-anchor="middle" class="s">P5</text><text x="690" y="192" text-anchor="middle" class="t">Deliver &amp;</text><text x="690" y="206" text-anchor="middle" class="t">release</text>
+  </g>
+  <!-- data stores -->
+  <g>
+    <path d="M180 300H320M180 330H320" stroke="#1f2a4a" stroke-width="1.2"/><rect x="180" y="300" width="28" height="30" fill="#f4f1ea" stroke="#1f2a4a" stroke-width="1.2"/><text x="194" y="319" text-anchor="middle" class="s">D1</text><text x="264" y="319" text-anchor="middle" class="t">Requests</text>
+    <path d="M330 300H470M330 330H470" stroke="#1f2a4a" stroke-width="1.2"/><rect x="330" y="300" width="28" height="30" fill="#f4f1ea" stroke="#1f2a4a" stroke-width="1.2"/><text x="344" y="319" text-anchor="middle" class="s">D2</text><text x="414" y="319" text-anchor="middle" class="t">Offers &amp; chat</text>
+    <path d="M490 300H650M490 330H650" stroke="#1f2a4a" stroke-width="1.2"/><rect x="490" y="300" width="28" height="30" fill="#f4f1ea" stroke="#1f2a4a" stroke-width="1.2"/><text x="504" y="319" text-anchor="middle" class="s">D3</text><text x="584" y="319" text-anchor="middle" class="t">Tasks &amp; escrow</text>
+    <path d="M590 370H740M590 400H740" stroke="#1f2a4a" stroke-width="1.2"/><rect x="590" y="370" width="28" height="30" fill="#f4f1ea" stroke="#1f2a4a" stroke-width="1.2"/><text x="604" y="389" text-anchor="middle" class="s">D4</text><text x="674" y="389" text-anchor="middle" class="t">Users &amp; reviews</text>
+  </g>
+  <g class="lbl">
+    <text x="108" y="118">request details</text>
+    <text x="174" y="180" text-anchor="middle">draft</text>
+    <text x="256" y="252">approved post</text>
+    <text x="150" y="252" text-anchor="end">held post /</text><text x="150" y="264" text-anchor="end">decision</text>
+    <text x="328" y="292">open requests</text>
+    <text x="268" y="128" text-anchor="middle">offer cards /</text><text x="268" y="140" text-anchor="middle">accept + pay</text>
+        <text x="556" y="118" text-anchor="middle">offer</text>
+    <text x="408" y="270">offers, messages</text>
+    <text x="474" y="180" text-anchor="middle">payment</text>
+    <text x="558" y="270">task, escrow</text>
+    <text x="619" y="180" text-anchor="middle">task</text>
+    <text x="684" y="118" text-anchor="end">code + photo</text>
+    <text x="420" y="12" text-anchor="middle">confirm receipt</text>
+    <text x="656" y="282">status</text>
+    <text x="700" y="354" text-anchor="end">job count, review</text>
+  </g>
+</svg>
+<figcaption><b>Figure 4.</b> Level-1 data flow diagram. Boxes are external users, circles are processes, open bars are data stores.</figcaption>
+</figure>
+
+<!-- ============================ 6 ============================ -->
+<h2><span class="n">6</span>Data Requirements</h2>
+
+<h3>6.1 Database structure</h3>
+<figure>
+<svg viewBox="0 0 760 500" width="100%">
+  <g class="edge">
+    <path d="M185 60H225"/><path d="M375 60H415"/><path d="M580 60H620"/>
+    <path d="M100 180V250"/>
+    <path d="M225 290H205V160H185"/>
+    <path d="M300 250V138"/>
+    <path d="M375 280H395V140H415"/>
+    <path d="M497 166V250"/>
+    <path d="M497 322V370"/>
+  </g>
+  <g class="lbl">
+    <text x="189" y="54">1</text><text x="214" y="54">N</text>
+    <text x="379" y="54">1</text><text x="391" y="54">0..1</text>
+    <text x="584" y="54">1</text><text x="598" y="54">0..2</text>
+    <text x="106" y="196">N</text><text x="106" y="244">1</text>
+    <text x="189" y="154">N</text><text x="212" y="304">1</text>
+    <text x="306" y="154">N</text><text x="306" y="244">1</text>
+    <text x="400" y="134">N</text><text x="380" y="274">1</text>
+    <text x="503" y="182">1</text><text x="503" y="244">1</text>
+    <text x="503" y="338">1</text><text x="503" y="364">N</text>
+  </g>
+  <!-- entity helper rendering -->
+  <g>
+    <rect x="20" y="10" width="165" height="170" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="20" y="10" width="165" height="22" rx="6" class="er-h"/><rect x="20" y="24" width="165" height="8" class="er-h"/><text x="30" y="26" class="er-ht">Request</text>
+    <text x="30" y="47" class="er-k">id (PK)</text><text x="30" y="61" class="er-f">requesterId (FK → User)</text><text x="30" y="75" class="er-f">category</text><text x="30" y="89" class="er-f">title, detail</text><text x="30" y="103" class="er-f">pointId (FK → PickupPoint)</text><text x="30" y="117" class="er-f">urgency, expiresAt</text><text x="30" y="131" class="er-f">budget</text><text x="30" y="145" class="er-f">status</text><text x="30" y="159" class="er-f">moderation (level, reasons)</text><text x="30" y="173" class="er-f">createdAt</text>
+
+    <rect x="225" y="10" width="150" height="128" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="225" y="10" width="150" height="22" rx="6" class="er-h"/><rect x="225" y="24" width="150" height="8" class="er-h"/><text x="235" y="26" class="er-ht">Offer</text>
+    <text x="235" y="47" class="er-k">id (PK)</text><text x="235" y="61" class="er-f">requestId (FK → Request)</text><text x="235" y="75" class="er-f">antId (FK → User)</text><text x="235" y="89" class="er-f">price, etaMin</text><text x="235" y="103" class="er-f">message</text><text x="235" y="117" class="er-f">status</text><text x="235" y="131" class="er-f">threadId (FK)</text>
+
+    <rect x="415" y="10" width="165" height="156" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="415" y="10" width="165" height="22" rx="6" class="er-h"/><rect x="415" y="24" width="165" height="8" class="er-h"/><text x="425" y="26" class="er-ht">Task</text>
+    <text x="425" y="47" class="er-k">id (PK)</text><text x="425" y="61" class="er-f">kind (service / custom)</text><text x="425" y="75" class="er-f">requesterId, antId (FK → User)</text><text x="425" y="89" class="er-f">offerId (FK → Offer)</text><text x="425" y="103" class="er-f">status, timeline</text><text x="425" y="117" class="er-f">fee, total</text><text x="425" y="131" class="er-f">handoffCode</text><text x="425" y="145" class="er-f">pickup, dropoff</text><text x="425" y="159" class="er-f">createdAt</text>
+
+    <rect x="620" y="10" width="130" height="114" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="620" y="10" width="130" height="22" rx="6" class="er-h"/><rect x="620" y="24" width="130" height="8" class="er-h"/><text x="630" y="26" class="er-ht">Review</text>
+    <text x="630" y="47" class="er-k">id (PK)</text><text x="630" y="61" class="er-f">taskId (FK → Task)</text><text x="630" y="75" class="er-f">fromId, toId (FK)</text><text x="630" y="89" class="er-f">rating (1–5)</text><text x="630" y="103" class="er-f">comment</text><text x="630" y="117" class="er-f">createdAt</text>
+
+    <rect x="20" y="250" width="165" height="72" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="20" y="250" width="165" height="22" rx="6" class="er-h"/><rect x="20" y="264" width="165" height="8" class="er-h"/><text x="30" y="266" class="er-ht">PickupPoint</text>
+    <text x="30" y="287" class="er-k">id (PK)</text><text x="30" y="301" class="er-f">name, area</text><text x="30" y="315" class="er-f">hint</text>
+
+    <rect x="225" y="250" width="150" height="128" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="225" y="250" width="150" height="22" rx="6" class="er-h"/><rect x="225" y="264" width="150" height="8" class="er-h"/><text x="235" y="266" class="er-ht">User</text>
+    <text x="235" y="287" class="er-k">id (PK)</text><text x="235" y="301" class="er-f">name, faculty, year</text><text x="235" y="315" class="er-f">email (@kmutt.ac.th)</text><text x="235" y="329" class="er-f">rating, reviewCount</text><text x="235" y="343" class="er-f">requestsDone</text><text x="235" y="357" class="er-f">antJobsDone</text><text x="235" y="371" class="er-f">verified</text>
+
+    <rect x="415" y="250" width="165" height="72" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="415" y="250" width="165" height="22" rx="6" class="er-h"/><rect x="415" y="264" width="165" height="8" class="er-h"/><text x="425" y="266" class="er-ht">ChatThread</text>
+    <text x="425" y="287" class="er-k">id (PK)</text><text x="425" y="301" class="er-f">requestId / taskId (FK)</text><text x="425" y="315" class="er-f">participantIds</text>
+
+    <rect x="415" y="370" width="165" height="114" rx="6" fill="#fff" stroke="#1f2a4a"/><rect x="415" y="370" width="165" height="22" rx="6" class="er-h"/><rect x="415" y="384" width="165" height="8" class="er-h"/><text x="425" y="386" class="er-ht">Message</text>
+    <text x="425" y="407" class="er-k">id (PK)</text><text x="425" y="421" class="er-f">threadId (FK → ChatThread)</text><text x="425" y="435" class="er-f">senderId (FK → User)</text><text x="425" y="449" class="er-f">text</text><text x="425" y="463" class="er-f">offerId (FK, offer card)</text><text x="425" y="477" class="er-f">sentAt</text>
+  </g>
+  <text x="620" y="160" class="lbl">Also stored (not drawn):</text>
+  <text x="620" y="175" class="lbl">Report, Notification,</text>
+  <text x="620" y="190" class="lbl">WalletEntry, Store,</text>
+  <text x="620" y="205" class="lbl">MenuItem, Listing,</text>
+  <text x="620" y="220" class="lbl">Activity, LostFoundPost</text>
+</svg>
+<figcaption><b>Figure 5.</b> Core entities and relationships. Review, Message and Offer also reference User through their FK fields.</figcaption>
+</figure>
+
+<h3>6.2 Data validation</h3>
+<table>
+  <tr><th style="width:28%">Field / object</th><th>Rule</th></tr>
+  <tr><td>Request title</td><td>Required, 4–80 characters</td></tr>
+  <tr><td>Request details</td><td>Optional, max 400 characters</td></tr>
+  <tr><td>Category, deadline</td><td>One of the fixed lists (7 categories; 30 min / today / this week)</td></tr>
+  <tr><td>Budget, offer price</td><td>Whole baht, ฿5–500</td></tr>
+  <tr><td>Offer time to arrive</td><td>5–1,440 minutes</td></tr>
+  <tr><td>Post text</td><td>Screening result must be “ok” to publish, “review” to hold; “block” is rejected with a reason</td></tr>
+  <tr><td>Offers per runner</td><td>Max 1 active offer per runner per request; a new offer marks the old one “superseded”</td></tr>
+  <tr><td>Task status</td><td>Changes only along the lifecycle in Figure 3</td></tr>
+  <tr><td>Handoff</td><td>4-digit code must match the task’s code; a photo is required</td></tr>
+  <tr><td>Review</td><td>Rating 1–5; one review per side per task, only after release</td></tr>
+  <tr><td>Account email</td><td>Must end in a KMUTT domain (next phase, at sign-in)</td></tr>
+</table>
+
+<!-- ============================ 7 ============================ -->
+<h2><span class="n">7</span>Constraints and Dependencies</h2>
+
+<h3>7.1 Technology stack</h3>
+<figure>
+<svg viewBox="0 0 760 380" width="100%">
+  <defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker></defs>
+  <g class="edge">
+    <path d="M380 50V74" marker-end="url(#ar5)"/>
+    <path d="M380 208V230" marker-end="url(#ar5)"/>
+    <path d="M330 286V306H190V322" marker-end="url(#ar5)"/>
+    <path d="M430 286V306H570V322" class="edge-d" marker-end="url(#ar5)"/>
+    <path d="M612 194V230" class="edge-d" marker-end="url(#ar5)"/>
+  </g>
+  <rect x="270" y="6" width="220" height="44" rx="8" class="bx"/><text x="380" y="33" text-anchor="middle" class="t">Users on mobile browsers (390 px)</text>
+  <rect x="24" y="76" width="712" height="132" rx="12" fill="#f4f1ea" stroke="#e2ded5"/>
+  <text x="40" y="98" class="t">Web app — Next.js 16 · React 19 · TypeScript · Tailwind CSS 4</text>
+  <rect x="40" y="112" width="216" height="80" rx="8" class="bx"/><text x="148" y="134" text-anchor="middle" class="t">Screens</text><text x="148" y="154" text-anchor="middle" class="s">app/ (routes)</text><text x="148" y="171" text-anchor="middle" class="s">features/ (one folder per service)</text>
+  <rect x="272" y="112" width="216" height="80" rx="8" class="bx"/><text x="380" y="134" text-anchor="middle" class="t">UI components</text><text x="380" y="154" text-anchor="middle" class="s">shadcn/ui + Radix · lucide icons</text><text x="380" y="171" text-anchor="middle" class="s">SVG mascot · Framer Motion</text>
+  <rect x="504" y="112" width="216" height="80" rx="8" class="bx"/><text x="612" y="134" text-anchor="middle" class="t">Business rules</text><text x="612" y="154" text-anchor="middle" class="s">post screening · request rules</text><text x="612" y="171" text-anchor="middle" class="s">pricing · status lifecycle</text>
+  <rect x="230" y="232" width="300" height="54" rx="8" class="bx"/><text x="380" y="254" text-anchor="middle" class="t">DataSource interface (lib/data)</text><text x="380" y="273" text-anchor="middle" class="s">the only way screens read or write data</text>
+  <rect x="560" y="232" width="176" height="54" rx="8" class="bx-later"/><text x="648" y="254" text-anchor="middle" class="t">AI moderation</text><text x="648" y="273" text-anchor="middle" class="s">future · server side</text>
+  <rect x="40" y="324" width="300" height="50" rx="8" class="bx-accent"/><text x="190" y="345" text-anchor="middle" class="t">Mock data source (now)</text><text x="190" y="363" text-anchor="middle" class="s">browser localStorage · simulated users</text>
+  <rect x="420" y="324" width="300" height="50" rx="8" class="bx-later"/><text x="570" y="345" text-anchor="middle" class="t">Supabase (next phase)</text><text x="570" y="363" text-anchor="middle" class="s">PostgreSQL · Auth (KMUTT) · Realtime · Storage</text>
+</svg>
+<figcaption><b>Figure 6.</b> System architecture. Highlighted = in use now; dashed = next phase.</figcaption>
+</figure>
+
+<h3>7.2 External dependencies</h3>
+<table class="keep">
+  <tr><th style="width:30%">Dependency</th><th>Used for</th><th style="width:16%">Phase</th></tr>
+  <tr><td>Next.js 16.4, React 19.3</td><td>Application framework and rendering</td><td>Now</td></tr>
+  <tr><td>Tailwind CSS 4, shadcn/ui, Radix UI</td><td>Styling and accessible UI primitives</td><td>Now</td></tr>
+  <tr><td>Framer Motion, lucide-react</td><td>Mascot animation, icons</td><td>Now</td></tr>
+  <tr><td>Google Fonts (Anuphan, Mali)</td><td>Thai typefaces</td><td>Now</td></tr>
+  <tr><td>Playwright, axe-core, ESLint, TypeScript</td><td>End-to-end, accessibility and static checks</td><td>Now (dev only)</td></tr>
+  <tr><td>Supabase</td><td>Database, real-time chat, file storage, auth</td><td>Next phase</td></tr>
+  <tr><td>Microsoft Entra ID (KMUTT)</td><td>University sign-in</td><td>Next phase</td></tr>
+</table>
+
+<!-- ============================ 8 ============================ -->
+<h2><span class="n">8</span>Acceptance Criteria</h2>
+
+<h3>8.1 Conditions for considering the software complete</h3>
+<ul class="check">
+  <li>All “Must” requirements (FR-01 to FR-09) work end to end in the demo.</li>
+  <li>A requester can post → receive offers → accept → pay (demo) → confirm receipt in one session.</li>
+  <li>A runner can browse the board → send an offer → be accepted → deliver with the correct code and a photo.</li>
+  <li>A post containing a blocked phrase (e.g. “do my homework for me”) is rejected and the reason is shown.</li>
+  <li>Five first-time users can each post a request without help in under 1 minute.</li>
+</ul>
+
+<h3>8.2 Testing requirements</h3>
+<table class="keep">
+  <tr><th style="width:20%">Test</th><th style="width:34%">Tool / method</th><th>Pass condition</th></tr>
+  <tr><td>Static checks</td><td>ESLint, TypeScript compiler</td><td>0 errors</td></tr>
+  <tr><td>End-to-end flows</td><td>Playwright scripts for the requester flow and the runner flow</td><td>Every step passes; no console errors</td></tr>
+  <tr><td>Visual check</td><td>Playwright screenshots of every route at 390 px</td><td>Reviewed; no clipped or overlapping content</td></tr>
+  <tr><td>Accessibility</td><td>axe-core; colour-contrast script</td><td>No serious or critical issues; every text colour pair ≥ 4.5:1</td></tr>
+  <tr><td>Usability</td><td>Task-based test with 5 KMUTT students</td><td>At least 4 of 5 complete each core task unaided</td></tr>
+</table>
+
+</body>
+</html>

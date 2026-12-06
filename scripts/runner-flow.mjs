@@ -1,0 +1,156 @@
+// ทดสอบลำดับงานใหม่ + การถอนตัว + หมดเวลา + กล่องยืนยัน + คัดกรองอัตโนมัติ (ถ่ายภาพทุกขั้น 390px)
+// ใช้: node scripts/runner-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-runner)
+import { chromium } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+const base = process.env.BASE_URL ?? "http://localhost:3001";
+const out = process.env.OUT ?? "artifacts/flow-runner";
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ channel: "chrome" });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
+const errors = [];
+const checks = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+let n = 0;
+const shot = async (name, full = false) => {
+  n += 1;
+  const f = `${out}/${String(n).padStart(2, "0")}-${name}.png`;
+  await page.screenshot({ path: f, fullPage: full });
+  console.log("📸", f);
+};
+const wait = (ms) => page.waitForTimeout(ms);
+const check = (ok, label) => {
+  checks.push({ ok, label });
+  console.log(`${ok ? "✓" : "✗"} ${label}`);
+};
+const visible = async (text) => (await page.getByText(text, { exact: false }).count()) > 0;
+
+// เริ่มจากข้อมูลเดโมตั้งต้น
+await page.goto(`${base}/`, { waitUntil: "networkidle" });
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: "networkidle" });
+await wait(900);
+
+// 1) หน้าแรก: จุด "ส่งที่" ใต้คำทักทาย + เปลี่ยนจุดได้ทันที
+await page.goto(`${base}/`, { waitUntil: "networkidle" });
+await wait(700);
+await shot("home-deliver-to");
+await page.locator("#home-location").click();
+await wait(500);
+await shot("home-deliver-to-sheet");
+await page.getByRole("button", { name: /หน้าหอสมุด/ }).first().click();
+await wait(500);
+check(await page.locator("#home-location").getByText("หน้าหอสมุด").isVisible(), "เปลี่ยนจุด ส่งที่ จากหน้าแรกแล้วแสดงชื่อใหม่");
+
+// 2) โพสต์งานส่งพัสดุ → รอคนรับ (ยังไม่ต้องจ่าย) + นับถอยหลัง
+await page.goto(`${base}/parcel`, { waitUntil: "networkidle" });
+await page.locator("#pc-what").fill("ชีทเลกเชอร์ 2 ชุด");
+await page.locator("label[for=pc-ack]").click();
+await page.getByRole("button", { name: /โพสต์งาน/ }).click();
+await page.waitForURL(/\/tasks\/t-/, { timeout: 10000 });
+await wait(1200);
+await shot("tracker-open-countdown", true);
+check(await visible("รอคนรับงาน"), "งานใหม่อยู่สถานะ รอคนรับงาน (ยังไม่ต้องจ่าย)");
+check(await visible("ปิดเองใน"), "มีตัวนับถอยหลังเวลารอคนรับ");
+const taskUrl = page.url();
+
+// 3) มีมดรับงาน → ถึงคิวจ่าย → จ่าย → พักเงิน
+await page.getByRole("button", { name: /จำลอง: มีมดกดรับงาน/ }).click();
+await wait(700);
+await shot("tracker-awaiting-payment", true);
+check(await visible("รอจ่าย"), "หลังมดรับงานเปลี่ยนเป็น รอจ่าย");
+await page.getByRole("link", { name: /ชำระเงิน \(DEMO\)/ }).click();
+await page.waitForURL(/\/checkout/, { timeout: 10000 });
+await wait(800);
+await shot("checkout-receipt", true);
+await page.getByRole("button", { name: /ชำระเงิน \(DEMO\)/ }).click();
+await page.waitForURL(/\/tasks\//, { timeout: 10000 });
+await wait(800);
+check(await visible("ชำระแล้ว · เงินพักกลาง"), "ใบสรุปแสดง ชำระแล้ว · เงินพักกลาง");
+await shot("tracker-paid-receipt", true);
+
+// 4) มดมีเหตุฉุกเฉิน ถอนตัว → งานกลับไปรอคนรับ (คืนเงิน)
+await page.getByRole("button", { name: /จำลอง: มดมีเหตุฉุกเฉิน ถอนตัว/ }).click();
+await wait(800);
+await shot("tracker-runner-left", true);
+check(await visible("รอคนรับงาน"), "มดถอนตัวแล้วงานกลับขึ้นบอร์ด (รอคนรับงาน)");
+
+// 5) ยกเลิกต้องยืนยันอีกครั้ง
+await page.getByRole("button", { name: /^ยกเลิกงาน$/ }).click();
+await wait(400);
+await shot("confirm-cancel");
+check(await visible("ยกเลิกงานนี้จริงไหม?"), "กดยกเลิกแล้วมีกล่องยืนยัน");
+await page.getByRole("button", { name: "ไม่ยกเลิก" }).click();
+await wait(300);
+
+// 6) หมดเวลา → เด้งออกทันที
+await page.getByRole("button", { name: /จำลอง: หมดเวลาทันที/ }).click();
+await page.waitForURL(/\/tasks\?tab=mine$/, { timeout: 8000 }).catch(() => undefined);
+await wait(700);
+await shot("kicked-out-after-expire", true);
+check(page.url().endsWith("/tasks?tab=mine"), "หมดเวลาแล้วเด้งออกจากหน้างานทันที");
+await page.goto(taskUrl, { waitUntil: "networkidle" });
+await wait(700);
+await shot("tracker-expired", true);
+check(await visible("โพสต์อีกครั้ง"), "งานที่หมดเวลามีปุ่มโพสต์อีกครั้ง");
+
+// 7) ฝั่งมด: รับงานต้องยืนยัน → หายจากบอร์ด → ถอนตัว → กลับขึ้นบอร์ด
+await page.goto(`${base}/ant`, { waitUntil: "networkidle" });
+await wait(800);
+await page.getByRole("tab", { name: /งานรอคนรับ/ }).click();
+await wait(500);
+await shot("ant-board", true);
+const firstJob = page.getByRole("tabpanel").locator("a[href^='/ant/jobs/']").first();
+const jobTitle = (await firstJob.locator("p").first().textContent())?.trim() ?? "";
+await firstJob.click();
+await page.waitForURL(/\/ant\/jobs\//, { timeout: 8000 });
+await wait(700);
+await page.getByRole("button", { name: /รับงานนี้/ }).click();
+await wait(400);
+await shot("ant-confirm-accept");
+await page.getByRole("button", { name: /^รับงาน$/ }).click();
+await wait(800);
+await shot("ant-awaiting-payment", true);
+check(await visible("รอผู้ฝากชำระเงินก่อน"), "มดรับแล้วต้องรอผู้ฝากจ่ายก่อนเริ่ม");
+await page.goto(`${base}/ant`, { waitUntil: "networkidle" });
+await page.getByRole("tab", { name: /งานรอคนรับ/ }).click();
+await wait(500);
+check(!(await page.getByText(jobTitle, { exact: true }).count()), `งาน "${jobTitle}" หายจากบอร์ดหลังมีคนรับ`);
+await page.goBack();
+await wait(700);
+await page.getByRole("button", { name: /ถอนตัว \/ มีเหตุฉุกเฉิน/ }).click();
+await wait(400);
+await page.locator("label[for=wd-busy]").click();
+await shot("ant-confirm-withdraw");
+await page.getByRole("button", { name: /^ถอนตัว$/ }).click();
+await page.waitForURL(/\/ant$/, { timeout: 8000 });
+await page.getByRole("tab", { name: /งานรอคนรับ/ }).click();
+await wait(600);
+await shot("ant-board-after-withdraw", true);
+check((await page.getByText(jobTitle, { exact: true }).count()) > 0, `ถอนตัวแล้ว "${jobTitle}" กลับขึ้นบอร์ดให้คนอื่นรับ`);
+
+// 8) คัดกรองอัตโนมัติในฟอร์มและแชท
+await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });
+await page.getByRole("button", { name: /ฝากซื้อของ/ }).click();
+await page.locator("#rq-title").fill("เหงาจัง หาเพื่อนคุยตอนดึก มาหาที่ห้องหน่อย");
+await wait(400);
+await shot("moderation-block-lonely", true);
+check(await visible("โพสต์นี้ไม่ได้"), "โพสต์หาคู่/แก้เหงาถูกบล็อกทันที");
+await page.locator("#rq-title").fill("ค.ว.ย ส่งช้า");
+await wait(300);
+check(await visible("มีคำหยาบหรือคำด่า"), "คำหยาบที่ใส่จุดเลี่ยงถูกจับได้");
+await page.goto(`${base}/chat/th-1`, { waitUntil: "networkidle" });
+await wait(700);
+await page.locator("#chat-input").fill("มึงส่งช้ามาก");
+await page.locator("#chat-input").press("Enter");
+await wait(700);
+await shot("chat-profanity-blocked");
+check(!(await page.getByText("มึงส่งช้ามาก", { exact: true }).count()), "แชทคำหยาบส่งไม่ออก");
+
+const failed = checks.filter((c) => !c.ok);
+console.log(`\nผ่าน ${checks.length - failed.length}/${checks.length} ข้อ`);
+console.log(errors.length ? `พบ error ในคอนโซล ${errors.length} รายการ:\n${errors.slice(0, 8).join("\n")}` : "ไม่พบ error ในคอนโซล");
+await browser.close();
+process.exit(failed.length || errors.length ? 1 : 0);

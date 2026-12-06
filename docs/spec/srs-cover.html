@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waddle — SRS cover</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #1f2a4a; }
+  .page { width: 210mm; height: 297mm; position: relative; overflow: hidden; background: #faf7f2; }
+  .top { padding: 26mm 22mm 0; }
+  .kicker { font-size: 9pt; letter-spacing: 0.18em; font-weight: 700; color: #a65307; text-transform: uppercase; }
+  .brand { display: flex; align-items: center; gap: 12pt; margin-top: 10pt; }
+  .mark { width: 40pt; height: 40pt; border-radius: 11pt; background: #f5922a; display: grid; place-items: center; }
+  h1 { font-size: 52pt; line-height: 1; margin: 0; letter-spacing: -0.02em; }
+  .tag { font-size: 17pt; color: #3b4767; margin: 12pt 0 0; }
+  .desc { font-size: 10.5pt; color: #5f6884; margin: 10pt 0 0; max-width: 125mm; line-height: 1.5; }
+  .meta { margin-top: 16mm; display: grid; grid-template-columns: 34mm 1fr; row-gap: 5pt; font-size: 9.5pt; max-width: 130mm; }
+  .meta dt { color: #5f6884; } .meta dd { margin: 0; font-weight: 600; }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; height: 118mm; background: #1f2a4a; }
+  .band::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3mm; background: #f5922a; }
+  .phones { position: absolute; left: 0; right: 0; bottom: -26mm; display: flex; justify-content: center; align-items: flex-end; gap: 9mm; }
+  .phones img { width: 52mm; border-radius: 16px; border: 4px solid #0f1730; box-shadow: 0 18px 40px -14px rgba(0,0,0,.55); }
+  .phones img.mid { width: 58mm; margin-bottom: 10mm; }
+  .foot { position: absolute; left: 22mm; right: 22mm; bottom: 9mm; font-size: 8pt; color: #c9cee0; display: flex; justify-content: space-between; z-index: 2; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div class="kicker">Software Requirements Specification</div>
+    <div class="brand">
+      <div class="mark">
+        <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6c9 0 15 6.5 15 15 0 5-1.6 7.8-1 11 5 3.4 8.5 9.6 8 16-.6 8-8.2 12-22 12S10.6 56 10 48c-.5-6.4 3-12.6 8-16 .6-3.2-1-6-1-11C17 12.5 23 6 32 6z" fill="#fff"/><circle cx="27" cy="20" r="2.2" fill="#1f2a4a"/><circle cx="37" cy="20" r="2.2" fill="#1f2a4a"/><path d="M26 25.5c0-2 12-2 12 0 0 2.6-2.8 4.4-6 4.4s-6-1.8-6-4.4z" fill="#f5922a" stroke="#1f2a4a" stroke-width="1.2"/></svg>
+      </div>
+      <h1>Waddle</h1>
+    </div>
+    <p class="tag">Campus errands, on request.</p>
+    <p class="desc">A mobile web app for KMUTT Bangmod students and staff to post small errands and receive price offers from fellow students — with screened posts, in-app price agreement and escrow.</p>
+    <dl class="meta">
+      <dt>Version</dt><dd>1.2 — Draft for review</dd>
+      <dt>Date</dt><dd>10 November 2026</dd>
+      <dt>Prepared by</dt><dd>Group C09 — Nattapon Pluemkitmongkol, Pollapat Varith, Phumiphat Mangkorndeshsakul, Supakon Phummai</dd>
+      <dt>Prepared for</dt><dd>Teaching assistants Khanom, James and Taxi</dd>
+      <dt>Institution</dt><dd>King Mongkut’s University of Technology Thonburi</dd>
+    </dl>
+  </div>
+  <div class="band">
+    <div class="phones">
+      <img src="screens/01-home.png" alt="">
+      <img class="mid" src="screens/06-offers.png" alt="">
+      <img src="screens/09-tracker.png" alt="">
+    </div>
+  </div>
+</div>
+</body>
+</html>

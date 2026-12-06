@@ -1,0 +1,45 @@
+import { EyeOff, Phone, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+/** เบอร์/เลขห้อง — ซ่อนจนกว่ามดรับงาน */
+export function MaskedContact({
+  revealed,
+  phone,
+  detail,
+  className,
+}: {
+  revealed: boolean;
+  phone?: string;
+  detail?: string;
+  className?: string;
+}) {
+  if (!revealed) {
+    return (
+      <p className={cn("flex items-center gap-2 text-sm text-ink-muted", className)}>
+        <EyeOff className="size-4 shrink-0" aria-hidden />
+        เบอร์และเลขห้องแสดงหลังผู้ฝากชำระเงิน
+      </p>
+    );
+  }
+  return (
+    <div className={cn("flex flex-col gap-1 text-sm text-ink", className)}>
+      {phone ? (
+        <p className="flex items-center gap-2">
+          <Phone className="size-4 shrink-0" aria-hidden />
+          {phone}
+        </p>
+      ) : null}
+      {detail ? <p className="pl-6 text-ink-soft">{detail}</p> : null}
+    </div>
+  );
+}
+
+export function RatingStars({ value, className, size = "sm" }: { value: number; className?: string; size?: "sm" | "md" }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-semibold text-ink", className)}>
+      <Star className={cn("fill-sun-400 text-sun-700", size === "sm" ? "size-4" : "size-5")} aria-hidden />
+      <span>{value.toFixed(1)}</span>
+      <span className="sr-only">ดาว จาก 5</span>
+    </span>
+  );
+}

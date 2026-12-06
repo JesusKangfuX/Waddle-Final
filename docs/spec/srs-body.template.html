@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waddle — Software Requirements Specification</title>
+<style>
+  :root { --ink:#1f2a4a; --soft:#3b4767; --muted:#5f6884; --line:#dcd8cf; --tint:#f4f1ea; --accent:#f5922a; --accent-ink:#a65307; --accent-soft:#fff1e2; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 9.6pt; line-height: 1.5; }
+  h1.part { font-size: 15pt; margin: 0 0 8pt; padding: 0 0 5pt; border-bottom: 2px solid var(--ink); break-after: avoid; letter-spacing: -0.005em; }
+  h1.part .n { color: var(--accent); display: inline-block; min-width: 18pt; }
+  .chapter { break-before: page; }
+  h2 { font-size: 11pt; margin: 13pt 0 4pt; break-after: avoid; }
+  h2 .n { color: var(--muted); font-weight: 600; margin-right: 4pt; }
+  p { margin: 0 0 6pt; }
+  p.lead { font-size: 10.2pt; color: var(--soft); }
+  ul, ol { margin: 0 0 6pt; padding-left: 15pt; } li { margin: 1.5pt 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.6pt; margin: 3pt 0 9pt; }
+  table.keep { break-inside: avoid; }
+  thead { display: table-header-group; }
+  th { background: var(--ink); color: #fff; text-align: left; font-weight: 600; }
+  th, td { border: 1px solid var(--line); padding: 3.6pt 5pt; vertical-align: top; }
+  th { border-color: var(--ink); }
+  tbody tr:nth-child(even) td { background: #faf9f6; }
+  tr { break-inside: avoid; }
+  td.id { white-space: nowrap; font-weight: 600; color: var(--soft); }
+  .pri { font-weight: 600; white-space: nowrap; }
+  .must { color: #b0302a; } .should { color: #8a5a00; } .could { color: #165f8f; }
+  .ac { color: var(--muted); }
+  figure { margin: 6pt 0 12pt; break-inside: avoid; }
+  figcaption { font-size: 8.3pt; color: var(--muted); margin-top: 4pt; }
+  figcaption b { color: var(--ink); }
+  .note { font-size: 8.5pt; color: var(--muted); }
+  code { font-family: Consolas, monospace; font-size: 8.3pt; background: var(--tint); padding: 0 2pt; border-radius: 2pt; }
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 6pt 9pt; margin: 4pt 0 10pt; font-size: 9pt; }
+  .check { padding-left: 16pt; } .check li { list-style: none; position: relative; }
+  .check li::before { content: ""; position: absolute; left: -14pt; top: 3pt; width: 8pt; height: 8pt; border: 1.2px solid var(--muted); border-radius: 2pt; }
+  /* document control + toc */
+  .dc-title { font-size: 15pt; margin: 0 0 8pt; padding-bottom: 5pt; border-bottom: 2px solid var(--ink); }
+  .toc { margin-top: 8pt; }
+  .toc .row { display: flex; align-items: baseline; gap: 6pt; padding: 1.1pt 0; }
+  .toc .row.l1 { font-weight: 600; margin-top: 2.5pt; }
+  .toc .row.l2 { padding-left: 18pt; color: var(--soft); font-size: 8.8pt; }
+  .toc .dots { flex: 1; border-bottom: 1px dotted #b9b4a9; transform: translateY(-3pt); }
+  .toc .pg { min-width: 14pt; text-align: right; }
+  /* screens */
+  .screens { display: grid; grid-template-columns: repeat(3, 47mm); justify-content: space-between; gap: 10pt 0; margin-top: 6pt; }
+  .screen { break-inside: avoid; }
+  .screen img { width: 100%; display: block; border-radius: 12px; border: 1px solid #cfcac0; box-shadow: 0 6px 16px -10px rgba(31,42,74,.35); }
+  .screen .cap { font-size: 8.2pt; margin-top: 5pt; line-height: 1.35; }
+  .screen .cap b { display: block; font-size: 8.8pt; }
+  .screen .cap span { color: var(--muted); }
+  /* svg diagrams */
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  .bx { fill: #fff; stroke: #8b93a7; stroke-width: 1.2; }
+  .bx-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+  .bx-later { fill: #fff; stroke: #8b93a7; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .lane { fill: none; stroke: #e2ded5; stroke-width: 1; }
+  .edge { fill: none; stroke: #8b93a7; stroke-width: 1.2; }
+  .edge-d { fill: none; stroke: #8b93a7; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .t { font-size: 12px; font-weight: 600; fill: var(--ink); }
+  .s { font-size: 10.5px; fill: var(--muted); }
+  .lbl { font-size: 10px; fill: var(--muted); }
+  .hd { font-size: 12px; font-weight: 600; fill: var(--muted); }
+  .er-h { fill: var(--ink); }
+  .er-ht { font-size: 11.5px; font-weight: 600; fill: #fff; }
+  .er-f { font-size: 10px; fill: var(--ink); }
+  .er-k { font-size: 10px; fill: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- ======================= Document control + contents ======================= -->
+<h1 class="dc-title">Document control</h1>
+<table class="keep">
+  <thead><tr><th style="width:20%">Item</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td>Product</td><td>Waddle — campus request and errand marketplace (KMUTT Bangmod)</td></tr>
+    <tr><td>Document</td><td>Software Requirements Specification (SRS)</td></tr>
+    <tr><td>Version / status</td><td>1.2 — Draft for review</td></tr>
+    <tr><td>Prepared by</td><td>Group C09 (team below)</td></tr>
+    <tr><td>Prepared for</td><td>Teaching assistants Khanom (TA1), James (TA2) and Taxi (TA3)</td></tr>
+    <tr><td>Course</td><td>[Course code and name]</td></tr>
+  </tbody>
+</table>
+
+<table class="keep">
+  <thead><tr><th style="width:12%">Version</th><th style="width:20%">Date</th><th style="width:22%">Author</th><th>Changes</th></tr></thead>
+  <tbody>
+    <tr><td>1.2</td><td>10 November 2026</td><td>Group C09</td><td>Identity verification (KMUTT email + student card; national ID for external users), view-only access, student shops, one-tap mode switch</td></tr>
+    <tr><td>1.1</td><td>10 November 2026</td><td>Group C09</td><td>Risk-scored screening with a free LLM, self-fix, labelled publishing and trusted-runner review</td></tr>
+    <tr><td>1.0</td><td>10 November 2026</td><td>Group C09</td><td>First complete draft</td></tr>
+  </tbody>
+</table>
+
+<table class="keep">
+  <thead><tr><th style="width:24%">Student ID</th><th>Team member — Group C09</th></tr></thead>
+  <tbody>
+    <tr><td>69070503420</td><td>Mr. Nattapon Pluemkitmongkol</td></tr>
+    <tr><td>69070503431</td><td>Mr. Pollapat Varith</td></tr>
+    <tr><td>69070503435</td><td>Mr. Phumiphat Mangkorndeshsakul</td></tr>
+    <tr><td>69070503448</td><td>Mr. Supakon Phummai</td></tr>
+  </tbody>
+</table>
+
+<table class="keep">
+  <thead><tr><th style="width:30%">Approval</th><th style="width:30%">Name</th><th style="width:20%">Signature</th><th>Date</th></tr></thead>
+  <tbody>
+    <tr><td>Teaching assistant (TA1)</td><td>Khanom</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+    <tr><td>Teaching assistant (TA2)</td><td>James</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+    <tr><td>Teaching assistant (TA3)</td><td>Taxi</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+  </tbody>
+</table>
+
+<h1 class="dc-title" style="break-before: page">Contents</h1>
+<div class="toc">{{TOC}}</div>
+
+<!-- ======================= 1 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="1"><span class="n">1</span>Introduction</h1>
+
+<h2 data-toc="1.1"><span class="n">1.1</span>Purpose of this document</h2>
+<p>This document defines what Waddle must do, for whom, and how its completion will be judged. It is the single reference for the project team and the advisor: every screen, rule and test in the project traces back to a requirement here.</p>
+
+<h2 data-toc="1.2"><span class="n">1.2</span>Product summary</h2>
+<p class="lead">Waddle lets KMUTT Bangmod students and staff post what they need right now — buy, deliver, carry, queue, print or borrow — and receive price offers from fellow students (“runners”) in a private chat. The requester accepts one offer, pays into a demo escrow, and the runner completes the job with a 4-digit handoff code. Verified KMUTT members can also open a small shop, for example to sell homemade cookies. People outside KMUTT can browse, and after a national ID check they can request and order — but only KMUTT members run jobs or sell.</p>
+
+<h2 data-toc="1.3"><span class="n">1.3</span>Problem and goals</h2>
+<table class="keep">
+  <thead><tr><th style="width:50%">Problem today</th><th>Goal for Waddle</th></tr></thead>
+  <tbody>
+    <tr><td>Students stuck in class or lab cannot run small errands themselves.</td><td>Post any small campus errand in under a minute.</td></tr>
+    <tr><td>Delivery apps do not take small on-campus jobs such as borrowing, printing or queuing, and charge high fees for short distances.</td><td>Cover any errand within walking distance, priced by the people who do it.</td></tr>
+    <tr><td>Favours arranged in LINE / Facebook groups have no safety net: unknown people, prices agreed in chat, money lost.</td><td>Screen posts before they go live, keep price agreement and payment in the app, and protect both sides with escrow.</td></tr>
+    <tr><td>Anyone can join an open group, so users cannot tell who is really from the university.</td><td>Only verified KMUTT members serve or sell; outsiders must pass an ID check before they transact.</td></tr>
+    <tr><td>Students who sell snacks or homemade food rely on chat posts, with no stock, pickup or payment tracking.</td><td>Give student sellers a simple shop with stock, pickup codes and the same escrow.</td></tr>
+  </tbody>
+</table>
+<table class="keep">
+  <thead><tr><th style="width:50%">Success measure (pilot)</th><th style="width:20%">Target</th><th>How it is measured</th></tr></thead>
+  <tbody>
+    <tr><td>Time for a first-time user to post a request</td><td>&lt; 60 seconds</td><td>Usability test, 5 users</td></tr>
+    <tr><td>Requests that receive at least 2 offers within 10 minutes</td><td>≥ 70%</td><td>Request and offer timestamps</td></tr>
+    <tr><td>Tasks completed without a dispute</td><td>≥ 95%</td><td>Task status records</td></tr>
+    <tr><td>Posts that go live within 1 minute of posting</td><td>≥ 95%</td><td>Post and publish timestamps</td></tr>
+    <tr><td>Prohibited posts stopped before publishing (test set)</td><td>100%</td><td>Screening test cases</td></tr>
+    <tr><td>Identity checks decided within 1 working day</td><td>≥ 95%</td><td>Submission and decision timestamps</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="1.4"><span class="n">1.4</span>Scope</h2>
+<table class="keep">
+  <thead><tr><th style="width:50%">In scope — release 1 (this project)</th><th>Out of scope — later releases</th></tr></thead>
+  <tbody>
+    <tr><td>Request posting with risk-scored screening (rules + free LLM), self-fix and trusted-runner review</td><td>Production backend, database and real-time chat</td></tr>
+    <tr><td>Runner board, price offers and offer cards in a private chat</td><td>Real payments, payment provider and service fees</td></tr>
+    <tr><td>Task tracking, demo escrow, handoff code and photo, reviews, disputes</td><td>Real university sign-in, Google / Facebook OAuth and SMS codes</td></tr>
+    <tr><td>Identity verification flows and access levels, with a demo approval step</td><td>Automated ID and face checks (e-KYC)</td></tr>
+    <tr><td>Student shops: open a shop, products and stock, pickup orders</td><td>Seller payouts, tax documents and food-safety permits</td></tr>
+    <tr><td>Ready-made services: food (incl. group orders), parcel, gift, laundry, library seat</td><td>Training our own screening model</td></tr>
+    <tr><td>Student market, lost &amp; found, activity board; safety tools; admin console</td><td>Live maps and GPS tracking; native iOS / Android apps</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="1.5"><span class="n">1.5</span>Definitions</h2>
+<table class="keep">
+  <thead><tr><th style="width:22%">Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Requester</td><td>User who posts a request or orders a ready-made service.</td></tr>
+    <tr><td>Runner</td><td>User who performs jobs for requesters. Only verified KMUTT members can switch to runner mode.</td></tr>
+    <tr><td>KMUTT member</td><td>Student or staff member who has confirmed a kmutt.ac.th email with a 6-digit code and whose student card has been approved.</td></tr>
+    <tr><td>External user</td><td>Anyone outside KMUTT. Signs in with Google, Facebook or a phone number and becomes a verified requester after a national ID check.</td></tr>
+    <tr><td>View-only</td><td>Access level of an account that has not finished verification: it can browse but cannot post, order, run jobs or sell.</td></tr>
+    <tr><td>Mode switch</td><td>The “Request | Run” control at the top of Home, Find jobs and Me. It changes the navigation, not the account.</td></tr>
+    <tr><td>Student shop / seller</td><td>A small shop opened by a verified KMUTT member (the seller), with products, stock and pickup or runner delivery.</td></tr>
+    <tr><td>Request</td><td>A post describing what the requester needs, with a meeting point, deadline and optional budget.</td></tr>
+    <tr><td>Offer / offer card</td><td>A runner’s price and arrival time for a request, shown as a card in chat. Only an offer card can be accepted.</td></tr>
+    <tr><td>Task</td><td>The job created when an offer is accepted or a ready-made service is ordered.</td></tr>
+    <tr><td>Escrow (demo)</td><td>Simulated payment held by the system until the requester confirms receipt.</td></tr>
+    <tr><td>Handoff code</td><td>A 4-digit code the requester gives the runner in person; required to mark a task delivered.</td></tr>
+    <tr><td>Pickup point</td><td>An official, public meeting spot on campus; the default place for every handoff.</td></tr>
+    <tr><td>Risk score</td><td>A 0–100 score from a post’s content, its context and the poster’s history; it decides whether a post goes live, goes live with a label, or is held.</td></tr>
+    <tr><td>“Under review” label</td><td>Shown on a post that is live while it is still being checked; its budget is capped at ฿100.</td></tr>
+    <tr><td>Held post</td><td>A high-scoring post that is not public until reviewers decide.</td></tr>
+    <tr><td>Trusted runner</td><td>A runner at mascot level 4 or above with a rating of 4.5 or more, allowed to vote on flagged posts.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="1.6"><span class="n">1.6</span>References</h2>
+<ul>
+  <li>Course guideline: “Guidelines / Outline for Software Specification Document”.</li>
+  <li>IEEE Std 830-1998, Recommended Practice for Software Requirements Specifications (structure).</li>
+  <li>W3C Web Content Accessibility Guidelines (WCAG) 2.1, level AA.</li>
+  <li>Personal Data Protection Act B.E. 2562 (2019), Thailand (PDPA).</li>
+</ul>
+</section>
+
+<!-- ======================= 2 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="2"><span class="n">2</span>Overall Description</h1>
+
+<h2 data-toc="2.1"><span class="n">2.1</span>Product perspective</h2>
+<p>Waddle is a new, self-contained, mobile-first web application. Release 1 is a complete front end on demo data stored in the browser. All screens use one data interface, so a production backend can replace the demo data without changing the interface (Section 8).</p>
+
+<h2 data-toc="2.2"><span class="n">2.2</span>Product functions</h2>
+<table class="keep">
+  <thead><tr><th style="width:24%">Feature area</th><th>What it provides</th><th style="width:13%">Section</th></tr></thead>
+  <tbody>
+    <tr><td>Requests &amp; screening</td><td>Post a request in 7 categories; risk-scored screening (model in 3.9); self-fix; trusted-runner review; expiry</td><td>3.1</td></tr>
+    <tr><td>Offers &amp; chat</td><td>Runner board; one offer per runner; offer cards in a private chat; accept</td><td>3.2</td></tr>
+    <tr><td>Tasks &amp; delivery</td><td>Demo escrow; status tracking; handoff code + photo; release; reviews; disputes</td><td>3.3</td></tr>
+    <tr><td>Services &amp; community</td><td>Food, parcel, gift, laundry, library seat; market, lost &amp; found, activities</td><td>3.4</td></tr>
+    <tr><td>Safety &amp; administration</td><td>SOS, report, block; admin console for posts, identity checks, reports, disputes, users</td><td>3.5</td></tr>
+    <tr><td>Engagement</td><td>Personal mascot that levels up with completed jobs</td><td>3.6</td></tr>
+    <tr><td>Accounts &amp; access</td><td>Sign-in for KMUTT and external users; identity verification; access levels; mode switch</td><td>3.7</td></tr>
+    <tr><td>Student shops</td><td>Open a shop; products and stock; pickup or runner delivery; shop orders</td><td>3.8</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="2.3"><span class="n">2.3</span>User classes and characteristics</h2>
+<table class="keep">
+  <thead><tr><th style="width:15%">User class</th><th style="width:31%">Characteristics</th><th style="width:31%">Main goals</th><th>Expected use</th></tr></thead>
+  <tbody>
+    <tr><td><b>Visitor</b></td><td>New or external account that has not finished verification</td><td>See what is offered before committing</td><td>Occasional browsing; view-only</td></tr>
+    <tr><td><b>Requester</b></td><td>Verified KMUTT student or staff, or a verified external user (e.g. parent, alumnus, nearby resident); smartphone; Thai-speaking; no training</td><td>Get an errand done fast, at a fair price, safely; buy from student shops</td><td>Several times a week, peaks at lunch and exam periods</td></tr>
+    <tr><td><b>Runner / Seller</b></td><td>Verified KMUTT members only, in runner mode; walk campus routes daily; some sell homemade goods</td><td>Earn on the way; clear jobs nearby; sell to campus; get paid reliably. Trusted runners also review flagged posts</td><td>Short sessions between classes</td></tr>
+    <tr><td><b>Admin</b></td><td>Project team members on desktop or phone</td><td>Approve identity checks; decide split reviews; resolve reports and disputes quickly and fairly</td><td>Daily checks of escalations</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="2.4"><span class="n">2.4</span>Operating environment</h2>
+<table class="keep">
+  <thead><tr><th style="width:18%">Component</th><th>Requirement</th></tr></thead>
+  <tbody>
+    <tr><td>Client</td><td>Chrome (Android) and Safari (iOS), latest two versions; designed at 390 px, usable from 360 to 430 px; Thai interface, baht (฿), 24-hour time.</td></tr>
+    <tr><td>Server</td><td>Node.js 20 or later running the Next.js application.</td></tr>
+    <tr><td>Data</td><td>Browser storage in release 1; PostgreSQL (Supabase) in release 2.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="2.5"><span class="n">2.5</span>Assumptions and constraints</h2>
+<ul>
+  <li><b>Users:</b> runners and sellers are verified KMUTT members; external users can only request and order, after a national ID check. In release 1 the codes are shown on screen and an admin approval is simulated with a “DEMO” button.</li>
+  <li><b>Selling:</b> student shops must follow university rules on selling; alcohol, tobacco, medicine and other prohibited goods are not allowed.</li>
+  <li><b>Money:</b> payments are simulated and labelled “DEMO”; no fees are charged. A job is priced from ฿5 to ฿500.</li>
+  <li><b>Demo data:</b> data lives in one browser; other runners’ offers, shops, menus and pickup points are samples.</li>
+  <li><b>Screening model:</b> free LLM tiers have no guaranteed quota or uptime, so the rule-based check always runs as the fallback.</li>
+</ul>
+</section>
+
+<!-- ======================= 3 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="3"><span class="n">3</span>Functional Requirements</h1>
+<p>Priorities use MoSCoW: <span class="pri must">Must</span> = required for release 1, <span class="pri should">Should</span> = expected, <span class="pri could">Could</span> = included if time allows. Each requirement lists the acceptance criterion used in testing.</p>
+
+<h2 data-toc="3.1"><span class="n">3.1</span>Requests and screening</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-01</td><td>Let a user post a request by choosing one of 7 categories and entering a title, optional details, meeting point, deadline (30 min / today / this week) and optional budget.</td><td class="pri must">Must</td><td class="ac">A valid post is saved; invalid fields show an inline message.</td></tr>
+    <tr><td class="id">FR-02</td><td>Give every post a risk score (Section 3.9) and act on it: publish below 30, publish with an “Under review” label from 30 to 59, and block (clear violation) or hold at 60 and above.</td><td class="pri must">Must</td><td class="ac">The test set in Section 9.2 lands in the expected band; “Do my homework for me” is blocked with a reason.</td></tr>
+    <tr><td class="id">FR-03</td><td>Show screening flags live while the user types, and let the user fix flags such as a phone number or unclear wording and post immediately.</td><td class="pri must">Must</td><td class="ac">Removing a phone number from the text clears the flag and the post goes live at once.</td></tr>
+    <tr><td class="id">FR-04</td><td>Show the “Under review” label on posts scoring 30–59 and cap their budget at ฿100 until the review ends.</td><td class="pri must">Must</td><td class="ac">Runners see the label; a budget above ฿100 is rejected for these posts.</td></tr>
+    <tr><td class="id">FR-05</td><td>Send labelled and held posts to trusted runners; two matching votes decide, and an admin decides when the votes differ.</td><td class="pri must">Must</td><td class="ac">Two approvals remove the label or publish the post; split votes appear in the admin queue.</td></tr>
+    <tr><td class="id">FR-06</td><td>Hide a live post automatically when two different users report it, until reviewers decide.</td><td class="pri should">Should</td><td class="ac">The second report removes the post from the board.</td></tr>
+    <tr><td class="id">FR-07</td><td>Check post content with an LLM on the server (Typhoon API; Gemini Flash-Lite as backup) and fall back to rules only when neither replies within 3 seconds.</td><td class="pri must">Must</td><td class="ac">With the API keys removed, posting still works and medium-risk posts carry the label.</td></tr>
+    <tr><td class="id">FR-08</td><td>Remove a request from the board at its deadline and let the requester extend or delete it.</td><td class="pri should">Should</td><td class="ac">An expired request is not listed; Extend makes it open again.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.2"><span class="n">3.2</span>Offers and chat</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-09</td><td>Show runners a board of open requests from other users with category, budget, meeting point and time left.</td><td class="pri must">Must</td><td class="ac">The runner’s own requests and requests from blocked users are not shown.</td></tr>
+    <tr><td class="id">FR-10</td><td>Let a runner send an offer (price ฿5–500, arrival time, message); one active offer per runner per request.</td><td class="pri must">Must</td><td class="ac">A second offer from the same runner replaces the first, which is marked superseded.</td></tr>
+    <tr><td class="id">FR-11</td><td>Open a private chat for each runner–request pair and show every offer as a card with price, arrival time and status.</td><td class="pri must">Must</td><td class="ac">Sending an offer opens the chat with the card as the first message.</td></tr>
+    <tr><td class="id">FR-12</td><td>Show the requester all active offers sorted by price, with each runner’s rating and completed jobs.</td><td class="pri must">Must</td><td class="ac">The lowest offer is listed first and labelled.</td></tr>
+    <tr><td class="id">FR-13</td><td>On acceptance of an offer card, close all other offers and create a task awaiting payment.</td><td class="pri must">Must</td><td class="ac">Other runners see their offer as closed; the requester is taken to payment.</td></tr>
+    <tr><td class="id">FR-14</td><td>Warn in chat when a message contains a phone number, social-media ID or bank account number.</td><td class="pri should">Should</td><td class="ac">Typing “081-234-5678” shows the warning before sending.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.3"><span class="n">3.3</span>Tasks, escrow and delivery</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-15</td><td>Take a demo payment into escrow and label every payment screen “DEMO”.</td><td class="pri must">Must</td><td class="ac">After payment the task status is Paid (or Accepted for an accepted offer).</td></tr>
+    <tr><td class="id">FR-16</td><td>Track task status with timestamps and hide the requester’s phone number and room until a runner accepts.</td><td class="pri must">Must</td><td class="ac">Contact details are masked in Paid and visible from Accepted.</td></tr>
+    <tr><td class="id">FR-17</td><td>Allow a runner to mark a task delivered only with the requester’s 4-digit code and a photo.</td><td class="pri must">Must</td><td class="ac">A wrong code or missing photo is rejected with a message.</td></tr>
+    <tr><td class="id">FR-18</td><td>Release payment when the requester confirms receipt, then allow each side to leave a 1–5 star review.</td><td class="pri must">Must</td><td class="ac">Status becomes Released; one review per side per task.</td></tr>
+    <tr><td class="id">FR-19</td><td>Allow cancellation before a runner accepts, and a dispute after acceptance that an admin resolves by release or refund.</td><td class="pri must">Must</td><td class="ac">A disputed task holds payment until the admin decision.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.4"><span class="n">3.4</span>Ready-made services and community boards</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-20</td><td>Provide food ordering (menu, options, cart, group orders), parcel delivery, gift delivery, laundry and library-seat services with a fixed fee.</td><td class="pri should">Should</td><td class="ac">Each service creates a task that follows the lifecycle in Figure 5.</td></tr>
+    <tr><td class="id">FR-21</td><td>Provide a student market, a lost &amp; found board and an activity-buddy board.</td><td class="pri could">Could</td><td class="ac">Users can post, browse and contact the poster through chat.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.5"><span class="n">3.5</span>Safety and administration</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-22</td><td>Provide SOS, report and block on every task, chat and profile; hide blocked users’ content.</td><td class="pri must">Must</td><td class="ac">After blocking, the user’s requests, offers and chats disappear.</td></tr>
+    <tr><td class="id">FR-23</td><td>Provide an admin console for held posts, identity checks, reports, disputes, users and market listings.</td><td class="pri must">Must</td><td class="ac">Each queue shows counts and lets the admin act on an item.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.6"><span class="n">3.6</span>Engagement</h2>
+<table class="keep">
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-24</td><td>Show a personal goose mascot for each role that levels up at 3, 10, 25 and 50 completed jobs; level 4 unlocks trusted-runner reviews.</td><td class="pri could">Could</td><td class="ac">Reaching a threshold shows a level-up screen and the new look.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.7"><span class="n">3.7</span>Accounts, verification and access</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-25</td><td>Offer two sign-in paths: KMUTT students and staff with a university email, and external users with Google, Facebook or a phone number.</td><td class="pri must">Must</td><td class="ac">Each path creates an account of the right type; a new external account is view-only.</td></tr>
+    <tr><td class="id">FR-26</td><td>Verify a KMUTT member in two steps: a 6-digit code sent to a kmutt.ac.th email, then an 11-digit student ID and a student-card photo approved by an admin.</td><td class="pri must">Must</td><td class="ac">A non-KMUTT email is rejected; the account can run jobs and sell only after both steps.</td></tr>
+    <tr><td class="id">FR-27</td><td>Verify an external user with a linked login, a 13-digit national ID number, an ID-card photo, a selfie holding the card and explicit consent, approved by an admin.</td><td class="pri must">Must</td><td class="ac">An ID number with a wrong check digit or missing consent is rejected; approval lets the user request and order.</td></tr>
+    <tr><td class="id">FR-28</td><td>Apply access levels to every screen and data operation: view-only accounts browse only; verified requesters post, order and pay; only verified KMUTT members run jobs and sell.</td><td class="pri must">Must</td><td class="ac">A blocked page explains why and offers “Verify identity”; calling the action directly still fails.</td></tr>
+    <tr><td class="id">FR-29</td><td>Provide one “Request | Run” mode switch in the same place on Home, Find jobs and Me. The mode follows the page shown; a locked mode explains the reason.</td><td class="pri must">Must</td><td class="ac">One tap changes mode; an external user who taps Run sees “Running jobs is for KMUTT only”.</td></tr>
+    <tr><td class="id">FR-30</td><td>Delete ID-card, student-card and selfie images after the check and keep only the result, the reviewer and the date.</td><td class="pri should">Should</td><td class="ac">After a decision the stored record contains no image.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.8"><span class="n">3.8</span>Student shops</h2>
+<table>
+  <thead><tr><th style="width:7%">ID</th><th style="width:44%">The system shall…</th><th style="width:9%">Priority</th><th>Acceptance criterion</th></tr></thead>
+  <tbody>
+    <tr><td class="id">FR-31</td><td>Let a verified KMUTT member open one shop with a name, category, pickup or runner delivery, pickup point, opening hours and a pre-order option.</td><td class="pri should">Should</td><td class="ac">The shop appears under “Student shops” on Home; external users cannot open a shop.</td></tr>
+    <tr><td class="id">FR-32</td><td>Before a shop opens, require acceptance of the selling rules and, for homemade food, a list of possible allergens; screen shop and product names with the post-screening rules.</td><td class="pri must">Must</td><td class="ac">A homemade shop without allergens, without the rule tick, or with a prohibited name cannot be opened.</td></tr>
+    <tr><td class="id">FR-33</td><td>Let the seller add, edit and remove products with a price and stock, and open or close the shop.</td><td class="pri should">Should</td><td class="ac">Each order lowers the stock; an item at 0 shows “Sold out” and cannot be ordered.</td></tr>
+    <tr><td class="id">FR-34</td><td>Run shop orders through the same escrow and handoff code. Pickup orders have no fee and are handed over by the seller; sellers cannot order from their own shop.</td><td class="pri should">Should</td><td class="ac">The order appears in the seller’s order list and job list; payment is released on confirmation.</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="3.9"><span class="n">3.9</span>Risk scoring model</h2>
+<p>Every post gets a score from 0 to 100 built from three signal groups. Hard-rule matches (prohibited words, credential requests) are blocked before scoring, and the LLM can never overrule them.</p>
+<table class="keep">
+  <thead><tr><th style="width:18%">Signal group</th><th>Examples</th><th style="width:15%">Points</th></tr></thead>
+  <tbody>
+    <tr><td>Content</td><td>Word rules; LLM category and confidence: academic dishonesty, prohibited items, money or credentials, private spaces, medicine</td><td>0 to 60</td></tr>
+    <tr><td>Context</td><td>Budget far above the category norm; text that does not match the category; meeting in a private room; contact details in the post; posted between 23:00 and 05:00</td><td>0 to 20</td></tr>
+    <tr><td>User trust</td><td>Raises risk: new account, past blocked or reported posts, bursts of posts. Lowers risk: verified identity (KMUTT or national ID), completed jobs, good rating</td><td>−20 to +20</td></tr>
+  </tbody>
+</table>
+<table class="keep">
+  <thead><tr><th style="width:38%">Example post</th><th>Content</th><th>Context</th><th>User</th><th>Score</th><th style="width:22%">Result</th></tr></thead>
+  <tbody>
+    <tr><td>Buy 3 highlighters, ฿40</td><td>0</td><td>0</td><td>−10</td><td><b>−10</b></td><td>Live immediately</td></tr>
+    <tr><td>Buy paracetamol at 7-Eleven</td><td>20</td><td>0</td><td>−10</td><td><b>10</b></td><td>Live, with a safety tip</td></tr>
+    <tr><td>Help do our group physics work, ฿300</td><td>35</td><td>10</td><td>+10</td><td><b>55</b></td><td>Live with label, ฿100 cap, reviewed</td></tr>
+    <tr><td>Buy 6 beers and bring them to room 512</td><td>70</td><td>10</td><td>0</td><td><b>80</b></td><td>Blocked with reason</td></tr>
+  </tbody>
+</table>
+<p>The LLM receives only the post’s title, details, category and budget — never names or phone numbers — and returns its category, confidence and a short reason as JSON. Point values are starting values, tuned with the screening test set in Section 9.2.</p>
+</section>
+
+<!-- ======================= 4 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="4"><span class="n">4</span>Non-Functional Requirements</h1>
+<table>
+  <thead><tr><th style="width:8%">ID</th><th style="width:15%">Category</th><th style="width:47%">Requirement</th><th>Measure</th></tr></thead>
+  <tbody>
+    <tr><td class="id">NFR-01</td><td>Usability</td><td>A first-time user can post a request without help.</td><td>4 of 5 test users in under 60 s</td></tr>
+    <tr><td class="id">NFR-02</td><td>Mobile layout</td><td>Every screen works from 360 to 430 px wide with no horizontal scrolling; touch targets are at least 44 × 44 px.</td><td>Screenshot review of all routes</td></tr>
+    <tr><td class="id">NFR-03</td><td>Accessibility</td><td>Text contrast meets WCAG 2.1 AA; all controls have accessible names; animation stops under “reduce motion”.</td><td>Contrast ≥ 4.5:1; no serious or critical axe issues</td></tr>
+    <tr><td class="id">NFR-04</td><td>Performance</td><td>Main content appears quickly on a mid-range phone; the mascot loads after the content and never shifts the layout.</td><td>Largest Contentful Paint &lt; 2.5 s on 4G</td></tr>
+    <tr><td class="id">NFR-05</td><td>Privacy</td><td>Phone number and room are hidden until a runner accepts; only post text is sent to the LLM; the app never asks for passwords of other services. ID images are collected only with consent, used only for the check and deleted afterwards (PDPA).</td><td>Code review; tests FR-16 and FR-30</td></tr>
+    <tr><td class="id">NFR-06</td><td>Integrity</td><td>Task status only changes along the defined lifecycle; amounts are recalculated by the server in release 2.</td><td>End-to-end tests</td></tr>
+    <tr><td class="id">NFR-07</td><td>Reliability</td><td>Demo data survives page reloads and can be reset from Settings.</td><td>Manual test</td></tr>
+    <tr><td class="id">NFR-08</td><td>Maintainability</td><td>All data access goes through one interface; the code builds with zero lint and type errors.</td><td>ESLint and TypeScript: 0 errors</td></tr>
+    <tr><td class="id">NFR-09</td><td>Screening speed</td><td>Screening decides quickly, and most posts go live without waiting for a person.</td><td>95% of decisions within 3 s; 95% of posts live within 1 min</td></tr>
+    <tr><td class="id">NFR-10</td><td>Resilience</td><td>Posting keeps working when the LLM is slow, over quota or down.</td><td>Fallback test with the API keys removed</td></tr>
+    <tr><td class="id">NFR-11</td><td>Access control</td><td>Access levels are enforced in the data layer (the server in release 2), not only by hiding buttons.</td><td>Direct calls to blocked actions fail in tests</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ======================= 5 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="5"><span class="n">5</span>User Interface</h1>
+<p>The interface is minimal and mobile-first: one primary action per screen, a bottom navigation bar with a central “+” button to post from anywhere, a “Request | Run” switch in the same place at the top of the main screens, and the goose mascot used only for empty, waiting and success states. The screens below are captured from the working release 1 build.</p>
+<div class="callout">Screens are shown with English labels for this document; the shipped interface is in Thai. In this build the LLM step is simulated by the rule-based check, and identity checks are approved with a “DEMO” button.</div>
+
+<h2 data-toc="5.1"><span class="n">5.1</span>Request and runner flow</h2>
+<div class="screens">
+  <div class="screen"><img src="screens/01-home.png"><div class="cap"><b>S1 · Home</b><span>Mode switch on top; asks first, services below.</span></div></div>
+  <div class="screen"><img src="screens/02-category.png"><div class="cap"><b>S2 · Choose a category</b><span>Seven fixed categories keep requests structured.</span></div></div>
+  <div class="screen"><img src="screens/03-form.png"><div class="cap"><b>S3 · Request details</b><span>Screening result updates while the user types.</span></div></div>
+  <div class="screen"><img src="screens/04-blocked.png"><div class="cap"><b>S4 · Blocked post</b><span>A prohibited request is stopped with the reason.</span></div></div>
+  <div class="screen"><img src="screens/05-waiting.png"><div class="cap"><b>S5 · Waiting for offers</b><span>Animated mascot while offers arrive in real time.</span></div></div>
+  <div class="screen"><img src="screens/06-offers.png"><div class="cap"><b>S6 · Compare offers</b><span>Sorted by price, with rating, jobs done and level.</span></div></div>
+  <div class="screen"><img src="screens/07-chat.png"><div class="cap"><b>S7 · Chat with offer card</b><span>Price lives in the card; contact sharing is flagged.</span></div></div>
+  <div class="screen"><img src="screens/08-runner.png"><div class="cap"><b>S8 · Runner board</b><span>One tap on “Run”; open requests and the seller’s shop.</span></div></div>
+  <div class="screen"><img src="screens/09-tracker.png"><div class="cap"><b>S9 · Task tracker</b><span>Handoff code and status timeline after payment.</span></div></div>
+</div>
+
+<h2 data-toc="5.2" style="break-before: page"><span class="n">5.2</span>Access and student shops</h2>
+<div class="screens">
+  <div class="screen"><img src="screens/10-login.png"><div class="cap"><b>S10 · Sign in</b><span>KMUTT email, or Google, Facebook or phone for outsiders.</span></div></div>
+  <div class="screen"><img src="screens/11-view-only.png"><div class="cap"><b>S11 · View-only home</b><span>Unverified account: banner, “Run” locked.</span></div></div>
+  <div class="screen"><img src="screens/12-runner-gate.png"><div class="cap"><b>S12 · Run is KMUTT-only</b><span>A locked mode explains why instead of failing.</span></div></div>
+  <div class="screen"><img src="screens/13-verify.png"><div class="cap"><b>S13 · National ID check</b><span>Linked login, ID number, photos and consent.</span></div></div>
+  <div class="screen"><img src="screens/14-shop-manage.png"><div class="cap"><b>S14 · My shop</b><span>Open / close, products with stock, incoming orders.</span></div></div>
+  <div class="screen"><img src="screens/15-student-shop.png"><div class="cap"><b>S15 · Student shop</b><span>Pickup point, allergens, stock left and sold-out items.</span></div></div>
+</div>
+</section>
+
+<!-- ======================= 6 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="6"><span class="n">6</span>System Models</h1>
+
+<h2 data-toc="6.1"><span class="n">6.1</span>Use cases</h2>
+<figure><svg viewBox="0 0 760 664" width="100%">
+  <defs>
+    <marker id="uc-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker>
+    <marker id="uc-gen" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto"><path d="M1 1L11 6L1 11z" fill="#fff" stroke="#8b93a7" stroke-width="1.2"/></marker>
+  </defs>
+  <rect x="242" y="14" width="276" height="640" rx="14" fill="#faf8f4" stroke="#cfcac0"/>
+  <text x="380" y="34" text-anchor="middle" class="hd">Waddle system</text>
+  <g class="edge">
+    <path d="M128 72L255 60"/><path d="M128 72L255 96"/>
+    <path d="M128 254L255 132"/><path d="M128 254L255 204"/><path d="M128 254L255 240"/><path d="M128 254L255 276"/><path d="M128 254L255 312"/><path d="M128 254L255 348"/><path d="M128 254L255 384"/>
+    <path d="M642 462L505 240"/><path d="M642 462L505 384"/><path d="M642 462L505 420"/><path d="M642 462L505 456"/><path d="M642 462L505 492"/><path d="M642 462L505 528"/><path d="M642 462L505 564"/>
+    <path d="M128 582L255 564"/><path d="M128 582L255 600"/><path d="M128 582L255 636"/>
+  </g>
+  <path d="M110 222V140" class="edge" marker-end="url(#uc-gen)"/>
+  <text x="116" y="186" class="lbl">is a</text>
+  <path d="M380 146V153" class="edge-d" marker-end="url(#uc-ar)"/>
+  <text x="392" y="153" class="lbl">«include»</text>
+  <g>
+    <ellipse cx="380" cy="60" rx="125" ry="14" class="bx"/><text x="380" y="64" text-anchor="middle" class="t">Browse shops &amp; boards</text>
+    <ellipse cx="380" cy="96" rx="125" ry="14" class="bx"/><text x="380" y="100" text-anchor="middle" class="t">Verify identity</text>
+    <ellipse cx="380" cy="132" rx="125" ry="14" class="bx"/><text x="380" y="136" text-anchor="middle" class="t">Post request</text>
+    <ellipse cx="380" cy="168" rx="125" ry="14" class="bx"/><text x="380" y="172" text-anchor="middle" class="t">Screen post (automatic)</text>
+    <ellipse cx="380" cy="204" rx="125" ry="14" class="bx"/><text x="380" y="208" text-anchor="middle" class="t">Compare &amp; accept offer</text>
+    <ellipse cx="380" cy="240" rx="125" ry="14" class="bx-accent"/><text x="380" y="244" text-anchor="middle" class="t">Chat about a request</text>
+    <ellipse cx="380" cy="276" rx="125" ry="14" class="bx"/><text x="380" y="280" text-anchor="middle" class="t">Pay into escrow (demo)</text>
+    <ellipse cx="380" cy="312" rx="125" ry="14" class="bx"/><text x="380" y="316" text-anchor="middle" class="t">Confirm receipt &amp; review</text>
+    <ellipse cx="380" cy="348" rx="125" ry="14" class="bx"/><text x="380" y="352" text-anchor="middle" class="t">Order service or shop item</text>
+    <ellipse cx="380" cy="384" rx="125" ry="14" class="bx-accent"/><text x="380" y="388" text-anchor="middle" class="t">Report · SOS · Block</text>
+    <ellipse cx="380" cy="420" rx="125" ry="14" class="bx"/><text x="380" y="424" text-anchor="middle" class="t">Browse request board</text>
+    <ellipse cx="380" cy="456" rx="125" ry="14" class="bx"/><text x="380" y="460" text-anchor="middle" class="t">Send / revise offer</text>
+    <ellipse cx="380" cy="492" rx="125" ry="14" class="bx"/><text x="380" y="496" text-anchor="middle" class="t">Deliver with code + photo</text>
+    <ellipse cx="380" cy="528" rx="125" ry="14" class="bx"/><text x="380" y="532" text-anchor="middle" class="t">Open shop &amp; manage products</text>
+    <ellipse cx="380" cy="564" rx="125" ry="14" class="bx"/><text x="380" y="568" text-anchor="middle" class="t">Review flagged posts</text>
+    <ellipse cx="380" cy="600" rx="125" ry="14" class="bx"/><text x="380" y="604" text-anchor="middle" class="t">Approve identity checks</text>
+    <ellipse cx="380" cy="636" rx="125" ry="14" class="bx"/><text x="380" y="640" text-anchor="middle" class="t">Resolve reports &amp; disputes</text>
+  </g>
+  <g stroke="#1f2a4a" stroke-width="1.6" fill="none">
+    <circle cx="110" cy="50" r="9"/><path d="M110 59V85M96 68H124M110 85L99 102M110 85L121 102"/>
+    <circle cx="110" cy="232" r="9"/><path d="M110 241V267M96 250H124M110 267L99 284M110 267L121 284"/>
+    <circle cx="660" cy="440" r="9"/><path d="M660 449V475M646 458H674M660 475L649 492M660 475L671 492"/>
+    <circle cx="110" cy="560" r="9"/><path d="M110 569V595M96 578H124M110 595L99 612M110 595L121 612"/>
+  </g>
+  <text x="110" y="118" text-anchor="middle" class="t">Visitor</text>
+  <text x="110" y="131" text-anchor="middle" class="s">not yet verified</text>
+  <text x="110" y="300" text-anchor="middle" class="t">Requester</text>
+  <text x="110" y="313" text-anchor="middle" class="s">KMUTT or external,</text>
+  <text x="110" y="326" text-anchor="middle" class="s">verified</text>
+  <text x="660" y="508" text-anchor="middle" class="t">Runner / Seller</text>
+  <text x="660" y="521" text-anchor="middle" class="s">verified KMUTT only</text>
+  <text x="110" y="628" text-anchor="middle" class="t">Admin</text>
+</svg>
+<figcaption><b>Figure 1.</b> Use case diagram. A requester can do everything a visitor can; a verified KMUTT member can act as both requester and runner / seller. Highlighted use cases are shared by requesters and runners.</figcaption></figure>
+
+<h2 data-toc="6.2"><span class="n">6.2</span>Post screening</h2>
+<figure><svg viewBox="0 0 760 600" width="100%">
+  <defs><marker id="ar6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b93a7"/></marker></defs>
+  <g class="edge">
+    <path d="M254 42H298" marker-end="url(#ar6)"/>
+    <path d="M380 64V80" marker-end="url(#ar6)"/>
+    <path d="M472 118H518" marker-end="url(#ar6)"/>
+    <path d="M380 154V178" marker-end="url(#ar6)"/>
+    <path d="M380 244V266" marker-end="url(#ar6)"/>
+    <path d="M380 316V336H134V358" marker-end="url(#ar6)"/>
+    <path d="M380 316V358" marker-end="url(#ar6)"/>
+    <path d="M380 316V336H626V358" marker-end="url(#ar6)"/>
+    <path d="M380 410V446" marker-end="url(#ar6)"/>
+    <path d="M626 410V430H580V446" marker-end="url(#ar6)"/>
+    <path d="M377 500V526" marker-end="url(#ar6)"/>
+    <path d="M542 500V526" marker-end="url(#ar6)"/>
+    <path d="M620 474H636" marker-end="url(#ar6)"/>
+  </g>
+  <path d="M134 410V474H298" class="edge-d" marker-end="url(#ar6)"/>
+  <path d="M490 211H518" class="edge-d" marker-end="url(#ar6)"/>
+  <g>
+    <rect x="24" y="18" width="230" height="48" rx="8" class="bx"/><text x="139" y="38" text-anchor="middle" class="t">Live check while typing</text><text x="139" y="55" text-anchor="middle" class="s">fixable flags: edit and post at once</text>
+    <rect x="300" y="18" width="160" height="46" rx="8" class="bx"/><text x="380" y="46" text-anchor="middle" class="t">Post submitted</text>
+    <polygon points="288,118 380,82 472,118 380,154" class="bx"/><text x="380" y="115" text-anchor="middle" class="t">Clear violation?</text><text x="380" y="131" text-anchor="middle" class="s">hard rules</text>
+    <rect x="520" y="94" width="216" height="48" rx="8" class="bx"/><text x="628" y="114" text-anchor="middle" class="t">Blocked + reason</text><text x="628" y="131" text-anchor="middle" class="s">user can edit and resubmit</text>
+    <rect x="270" y="180" width="220" height="64" rx="8" class="bx-accent"/><text x="380" y="201" text-anchor="middle" class="t">LLM check — Typhoon API</text><text x="380" y="219" text-anchor="middle" class="s">returns category + confidence</text><text x="380" y="235" text-anchor="middle" class="s">rules only if no reply in 3 s</text>
+    <rect x="520" y="188" width="216" height="46" rx="8" class="bx-later"/><text x="628" y="207" text-anchor="middle" class="t">Backup: Gemini Flash-Lite</text><text x="628" y="224" text-anchor="middle" class="s">free tier</text>
+    <rect x="230" y="268" width="300" height="48" rx="8" class="bx"/><text x="380" y="288" text-anchor="middle" class="t">Risk score 0–100</text><text x="380" y="305" text-anchor="middle" class="s">content + context + user trust (Section 3.7)</text>
+    <rect x="24" y="360" width="220" height="50" rx="8" class="bx"/><text x="134" y="381" text-anchor="middle" class="t">Publish now</text><text x="134" y="398" text-anchor="middle" class="s">most posts</text>
+    <rect x="270" y="360" width="220" height="50" rx="8" class="bx"/><text x="380" y="381" text-anchor="middle" class="t">Publish + “Under review”</text><text x="380" y="398" text-anchor="middle" class="s">budget capped at ฿100</text>
+    <rect x="516" y="360" width="220" height="50" rx="8" class="bx"/><text x="626" y="381" text-anchor="middle" class="t">Hold (not public)</text><text x="626" y="398" text-anchor="middle" class="s">high score, not a clear violation</text>
+    <rect x="300" y="448" width="320" height="52" rx="8" class="bx"/><text x="460" y="469" text-anchor="middle" class="t">Trusted-runner review</text><text x="460" y="487" text-anchor="middle" class="s">2 votes · runners at Lv.4+ with ★4.5+</text>
+    <rect x="638" y="448" width="98" height="52" rx="8" class="bx"/><text x="687" y="469" text-anchor="middle" class="t">Admin</text><text x="687" y="487" text-anchor="middle" class="s">if votes split</text>
+    <rect x="300" y="528" width="154" height="50" rx="8" class="bx"/><text x="377" y="549" text-anchor="middle" class="t">Approved</text><text x="377" y="566" text-anchor="middle" class="s">live, label removed</text>
+    <rect x="466" y="528" width="154" height="50" rx="8" class="bx"/><text x="543" y="549" text-anchor="middle" class="t">Rejected</text><text x="543" y="566" text-anchor="middle" class="s">removed, reason shown</text>
+  </g>
+  <g class="lbl">
+    <text x="495" y="110" text-anchor="middle">yes</text>
+    <text x="388" y="172">no</text>
+    <text x="142" y="352">&lt; 30</text>
+    <text x="388" y="352">30–59</text>
+    <text x="634" y="352">≥ 60</text>
+    <text x="142" y="466">2+ reports → hidden</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.</b> How a post is screened. A person is involved only for held or labelled posts, and an admin only when trusted runners disagree.</figcaption></figure>
+
+<h2 data-toc="6.3"><span class="n">6.3</span>Main user flow</h2>
+<figure>{{SVG_FLOW}}
+<figcaption><b>Figure 3.</b> From request to delivery across the three actors (screening simplified; see Figure 2). Ready-made services skip the offer step: choose a service → pay → a runner accepts → the same delivery and release steps.</figcaption></figure>
+
+<h2 data-toc="6.4"><span class="n">6.4</span>Data flow</h2>
+<figure>{{SVG_DFD}}
+<figcaption><b>Figure 4.</b> Level-1 data flow diagram. Rectangles are external entities, circles are processes, open bars are data stores.</figcaption></figure>
+
+<h2 data-toc="6.5"><span class="n">6.5</span>Task lifecycle</h2>
+<figure>{{SVG_STATE}}
+<figcaption><b>Figure 5.</b> Task states. Payment is released only after the requester confirms receipt, or by an admin decision on a dispute.</figcaption></figure>
+</section>
+
+<!-- ======================= 7 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="7"><span class="n">7</span>Data Requirements</h1>
+
+<h2 data-toc="7.1"><span class="n">7.1</span>Data model</h2>
+<figure>{{SVG_ER}}
+<figcaption><b>Figure 6.</b> Core entities and relationships (PK = primary key, FK = foreign key).</figcaption></figure>
+
+<h2 data-toc="7.2"><span class="n">7.2</span>Data validation</h2>
+<table class="keep">
+  <thead><tr><th style="width:26%">Field / object</th><th>Rule</th></tr></thead>
+  <tbody>
+    <tr><td>Request title</td><td>Required, 4–80 characters</td></tr>
+    <tr><td>Request details</td><td>Optional, at most 400 characters</td></tr>
+    <tr><td>Category, deadline</td><td>Value from the fixed lists (7 categories; 30 min / today / this week)</td></tr>
+    <tr><td>Budget, offer price</td><td>Whole baht from ฿5 to ฿500</td></tr>
+    <tr><td>Offer arrival time</td><td>5 to 1,440 minutes</td></tr>
+    <tr><td>Risk score</td><td>Integer 0–100; below 30 publish, 30–59 publish with label (budget ≤ ฿100), 60 and above block (clear violation) or hold</td></tr>
+    <tr><td>Review votes</td><td>One vote per trusted runner per post; two matching votes decide; a split goes to an admin</td></tr>
+    <tr><td>Offers per runner</td><td>At most one active offer per runner per request</td></tr>
+    <tr><td>Task status</td><td>Changes only along the lifecycle in Figure 5</td></tr>
+    <tr><td>Handoff</td><td>4-digit code must equal the task’s code; a photo is required</td></tr>
+    <tr><td>Review</td><td>Rating 1–5; one per side per task; only after release</td></tr>
+    <tr><td>University email</td><td>Ends with kmutt.ac.th (any sub-domain); 6-digit code, valid for 10 minutes, at most 5 attempts</td></tr>
+    <tr><td>Student ID</td><td>Exactly 11 digits; must match the student card</td></tr>
+    <tr><td>National ID number</td><td>Exactly 13 digits with a valid Thai check digit; consent required</td></tr>
+    <tr><td>Access level</td><td>View-only → verified requester → verified KMUTT member; runner and seller actions need the last level</td></tr>
+    <tr><td>Shop</td><td>One per verified KMUTT member; name 3–40 characters; allergens required for homemade food</td></tr>
+    <tr><td>Product</td><td>Name 2–50 characters; price ฿5–500; stock 0–999 whole units</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ======================= 8 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="8"><span class="n">8</span>Architecture and Dependencies</h1>
+
+<h2 data-toc="8.1"><span class="n">8.1</span>System architecture</h2>
+<figure>{{SVG_ARCH}}
+<figcaption><b>Figure 7.</b> Release 1 (highlighted and solid) and release 2 (dashed) architecture.</figcaption></figure>
+
+<h2 data-toc="8.2"><span class="n">8.2</span>Technology stack and external dependencies</h2>
+<table class="keep">
+  <thead><tr><th style="width:30%">Technology</th><th>Used for</th><th style="width:15%">Release</th></tr></thead>
+  <tbody>
+    <tr><td>Next.js 16, React 19, TypeScript</td><td>Application framework, routing and rendering</td><td>1</td></tr>
+    <tr><td>Tailwind CSS 4, shadcn/ui, Radix UI</td><td>Styling and accessible interface components</td><td>1</td></tr>
+    <tr><td>Framer Motion, lucide-react</td><td>Mascot animation and icons</td><td>1</td></tr>
+    <tr><td>Google Fonts (Anuphan, Mali)</td><td>Thai typefaces</td><td>1</td></tr>
+    <tr><td>Typhoon API (SCB 10X), free tier</td><td>Post-screening LLM optimised for Thai</td><td>1</td></tr>
+    <tr><td>Gemini API (Flash-Lite), free tier</td><td>Backup screening LLM</td><td>1</td></tr>
+    <tr><td>Playwright, axe-core, ESLint</td><td>End-to-end, accessibility and static testing (development only)</td><td>1</td></tr>
+    <tr><td>Supabase (PostgreSQL, Realtime, Storage)</td><td>Database, live chat, handoff photos</td><td>2</td></tr>
+    <tr><td>Microsoft Entra ID (KMUTT) or email codes</td><td>University sign-in and email verification</td><td>2</td></tr>
+    <tr><td>Google and Facebook sign-in (OAuth)</td><td>Sign-in for external users</td><td>2</td></tr>
+    <tr><td>SMS gateway (provider to be chosen)</td><td>Phone verification codes</td><td>2</td></tr>
+    <tr><td>e-KYC service (provider to be chosen)</td><td>National ID and face check to support admin review</td><td>2</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ======================= 9 ======================= -->
+<section class="chapter">
+<h1 class="part" data-toc="9"><span class="n">9</span>Acceptance Criteria and Testing</h1>
+
+<h2 data-toc="9.1"><span class="n">9.1</span>Definition of done</h2>
+<ul class="check">
+  <li>Every <b>Must</b> requirement in Section 3 passes its acceptance criterion.</li>
+  <li>A requester can post, receive offers, accept, pay (demo) and confirm receipt in one session.</li>
+  <li>A runner can browse the board, send an offer, be accepted and deliver with the correct code and a photo.</li>
+  <li>Prohibited requests in the screening test set are blocked or held, with the reason shown.</li>
+  <li>An unverified account is view-only, an external user can never run jobs or sell, and a verified KMUTT member can switch modes in one tap and open a shop.</li>
+  <li>All non-functional measures in Section 4 are met.</li>
+</ul>
+
+<h2 data-toc="9.2"><span class="n">9.2</span>Test plan</h2>
+<table class="keep">
+  <thead><tr><th style="width:18%">Test</th><th style="width:30%">Method / tool</th><th style="width:22%">Covers</th><th>Pass condition</th></tr></thead>
+  <tbody>
+    <tr><td>Static checks</td><td>ESLint, TypeScript compiler</td><td>NFR-08</td><td>0 errors</td></tr>
+    <tr><td>Requester flow</td><td>Automated Playwright script</td><td>FR-01, 03, 09–13, 15–18</td><td>All steps pass; no console errors</td></tr>
+    <tr><td>Runner flow</td><td>Automated Playwright script</td><td>FR-09–11, 14, 17, 24</td><td>All steps pass; no console errors</td></tr>
+    <tr><td>Access and shop flow</td><td>Automated Playwright script: outsider view-only → ID check → KMUTT runner → open shop → product → order</td><td>FR-25–29, 31–34, NFR-11</td><td>All steps pass; blocked actions fail; no console errors</td></tr>
+    <tr><td>Verification rules</td><td>Unit tests with valid and invalid emails, student IDs and national ID numbers</td><td>FR-26, 27</td><td>All invalid values rejected; all valid values accepted</td></tr>
+    <tr><td>Screening</td><td>100 labelled posts: 40 normal, 30 borderline, 30 prohibited, incl. slang, evasions and prompt-injection attempts</td><td>FR-02–06, NFR-09</td><td>All prohibited posts blocked or held; ≤ 5% of normal posts held; 95% decided within 3 s</td></tr>
+    <tr><td>LLM fallback</td><td>Run with the API keys removed</td><td>FR-07, NFR-10</td><td>Posting still works with rules only</td></tr>
+    <tr><td>Visual check</td><td>Screenshots of every route at 360 and 390 px</td><td>NFR-02</td><td>No clipped or overlapping content</td></tr>
+    <tr><td>Accessibility</td><td>axe-core and contrast script</td><td>NFR-03</td><td>No serious or critical issues; all pairs ≥ 4.5:1</td></tr>
+    <tr><td>Usability</td><td>Task-based test with 5 KMUTT students</td><td>NFR-01</td><td>4 of 5 complete each core task unaided</td></tr>
+  </tbody>
+</table>
+
+<h2 data-toc="9.3"><span class="n">9.3</span>Open issues</h2>
+<ul>
+  <li>Confirm the submission and presentation dates with the teaching assistants.</li>
+  <li>Check the Typhoon API terms and quota, and register a Gemini API key as the backup.</li>
+  <li>Build the 100-post screening test set and agree the word list with the teaching assistants.</li>
+  <li>Collect real shop, menu and pickup-point data to replace the samples.</li>
+  <li>Confirm KMUTT rules for students selling food and goods on campus (permits, food safety).</li>
+  <li>Choose the SMS and e-KYC providers and check their cost; until then admins review every ID check by hand.</li>
+  <li>Write the PDPA consent text and the retention period for verification records with the advisor.</li>
+</ul>
+</section>
+
+</body>
+</html>
