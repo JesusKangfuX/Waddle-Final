@@ -479,4 +479,32 @@ insert into public.profile_reviews (id, to_id, from_id, rating, comment, tags, a
   ('pr-4', '00000000-0000-4000-8000-000000000007'::uuid, '00000000-0000-4000-8000-000000000009'::uuid, 5, 'สติกเกอร์น่ารัก ติดกระบอกน้ำแล้วไม่ลอก', array['ของดีตรงปก']::text[], (now() + interval '-108000 seconds')),
   ('pr-5', '00000000-0000-4000-8000-000000000001'::uuid, '00000000-0000-4000-8000-000000000005'::uuid, 5, 'ฝากงานชัดเจน ใจดีมาก', array['ตอบแชทไว']::text[], (now() + interval '-324000 seconds'));
 
+-- Supabase Auth (GoTrue) จริง: aud/role/instance_id + token ว่างแทน NULL + identity ของ email (ข้ามเองถ้าไม่มีคอลัมน์/ตาราง)
+do $gotrue$
+declare
+  v_ids uuid[] := array['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000008', '00000000-0000-4000-8000-000000000009', '00000000-0000-4000-8000-000000000010', '00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000017', '00000000-0000-4000-8000-000000000018', '00000000-0000-4000-8000-000000000019']::uuid[];
+  v_col text;
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'users' and column_name = 'aud') then
+    update auth.users
+      set instance_id = '00000000-0000-0000-0000-000000000000', aud = 'authenticated', role = 'authenticated',
+          updated_at = coalesce(updated_at, created_at)
+      where id = any(v_ids);
+  end if;
+  foreach v_col in array array['confirmation_token','recovery_token','email_change_token_new','email_change',
+                               'email_change_token_current','phone_change','phone_change_token','reauthentication_token'] loop
+    if exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'users' and column_name = v_col) then
+      execute format('update auth.users set %I = coalesce(%I, %L) where id = any($1)', v_col, v_col, '') using v_ids;
+    end if;
+  end loop;
+  if to_regclass('auth.identities') is not null then
+    insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+    select u.id::text, u.id,
+           jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false),
+           'email', u.created_at, u.created_at
+    from auth.users u
+    where u.id = any(v_ids)
+    on conflict do nothing;
+  end if;
+end $gotrue$;
 commit;

@@ -490,6 +490,38 @@ insert(
 );
 for (const r of db.profileReviews) if (r.source !== "profile") problems.push(`profileReview ${r.id} has source ${r.source} (not inserted; task reviews live in reviews)`);
 
+/* ---------- Supabase Auth (GoTrue) จริง ----------
+ * GoTrue อ่านคอลัมน์ token เป็น string (NULL ทำให้ล็อกอิน/ส่งลิงก์ไม่ได้) และต้องมี identity ของ provider email
+ * stub ในเครื่อง (supabase/tests/_supabase_stub.sql) ไม่มีคอลัมน์/ตารางเหล่านี้ จึงเช็กก่อนทุกครั้ง */
+emit(`-- Supabase Auth (GoTrue) จริง: aud/role/instance_id + token ว่างแทน NULL + identity ของ email (ข้ามเองถ้าไม่มีคอลัมน์/ตาราง)
+do $gotrue$
+declare
+  v_ids uuid[] := array[${Object.values(USER_UUID).map((u) => `'${u}'`).join(", ")}]::uuid[];
+  v_col text;
+begin
+  if exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'users' and column_name = 'aud') then
+    update auth.users
+      set instance_id = '00000000-0000-0000-0000-000000000000', aud = 'authenticated', role = 'authenticated',
+          updated_at = coalesce(updated_at, created_at)
+      where id = any(v_ids);
+  end if;
+  foreach v_col in array array['confirmation_token','recovery_token','email_change_token_new','email_change',
+                               'email_change_token_current','phone_change','phone_change_token','reauthentication_token'] loop
+    if exists (select 1 from information_schema.columns where table_schema = 'auth' and table_name = 'users' and column_name = v_col) then
+      execute format('update auth.users set %I = coalesce(%I, %L) where id = any($1)', v_col, v_col, '') using v_ids;
+    end if;
+  end loop;
+  if to_regclass('auth.identities') is not null then
+    insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+    select u.id::text, u.id,
+           jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false),
+           'email', u.created_at, u.created_at
+    from auth.users u
+    where u.id = any(v_ids)
+    on conflict do nothing;
+  end if;
+end $gotrue$;`);
+
 emit("commit;");
 
 if (missingUsers.size) problems.push(`user ids without uuid mapping: ${[...missingUsers].join(", ")}`);
