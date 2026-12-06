@@ -3,9 +3,8 @@
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on all functions in schema public to service_role;
 
--- 2) ตัวช่วยที่ RLS และวิวต้องใช้ ต้องเรียกได้ในสิทธิ์ของคนที่อ่าน
+-- 2) ตัวช่วยที่นโยบาย RLS ต้องเรียกในสิทธิ์ของคนที่อ่าน (เฉพาะคนที่ล็อกอิน)
+--    ตัวอื่น (can_request, can_run, can_sell, is_blocked_between) ใช้ภายในฟังก์ชัน security definer เท่านั้น
 grant execute on function
-  public.can_request(uuid), public.can_run(uuid), public.can_sell(uuid), public.is_admin(uuid),
-  public.is_thread_member(text), public.is_blocked_between(uuid, uuid),
-  public.has_offer_on(text), public.owns_request(text)
-to anon, authenticated;
+  public.is_admin(uuid), public.is_thread_member(text), public.has_offer_on(text), public.owns_request(text)
+to authenticated;
