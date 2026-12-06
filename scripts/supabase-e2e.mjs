@@ -29,6 +29,14 @@ const watch = (who, page, sink = errors) => {
 watch("ฟ้า", req);
 watch("ต้น", ant);
 
+/** จอฉลองห่านเลื่อนขั้น (เด้งเมื่อจำนวนงานถึง 3/10/25/50 — รันซ้ำหลายรอบจะเจอ) บังปุ่มทั้งหน้า: ถ้าขึ้นมาให้กดปิดก่อนทำต่อ */
+const autoCloseGooseEvolution = (page) =>
+  page.addLocatorHandler(page.getByRole("button", { name: "เย้! ไปต่อกัน" }), async (btn) => {
+    await btn.click({ timeout: 15_000 });
+  });
+await autoCloseGooseEvolution(req);
+await autoCloseGooseEvolution(ant);
+
 let pass = 0;
 let fail = 0;
 const check = (name, ok, extra = "") => {
@@ -170,6 +178,7 @@ await step("แชทสด: ผู้ฝากเปิดห้องแชท
 });
 
 await step("แชทสด: ข้อความของมดขึ้นหน้าผู้ฝากเองภายในไม่กี่วินาที", async () => {
+  if (!threadId) throw new Error("ข้าม — ยังไม่ได้เปิดห้องแชทจากข้อก่อนหน้า");
   const text = `ถึงหน้าหอสมุดแล้วครับ (${Date.now() % 10000})`;
   await ok200(ant, "send_message", { p_thread: threadId, p_text: text });
   await req.getByText(text).first().waitFor({ timeout: 20_000 });
@@ -187,6 +196,7 @@ await step("คนนอก (x9) ล็อกอินเดโมได้ แ�
   const ext = await (await browser.newContext({ viewport, locale: "th-TH" })).newPage();
   const extErrors = [];
   watch("คนนอก", ext, extErrors);
+  await autoCloseGooseEvolution(ext);
   await login(ext, "คนนอก");
   const r = await rpcExpectFail(ext, "create_task", {
     p_kind: "custom", p_title: "คนนอกลองฝากซื้อน้ำ", p_pickup: { label: "สหกรณ์" }, p_dropoff: { label: "หน้าหอสมุด" }, p_items: [], p_fee: 20,
