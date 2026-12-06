@@ -493,7 +493,7 @@ declare
   v_id text;
   v_fans integer;
 begin
-  perform _require(p_actor, 'request');
+  perform _require(p_actor, 'sell');  -- คนขาย = คน มจธ. ที่ยืนยันบัตรแล้วเท่านั้น (CONTINUE.md ข้อ 4)
   if char_length(v_title) < 2 then raise exception 'ใส่ชื่อสินค้า'; end if;
   if char_length(v_title) > 80 then raise exception 'ชื่อสินค้ายาวเกิน 80 ตัวอักษร'; end if;
   if p_price is null or p_price not between 5 and 50000 then raise exception 'ราคาต้องอยู่ระหว่าง ฿5–50,000'; end if;

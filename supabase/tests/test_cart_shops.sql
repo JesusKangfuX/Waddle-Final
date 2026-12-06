@@ -176,11 +176,12 @@ select remove_product(:O, (select v from ids where k = 'p'));
 select pg_temp.ok(not exists (select 1 from menu_items where id = (select v from ids where k = 'p')), 'product removed');
 
 /* ---------- ลงขายในตลาด ---------- */
-select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :X, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'ยืนยันตัวตนก่อนฝากงาน');
-select pg_temp.fails(format('select create_listing(%L, %L, 3, %L, %L, %L, %L)', :R, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'ราคาต้องอยู่ระหว่าง ฿5–50,000');
-select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :R, 'หนังสือมือสอง', 'broken', 'book', '', 'pp-library'), 'เลือกสภาพสินค้า');
-insert into ids values ('l', create_listing(:R, 'หนังสือแคลคูลัส 2', 150, 'good', 'book', 'มีโน้ตนิดหน่อย', 'pp-library'));
-select pg_temp.ok((select seller_id = :R and status = 'available' and tone = 'orange' and not is_example and sold_count = 0
+select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :X, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เฉพาะคน มจธ.');
+select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :R, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เฉพาะคน มจธ.');
+select pg_temp.fails(format('select create_listing(%L, %L, 3, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'ราคาต้องอยู่ระหว่าง ฿5–50,000');
+select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'broken', 'book', '', 'pp-library'), 'เลือกสภาพสินค้า');
+insert into ids values ('l', create_listing(:O, 'หนังสือแคลคูลัส 2', 150, 'good', 'book', 'มีโน้ตนิดหน่อย', 'pp-library'));
+select pg_temp.ok((select seller_id = :O and status = 'available' and tone = 'orange' and not is_example and sold_count = 0
   from listings where id = (select v from ids where k = 'l')), 'listing created');
 
 /* ---------- browser เรียกตรงไม่ได้ · ตะกร้าเห็นเฉพาะของตัวเอง ---------- */
