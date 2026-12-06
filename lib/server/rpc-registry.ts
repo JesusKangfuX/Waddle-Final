@@ -11,6 +11,7 @@
  * TODO(main agent): เพิ่มฟังก์ชันร้าน/ตลาด/หน้าร้าน/กิจกรรม/ของหาย/ยืนยันตัวตน เมื่อเขียน SQL เสร็จ
  * ชื่อพารามิเตอร์ใน texts ต้องตรงกับชื่อใน SQL (p_…)
  */
+import { MARKET_RPC } from "@/lib/server/rpc/market";
 
 export type RpcArgs = Record<string, unknown>;
 
@@ -107,6 +108,9 @@ export const RPC: Record<string, RpcSpec> = {
   submit_id_card: { where: "ส่งบัตรประชาชน" },
   review_verification: { where: "ตรวจเอกสาร (แอดมิน)", after: removeVerifiedDocs },
   demo_approve_verification: { where: "DEMO: อนุมัติเอกสาร", demo: true, after: removeVerifiedDocs },
+
+  /* ---------- ตะกร้า สั่งอาหาร ร้านนักศึกษา ตลาด (migration 650) ---------- */
+  ...MARKET_RPC,
 };
 
 /** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */
