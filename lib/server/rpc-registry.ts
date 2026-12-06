@@ -73,7 +73,11 @@ export const RPC: Record<string, RpcSpec> = {
 
   /* ---------- แชท (D-026) ---------- */
   send_message: { where: "แชท", what: "ส่งข้อความ", texts: (a) => [str(a.p_text)], allowContact: true },
+  // เสียงคัดกรองคำไม่ได้ ใช้การรายงานแทน (D-026)
+  send_voice_message: { where: "ข้อความเสียง" },
   mark_thread_read: { where: "อ่านแชท" },
+  // p_title = ชื่อสินค้า/ประกาศที่ผ่านการคัดกรองตอนลงประกาศแล้ว
+  open_thread: { where: "เปิดแชท" },
   set_thread_pinned: { where: "ปักหมุดแชท" },
   set_nickname: { where: "ชื่อเล่น", what: "ตั้งชื่อเล่น", texts: (a) => [str(a.p_nickname)] },
 
@@ -82,6 +86,11 @@ export const RPC: Record<string, RpcSpec> = {
   set_ant_online: { where: "สถานะรับงาน" },
   block_user: { where: "บล็อกผู้ใช้" },
   unblock_user: { where: "เลิกบล็อกผู้ใช้" },
+
+  /* ---------- รายงาน (ไม่คัดกรอง — ต้องยกคำพูดของผู้กระทำได้ D-023) · แจ้งเตือน ---------- */
+  create_report: { where: "รายงาน" },
+  set_report_status: { where: "สถานะรายงาน (แอดมิน)" },
+  mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 };
 
 /** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */

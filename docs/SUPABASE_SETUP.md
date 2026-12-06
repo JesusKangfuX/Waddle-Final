@@ -1,0 +1,61 @@
+# ตั้งค่า Supabase ให้ Waddle (ทำครั้งเดียว ~30–45 นาที)
+
+ใครในทีมทำก็ได้ ขอแค่ทำตามลำดับ · รายละเอียดสถาปัตยกรรมอยู่ที่ `docs/BACKEND.md`
+
+## 1. สร้างโปรเจกต์ (5 นาที)
+1. เข้า https://supabase.com → **New project**
+2. ชื่อ `waddle` · Region **Southeast Asia (Singapore)** · ตั้ง Database password แล้วเก็บไว้ในที่ปลอดภัย (ห้ามส่งในแชทกลุ่ม)
+3. แผน **Free** พอสำหรับเดโม (โปรเจกต์ฟรีจะพักถ้าไม่มีใครใช้ 1 สัปดาห์ → เปิดเช็กก่อนวันนำเสนอ)
+
+## 2. เก็บค่าที่ต้องใช้ (Project Settings → API)
+| ค่า | ใส่ที่ |
+|---|---|
+| Project URL | `NEXT_PUBLIC_SUPABASE_URL` |
+| anon / publishable key | `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| service_role / secret key | `SUPABASE_SERVICE_ROLE_KEY` (**ลับ** ใส่เฉพาะ `.env.local` และ Vercel) |
+
+## 3. สร้างตารางและข้อมูลตัวอย่าง
+**วิธี A — Supabase CLI (แนะนำ)** รันที่โฟลเดอร์โปรเจกต์
+```bash
+npx supabase login
+npx supabase link --project-ref <ref จาก URL ของโปรเจกต์>
+npx supabase db push --include-seed
+```
+**วิธี B — ไม่ใช้ CLI**: Dashboard → **SQL Editor** → เปิดไฟล์ใน `supabase/migrations/` ทีละไฟล์ **เรียงตามชื่อ** วางแล้วกด Run จนครบ แล้วรัน `supabase/seed.sql` เป็นไฟล์สุดท้าย
+
+ตรวจ: Table Editor ต้องเห็นตาราง `tasks`, `profiles`, `stores` และมีข้อมูลตัวอย่าง (ร้านป้าแดง ฯลฯ)
+
+## 4. ตั้งค่า Authentication
+**URL Configuration**
+- Site URL: `https://waddle-seven.vercel.app`
+- Redirect URLs: `https://waddle-seven.vercel.app/**` และ `http://localhost:3001/**`
+
+**Email (ล็อกอินด้วยรหัส 6 หลัก)**
+- Providers → Email: เปิด · Email OTP length = 6 · OTP expiry = 600 วินาที
+- Email Templates → **Magic Link** และ **Confirm signup**: วางเนื้อหาจาก `supabase/templates/magic_link.html` และ `confirmation.html` (ส่งเป็นรหัส ไม่มีลิงก์ เพราะระบบสแกนลิงก์ของอีเมลมหาลัยอาจกดลิงก์แทนเราจนรหัสใช้ไม่ได้)
+- **SMTP Settings**: ใส่ SMTP ของ Resend (หรือเจ้าอื่น) — อีเมลในตัวของ Supabase ส่งได้น้อยมากต่อชั่วโมง ไม่พอสำหรับเดโม
+
+**Google / Facebook (ถ้าทันทำ)**
+- Google Cloud Console → OAuth client (Web) · Meta for Developers → Facebook Login
+- Redirect URI ทั้งสองเจ้า: `https://<ref>.supabase.co/auth/v1/callback`
+- นำ Client ID / Secret มาใส่ที่ Authentication → Providers → Google / Facebook
+
+## 5. ใส่ตัวแปรแวดล้อม
+`.env.local` ในเครื่อง (คัดลอกจาก `.env.example`) และ **Vercel → Project → Settings → Environment Variables**
+```
+NEXT_PUBLIC_DATA_SOURCE=supabase      # mock = ใช้ข้อมูลจำลองเหมือนเดิม
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+TYPHOON_API_KEY=...                   # ไม่ใส่ = คัดกรองด้วยกฎคำอย่างเดียว
+GEMINI_API_KEY=...
+ALLOW_DEMO_RPC=true                   # เปิดปุ่มเดโม (จำลองอีกฝั่ง/อนุมัติแทนแอดมิน) สำหรับวันนำเสนอ
+```
+แล้ว deploy ใหม่
+
+## 6. เช็กว่าใช้ได้
+- [ ] เปิดเว็บแล้วหน้าแรกโหลดร้านตัวอย่างได้
+- [ ] ล็อกอินด้วยอีเมล @kmutt.ac.th ได้รหัส 6 หลักในอีเมล
+- [ ] โพสต์งานที่มีคำหยาบ → ถูกปฏิเสธพร้อมเหตุผล
+- [ ] เปิด 2 เบราว์เซอร์ (ผู้ฝาก + มด) แล้วเดินงานครบ: รับงาน → จ่าย → ส่ง → ได้รับของ
+- [ ] แชทระหว่างสองเบราว์เซอร์ขึ้นทันทีโดยไม่ต้องรีเฟรช
