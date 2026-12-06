@@ -8,10 +8,11 @@
  * - what: คำนำหน้าข้อความแจ้งเมื่อไม่ผ่าน เช่น "ส่งรีวิวไม่ได้: …" (ค่าเริ่มต้น "โพสต์")
  * - budget: งบที่ต้องไม่เกิน PRICE_CAP (lib/moderation.ts)
  *
- * TODO(main agent): เพิ่มฟังก์ชันร้าน/ตลาด/หน้าร้าน/กิจกรรม/ของหาย/ยืนยันตัวตน เมื่อเขียน SQL เสร็จ
+ * ฟังก์ชันร้าน/ตลาดอยู่ใน lib/server/rpc/market.ts · หน้าร้าน/กิจกรรม/เดโมอยู่ใน lib/server/rpc/social.ts
  * ชื่อพารามิเตอร์ใน texts ต้องตรงกับชื่อใน SQL (p_…)
  */
 import { MARKET_RPC } from "@/lib/server/rpc/market";
+import { SOCIAL_RPC } from "@/lib/server/rpc/social";
 
 export type RpcArgs = Record<string, unknown>;
 
@@ -101,6 +102,7 @@ export const RPC: Record<string, RpcSpec> = {
   /* ---------- รายงาน (ไม่คัดกรอง — ต้องยกคำพูดของผู้กระทำได้ D-023) · แจ้งเตือน ---------- */
   create_report: { where: "รายงาน" },
   set_report_status: { where: "สถานะรายงาน (แอดมิน)" },
+  resolve_dispute: { where: "ตัดสินข้อพิพาท (แอดมิน)" },
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 
   /* ---------- ยืนยันตัวตน (migration 700 · FR-26, FR-27, FR-30) — ไม่คัดกรอง ไม่มีข้อความที่คนอื่นเห็น ---------- */
@@ -111,6 +113,9 @@ export const RPC: Record<string, RpcSpec> = {
 
   /* ---------- ตะกร้า สั่งอาหาร ร้านนักศึกษา ตลาด (migration 650) ---------- */
   ...MARKET_RPC,
+
+  /* ---------- หน้าร้าน ติดตาม รีวิวโปรไฟล์ กิจกรรม ของหาย ห่าน เดโม (migration 660) ---------- */
+  ...SOCIAL_RPC,
 };
 
 /** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */
