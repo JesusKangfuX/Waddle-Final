@@ -102,8 +102,15 @@ await step("ผู้ฝากโพสต์งาน (ค่าจ้าง 25
   if (!String(taskId).startsWith("t-")) throw new Error(`id แปลก: ${taskId}`);
 });
 
-await step("บอร์ดของมดเห็นงานใหม่ (อ่านผ่าน RLS)", async () => {
-  await ant.goto(`${base}/ant/jobs`, { waitUntil: "networkidle" });
+await step("บอร์ดหางานของมดเห็นงานใหม่ (อ่านผ่าน RLS)", async () => {
+  // บอร์ดงานรอคนรับอยู่ที่ /ant (หน้า "หางาน") · /ant/jobs คือ "งานที่รับ" · บอร์ดแสดงเฉพาะตอนเปิดสวิตช์ออนไลน์
+  await ant.goto(`${base}/ant`, { waitUntil: "networkidle" });
+  const sw = ant.locator("#ant-online");
+  await sw.waitFor({ timeout: 15_000 });
+  if ((await sw.getAttribute("aria-checked")) !== "true") {
+    await sw.click();
+    await ant.getByText("ออนไลน์ รับงานอยู่").first().waitFor({ timeout: 15_000 });
+  }
   await ant.getByText(title).first().waitFor({ timeout: 20_000 });
 });
 
