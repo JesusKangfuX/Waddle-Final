@@ -56,3 +56,54 @@ frontend ไม่ต้องแตะโฟลเดอร์เหล่า�
 
 ## 6. Realtime
 ตารางที่อยู่ใน publication `supabase_realtime`: `messages`, `chat_threads`, `tasks`, `notifications`, `offers`
+
+## 7. รายชื่อฟังก์ชันเขียน (RPC) — ลายเซ็นตายตัว
+ทุกตัวมี `p_actor uuid` เป็นพารามิเตอร์แรก (gateway ใส่ให้ หน้าจอไม่ต้องส่ง) · หน้าจอเรียกผ่าน `rpc("<ชื่อ>", { p_…: … })` ใน `lib/data/supabase/rpc.ts`
+`[demo]` = เปิดเฉพาะเมื่อ `ALLOW_DEMO_RPC=true`
+
+**งาน (migration 500)**
+- `create_task(p_kind, p_title, p_pickup jsonb{label,pointId}, p_dropoff jsonb{label,pointId,privateDetail}, p_items jsonb[{name,qty,price,detail}], p_fee int, p_note, p_wait_minutes int, p_listing_id, p_laundry jsonb, p_library jsonb, p_parcel jsonb, p_gift jsonb) → text id`
+- `pay_task(p_task)` · `cancel_task(p_task)` · `release_task(p_task)` · `replace_runner(p_task)` · `repost_task(p_task)`
+- `open_dispute(p_task, p_reason, p_detail)` · `submit_review(p_task, p_rating int, p_comment)`
+- `accept_job(p_task)` · `start_job(p_task)` · `deliver_job(p_task, p_photo text /*path ใน bucket handoff*/)` · `withdraw_job(p_task, p_reason, p_note)`
+- `sweep_expired() → boolean` · `resolve_dispute(p_task, p_resolution)` (แอดมิน)
+
+**ประกาศขอยืม แชท ค่าส่วนตัว รายงาน (migration 600)**
+- `create_request(p_category, p_title, p_detail, p_place jsonb{label,pointId}, p_urgency, p_budget int) → text id` · `cancel_request(p_request)` · `extend_request(p_request)`
+- `send_offer(p_request, p_price int, p_eta_min int, p_message) → text threadId` · `accept_offer(p_offer) → text taskId` · `decline_offer(p_offer)`
+- `send_message(p_thread, p_text)` · `send_voice_message(p_thread, p_duration int, p_path text /*bucket voice*/)` · `mark_thread_read(p_thread)`
+- `open_thread(p_user uuid, p_title, p_listing_id, p_lost_found_id) → text threadId`
+- `set_thread_pinned(p_thread, p_pinned bool)` · `set_nickname(p_user uuid, p_nickname)`
+- `set_role(p_role)` · `set_ant_online(p_online bool)` · `block_user(p_user uuid)` · `unblock_user(p_user uuid)`
+- `create_report(p_target_type, p_target_id, p_reason, p_detail) → text id` · `set_report_status(p_report, p_status)` (แอดมิน) · `mark_all_notifications_read()`
+
+**ร้าน ตะกร้า ตลาด (migration 650)**
+- `cart_add(p_store, p_item, p_options jsonb[{groupId,optionId}], p_qty int, p_note) → jsonb {replacedStore}` (ราคา/ชื่อคิดจากเมนูในฐานข้อมูล)
+- `cart_update_qty(p_line text, p_qty int)` · `cart_set_pickup(p_point)` · `cart_set_round(p_round /*null ได้*/)` · `cart_clear()`
+- `checkout_cart(p_note) → text taskId`
+- `create_shop(p_name, p_tagline, p_category, p_delivery, p_pickup_point, p_homemade bool, p_preorder bool, p_open_hours, p_allergens) → text storeId`
+- `update_shop(p_patch jsonb{isOpen,tagline,openHours,preorder})`
+- `add_product(p_name, p_description, p_price int, p_stock int, p_allergens) → text` · `update_product(p_product, p_patch jsonb{price,stock,name,description})` · `remove_product(p_product)`
+- `create_listing(p_title, p_price int, p_condition, p_category, p_description, p_pickup_point) → text id`
+
+**หน้าร้าน กิจกรรม ของหาย ห่าน และเดโม (migration 660)**
+- `update_storefront(p_theme, p_banner_image, p_headline, p_pinned_ids text[], p_bio, p_sections jsonb)` · `set_follow(p_user uuid, p_follow bool)` · `set_my_avatar(p_avatar /*null ได้*/)`
+- `submit_profile_review(p_user uuid, p_rating int, p_comment, p_tags text[])`
+- `create_activity(p_title, p_category, p_start_at timestamptz, p_place, p_capacity int, p_description) → text id` · `join_activity(p_activity)` · `leave_activity(p_activity)`
+- `create_lost_found(p_type, p_title, p_description, p_place, p_valuable bool, p_category) → text id` · `resolve_lost_found(p_id)`
+- `[demo] bump_goose(p_track, p_by int)` · `clear_evolution()`
+- `[demo] demo_simulate_next(p_task)` · `[demo] demo_runner_withdraw(p_task)` · `[demo] demo_expire(p_type /*task|request*/, p_id)`
+- `[demo] demo_tick_request(p_request)` · `[demo] demo_simulate_requester_accept(p_offer) → text taskId` · `[demo] demo_simulate_shop_order() → text taskId` · `[demo] demo_seller_post_new(p_user uuid) → text`
+
+**ยืนยันตัวตน (migration 700)**
+- `submit_student_card(p_student_id, p_doc_path)` · `submit_id_card(p_id_number, p_card_path, p_selfie_path, p_consent bool)`
+- `review_verification(p_request, p_approve bool, p_reason) → jsonb {docPaths}` (แอดมิน) · `[demo] demo_approve_verification()`
+
+## 8. ไฟล์อัปโหลด (Supabase Storage)
+| bucket | public | path |
+|---|---|---|
+| avatars | ✓ | `<userId>/<file>` |
+| banners | ✓ | `<userId>/<file>` |
+| handoff | | `<taskId>/<file>` (อัปได้เฉพาะมดของงานตอนกำลังทำ) |
+| voice | | `<threadId>/<file>` (สมาชิกห้อง) |
+| id-docs | | `<userId>/<file>` (เจ้าของ + แอดมิน · ลบหลังตรวจ) |
