@@ -217,7 +217,8 @@ insert(
   ["user_id", "type", "email", "email_verified", "phone", "student_id", "student_card", "id_card", "linked_google", "linked_facebook", "consent_at"],
   Object.keys(USER_UUID).map((id, i) => {
     const u = knownUsers.find((x) => x.id === id);
-    if (!u) return [uid(id), "'external'", str(emailOf(id)), "false", "null", "null", "'none'", "'none'", "false", "false", "null"];
+    // x9 = บัญชีเดโม "คนนอก" (/api/auth/demo) → เข้าด้วย Facebook แล้ว เหมือนในโหมด mock จึงทำขั้น "ยืนยันบัตรประชาชน" ต่อได้
+    if (!u) return [uid(id), "'external'", str(emailOf(id)), "false", "null", "null", "'none'", "'none'", "false", id === "u-x9" ? "true" : "false", "null"];
     const acc = id === ME_ID ? meUser.account : undefined;
     return [
       uid(id), str(acc?.type ?? "kmutt"), str(emailOf(id)), "true", str(id === ME_ID ? meUser.phone : u.phone), str(studentIdOf(id, i)),

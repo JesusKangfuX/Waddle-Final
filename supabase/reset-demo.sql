@@ -106,7 +106,7 @@ insert into public.accounts (user_id, type, email, email_verified, phone, studen
   ('00000000-0000-4000-8000-000000000014'::uuid, 'external', 'x4.demo@example.com', false, null, null, 'none', 'none', false, false, null),
   ('00000000-0000-4000-8000-000000000017'::uuid, 'external', 'x7.demo@example.com', false, null, null, 'none', 'none', false, false, null),
   ('00000000-0000-4000-8000-000000000018'::uuid, 'external', 'x8.demo@example.com', false, null, null, 'none', 'none', false, false, null),
-  ('00000000-0000-4000-8000-000000000019'::uuid, 'external', 'x9.demo@example.com', false, null, null, 'none', 'none', false, false, null)
+  ('00000000-0000-4000-8000-000000000019'::uuid, 'external', 'x9.demo@example.com', false, null, null, 'none', 'none', false, true, null)
 on conflict (user_id) do update set type = excluded.type, email = excluded.email, email_verified = excluded.email_verified, phone = excluded.phone,
   student_id = excluded.student_id, student_card = excluded.student_card, id_card = excluded.id_card, linked_google = excluded.linked_google,
   linked_facebook = excluded.linked_facebook, consent_at = excluded.consent_at;
