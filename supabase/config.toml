@@ -1,0 +1,116 @@
+# Supabase CLI config ของ Waddle (ใช้กับ `supabase start` / `supabase db reset` / `supabase link`)
+# อ้างอิงคีย์: https://supabase.com/docs/guides/local-development/cli/config
+# ค่าลับทุกตัวใช้ env(...) — ห้ามใส่ค่าจริงลงไฟล์นี้ (ใส่ใน supabase/.env หรือ shell)
+# ค่าเหล่านี้ใช้กับ Supabase ในเครื่อง · โปรเจกต์จริงบน supabase.com ต้องตั้งใน Dashboard ให้ตรงกัน (ดู docs/BACKEND.md)
+project_id = "waddle"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[storage]
+enabled = true
+# รูปบัตร/รูปส่งของ/ข้อความเสียง ย่อขนาดก่อนอัปโหลดอยู่แล้ว
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+# พอร์ตเดียวกับ `npm run dev -- -p 3001`
+site_url = "http://localhost:3001"
+additional_redirect_urls = [
+  "http://localhost:3001/**",
+  "http://127.0.0.1:3001/**",
+  "https://waddle-seven.vercel.app/**",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+# คนนอกผูก Google/Facebook เพิ่มกับบัญชีเดิมได้ (DataSource.linkSocial → auth.linkIdentity)
+enable_manual_linking = true
+
+[auth.rate_limit]
+# ต่อชั่วโมง (ต้องตั้ง SMTP เองจึงส่งได้เกินค่าเริ่มต้น)
+email_sent = 30
+sms_sent = 30
+anonymous_users = 30
+token_refresh = 150
+sign_in_sign_ups = 30
+token_verifications = 30
+
+[auth.email]
+# เปิดล็อกอินด้วยอีเมล (OTP)
+enabled = true
+double_confirm_changes = true
+enable_confirmations = false
+secure_password_change = false
+# ขอรหัสใหม่ได้ทุก 60 วินาที
+max_frequency = "60s"
+# FR-26: รหัส 6 หลัก หมดอายุใน 10 นาที
+otp_length = 6
+otp_expiry = 600
+
+# รหัสเข้าสู่ระบบ (signInWithOtp กับผู้ใช้เดิม)
+[auth.email.template.magic_link]
+subject = "รหัสเข้าสู่ระบบ Waddle"
+content_path = "./supabase/templates/magic_link.html"
+
+# รหัสยืนยันอีเมล (ผู้ใช้ใหม่ เมื่อเปิด enable_confirmations)
+[auth.email.template.confirmation]
+subject = "ยืนยันอีเมล Waddle"
+content_path = "./supabase/templates/confirmation.html"
+
+# SMTP จริง (เช่น Resend) — เปิดเมื่อมีบัญชีแล้ว
+# [auth.email.smtp]
+# enabled = true
+# host = "smtp.resend.com"
+# port = 465
+# user = "resend"
+# pass = "env(SUPABASE_AUTH_SMTP_PASS)"
+# admin_email = "no-reply@your-domain"
+# sender_name = "Waddle"
+
+[auth.sms]
+# OTP เบอร์โทรต้องมีผู้ให้บริการ SMS (เสียเงิน) — ระหว่างนี้ใช้ OTP แบบเดโมในแอป
+enabled = false
+enable_confirmations = false
+template = "รหัส Waddle ของคุณคือ {{ .Code }}"
+max_frequency = "60s"
+
+# Google: สร้าง OAuth client ใน Google Cloud Console
+# Authorized redirect URI = <SUPABASE_URL>/auth/v1/callback (เครื่อง: http://127.0.0.1:54321/auth/v1/callback)
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = ""
+# ต้องเปิดไว้เมื่อทดสอบ Google ใน Supabase บนเครื่อง
+skip_nonce_check = true
+
+# Facebook: สร้างแอปใน Meta for Developers (Facebook Login) ใช้ redirect URI เดียวกับข้างบน
+[auth.external.facebook]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_FACEBOOK_SECRET)"
+redirect_uri = ""

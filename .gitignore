@@ -45,3 +45,5 @@ next-env.d.ts
 
 .vercel
 .env*
+# ไฟล์ตัวอย่าง (ไม่มีค่าลับ) ต้อง commit ได้ · .env.local และ supabase/.env ยังถูก ignore
+!.env.example

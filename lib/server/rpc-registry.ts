@@ -1,0 +1,90 @@
+/**
+ * รายชื่อฟังก์ชัน Postgres ที่เรียกผ่าน POST /api/rpc/<ชื่อ> ได้ (docs/BACKEND.md ข้อ 3)
+ * ไม่อยู่ในรายการนี้ = 404 · ฟังก์ชันจริงอยู่ใน supabase/migrations/ (รับ p_actor เป็นพารามิเตอร์แรกเสมอ)
+ *
+ * - texts: ข้อความที่คนอื่นจะเห็น → ส่งเข้า moderateServer() ก่อนเรียกฟังก์ชัน (D-023)
+ *   รายงาน/ข้อพิพาท/เหตุผลถอนตัว ไม่คัดกรอง เพราะต้องยกคำพูดของผู้กระทำได้
+ * - allowContact: แชทพิมพ์เบอร์ได้ (หน้าแชทเตือนแทน) · โพสต์สาธารณะห้าม
+ * - what: คำนำหน้าข้อความแจ้งเมื่อไม่ผ่าน เช่น "ส่งรีวิวไม่ได้: …" (ค่าเริ่มต้น "โพสต์")
+ * - budget: งบที่ต้องไม่เกิน PRICE_CAP (lib/moderation.ts)
+ *
+ * TODO(main agent): เพิ่มฟังก์ชันร้าน/ตลาด/หน้าร้าน/กิจกรรม/ของหาย/ยืนยันตัวตน เมื่อเขียน SQL เสร็จ
+ * ชื่อพารามิเตอร์ใน texts ต้องตรงกับชื่อใน SQL (p_…)
+ */
+
+export type RpcArgs = Record<string, unknown>;
+
+export type RpcSpec = {
+  /** ป้ายที่ใช้ใน moderation_log และข้อความผิดพลาด */
+  where: string;
+  texts?: (args: RpcArgs) => (string | undefined)[];
+  allowContact?: boolean;
+  what?: string;
+  budget?: (args: RpcArgs) => number | undefined;
+};
+
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
+const obj = (v: unknown): RpcArgs => (v && typeof v === "object" && !Array.isArray(v) ? (v as RpcArgs) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** ชื่อ/รายละเอียดของรายการใน p_items: [{ name, qty, price, detail }] */
+const itemTexts = (v: unknown) => list(v).flatMap((it) => [str(obj(it).name), str(obj(it).detail)]);
+
+export const RPC: Record<string, RpcSpec> = {
+  /* ---------- วงจรงาน (D-019 ถึง D-022) ---------- */
+  create_task: {
+    where: "ฝากงานบริการ",
+    texts: (a) => {
+      const gift = obj(a.p_gift);
+      return [
+        str(a.p_title),
+        str(a.p_note),
+        ...itemTexts(a.p_items),
+        str(gift.recipientName ?? gift.recipient_name),
+        str(gift.message),
+      ];
+    },
+  },
+  accept_job: { where: "รับงาน" },
+  pay_task: { where: "ชำระเงิน" },
+  start_job: { where: "เริ่มงาน" },
+  deliver_job: { where: "แจ้งส่งของ" },
+  release_task: { where: "ได้รับของแล้ว" },
+  cancel_task: { where: "ยกเลิกงาน" },
+  replace_runner: { where: "เปลี่ยนคนรับงาน" },
+  repost_task: { where: "โพสต์งานอีกครั้ง" },
+  withdraw_job: { where: "ถอนตัวจากงาน" },
+  sweep_expired: { where: "ปิดงานหมดเวลา" },
+  open_dispute: { where: "เปิดข้อพิพาท" },
+  submit_review: { where: "รีวิว", what: "ส่งรีวิว", texts: (a) => [str(a.p_comment)] },
+
+  /* ---------- ประกาศขอยืม + ข้อเสนอ (D-025) ---------- */
+  create_request: {
+    where: "โพสต์คำขอ",
+    texts: (a) => [str(a.p_title), str(a.p_detail)],
+    budget: (a) => num(a.p_budget),
+  },
+  cancel_request: { where: "ลบคำขอ" },
+  extend_request: { where: "ต่อเวลาคำขอ" },
+  send_offer: { where: "ข้อเสนอราคา", what: "ส่งข้อเสนอ", texts: (a) => [str(a.p_message)] },
+  accept_offer: { where: "ยอมรับข้อเสนอ" },
+  decline_offer: { where: "ปฏิเสธข้อเสนอ" },
+
+  /* ---------- แชท (D-026) ---------- */
+  send_message: { where: "แชท", what: "ส่งข้อความ", texts: (a) => [str(a.p_text)], allowContact: true },
+  mark_thread_read: { where: "อ่านแชท" },
+  set_thread_pinned: { where: "ปักหมุดแชท" },
+  set_nickname: { where: "ชื่อเล่น", what: "ตั้งชื่อเล่น", texts: (a) => [str(a.p_nickname)] },
+
+  /* ---------- session / ผู้ใช้ ---------- */
+  set_role: { where: "สลับโหมด" },
+  set_ant_online: { where: "สถานะรับงาน" },
+  block_user: { where: "บล็อกผู้ใช้" },
+  unblock_user: { where: "เลิกบล็อกผู้ใช้" },
+};
+
+/** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */
+export function rpcSpec(fn: string): RpcSpec | undefined {
+  return Object.hasOwn(RPC, fn) ? RPC[fn] : undefined;
+}
