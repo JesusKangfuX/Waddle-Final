@@ -26,6 +26,7 @@ frontend ไม่ต้องแตะโฟลเดอร์เหล่า�
 | `TYPHOON_API_KEY`, `TYPHOON_MODEL` | server เท่านั้น | LLM คัดกรองหลัก |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | server เท่านั้น | LLM สำรอง |
 | `NEXT_PUBLIC_DATA_SOURCE` | browser | `mock` (ค่าเริ่มต้น) หรือ `supabase` |
+| `ALLOW_DEMO_RPC` | server เท่านั้น | `true` = เปิดฟังก์ชัน `[demo]` ใน `/api/rpc` · ค่าอื่น/ไม่ใส่ = 404 (เปิดเฉพาะตอนเดโม) |
 
 ไม่มีค่า Supabase = แอปทำงานแบบ mock เหมือนเดิม (proxy และ route ต้องไม่พัง)
 

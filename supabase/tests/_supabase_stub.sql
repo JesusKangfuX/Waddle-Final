@@ -50,6 +50,11 @@ create table if not exists storage.objects (
   created_at timestamptz not null default now()
 );
 alter table storage.objects enable row level security;
+-- สิทธิ์ตารางแบบเดียวกับโปรเจกต์ Supabase จริง (RLS เป็นตัวคุมว่าแถวไหนได้)
+grant select, insert, update, delete on storage.objects to authenticated;
+grant select on storage.objects to anon;
+grant select on storage.buckets to anon, authenticated;
+grant all on storage.objects, storage.buckets to service_role;
 create or replace function storage.foldername(name text) returns text[] language sql immutable as $$
   select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
 $$;

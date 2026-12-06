@@ -7,6 +7,7 @@
  * 3. มีข้อความที่คนอื่นเห็น → moderateServer() ไม่ผ่าน = 422 + บันทึก moderation_log
  * 4. เรียกฟังก์ชัน Postgres ด้วย service role พร้อม p_actor = id ผู้ใช้ (ฟังก์ชันพวกนี้ grant ให้ service_role เท่านั้น)
  * 5. raise exception (P0001) → 400 ข้อความไทยจาก SQL · 42501 → 403 · อื่น ๆ → 500
+ * 6. ฟังก์ชันที่ติด demo: true → 404 เว้นแต่ตั้ง ALLOW_DEMO_RPC=true · spec.after รันหลังสำเร็จ (ล้มได้ ไม่กระทบผลลัพธ์)
  */
 import { NextResponse, type NextRequest } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -73,6 +74,8 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ fn: st
 
   const spec = rpcSpec(fn);
   if (!spec) return reply(404, { error: "ไม่พบคำสั่งนี้" });
+  // ปุ่ม DEMO ใช้ได้เฉพาะเมื่อเปิดไว้ (เช่น วันนำเสนอ) — ปิดอยู่ = ทำเหมือนไม่มีคำสั่งนี้
+  if (spec.demo && process.env.ALLOW_DEMO_RPC !== "true") return reply(404, { error: "ไม่พบคำสั่งนี้" });
   if (!sameOrigin(request)) return reply(403, { error: "คำขอนี้ไม่ได้มาจากแอป Waddle" });
 
   const supabase = await createClient();
@@ -116,6 +119,13 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ fn: st
   try {
     const { data, error } = await admin.rpc(fn, { p_actor: user.id, ...args });
     if (error) return mapDbError(fn, error);
+    if (spec.after) {
+      try {
+        await spec.after(data);
+      } catch (e) {
+        console.error(`[api/rpc/${fn}] after hook failed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     return reply(200, { data: data ?? null });
   } catch (e) {
     console.error(`[api/rpc/${fn}] ${e instanceof Error ? e.message : String(e)}`);

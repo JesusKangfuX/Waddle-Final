@@ -21,6 +21,16 @@ export type RpcSpec = {
   allowContact?: boolean;
   what?: string;
   budget?: (args: RpcArgs) => number | undefined;
+  /** ฟังก์ชัน DEMO: gateway ตอบ 404 เว้นแต่ตั้ง ALLOW_DEMO_RPC=true */
+  demo?: true;
+  /** ทำต่อหลังฟังก์ชันสำเร็จ (เช่น ลบไฟล์) · ล้มได้โดยไม่ทำให้คำขอล้ม */
+  after?: (data: unknown) => Promise<void>;
+};
+
+/** ลบรูปเอกสารที่ตรวจแล้วออกจาก bucket id-docs (FR-30) · import ตอนใช้ เพื่อให้ไฟล์นี้ไม่ผูกกับ server-only */
+const removeVerifiedDocs = async (data: unknown) => {
+  const cleanup = await import("@/lib/server/storage-cleanup");
+  await cleanup.removeVerifiedDocs(data);
 };
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
@@ -91,6 +101,12 @@ export const RPC: Record<string, RpcSpec> = {
   create_report: { where: "รายงาน" },
   set_report_status: { where: "สถานะรายงาน (แอดมิน)" },
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
+
+  /* ---------- ยืนยันตัวตน (migration 700 · FR-26, FR-27, FR-30) — ไม่คัดกรอง ไม่มีข้อความที่คนอื่นเห็น ---------- */
+  submit_student_card: { where: "ส่งบัตรนักศึกษา" },
+  submit_id_card: { where: "ส่งบัตรประชาชน" },
+  review_verification: { where: "ตรวจเอกสาร (แอดมิน)", after: removeVerifiedDocs },
+  demo_approve_verification: { where: "DEMO: อนุมัติเอกสาร", demo: true, after: removeVerifiedDocs },
 };
 
 /** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */
