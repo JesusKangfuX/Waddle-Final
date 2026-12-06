@@ -13,6 +13,9 @@
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm run check:contrast",
     "test:moderation": "node scripts/moderation-test.mjs",
+    "test:moderation:server": "tsx --tsconfig tsconfig.json scripts/moderation-server-test.ts",
+    "test:sql": "bash supabase/tests/run.sh",
+    "test:supabase": "node scripts/supabase-e2e.mjs",
     "test:flows": "node scripts/home-flow.mjs && node scripts/profile-flow.mjs && node scripts/runner-flow.mjs && node scripts/chat-flow.mjs && node scripts/request-flow.mjs && node scripts/ant-flow.mjs && node scripts/access-flow.mjs"
   },
   "dependencies": {
