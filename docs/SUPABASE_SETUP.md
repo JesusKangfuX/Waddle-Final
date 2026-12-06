@@ -2,6 +2,10 @@
 
 ใครในทีมทำก็ได้ ขอแค่ทำตามลำดับ · รายละเอียดสถาปัตยกรรมอยู่ที่ `docs/BACKEND.md`
 
+> **สถานะ (7 ธ.ค. 2026):** สร้างโปรเจกต์ `waddle` (ref `iscylmzzzhtlroiwfjfe`, Singapore) แล้ว · ลง migration ครบทุกไฟล์ + ข้อมูลตัวอย่างแล้ว · ทดสอบลำดับงานและ RLS บนฐานข้อมูลจริงผ่าน
+> **ที่ยังต้องทำในหน้า Dashboard:** ข้อ 4 (Authentication) และข้อ 5 (ตัวแปรแวดล้อม) · ค่า URL และ publishable key อยู่ใน `.env.supabase.example`
+
+
 ## 1. สร้างโปรเจกต์ (5 นาที)
 1. เข้า https://supabase.com → **New project**
 2. ชื่อ `waddle` · Region **Southeast Asia (Singapore)** · ตั้ง Database password แล้วเก็บไว้ในที่ปลอดภัย (ห้ามส่งในแชทกลุ่ม)
