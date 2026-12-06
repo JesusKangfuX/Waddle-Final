@@ -1,8 +1,10 @@
 /**
- * DEMO: เข้าใช้เป็นบัญชีตัวอย่างโดยไม่ต้องรอ OTP (ใช้วันนำเสนอ) — POST { persona: "kmutt" | "external" }
+ * DEMO: เข้าใช้เป็นบัญชีตัวอย่างโดยไม่ต้องรอ OTP (ใช้วันนำเสนอ) — POST { persona: "kmutt" | "ant" | "admin" | "external" }
  * เปิดเฉพาะเมื่อ ALLOW_DEMO_RPC=true ไม่งั้นตอบ 404 เหมือนไม่มี route นี้
  *
  * kmutt    → "ฟ้า" ในข้อมูลตัวอย่าง (คน มจธ. ยืนยันแล้ว ฝากงาน/รับงาน/เปิดร้านได้)
+ * ant      → "ต้น" (มดในข้อมูลตัวอย่าง) — เปิดอีกเบราว์เซอร์เป็นฝั่งรับงานตอนพรีเซนต์
+ * admin    → "แอดมิน" ในข้อมูลตัวอย่าง (ตรวจบัตร ตัดสินข้อพิพาท)
  * external → "ผู้ใช้ตัวอย่าง x9" (คนนอกที่ยังไม่ยืนยัน = ดูได้อย่างเดียว)
  *
  * วิธี: admin.generateLink(magiclink) → เอา hashed_token มา verifyOtp เอง (ไม่ส่งอีเมล)
@@ -14,10 +16,14 @@ import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/supabase/env";
 
 /** อีเมลของบัญชีตัวอย่าง (ตรงกับ supabase/seed.sql) */
-const DEMO_ACCOUNTS: Record<"kmutt" | "external", string> = {
+const DEMO_ACCOUNTS = {
   kmutt: "fah.example@mail.kmutt.ac.th", // 00000000-0000-4000-8000-000000000001
+  ant: "ton.demo@mail.kmutt.ac.th", // 00000000-0000-4000-8000-000000000002
+  admin: "admin.demo@mail.kmutt.ac.th", // 00000000-0000-4000-8000-000000000010
   external: "x9.demo@example.com", // 00000000-0000-4000-8000-000000000019
-};
+} as const;
+type Persona = keyof typeof DEMO_ACCOUNTS;
+const isPersona = (v: unknown): v is Persona => typeof v === "string" && Object.hasOwn(DEMO_ACCOUNTS, v);
 
 function reply(status: number, body: Record<string, unknown>) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -45,7 +51,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return reply(400, { error: "ข้อมูลที่ส่งมาไม่ถูกต้อง" });
   }
-  if (persona !== "kmutt" && persona !== "external") return reply(400, { error: "เลือกบัญชีตัวอย่างไม่ถูกต้อง" });
+  if (!isPersona(persona)) return reply(400, { error: "เลือกบัญชีตัวอย่างไม่ถูกต้อง" });
   const email = DEMO_ACCOUNTS[persona];
 
   const admin = createAdminClient();
