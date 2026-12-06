@@ -1,8 +1,8 @@
 /**
- * จุดเดียวที่หน้าจอเรียกข้อมูล — เฟส 0–5 ชี้ไป mock, เฟส 6 สลับเป็น supabase
- * (แก้แค่บรรทัด import ของ `data` และ hooks)
+ * จุดเดียวที่หน้าจอเรียกข้อมูล — mock เป็นค่าเริ่มต้น · NEXT_PUBLIC_DATA_SOURCE=supabase ใช้ backend จริง (lib/data/active.ts)
+ * หน้าจอ import จากไฟล์นี้เท่านั้น
  */
 export * from "./types";
 export type { DataSource, NewActivityInput, NewListingInput, NewLostFoundInput, NewOfferInput, NewProductInput, NewRequestInput, NewShopInput, NewTaskInput } from "./source";
-export { data } from "./mock";
+export { data } from "./active";
 export { useQuery, useMutation } from "./hooks";

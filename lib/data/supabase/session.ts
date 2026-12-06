@@ -1,0 +1,358 @@
+/**
+ * ส่วน session / ผู้ใช้ / ยืนยันตัวตน / ห่าน ของ DataSource (โหมด supabase)
+ * ล็อกอินจริงผ่าน Supabase Auth: อีเมล OTP (คน มจธ.), Google/Facebook, เบอร์โทร
+ * การเขียนทุกอย่างผ่าน rpc() (docs/BACKEND.md ข้อ 3)
+ */
+import type { DataSource } from "@/lib/data/source";
+import type { Me, Review, Role, Session, UserSummary } from "@/lib/data/types";
+import { createClient } from "@/lib/supabase/client";
+import { KMUTT_EMAIL } from "@/lib/identity";
+import { emitChange } from "@/lib/data/supabase/bus";
+import { rpc } from "@/lib/data/supabase/rpc";
+import { mapAccount, mapReview, mapUser, type Row } from "@/lib/data/supabase/mappers";
+import { uploadDataUrl } from "@/lib/data/supabase/uploads";
+
+export const sb = () => createClient();
+
+/* ---------------- ผู้ใช้ปัจจุบัน (แคชไว้ อัปเดตเมื่อสถานะล็อกอินเปลี่ยน) ---------------- */
+let cachedUid: string | null | undefined;
+let authHooked = false;
+
+function hookAuth() {
+  if (authHooked || typeof window === "undefined") return;
+  authHooked = true;
+  sb().auth.onAuthStateChange((_event, session) => {
+    const next = session?.user?.id ?? null;
+    if (next !== cachedUid) {
+      cachedUid = next;
+      emitChange();
+    }
+  });
+}
+
+/** id ผู้ใช้ที่ล็อกอินอยู่ (uuid) หรือ null */
+export async function currentUserId(): Promise<string | null> {
+  hookAuth();
+  if (cachedUid !== undefined) return cachedUid;
+  const { data } = await sb().auth.getSession();
+  cachedUid = data.session?.user?.id ?? null;
+  return cachedUid;
+}
+
+/** ให้ currentUserId() อ่าน session ใหม่ (หลังล็อกอิน/ออก) */
+export function resetUserCache() {
+  cachedUid = undefined;
+}
+
+/** ต้องล็อกอินก่อน */
+export async function requireUserId(): Promise<string> {
+  const uid = await currentUserId();
+  if (!uid) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  return uid;
+}
+
+/** คนที่ฉันบล็อกไว้ (ใช้ซ่อนของบนบอร์ด/รายการ เหมือน mock) */
+export async function myBlockedIds(uid: string | null): Promise<Set<string>> {
+  if (!uid) return new Set();
+  const { data } = await sb().from("user_blocks").select("blocked_id").eq("user_id", uid);
+  return new Set((data ?? []).map((r: Row) => String(r.blocked_id)));
+}
+
+/** error ของ supabase-js → ข้อความไทย */
+function authError(e: { message?: string; status?: number; code?: string } | null, fallback: string): Error {
+  const msg = e?.message ?? "";
+  if (e?.status === 429 || /rate limit|too many/i.test(msg)) return new Error("ขอรหัสบ่อยเกินไป รอสักครู่แล้วลองใหม่");
+  if (/expired|invalid|otp/i.test(msg)) return new Error("รหัสไม่ถูกต้องหรือหมดอายุ ขอรหัสใหม่อีกครั้ง");
+  if (/already.*registered|already been registered|exists/i.test(msg)) return new Error("อีเมล/เบอร์นี้ผูกกับบัญชีอื่นแล้ว");
+  if (/provider.*(not enabled|disabled)|unsupported provider/i.test(msg)) return new Error("ช่องทางนี้ยังไม่เปิดใช้งาน");
+  if (/sms|phone provider/i.test(msg)) return new Error("ยังส่ง SMS ไม่ได้ในเวอร์ชันนี้ ใช้อีเมลหรือ Google แทน");
+  return new Error(fallback);
+}
+
+/* ---------------- OTP ที่รอยืนยัน (เก็บในหน่วยความจำของแท็บ) ---------------- */
+let pendingEmail: { email: string; change: boolean } | null = null;
+let pendingPhone: { phone: string; change: boolean } | null = null;
+
+/** 08x... → +668x... */
+function toE164Thai(p: string) {
+  return `+66${p.slice(1)}`;
+}
+
+const GUEST_ME: Me = {
+  id: "",
+  name: "ผู้เยี่ยมชม",
+  faculty: "",
+  tone: "ink",
+  rating: 0,
+  reviewCount: 0,
+  antJobsDone: 0,
+  verified: false,
+  joinedAt: new Date(0).toISOString(),
+  email: "",
+  phone: "",
+  account: mapAccount(null),
+  requestsDone: 0,
+};
+
+async function afterAuthChange() {
+  resetUserCache();
+  await currentUserId();
+  emitChange();
+}
+
+export const sessionPart: Pick<
+  DataSource,
+  | "getSession"
+  | "getMe"
+  | "getUser"
+  | "listUsers"
+  | "listReviewsFor"
+  | "setRole"
+  | "setAntOnline"
+  | "login"
+  | "logout"
+  | "blockUser"
+  | "unblockUser"
+  | "resetDemo"
+  | "startEmailOtp"
+  | "confirmEmailOtp"
+  | "submitStudentCard"
+  | "startPhoneOtp"
+  | "confirmPhoneOtp"
+  | "linkSocial"
+  | "submitIdCard"
+  | "demoApproveVerification"
+  | "demoSignInAs"
+  | "bumpGoose"
+  | "clearEvolution"
+> = {
+  async getSession(): Promise<Session> {
+    const uid = await currentUserId();
+    if (!uid) {
+      return { userId: "", loggedIn: false, role: "user", antOnline: false, blockedUserIds: [], pinnedThreadIds: [], nicknames: {}, evolution: null };
+    }
+    const [prefs, blocked] = await Promise.all([
+      sb().from("user_prefs").select("*").eq("user_id", uid).maybeSingle(),
+      myBlockedIds(uid),
+    ]);
+    const p = (prefs.data ?? {}) as Row;
+    return {
+      userId: uid,
+      loggedIn: true,
+      role: (p.role === "ant" ? "ant" : "user") as Role,
+      antOnline: Boolean(p.ant_online),
+      blockedUserIds: [...blocked],
+      pinnedThreadIds: ((p.pinned_thread_ids as string[] | null) ?? []).map(String),
+      nicknames: (p.nicknames as Record<string, string> | null) ?? {},
+      evolution: (p.evolution as Session["evolution"]) ?? null,
+    };
+  },
+
+  async getMe(): Promise<Me> {
+    const uid = await currentUserId();
+    if (!uid) return { ...GUEST_ME, account: mapAccount(null) };
+    const [profile, account, auth] = await Promise.all([
+      sb().from("profiles").select("*").eq("id", uid).maybeSingle(),
+      sb().from("accounts").select("*").eq("user_id", uid).maybeSingle(),
+      sb().auth.getSession(),
+    ]);
+    if (!profile.data) return { ...GUEST_ME, id: uid, account: mapAccount(account.data as Row | null) };
+    const p = profile.data as Row;
+    const a = (account.data ?? null) as Row | null;
+    const user = mapUser(p);
+    return {
+      ...user,
+      email: String(a?.email ?? auth.data.session?.user?.email ?? ""),
+      phone: String(a?.phone ?? auth.data.session?.user?.phone ?? ""),
+      account: mapAccount(a),
+      requestsDone: Number(p.requests_done ?? 0),
+    };
+  },
+
+  async getUser(id: string): Promise<UserSummary | null> {
+    if (!id) return null;
+    const { data } = await sb().from("user_summary_view").select("*").eq("id", id).maybeSingle();
+    return data ? mapUser(data as Row) : null;
+  },
+
+  async listUsers(): Promise<UserSummary[]> {
+    const { data } = await sb().from("user_summary_view").select("*").order("joined_at", { ascending: true });
+    return (data ?? []).map((r) => mapUser(r as Row));
+  },
+
+  async listReviewsFor(userId: string): Promise<Review[]> {
+    const { data } = await sb().from("reviews").select("*").eq("to_id", userId).order("at", { ascending: false });
+    return (data ?? []).map((r) => mapReview(r as Row));
+  },
+
+  async setRole(role) {
+    await rpc("set_role", { p_role: role });
+  },
+  async setAntOnline(online) {
+    await rpc("set_ant_online", { p_online: online });
+  },
+
+  /** ล็อกอินจริงเกิดที่หน้าล็อกอิน/ยืนยันตัวตน — ตรงนี้แค่อ่าน session ใหม่ */
+  async login() {
+    await afterAuthChange();
+  },
+  async logout() {
+    await sb().auth.signOut();
+    pendingEmail = null;
+    pendingPhone = null;
+    await afterAuthChange();
+  },
+
+  async blockUser(userId) {
+    await rpc("block_user", { p_user: userId });
+  },
+  async unblockUser(userId) {
+    await rpc("unblock_user", { p_user: userId });
+  },
+  async resetDemo() {
+    throw new Error("รีเซ็ตข้อมูลเดโมทำได้จาก Supabase (supabase db reset) เท่านั้น");
+  },
+
+  /* ---------------- ยืนยันตัวตน ---------------- */
+
+  /** ส่งรหัส 6 หลักไปที่อีเมล มจธ. (ไม่แสดงรหัสบนจอแล้ว) — คืน "" */
+  async startEmailOtp(email) {
+    const e = email.trim().toLowerCase();
+    if (!KMUTT_EMAIL.test(e)) throw new Error("ใช้อีเมลที่ลงท้ายด้วย kmutt.ac.th เท่านั้น");
+    const uid = await currentUserId();
+    if (uid) {
+      const { data } = await sb().auth.getSession();
+      const current = data.session?.user?.email?.toLowerCase();
+      if (current === e) {
+        // อีเมลเดิมของบัญชีนี้ → ขอรหัสเพื่อยืนยันอีกครั้ง
+        const { error } = await sb().auth.signInWithOtp({ email: e, options: { shouldCreateUser: false } });
+        if (error) throw authError(error, "ส่งรหัสไม่สำเร็จ ลองอีกครั้ง");
+        pendingEmail = { email: e, change: false };
+      } else {
+        const { error } = await sb().auth.updateUser({ email: e });
+        if (error) throw authError(error, "ส่งรหัสไม่สำเร็จ ลองอีกครั้ง");
+        pendingEmail = { email: e, change: true };
+      }
+    } else {
+      const { error } = await sb().auth.signInWithOtp({ email: e, options: { shouldCreateUser: true } });
+      if (error) throw authError(error, "ส่งรหัสไม่สำเร็จ ลองอีกครั้ง");
+      pendingEmail = { email: e, change: false };
+    }
+    return "";
+  },
+
+  async confirmEmailOtp(code) {
+    if (!pendingEmail) throw new Error("ขอรหัสใหม่อีกครั้ง");
+    const token = code.trim();
+    if (!/^\d{6}$/.test(token)) throw new Error("รหัสไม่ถูกต้อง");
+    const { error } = await sb().auth.verifyOtp({
+      email: pendingEmail.email,
+      token,
+      type: pendingEmail.change ? "email_change" : "email",
+    });
+    if (error) throw authError(error, "รหัสไม่ถูกต้อง");
+    pendingEmail = null;
+    await afterAuthChange();
+  },
+
+  async submitStudentCard(studentId, photo) {
+    const sid = studentId.trim();
+    if (!/^\d{11}$/.test(sid)) throw new Error("รหัสนักศึกษาต้องเป็นตัวเลข 11 หลัก");
+    if (!photo) throw new Error("แนบรูปบัตรนักศึกษา");
+    const uid = await requireUserId();
+    const path = await uploadDataUrl("id-docs", `${uid}/`, photo);
+    await rpc("submit_student_card", { p_student_id: sid, p_doc_path: path });
+  },
+
+  async startPhoneOtp(phone) {
+    const p = phone.replace(/\D/g, "");
+    if (!/^0\d{9}$/.test(p)) throw new Error("เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0");
+    const e164 = toE164Thai(p);
+    const uid = await currentUserId();
+    if (uid) {
+      const { error } = await sb().auth.updateUser({ phone: e164 });
+      if (error) throw authError(error, "ส่งรหัสไม่สำเร็จ ลองอีกครั้ง");
+      pendingPhone = { phone: e164, change: true };
+    } else {
+      const { error } = await sb().auth.signInWithOtp({ phone: e164 });
+      if (error) throw authError(error, "ส่งรหัสไม่สำเร็จ ลองอีกครั้ง");
+      pendingPhone = { phone: e164, change: false };
+    }
+    return "";
+  },
+
+  async confirmPhoneOtp(code) {
+    if (!pendingPhone) throw new Error("ขอรหัสใหม่อีกครั้ง");
+    const token = code.trim();
+    if (!/^\d{4,8}$/.test(token)) throw new Error("รหัสไม่ถูกต้อง");
+    const { error } = await sb().auth.verifyOtp({
+      phone: pendingPhone.phone,
+      token,
+      type: pendingPhone.change ? "phone_change" : "sms",
+    });
+    if (error) throw authError(error, "รหัสไม่ถูกต้อง");
+    pendingPhone = null;
+    await afterAuthChange();
+  },
+
+  /** ผูก Google/Facebook (ล็อกอินอยู่) หรือเข้าสู่ระบบด้วยบัญชีนั้น — เบราว์เซอร์จะเด้งไปหน้าผู้ให้บริการ */
+  async linkSocial(provider) {
+    const redirectTo = `${window.location.origin}/auth/callback?next=/verify`;
+    const uid = await currentUserId();
+    const { error } = uid
+      ? await sb().auth.linkIdentity({ provider, options: { redirectTo } })
+      : await sb().auth.signInWithOAuth({ provider, options: { redirectTo } });
+    if (error) throw authError(error, "เชื่อมบัญชีไม่สำเร็จ ลองอีกครั้ง");
+  },
+
+  async submitIdCard(idNumber, cardPhoto, selfie, consent) {
+    if (!consent) throw new Error("ต้องยินยอมให้ตรวจข้อมูลบัตรก่อน");
+    if (!cardPhoto || !selfie) throw new Error("แนบรูปบัตรและรูปถ่ายคู่บัตร");
+    const uid = await requireUserId();
+    const [cardPath, selfiePath] = await Promise.all([
+      uploadDataUrl("id-docs", `${uid}/`, cardPhoto),
+      uploadDataUrl("id-docs", `${uid}/`, selfie),
+    ]);
+    await rpc("submit_id_card", {
+      p_id_number: idNumber.replace(/\D/g, ""),
+      p_card_path: cardPath,
+      p_selfie_path: selfiePath,
+      p_consent: consent,
+    });
+  },
+
+  async demoApproveVerification() {
+    await rpc("demo_approve_verification");
+  },
+
+  /** DEMO: เข้าใช้เป็นบัญชีตัวอย่าง (ต้องตั้ง ALLOW_DEMO_RPC=true ฝั่งเซิร์ฟเวอร์) */
+  async demoSignInAs(persona, via) {
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/demo", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ persona, via }),
+      });
+    } catch {
+      throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
+    }
+    const body = (await res.json().catch(() => ({}))) as { error?: string; access_token?: string; refresh_token?: string };
+    if (!res.ok || !body.access_token || !body.refresh_token) {
+      throw new Error(body.error ?? "เข้าบัญชีตัวอย่างไม่ได้ในเวอร์ชันนี้ — ล็อกอินด้วยอีเมลหรือ Google");
+    }
+    // ตั้ง session ใน client (เก็บลง cookie ให้ proxy/เซิร์ฟเวอร์อ่านได้ด้วย)
+    const { error } = await sb().auth.setSession({ access_token: body.access_token, refresh_token: body.refresh_token });
+    if (error) throw new Error("เข้าบัญชีตัวอย่างไม่สำเร็จ ลองอีกครั้ง");
+    await afterAuthChange();
+  },
+
+  /* ---------------- ห่าน ---------------- */
+  async bumpGoose(track, by = 1) {
+    await rpc("bump_goose", { p_track: track, p_by: by });
+  },
+  async clearEvolution() {
+    await rpc("clear_evolution");
+  },
+};

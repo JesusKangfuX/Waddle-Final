@@ -1,0 +1,363 @@
+/**
+ * ส่วนงาน / มด / กระเป๋าเงิน / ประกาศขอยืม + ข้อเสนอ / แอดมิน ของ DataSource (โหมด supabase)
+ * อ่าน: ตาราง/วิวตรง ๆ (RLS กรองให้) · เขียน: rpc() เท่านั้น
+ * ลำดับ/ตัวกรองเหมือน mock (lib/data/mock/index.ts)
+ */
+import type { DataSource } from "@/lib/data/source";
+import type { AdminStats, Task } from "@/lib/data/types";
+import { emitChange } from "@/lib/data/supabase/bus";
+import { rpc } from "@/lib/data/supabase/rpc";
+import { mapModerationLog, mapOffer, mapReport, mapRequest, mapTask, mapWallet, type Row } from "@/lib/data/supabase/mappers";
+import { currentUserId, myBlockedIds, sb } from "@/lib/data/supabase/session";
+import { uploadDataUrl } from "@/lib/data/supabase/uploads";
+
+/* ---------------- ปิดงานหมดเวลา (pg_cron ทำทุกนาทีอยู่แล้ว ตรงนี้แค่เร่ง) ---------------- */
+const SWEEP_EVERY_MS = 20_000;
+let lastSweep = 0;
+
+/** เรียก sweep_expired ไม่เกินทุก 20 วิ — ไม่รอผล ไม่แสดง error */
+async function maybeSweep(): Promise<boolean> {
+  const now = Date.now();
+  if (now - lastSweep < SWEEP_EVERY_MS) return false;
+  lastSweep = now;
+  if (!(await currentUserId())) return false;
+  try {
+    const changed = Boolean(await rpc<boolean>("sweep_expired", {}, { silent: true }));
+    // มีงานเปลี่ยนสถานะ → ให้หน้าจอดึงใหม่
+    if (changed) emitChange();
+    return changed;
+  } catch {
+    return false;
+  }
+}
+
+function sweepInBackground() {
+  void maybeSweep();
+}
+
+async function taskById(id: string): Promise<Task | null> {
+  if (!id) return null;
+  const { data, error } = await sb().from("task_view").select("*").eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  return mapTask(data as Row);
+}
+
+async function mustTask(id: string): Promise<Task> {
+  const t = await taskById(id);
+  if (!t) throw new Error("ไม่พบงานนี้");
+  return t;
+}
+
+const byNewest = <T extends { createdAt: string }>(a: T, b: T) => b.createdAt.localeCompare(a.createdAt);
+
+/* ================================================================== */
+/* งาน + มด + กระเป๋าเงิน                                               */
+/* ================================================================== */
+export const tasksPart: Pick<
+  DataSource,
+  | "listMyTasks"
+  | "getTask"
+  | "createTask"
+  | "payTask"
+  | "cancelTask"
+  | "releaseTask"
+  | "replaceRunner"
+  | "repostTask"
+  | "sweepExpired"
+  | "demoExpire"
+  | "demoRunnerWithdraw"
+  | "openDispute"
+  | "submitReview"
+  | "simulateNext"
+  | "listOpenJobs"
+  | "listMyJobs"
+  | "acceptJob"
+  | "startJob"
+  | "deliverJob"
+  | "withdrawJob"
+  | "listWallet"
+> = {
+  async listMyTasks() {
+    sweepInBackground();
+    const uid = await currentUserId();
+    if (!uid) return [];
+    const [{ data }, blocked] = await Promise.all([
+      sb().from("task_view").select("*").eq("requester_id", uid).order("created_at", { ascending: false }),
+      myBlockedIds(uid),
+    ]);
+    return (data ?? []).map((r) => mapTask(r as Row)).filter((t) => !blocked.has(t.antId ?? "")).sort(byNewest);
+  },
+
+  async getTask(id) {
+    sweepInBackground();
+    return taskById(id);
+  },
+
+  async createTask(input) {
+    const id = await rpc<string>("create_task", {
+      p_kind: input.kind,
+      p_title: input.title,
+      p_pickup: input.pickup,
+      p_dropoff: input.dropoff,
+      p_items: input.items,
+      p_fee: input.fee,
+      p_note: input.note ?? null,
+      p_wait_minutes: input.waitMinutes ?? null,
+      p_listing_id: input.listingId ?? null,
+      p_laundry: input.laundry ?? null,
+      p_library: input.library ?? null,
+      p_parcel: input.parcel ?? null,
+      p_gift: input.gift ?? null,
+    });
+    return mustTask(id);
+  },
+
+  async payTask(id) {
+    await rpc("pay_task", { p_task: id });
+  },
+  async cancelTask(id) {
+    await rpc("cancel_task", { p_task: id });
+  },
+  async releaseTask(id) {
+    await rpc("release_task", { p_task: id });
+  },
+  async replaceRunner(id) {
+    await rpc("replace_runner", { p_task: id });
+  },
+  async repostTask(id) {
+    await rpc("repost_task", { p_task: id });
+  },
+
+  /** ExpiryTicker เรียกทุก 3 วิ — ยิงเซิร์ฟเวอร์ไม่เกินทุก 20 วิ และไม่ throw */
+  async sweepExpired() {
+    return maybeSweep();
+  },
+  async demoExpire(target) {
+    await rpc("demo_expire", { p_type: target.type, p_id: target.id });
+  },
+  async demoRunnerWithdraw(id) {
+    await rpc("demo_runner_withdraw", { p_task: id });
+  },
+  async openDispute(id, reason, detail) {
+    await rpc("open_dispute", { p_task: id, p_reason: reason, p_detail: detail });
+  },
+  async submitReview(id, rating, comment) {
+    await rpc("submit_review", { p_task: id, p_rating: rating, p_comment: comment });
+  },
+  async simulateNext(id) {
+    await rpc("demo_simulate_next", { p_task: id });
+  },
+
+  async listOpenJobs() {
+    sweepInBackground();
+    const uid = await currentUserId();
+    let q = sb().from("task_view").select("*").eq("status", "open").order("created_at", { ascending: false });
+    if (uid) q = q.neq("requester_id", uid);
+    const [{ data }, blocked] = await Promise.all([q, myBlockedIds(uid)]);
+    return (data ?? [])
+      .map((r) => mapTask(r as Row))
+      .filter((t) => !t.antId && !blocked.has(t.requesterId))
+      .sort(byNewest);
+  },
+
+  async listMyJobs() {
+    sweepInBackground();
+    const uid = await currentUserId();
+    if (!uid) return [];
+    const { data } = await sb().from("task_view").select("*").eq("ant_id", uid).order("created_at", { ascending: false });
+    return (data ?? []).map((r) => mapTask(r as Row)).sort(byNewest);
+  },
+
+  async acceptJob(id) {
+    await rpc("accept_job", { p_task: id });
+  },
+  async startJob(id) {
+    await rpc("start_job", { p_task: id });
+  },
+  /** รูปส่งของ (data URL) อัปขึ้น bucket handoff/<taskId>/ ก่อน แล้วส่ง path ให้ deliver_job */
+  async deliverJob(id, photo) {
+    let path: string | null = null;
+    if (photo && photo.startsWith("data:")) path = await uploadDataUrl("handoff", `${id}/`, photo);
+    else if (photo) path = photo;
+    await rpc("deliver_job", { p_task: id, p_photo: path });
+  },
+  async withdrawJob(id, reason, note) {
+    await rpc("withdraw_job", { p_task: id, p_reason: reason, p_note: note ?? null });
+  },
+
+  async listWallet() {
+    const uid = await currentUserId();
+    if (!uid) return [];
+    const { data } = await sb().from("wallet_entries").select("*").eq("user_id", uid).order("at", { ascending: false });
+    return (data ?? []).map((r) => mapWallet(r as Row));
+  },
+};
+
+/* ================================================================== */
+/* ประกาศขอยืม + ข้อเสนอราคา                                           */
+/* ================================================================== */
+export const requestsPart: Pick<
+  DataSource,
+  | "listMyRequests"
+  | "listRequestBoard"
+  | "getRequest"
+  | "listOffers"
+  | "getOffer"
+  | "createRequest"
+  | "cancelRequest"
+  | "extendRequest"
+  | "sendOffer"
+  | "acceptOffer"
+  | "declineOffer"
+  | "tickRequest"
+  | "simulateRequesterAccept"
+> = {
+  async listMyRequests() {
+    sweepInBackground();
+    const uid = await currentUserId();
+    if (!uid) return [];
+    const { data } = await sb().from("service_requests").select("*").eq("requester_id", uid).order("created_at", { ascending: false });
+    return (data ?? []).map((r) => mapRequest(r as Row));
+  },
+
+  async listRequestBoard() {
+    sweepInBackground();
+    const uid = await currentUserId();
+    let q = sb()
+      .from("service_requests")
+      .select("*")
+      .eq("status", "open")
+      .eq("category", "borrow")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false });
+    if (uid) q = q.neq("requester_id", uid);
+    const [{ data }, blocked] = await Promise.all([q, myBlockedIds(uid)]);
+    return (data ?? []).map((r) => mapRequest(r as Row)).filter((r) => !blocked.has(r.requesterId));
+  },
+
+  async getRequest(id) {
+    const { data } = await sb().from("service_requests").select("*").eq("id", id).maybeSingle();
+    return data ? mapRequest(data as Row) : null;
+  },
+
+  async listOffers(requestId) {
+    const { data } = await sb().from("offers").select("*").eq("request_id", requestId).order("created_at", { ascending: true });
+    return (data ?? []).map((r) => mapOffer(r as Row));
+  },
+
+  async getOffer(id) {
+    const { data } = await sb().from("offers").select("*").eq("id", id).maybeSingle();
+    return data ? mapOffer(data as Row) : null;
+  },
+
+  async createRequest(input) {
+    const id = await rpc<string>("create_request", {
+      p_category: input.category,
+      p_title: input.title,
+      p_detail: input.detail,
+      p_place: input.place,
+      p_urgency: input.urgency,
+      p_budget: input.budget ?? null,
+    });
+    const r = await requestsPart.getRequest(id);
+    if (!r) throw new Error("ไม่พบคำขอนี้");
+    return r;
+  },
+
+  async cancelRequest(id) {
+    await rpc("cancel_request", { p_request: id });
+  },
+  async extendRequest(id) {
+    await rpc("extend_request", { p_request: id });
+  },
+
+  async sendOffer(requestId, input) {
+    return rpc<string>("send_offer", {
+      p_request: requestId,
+      p_price: Math.round(input.price),
+      p_eta_min: Math.round(input.etaMin),
+      p_message: input.message,
+    });
+  },
+
+  async acceptOffer(offerId) {
+    const taskId = await rpc<string>("accept_offer", { p_offer: offerId });
+    return mustTask(taskId);
+  },
+
+  async declineOffer(offerId) {
+    await rpc("decline_offer", { p_offer: offerId });
+  },
+
+  /** DEMO: หน้าประกาศเรียกถี่ ๆ เพื่อจำลองข้อเสนอจากมด — ปิด DEMO อยู่ = ไม่ทำอะไร ไม่ throw */
+  async tickRequest(id) {
+    try {
+      await rpc("demo_tick_request", { p_request: id });
+    } catch {
+      /* ปิด DEMO หรือไม่มีอะไรเปลี่ยน */
+    }
+  },
+
+  async simulateRequesterAccept(offerId) {
+    return rpc<string>("demo_simulate_requester_accept", { p_offer: offerId });
+  },
+};
+
+/* ================================================================== */
+/* แอดมิน (แจ้งเตือน/รายงาน/ค้นหา อยู่ใน chat.ts และ market.ts ของ D2)  */
+/* ================================================================== */
+async function headCount(table: string, filter?: (q: ReturnType<typeof headQuery>) => ReturnType<typeof headQuery>): Promise<number> {
+  const base = headQuery(table);
+  const { count } = await (filter ? filter(base) : base);
+  return count ?? 0;
+}
+function headQuery(table: string) {
+  return sb().from(table).select("*", { count: "exact", head: true });
+}
+
+export const adminPart: Pick<
+  DataSource,
+  | "listModerationLog"
+  | "getAdminStats"
+  | "listDisputes"
+  | "listReports"
+  | "resolveDispute"
+  | "setReportStatus"
+> = {
+  async listModerationLog() {
+    const { data } = await sb().from("moderation_log").select("*").order("at", { ascending: false }).limit(200);
+    return (data ?? []).map((r) => mapModerationLog(r as Row));
+  },
+
+  async getAdminStats(): Promise<AdminStats> {
+    const [activeTasks, openDisputes, openReports, users, listings, activities, blockedPosts] = await Promise.all([
+      headCount("tasks", (q) => q.in("status", ["open", "awaiting_payment", "paid", "in_progress", "delivered"])),
+      headCount("tasks", (q) => q.eq("status", "disputed")),
+      headCount("reports", (q) => q.neq("status", "closed")),
+      headCount("profiles"),
+      headCount("listings", (q) => q.neq("status", "sold")),
+      headCount("activities"),
+      headCount("moderation_log"),
+    ]);
+    return { activeTasks, openDisputes, openReports, users, listings, activities, blockedPosts };
+  },
+
+  async listDisputes() {
+    const { data } = await sb().from("task_view").select("*").not("dispute", "is", null);
+    return (data ?? [])
+      .map((r) => mapTask(r as Row))
+      .sort((a, b) => (b.dispute?.openedAt ?? "").localeCompare(a.dispute?.openedAt ?? ""));
+  },
+
+  async listReports() {
+    const { data } = await sb().from("reports").select("*").order("at", { ascending: false });
+    return (data ?? []).map((r) => mapReport(r as Row));
+  },
+
+  async resolveDispute(taskId, resolution) {
+    await rpc("resolve_dispute", { p_task: taskId, p_resolution: resolution });
+  },
+  async setReportStatus(id, status) {
+    await rpc("set_report_status", { p_report: id, p_status: status });
+  },
+};

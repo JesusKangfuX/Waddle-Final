@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
-import { data } from "@/lib/data/mock";
+import { data } from "@/lib/data/active";
 import { toast } from "@/lib/toast";
 
 /**
