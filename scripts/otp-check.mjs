@@ -40,10 +40,10 @@ async function main() {
   const service = admin();
   if (!service) return fail("ต้องมี SUPABASE_SERVICE_ROLE_KEY ใน .env.local (ใช้เช็กประเภทบัญชีและลบบัญชีทดสอบ)");
 
-  // มีบัญชีอยู่แล้วไหม (ถ้าไม่มี จะลบบัญชีที่สร้างตอนทดสอบทิ้งตอนจบ)
+  // มีบัญชีที่ยืนยันอีเมลแล้วอยู่ก่อนไหม (ถ้าไม่มี หรือค้างจากการทดสอบรอบก่อนที่ยังไม่ยืนยัน จะลบทิ้งตอนจบ)
   const { data: list, error: listError } = await service.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (listError) return fail(`อ่านรายชื่อผู้ใช้ไม่ได้: ${listError.message}`);
-  const existed = list.users.some((u) => u.email?.toLowerCase() === email);
+  const existed = list.users.some((u) => u.email?.toLowerCase() === email && u.email_confirmed_at);
 
   const sb = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   log(`ขอรหัสไปที่ ${email} …`);
@@ -52,7 +52,7 @@ async function main() {
     const why = explain(sent.error.message);
     return fail(`ส่งรหัสไม่สำเร็จ: ${sent.error.message}${why ? `\n  → ${why}` : ""}`);
   }
-  log("✓ Supabase ส่งอีเมลแล้ว (ถ้าไม่เห็นใน 1-2 นาที ให้ดูในโฟลเดอร์ Junk/Spam)");
+  log("✓ Supabase ส่งอีเมลออกไปแล้ว (ถ้าไม่เห็นใน 1-2 นาที ดู Junk Email / แท็บ Other ใน Outlook ของ มจธ. และดูว่ามีในกล่อง Sent ของ Gmail ผู้ส่งไหม)");
 
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const answer = (await rl.question("\nพิมพ์รหัส 6 หลักจากอีเมล แล้วกด Enter (ถ้าอีเมลมีแต่ลิงก์ ไม่มีรหัส ให้พิมพ์ link):\n> ")).trim();
