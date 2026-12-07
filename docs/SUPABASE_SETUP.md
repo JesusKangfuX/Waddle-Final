@@ -38,12 +38,14 @@ npx supabase db push --include-seed
 
 **Email (ล็อกอินด้วยรหัส 6 หลัก)**
 - Providers → Email: เปิด · Email OTP length = 6 · OTP expiry = 600 วินาที
-- Email Templates → **Magic Link** และ **Confirm signup**: วางเนื้อหาจาก `supabase/templates/magic_link.html` และ `confirmation.html` (ส่งเป็นรหัส ไม่มีลิงก์ เพราะระบบสแกนลิงก์ของอีเมลมหาลัยอาจกดลิงก์แทนเราจนรหัสใช้ไม่ได้)
+- Email Templates → **Magic Link**, **Confirm signup** และ **Change Email Address**: วางเนื้อหาจาก `supabase/templates/magic_link.html`, `confirmation.html` และ `email_change.html` ตามลำดับ (ส่งเป็นรหัส ไม่มีลิงก์ เพราะระบบสแกนลิงก์ของอีเมลมหาลัยอาจกดลิงก์แทนเราจนรหัสใช้ไม่ได้) · หัวข้ออีเมลดูได้ใน `supabase/config.toml`
+- Providers → Email: **ปิด Secure email change** — คนที่เข้าด้วย Google แล้วเพิ่มอีเมล มจธ. จะได้กรอกรหัสจากอีเมลใหม่ชุดเดียว (ถ้าเปิดไว้ Supabase จะส่งรหัสไปอีเมลเดิมด้วยและรอทั้งสองรหัส แต่หน้าแอปถามรหัสครั้งเดียว)
 - **SMTP Settings**: ใส่ SMTP ของ Resend (หรือเจ้าอื่น) — อีเมลในตัวของ Supabase ส่งได้น้อยมากต่อชั่วโมง ไม่พอสำหรับเดโม
 
 **Google / Facebook (ถ้าทันทำ)**
 - Google Cloud Console → OAuth client (Web) · Meta for Developers → Facebook Login
-- Redirect URI ทั้งสองเจ้า: `https://<ref>.supabase.co/auth/v1/callback`
+- Redirect URI ทั้งสองเจ้า: `https://iscylmzzzhtlroiwfjfe.supabase.co/auth/v1/callback`
+- ฝั่งโค้ดพร้อมแล้ว (`linkSocial` ใน `lib/data/supabase/session.ts` + `app/auth/callback`) · หน้า `/login` ตอนนี้ยังเรียกล็อกอินเดโม ต้องให้ frontend เปลี่ยนปุ่ม Google/Facebook ไปเรียก `data.linkSocial(provider)`
 - นำ Client ID / Secret มาใส่ที่ Authentication → Providers → Google / Facebook
 
 ## 5. ใส่ตัวแปรแวดล้อม
