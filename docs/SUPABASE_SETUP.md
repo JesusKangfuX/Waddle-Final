@@ -61,6 +61,12 @@ ALLOW_DEMO_RPC=true                   # เปิดปุ่มเดโม (�
 ```
 แล้ว deploy ใหม่
 
+**ขอ key ของ LLM (ฟรีทั้งคู่ ไม่ต้องใช้บัตร)**
+- Typhoon: playground.opentyphoon.ai → ล็อกอิน → API Keys → สร้าง key → `TYPHOON_API_KEY` (แผนฟรี 200 คำขอ/นาที)
+- Gemini: aistudio.google.com/apikey → Create API key → `GEMINI_API_KEY` (แผนฟรี ไม่ต้องเปิด billing)
+- เช็กว่า key ใช้ได้: `npm run check:llm` หรือ `run-e2e.ps1 -Suite llm` — ถ้าขึ้นว่าไม่พบรุ่น ให้ใส่ชื่อรุ่นที่ใช้ได้ใน `TYPHOON_MODEL` / `GEMINI_MODEL`
+- แอปส่งไปเฉพาะข้อความโพสต์ (ไม่มีชื่อ เบอร์ หรือข้อมูลบัญชี, NFR-05) · แผนฟรีของทั้งสองเจ้าอาจนำข้อมูลที่ส่งไปใช้ปรับปรุงโมเดล
+
 ## 6. เช็กว่าใช้ได้
 - [ ] เปิดเว็บแล้วหน้าแรกโหลดร้านตัวอย่างได้
 - [ ] ล็อกอินด้วยอีเมล @kmutt.ac.th ได้รหัส 6 หลักในอีเมล
