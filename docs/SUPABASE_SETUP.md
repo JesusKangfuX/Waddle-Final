@@ -40,7 +40,11 @@ npx supabase db push --include-seed
 - Providers → Email: เปิด · Email OTP length = 6 · OTP expiry = 600 วินาที
 - Email Templates → **Magic Link**, **Confirm signup** และ **Change Email Address**: วางเนื้อหาจาก `supabase/templates/magic_link.html`, `confirmation.html` และ `email_change.html` ตามลำดับ (ส่งเป็นรหัส ไม่มีลิงก์ เพราะระบบสแกนลิงก์ของอีเมลมหาลัยอาจกดลิงก์แทนเราจนรหัสใช้ไม่ได้) · หัวข้ออีเมลดูได้ใน `supabase/config.toml`
 - Providers → Email: **ปิด Secure email change** — คนที่เข้าด้วย Google แล้วเพิ่มอีเมล มจธ. จะได้กรอกรหัสจากอีเมลใหม่ชุดเดียว (ถ้าเปิดไว้ Supabase จะส่งรหัสไปอีเมลเดิมด้วยและรอทั้งสองรหัส แต่หน้าแอปถามรหัสครั้งเดียว)
-- **SMTP Settings**: ใส่ SMTP ของ Resend (หรือเจ้าอื่น) — อีเมลในตัวของ Supabase ส่งได้น้อยมากต่อชั่วโมง ไม่พอสำหรับเดโม
+- **SMTP Settings (จำเป็น)**: อีเมลในตัวของ Supabase ส่งได้เฉพาะสมาชิกทีมในองค์กร Supabase และราว 2 ฉบับ/ชั่วโมง → นักศึกษาคนอื่นจะได้ error "Email address not authorized"
+  - ไม่มีโดเมนของตัวเอง → ใช้ Gmail: เปิด 2-Step Verification แล้วสร้าง App password ที่ myaccount.google.com/apppasswords · Host `smtp.gmail.com` · Port `465` · Username = อีเมล Gmail เต็ม · Password = App password 16 ตัว (ไม่มีช่องว่าง) · Sender email = อีเมล Gmail เดียวกัน · Sender name `Waddle` (Gmail ส่วนตัวส่งได้ราว 500 ฉบับ/วัน)
+  - Resend ใช้ได้เฉพาะเมื่อมีโดเมนที่ยืนยันแล้ว (ถ้าใช้ onboarding@resend.dev จะส่งได้แค่อีเมลเจ้าของบัญชี Resend)
+  - Authentication → Rate Limits: ตั้งอีเมลต่อชั่วโมงเป็น 100 (ค่าเริ่มต้นหลังเปิด SMTP คือ 30)
+- เช็กว่าใช้ได้: `run-e2e.ps1 -Suite otp -Email <อีเมล มจธ. ของคุณ>` หรือ `npm run check:otp` (ขอรหัส → พิมพ์รหัสจากอีเมล → เช็กว่าได้บัญชี kmutt · บัญชีที่สร้างตอนทดสอบถูกลบทิ้ง)
 
 **Google / Facebook (ถ้าทันทำ)**
 - Google Cloud Console → OAuth client (Web) · Meta for Developers → Facebook Login

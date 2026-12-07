@@ -15,6 +15,7 @@
     "test:moderation": "node scripts/moderation-test.mjs",
     "test:moderation:server": "tsx --tsconfig tsconfig.json scripts/moderation-server-test.ts",
     "check:llm": "node scripts/llm-check.mjs",
+    "check:otp": "node scripts/otp-check.mjs",
     "test:sql": "bash supabase/tests/run.sh",
     "test:supabase": "node scripts/supabase-e2e.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
