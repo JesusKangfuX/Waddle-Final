@@ -29,7 +29,7 @@ npx supabase db push --include-seed
 
 ตรวจ: Table Editor ต้องเห็นตาราง `tasks`, `profiles`, `stores` และมีข้อมูลตัวอย่าง (ร้านป้าแดง ฯลฯ)
 
-ล้างข้อมูลที่เกิดตอนซ้อมแล้วโหลดข้อมูลตัวอย่างใหม่ (ไม่ลบบัญชีผู้ใช้): รัน `supabase/reset-demo.sql` ใน SQL Editor · ขั้นตอนวันนำเสนอทั้งหมดอยู่ที่ `docs/DEMO.md`
+ล้างข้อมูลที่เกิดตอนซ้อมแล้วโหลดข้อมูลตัวอย่างใหม่ (ไม่ลบบัญชีผู้ใช้): `select public.demo_reset();` ใน SQL Editor หรือ `npm run demo:reset` (อ่านคีย์จาก `.env.local`) · ไฟล์ `supabase/reset-demo.sql` ทำแบบเดียวกันโดยไม่ต้องมีฟังก์ชัน · ถ้าแก้ `lib/data/mock/seed.ts` ให้สร้าง seed.sql, reset-demo.sql และ migration 8970 ใหม่ทั้งสามไฟล์ (คำสั่งอยู่หัวไฟล์) · ขั้นตอนวันนำเสนอทั้งหมดอยู่ที่ `docs/DEMO.md`
 
 ## 4. ตั้งค่า Authentication
 **URL Configuration**

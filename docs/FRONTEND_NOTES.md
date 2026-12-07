@@ -41,3 +41,12 @@
 - ทุกการเขียนข้อมูลผ่านเซิร์ฟเวอร์ (`/api/rpc/…`) — ข้อความ error เป็นภาษาไทยพร้อมแสดงใน toast ผ่าน `useMutation` เหมือนเดิม
 - การเขียนแต่ละครั้งใช้เวลามากกว่า mock เล็กน้อย (มีการคัดกรองโพสต์ด้วย LLM ไม่เกิน 3 วินาที) — ปุ่มควรแสดงสถานะ `pending` ระหว่างรอ
 - ข้อมูลอัปเดตเองเมื่อคนอื่นเปลี่ยน (Realtime) ไม่ต้องรีเฟรชหน้า
+
+## 7. สคริปต์ flow ทดสอบ (`scripts/*-flow.mjs`) รันกับ Supabase ได้แล้ว
+- backend แก้ทั้ง 7 ไฟล์ไฟล์ละไม่กี่บรรทัด: เพิ่ม `import { freshStart } from "./flow-start.mjs"` และใช้ `await freshStart(page, base)` แทนชุด `goto("/") → localStorage.clear() → reload` ตอนเริ่ม
+  - โหมด mock: ทำเหมือนเดิมทุกอย่าง (ล้าง localStorage)
+  - โหมด supabase (`FLOW_DATA_SOURCE=supabase` หรือ `NEXT_PUBLIC_DATA_SOURCE=supabase` ใน `.env.local`): รีเซ็ตข้อมูลเดโมบนฐานจริงแล้วล็อกอินเป็นฟ้าผ่านหน้า `/login`
+  - flow ที่ล้มกลางทางจะมีภาพหน้าจอตอนล้มที่ `artifacts/fail-<ชื่อ>.png`
+- flow ใหม่ที่เขียนเพิ่ม ให้เริ่มด้วย `freshStart(page, base, { persona, path })` จะรันได้ทั้งสองโหมด
+- `npm run test:flows:report` รันครบ 7 ชุดไม่หยุดที่ชุดแรกที่ล้ม แล้วสรุปผล (อุ่นทุกหน้าก่อน เพราะ dev server คอมไพล์หน้าแรกช้าจนปุ่มยังกดไม่ติด)
+- ถ้าแก้ข้อความบนจอที่ flow ใช้หา (ชื่อปุ่ม หัวข้อ) ให้แก้ใน flow ด้วยเหมือนเดิม

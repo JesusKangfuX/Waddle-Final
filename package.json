@@ -16,7 +16,9 @@
     "test:moderation:server": "tsx --tsconfig tsconfig.json scripts/moderation-server-test.ts",
     "test:sql": "bash supabase/tests/run.sh",
     "test:supabase": "node scripts/supabase-e2e.mjs",
-    "test:flows": "node scripts/home-flow.mjs && node scripts/profile-flow.mjs && node scripts/runner-flow.mjs && node scripts/chat-flow.mjs && node scripts/request-flow.mjs && node scripts/ant-flow.mjs && node scripts/access-flow.mjs"
+    "demo:reset": "node scripts/demo-reset.mjs",
+    "test:flows": "node scripts/home-flow.mjs && node scripts/profile-flow.mjs && node scripts/runner-flow.mjs && node scripts/chat-flow.mjs && node scripts/request-flow.mjs && node scripts/ant-flow.mjs && node scripts/access-flow.mjs",
+    "test:flows:report": "node scripts/run-flows.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

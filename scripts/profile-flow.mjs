@@ -2,6 +2,7 @@
 // ใช้: node scripts/profile-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-profile)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { freshStart } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-profile";
@@ -30,9 +31,7 @@ const followers = async () => Number((await page.locator("dt", { hasText: "ผ�
 // รูป PNG 2x1 สำหรับทดสอบอัปโหลดแบนเนอร์
 const png = { name: "banner.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAHg0C/1Yd9z0AAAAASUVORK5CYII=", "base64") };
 
-await page.goto(`${base}/`, { waitUntil: "networkidle" });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: "networkidle" });
+await freshStart(page, base);
 await wait(800);
 
 // 1) หน้าตลาด → วงกลมร้าน → หน้าโปรไฟล์ร้าน

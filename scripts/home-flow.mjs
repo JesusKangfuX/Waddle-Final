@@ -2,6 +2,7 @@
 // ใช้: node scripts/home-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-home)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { freshStart } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-home";
@@ -27,9 +28,7 @@ const check = (ok, label) => {
 };
 const visible = async (text, scope = page) => (await scope.getByText(text, { exact: false }).count()) > 0;
 
-await page.goto(`${base}/`, { waitUntil: "networkidle" });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: "networkidle" });
+await freshStart(page, base);
 await wait(1200);
 
 // 1) หน้าแรก = เมนูฝากงานแบบ Grab (core feature อย่างเดียว)

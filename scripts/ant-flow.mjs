@@ -2,6 +2,7 @@
 // ใช้: node scripts/ant-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-ant)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { freshStart } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-ant";
@@ -21,7 +22,7 @@ const shot = async (name, full = false) => {
 };
 const wait = (ms) => page.waitForTimeout(ms);
 
-await page.goto(`${base}/ant`, { waitUntil: "networkidle" });
+await freshStart(page, base, { path: "/ant" });
 await wait(900);
 await page.getByRole("tab", { name: /ขอยืมของ/ }).click();
 await wait(400);

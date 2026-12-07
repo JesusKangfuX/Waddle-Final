@@ -147,7 +147,9 @@ const nameOf = (id: string) => knownUsers.find((u) => u.id === id)?.name ?? `ผ
 const studentIdOf = (id: string, i: number) => (id === ME_ID ? meUser.account.studentId : id === "u-admin" ? undefined : `660705000${String(i + 1).padStart(2, "0")}`);
 
 /** --reset: เขียน supabase/reset-demo.sql = ล้างข้อมูลแอปทั้งหมด (เก็บบัญชีผู้ใช้) แล้วโหลดข้อมูลตัวอย่างใหม่ */
-const RESET = process.argv.includes("--reset");
+/** --function: เขียน migration ของฟังก์ชัน public.demo_reset() = เนื้อเดียวกับ --reset แต่เรียกผ่าน service role ได้ (สคริปต์ทดสอบ/เช้าวันนำเสนอ) */
+const AS_FUNCTION = process.argv.includes("--function");
+const RESET = process.argv.includes("--reset") || AS_FUNCTION;
 const RESET_NOTE = `-- ⚠ ไฟล์รีเซ็ตเดโม: ล้างข้อมูลแอปทุกตารางใน public ยกเว้น profiles/accounts/user_prefs แล้วโหลดข้อมูลตัวอย่างใหม่ (เวลาสดตาม now())
 --   บัญชีผู้ใช้ทุกคน (auth.users) อยู่ครบ · บัญชีตัวอย่างกลับเป็นค่าเริ่มต้น · ไฟล์ใน Storage ไม่ถูกลบ
 --   ใช้ก่อนนำเสนอ: วางทั้งไฟล์ใน Supabase Dashboard → SQL Editor แล้วกด Run (ทั้งไฟล์เป็น transaction เดียว ล้มก็ไม่เสียอะไร)
@@ -549,4 +551,39 @@ if (problems.length) {
   console.error("seed generation problems:\n- " + problems.join("\n- "));
   process.exit(1);
 }
-process.stdout.write(out.join("\n") + "\n");
+if (!AS_FUNCTION) {
+  process.stdout.write(out.join("\n") + "\n");
+} else {
+  // เอาเฉพาะคำสั่งระหว่าง begin; … commit; มาเป็นเนื้อฟังก์ชัน (ฟังก์ชันรันใน transaction ของผู้เรียกอยู่แล้ว)
+  const sql = out.join("\n");
+  const start = sql.indexOf("\nbegin;\n");
+  const end = sql.lastIndexOf("\ncommit;");
+  if (start < 0 || end < start) {
+    console.error("seed generation problems:\n- หา begin;/commit; ไม่เจอ");
+    process.exit(1);
+  }
+  const body = sql.slice(start + "\nbegin;\n".length, end);
+  if (body.includes("$demo_reset$")) {
+    console.error("seed generation problems:\n- เนื้อ seed มี $demo_reset$ ซ้ำกับ tag ของฟังก์ชัน");
+    process.exit(1);
+  }
+  process.stdout.write(`-- Waddle · ฟังก์ชันรีเซ็ตข้อมูลเดโม (สร้างอัตโนมัติ — อย่าแก้ด้วยมือ)
+-- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261207008970_demo_reset.sql
+-- เนื้อเดียวกับ supabase/reset-demo.sql: ล้างข้อมูลแอปทุกตารางใน public ยกเว้น profiles/accounts/user_prefs แล้วโหลดข้อมูลตัวอย่างใหม่
+-- เรียกได้เฉพาะ service role (ไม่อยู่ใน lib/server/rpc-registry.ts จึงเรียกผ่าน /api/rpc ไม่ได้)
+--   ใช้: node scripts/demo-reset.mjs  (อ่าน SUPABASE_SERVICE_ROLE_KEY จาก .env.local) หรือ SQL Editor: select public.demo_reset();
+create or replace function public.demo_reset()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $demo_reset$
+begin
+${body}
+end
+$demo_reset$;
+
+revoke execute on function public.demo_reset() from public, anon, authenticated;
+grant execute on function public.demo_reset() to service_role;
+`);
+}

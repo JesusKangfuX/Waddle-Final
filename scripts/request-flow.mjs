@@ -2,6 +2,7 @@
 // ใช้: node scripts/request-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { freshStart } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow";
@@ -22,7 +23,7 @@ const shot = async (name, full = false) => {
 const wait = (ms) => page.waitForTimeout(ms);
 
 // 1) ฟอร์ม: ลองพิมพ์คำต้องห้ามก่อน → ระบบตรวจบล็อก
-await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });
+await freshStart(page, base, { path: "/request/new" });
 await wait(800);
 await shot("categories");
 await page.getByRole("button", { name: /ขอยืมของ/ }).click();

@@ -3,6 +3,7 @@
 // ใช้: node scripts/access-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-access)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { freshStart } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-access";
@@ -37,7 +38,7 @@ const login = async (button) => {
 };
 
 // 1) คนนอก เข้าด้วย Facebook → ดูได้อย่างเดียว
-await page.goto(`${base}/login`, { waitUntil: "networkidle" });
+await freshStart(page, base, { persona: null, path: "/login" });
 await wait(500);
 await shot("login");
 await login("Facebook");

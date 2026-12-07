@@ -2,6 +2,7 @@
 // ใช้: node scripts/runner-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-runner)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { freshStart } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-runner";
@@ -28,9 +29,7 @@ const check = (ok, label) => {
 const visible = async (text) => (await page.getByText(text, { exact: false }).count()) > 0;
 
 // เริ่มจากข้อมูลเดโมตั้งต้น
-await page.goto(`${base}/`, { waitUntil: "networkidle" });
-await page.evaluate(() => localStorage.clear());
-await page.reload({ waitUntil: "networkidle" });
+await freshStart(page, base);
 await wait(900);
 
 // 1) หน้าแรก: จุด "ส่งที่" ใต้คำทักทาย + เปลี่ยนจุดได้ทันที
