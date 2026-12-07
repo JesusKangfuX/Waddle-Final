@@ -2,7 +2,8 @@
  * คัดกรองโพสต์ฝั่งเซิร์ฟเวอร์ (FR-07, NFR-05, NFR-09, NFR-10, D-023) — ดู docs/BACKEND.md ข้อ 5
  *
  * 1. กฎคำ (lib/moderation.ts) ก่อนเสมอ — ไม่ผ่าน = ปฏิเสธทันที ไม่เรียกโมเดล
- * 2. ผ่านกฎคำ → Typhoon → (ล้ม/ช้า/ตอบผิดรูป) Gemini → (ล้ม/ช้า) ใช้ผลกฎคำ
+ * 2. ผ่านกฎคำ → ถาม Typhoon ก่อน · ถ้า Typhoon ล้ม/ตอบผิดรูป หรือยังไม่ตอบใน HEDGE_AFTER_MS → ถาม Gemini คู่ขนาน
+ *    (Typhoon ยังรอต่อได้จนหมดงบ) ใครตอบใช้ได้ก่อนใช้คนนั้น · ล้มทั้งคู่/หมดเวลา → ใช้ผลกฎคำ
  * 3. รวมทั้งหมดไม่เกิน MODERATION_BUDGET_MS · ไม่ throw (โมเดลล่ม = ยังโพสต์ได้ตามกฎคำ)
  * ส่งไปโมเดลเฉพาะข้อความโพสต์เท่านั้น ไม่มีชื่อ/ไอดี/ข้อมูลผู้ใช้
  */
@@ -14,8 +15,11 @@ import { askGemini, askTyphoon, type LlmJudgement, type LlmPrompt } from "@/lib/
 export const MODERATION_BUDGET_MS = 3000;
 /** เผื่อเวลาสำหรับงานอื่นใน request (แปลงผล ส่งคำตอบ) */
 const SAFETY_MS = 150;
-/** Typhoon ได้เวลาเท่านี้ถ้ามี Gemini สำรองรออยู่ */
-const TYPHOON_SHARE_MS = 1800;
+/**
+ * Typhoon ยังไม่ตอบภายในเวลานี้ → เริ่มถาม Gemini คู่ขนาน (แผนฟรีของ Typhoon บางครั้งตอบช้า 3-4 วิ
+ * เดิมตัด Typhoon ที่ 1.8 วิแล้วค่อยถาม Gemini ทำให้รอเกือบเต็มงบ และทิ้งคำตอบของ Typhoon ที่มาช้ากว่านั้น)
+ */
+const HEDGE_AFTER_MS = 1200;
 /** เหลือเวลาน้อยกว่านี้ไม่ต้องเรียก Gemini แล้ว */
 const MIN_CALL_MS = 300;
 /** ตัดข้อความที่ส่งให้โมเดล */
@@ -154,20 +158,59 @@ export async function moderateServer(
   const deadline = t0 + MODERATION_BUDGET_MS - SAFETY_MS;
   const left = () => Math.floor(deadline - performance.now());
 
-  if (hasTyphoon) {
-    const ms = hasGemini ? Math.min(TYPHOON_SHARE_MS, left()) : left();
-    try {
-      return done(toVerdict(await askTyphoon(prompt, ms), allowContact), "typhoon");
-    } catch (e) {
-      console.warn(`[moderation] typhoon failed: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  if (hasGemini && left() >= MIN_CALL_MS) {
-    try {
-      return done(toVerdict(await askGemini(prompt, left()), allowContact), "gemini");
-    } catch (e) {
-      console.warn(`[moderation] gemini failed: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
+  const answer = await askModels(prompt, left, hasTyphoon, hasGemini);
+  if (answer) return done(toVerdict(answer.judgement, allowContact), answer.source);
   return done(rules, "rules");
+}
+
+/**
+ * ถาม Typhoon ก่อน แล้วถาม Gemini เมื่อ Typhoon ล้ม หรือผ่านไป HEDGE_AFTER_MS ยังไม่ตอบ — ใครตอบใช้ได้ก่อนชนะ
+ * ทุกคำขอมีเส้นตายเดียวกัน (left()) · ไม่มีใครตอบใช้ได้ → null (ผู้เรียกใช้ผลกฎคำ) · ไม่ throw
+ */
+function askModels(
+  prompt: LlmPrompt,
+  left: () => number,
+  hasTyphoon: boolean,
+  hasGemini: boolean,
+): Promise<{ judgement: LlmJudgement; source: "typhoon" | "gemini" } | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let pending = 0;
+    let geminiStarted = !hasGemini;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = (r: { judgement: LlmJudgement; source: "typhoon" | "gemini" } | null) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(r);
+    };
+    const run = (source: "typhoon" | "gemini", call: Promise<LlmJudgement>) => {
+      pending += 1;
+      call.then(
+        (judgement) => finish({ judgement, source }),
+        (e: unknown) => {
+          pending -= 1;
+          if (settled) return;
+          console.warn(`[moderation] ${source} failed: ${e instanceof Error ? e.message : String(e)}`);
+          if (source === "typhoon") startGemini();
+          if (pending === 0 && geminiStarted) finish(null);
+        },
+      );
+    };
+    const startGemini = () => {
+      if (geminiStarted || settled) return;
+      geminiStarted = true;
+      if (left() < MIN_CALL_MS) {
+        if (pending === 0) finish(null);
+        return;
+      }
+      run("gemini", askGemini(prompt, left()));
+    };
+    if (hasTyphoon) {
+      run("typhoon", askTyphoon(prompt, left()));
+      if (hasGemini) timer = setTimeout(startGemini, HEDGE_AFTER_MS);
+    } else {
+      startGemini();
+    }
+  });
 }

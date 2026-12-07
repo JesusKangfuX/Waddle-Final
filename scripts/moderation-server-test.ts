@@ -138,6 +138,39 @@ async function main() {
   check("typhoon timeout → gemini", g1.level === "block" && g1.source === "gemini" && g1.categories.includes("gamble"), `${Math.round(dt)}ms`);
   check("timeout path ≤ 3.2s", dt <= 3200, `${Math.round(dt)}ms`);
 
+  // 6b) Typhoon ช้าแต่ตอบได้ (2.2 วิ) และ Gemini ค้าง → ใช้คำตอบของ Typhoon (เดิมถูกตัดทิ้งที่ 1.8 วิ)
+  stubFetch(async (url, init) => {
+    if (url.includes("opentyphoon"))
+      return new Promise<Response>((r) => setTimeout(() => r(typhoonReply('{"block":true,"categories":["gamble"],"reason_th":"พนัน"}')), 2200));
+    return hang(init);
+  });
+  t = performance.now();
+  const slowT = await mod(["ใครสนใจลงขันทายผลบอลคืนนี้"]);
+  dt = performance.now() - t;
+  check("slow typhoon (2.2s) still wins when gemini hangs", slowT.level === "block" && slowT.source === "typhoon", `${Math.round(dt)}ms`);
+
+  // 6c) Typhoon ค้าง → เริ่มถาม Gemini ราว 1.2 วิ (ไม่ต้องรอ Typhoon หมดเวลา)
+  let geminiAt = 0;
+  const t6c = performance.now();
+  stubFetch(async (url, init) => {
+    if (url.includes("opentyphoon")) return hang(init);
+    geminiAt = performance.now() - t6c;
+    return geminiReply('{"block":false,"categories":[],"reason_th":""}');
+  });
+  const hedge = await mod(["ฝากซื้อน้ำเปล่า 2 ขวด"]);
+  check("hedge: gemini asked ~1.2s after typhoon stalls", hedge.source === "gemini" && geminiAt >= 1100 && geminiAt <= 1600, `${Math.round(geminiAt)}ms`);
+
+  // 6d) Typhoon ตอบเร็ว → ไม่ถาม Gemini เลย (ไม่เปลืองโควตา)
+  let geminiCalls = 0;
+  stubFetch(async (url) => {
+    if (url.includes("opentyphoon")) return new Promise<Response>((r) => setTimeout(() => r(typhoonReply('{"block":false,"categories":[],"reason_th":""}')), 300));
+    geminiCalls++;
+    return geminiReply('{"block":false,"categories":[],"reason_th":""}');
+  });
+  const fastT = await mod(["ฝากซื้อน้ำเปล่า 2 ขวด"]);
+  await new Promise((r) => setTimeout(r, 1300));
+  check("fast typhoon → gemini never called", fastT.source === "typhoon" && geminiCalls === 0, `gemini calls ${geminiCalls}`);
+
   // 7) Typhoon HTTP 429 → Gemini ok
   stubFetch(async (url) => (url.includes("opentyphoon") ? json({ error: "rate limit" }, 429) : geminiReply('{"block":false,"categories":[],"reason_th":""}')));
   const g2 = await mod(["ฝากปริ้นรายงาน 20 หน้า"]);

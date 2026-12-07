@@ -51,7 +51,7 @@ frontend ไม่ต้องแตะโฟลเดอร์เหล่า�
 ## 5. การคัดกรองโพสต์ (FR-07, NFR-10, D-023)
 `moderateServer(texts, { where, allowContact?, what? })` ใน `lib/server/moderation.ts`
 1. กฎคำ `lib/moderation.ts` ก่อน — ไม่ผ่าน = ปฏิเสธทันที ไม่เรียก LLM
-2. ผ่านกฎคำ → ถาม Typhoon → ล้ม/ช้า → Gemini → ล้ม/ช้า → ใช้ผลกฎคำ · รวมไม่เกิน 3 วินาที
+2. ผ่านกฎคำ → ถาม Typhoon · ถ้า Typhoon ล้ม หรือ 1.2 วิแล้วยังไม่ตอบ → ถาม Gemini คู่ขนาน (Typhoon ยังรอต่อได้) ใครตอบใช้ได้ก่อนใช้คนนั้น → ล้ม/หมดเวลาทั้งคู่ → ใช้ผลกฎคำ · รวมไม่เกิน 3 วินาที · เช็ก key และเวลาตอบจริง: `npm run check:llm`
 3. ส่งเฉพาะข้อความโพสต์ไป LLM (NFR-05)
 คืน `ModerationVerdict` + `source: "rules" | "typhoon" | "gemini"`
 

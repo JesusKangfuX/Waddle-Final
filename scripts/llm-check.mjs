@@ -1,6 +1,7 @@
 // เช็กว่า API key ของ Typhoon / Gemini ใน .env.local ใช้ได้จริง (ยิงคำถามสั้น ๆ ครั้งละ 1 คำขอ)
 // ใช้: node scripts/llm-check.mjs   (ไม่พิมพ์ key ออกจอ)
 // ถ้า key ใช้ไม่ได้ แอปยังโพสต์ได้ตามปกติ แต่คัดกรองด้วยกฎคำอย่างเดียว — สคริปต์นี้ช่วยให้รู้ก่อนวันนำเสนอ
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { env } from "./supabase-demo.mjs";
 
@@ -78,4 +79,16 @@ if (!env.GEMINI_API_KEY) {
 }
 
 console.log(failed ? `\n✗ ใช้ไม่ได้ ${failed} ตัว (แอปยังโพสต์ได้ แต่คัดกรองด้วยกฎคำแทน)` : "\n✓ ใช้ได้ทั้งสองตัว");
-process.exit(failed ? 1 : 0);
+
+// เวลาตอบจริงด้วยคำสั่งคัดกรองตัวจริง (lib/server/moderation.ts ต้องโหลดผ่าน tsx) — ข้ามได้ด้วย LLM_CHECK_QUICK=1
+if (!failed && !env.LLM_CHECK_QUICK) {
+  console.log("\nวัดเวลาคัดกรองจริง (5 ข้อความ ผ่าน moderateServer เหมือนตอนโพสต์)…");
+  const r = spawnSync(process.execPath, ["--import", "tsx", "--conditions=react-server", "scripts/moderation-live.ts"], {
+    stdio: "inherit",
+    env: { ...env },
+  });
+  if (r.status !== 0) failed += 1;
+}
+
+// ไม่ใช้ process.exit(): บน Windows ปิดโปรเซสทันทีหลัง fetch ทำให้ Node ล้ม (libuv assert) แม้ผลจะผ่าน
+process.exitCode = failed ? 1 : 0;
