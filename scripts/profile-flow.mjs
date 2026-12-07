@@ -148,7 +148,11 @@ await wait(600);
 await page.goto(`${base}/market`, { waitUntil: "networkidle" });
 await wait(800);
 await sellerRow.scrollIntoViewIfNeeded();
-check((await sellerRow.getByRole("link", { name: /ฟ้า/ }).locator("img[src^='data:image/jpeg']").count()) > 0, "รูปโปรไฟล์ที่ตั้งเองแสดงในแถวร้านของหน้าตลาด");
+// mock เก็บรูปเป็น data URL · ฐานจริงอัปโหลดขึ้น Storage แล้วเก็บ URL สาธารณะของ bucket avatars
+check(
+  (await sellerRow.getByRole("link", { name: /ฟ้า/ }).locator("img[src^='data:image/jpeg'], img[src*='/storage/v1/object/public/avatars/']").count()) > 0,
+  "รูปโปรไฟล์ที่ตั้งเองแสดงในแถวร้านของหน้าตลาด",
+);
 await shot("home-sellers-with-photo");
 await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);

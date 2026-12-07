@@ -90,12 +90,13 @@ await wait(400);
 
 // 6) อัดเสียง → ส่ง → มีบับเบิลเสียง
 await page.getByRole("button", { name: "อัดข้อความเสียง" }).click();
-await wait(2300);
+await page.waitForTimeout(2300); // ความยาวเสียงต้องคงที่ 2-3 วิ (ไม่ใช้ slow)
 await shot("recording");
 check(await visible("กำลังอัดเสียง"), "กดไมค์แล้วขึ้นแถบกำลังอัดเสียง");
 await page.getByRole("button", { name: "ส่งข้อความเสียง" }).click();
 await wait(1200);
 const voiceBtn = page.getByRole("button", { name: /เล่นข้อความเสียง 0:0[2-3]/ });
+await voiceBtn.first().waitFor({ timeout: 10000 }).catch(() => undefined);
 check((await voiceBtn.count()) > 0, "ส่งข้อความเสียงแล้วมีบับเบิลเสียงพร้อมความยาว");
 await voiceBtn.first().click();
 await wait(500);
