@@ -8,3 +8,6 @@ grant execute on all functions in schema public to service_role;
 grant execute on function
   public.is_admin(uuid), public.is_thread_member(text), public.has_offer_on(text), public.owns_request(text)
 to authenticated;
+
+-- 3) ฟังก์ชันที่วิวอ่านด้วยสิทธิ์ของคนอ่าน: user_summary_view.phone (migration 8980) — คืน null ถ้าไม่ใช่คู่งานที่จ่ายแล้ว
+grant execute on function public.counterpart_phone(uuid) to anon, authenticated;

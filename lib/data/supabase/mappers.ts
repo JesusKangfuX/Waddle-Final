@@ -84,7 +84,7 @@ function meta<T>(v: unknown): T | undefined {
 
 /* ---------------- ผู้ใช้ ---------------- */
 
-/** profiles / user_summary_view → UserSummary (เบอร์ไม่มีในวิวนี้ — เปิดเผยผ่านงานที่จ่ายแล้วเท่านั้น) */
+/** profiles / user_summary_view → UserSummary (phone มีค่าเฉพาะคู่ผู้ฝาก↔มดของงานที่จ่ายแล้ว — migration 8980) */
 export function mapUser(row: Row): UserSummary {
   return compact({
     id: String(row.id),
@@ -99,6 +99,7 @@ export function mapUser(row: Row): UserSummary {
     joinedAt: isoReq(row.joined_at),
     bio: str(row.bio) || undefined,
     avatar: str(row.avatar) || undefined,
+    phone: str(row.phone) || undefined,
   });
 }
 

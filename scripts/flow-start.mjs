@@ -10,6 +10,27 @@ import { dataSource, resetDemoData } from "./supabase-demo.mjs";
 export { dataSource };
 export const isSupabase = dataSource === "supabase";
 
+/** เวลารอแบบตายตัวใน flow: โหมด supabase ทุกการเขียนวิ่งผ่านเซิร์ฟเวอร์ไปฐานที่สิงคโปร์ จึงรอนานขึ้น 2.5 เท่า */
+export const slow = (ms) => (isSupabase ? Math.round(ms * 2.5) : ms);
+
+/**
+ * ข้อความ error ในคอนโซลที่ไม่นับเป็นความผิดพลาด: โหมด supabase โพสต์ที่ถูกคัดกรองได้ 422 จากเซิร์ฟเวอร์ (ตั้งใจ)
+ * แล้ว Chrome พิมพ์ "Failed to load resource … 422" เอง — หน้าแอปแสดงเหตุผลให้ผู้ใช้แล้ว
+ */
+export const isNoise = (text) => isSupabase && /status of 422/.test(text);
+
+/** id ผู้ใช้ใน mock → uuid ในฐานจริง (ตรงกับหัวไฟล์ supabase/seed.sql) */
+const USER_UUID = {
+  "u-me": 1, "u-ton": 2, "u-may": 3, "u-bank": 4, "u-ploy": 5, "u-nut": 6, "u-mew": 7, "u-pun": 8, "u-june": 9, "u-admin": 10,
+  "u-x1": 11, "u-x2": 12, "u-x3": 13, "u-x4": 14, "u-x7": 17, "u-x8": 18, "u-x9": 19,
+};
+export const uid = (mockId) => {
+  if (!isSupabase) return mockId;
+  const n = USER_UUID[mockId];
+  if (!n) throw new Error(`ไม่รู้จัก id ผู้ใช้ ${mockId}`);
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+};
+
 /**
  * flow ที่ล้มกลางทาง (exception ไม่มีใครจับ) → ถ่ายหน้าจอตอนนั้นไว้ที่ artifacts/fail-<ชื่อสคริปต์>.png
  * พร้อม URL แล้วจบด้วย exit 1 เหมือนเดิม (run-flows.mjs รวบภาพเหล่านี้ไว้ให้ดู)

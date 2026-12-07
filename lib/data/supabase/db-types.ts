@@ -2314,6 +2314,7 @@ export type Database = {
           id: string | null
           joined_at: string | null
           name: string | null
+          phone: string | null
           rating: number | null
           review_count: number | null
           tone: string | null
@@ -2329,6 +2330,7 @@ export type Database = {
           id?: string | null
           joined_at?: string | null
           name?: string | null
+          phone?: string | null
           rating?: number | null
           review_count?: number | null
           tone?: string | null
@@ -2343,6 +2345,7 @@ export type Database = {
           id?: string | null
           joined_at?: string | null
           name?: string | null
+          phone?: string | null
           rating?: number | null
           review_count?: number | null
           tone?: string | null
@@ -2353,6 +2356,7 @@ export type Database = {
       }
     }
     Functions: {
+      counterpart_phone: { Args: { p_user: string }; Returns: string }
       _apply_verification: {
         Args: {
           p_approve: boolean

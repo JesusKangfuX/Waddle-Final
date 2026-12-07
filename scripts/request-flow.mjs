@@ -2,7 +2,7 @@
 // ใช้: node scripts/request-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart } from "./flow-start.mjs";
+import { freshStart, isNoise, slow } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow";
@@ -12,7 +12,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
 let n = 0;
 const shot = async (name, full = false) => {
   n += 1;
@@ -20,7 +20,7 @@ const shot = async (name, full = false) => {
   await page.screenshot({ path: f, fullPage: full });
   console.log("✓", f);
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = (ms) => page.waitForTimeout(slow(ms));
 
 // 1) ฟอร์ม: ลองพิมพ์คำต้องห้ามก่อน → ระบบตรวจบล็อก
 await freshStart(page, base, { path: "/request/new" });

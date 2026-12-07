@@ -2,7 +2,7 @@
 // ใช้: node scripts/profile-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-profile)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart } from "./flow-start.mjs";
+import { freshStart, isNoise, slow, uid } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-profile";
@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 const errors = [];
 const checks = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
 let n = 0;
 const shot = async (name, full = false) => {
   n += 1;
@@ -21,7 +21,7 @@ const shot = async (name, full = false) => {
   await page.screenshot({ path: f, fullPage: full });
   console.log("📸", f);
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = (ms) => page.waitForTimeout(slow(ms));
 const check = (ok, label) => {
   checks.push({ ok, label });
   console.log(`${ok ? "✓" : "✗"} ${label}`);
@@ -47,7 +47,7 @@ check(
   "แถวร้านของนักศึกษาแสดงรูปโปรไฟล์ของผู้ขาย (ไม่ใช่รูปสินค้า)",
 );
 await sellerRow.getByRole("link", { name: /คุกกี้บ้านพลอย/ }).click();
-await page.waitForURL(/\/users\/u-ploy/, { timeout: 8000 });
+await page.waitForURL(new RegExp(`/users/${uid("u-ploy")}`), { timeout: 8000 });
 await wait(900);
 await shot("storefront-ploy", true);
 await shot("storefront-ploy-top");
@@ -74,7 +74,7 @@ check(await visible("ของใหม่จาก พลอย"), "ติด�
 await shot("notification-new-item");
 
 // 4) รีวิวหน้าโปรไฟล์ (คำหยาบถูกบล็อก)
-await page.goto(`${base}/users/u-ploy`, { waitUntil: "networkidle" });
+await page.goto(`${base}/users/${uid("u-ploy")}`, { waitUntil: "networkidle" });
 await wait(700);
 await page.getByRole("tab", { name: /รีวิว/ }).click();
 await wait(300);
@@ -94,7 +94,7 @@ check(await visible("คุกกี้อร่อยมาก ส่งตร�
 await shot("reviews-tab", true);
 
 // 5) ติดตามร้านใหม่ (มิว)
-await page.goto(`${base}/users/u-mew`, { waitUntil: "networkidle" });
+await page.goto(`${base}/users/${uid("u-mew")}`, { waitUntil: "networkidle" });
 await wait(700);
 const mewBefore = await followers();
 await page.getByRole("button", { name: /^ติดตาม/ }).click();
@@ -133,7 +133,7 @@ await page.locator("#sf-upload").setInputFiles(png);
 await wait(600);
 check((await page.locator("img[src^='data:image/jpeg']").count()) > 0, "อัปโหลดรูปแบนเนอร์แล้วเห็นตัวอย่างทันที");
 await page.getByRole("button", { name: "บันทึกหน้าร้าน" }).click();
-await page.waitForURL(/\/users\/u-me/, { timeout: 8000 });
+await page.waitForURL(new RegExp(`/users/${uid("u-me")}`), { timeout: 8000 });
 await wait(800);
 await shot("my-storefront", true);
 check(await visible("ของน่ารักจากฟ้า") && await visible("สินค้าแนะนำ"), "หน้าร้านของฉันแสดงข้อความและสินค้าแนะนำที่จัดไว้");
@@ -141,7 +141,7 @@ check(await visible("ของน่ารักจากฟ้า") && await vi
 await page.goto(`${base}/profile/storefront`, { waitUntil: "networkidle" });
 await wait(600);
 check((await page.locator("#sec-l-6").inputValue()) === "ของใช้ในหอ", "ตั้งหมวดย่อยให้สินค้าแล้วบันทึกไว้");
-await page.goto(`${base}/users/u-me`, { waitUntil: "networkidle" });
+await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);
 
 // 6b) รูปโปรไฟล์ที่อัปโหลดขึ้นแถวร้านในหน้าตลาด
@@ -150,7 +150,7 @@ await wait(800);
 await sellerRow.scrollIntoViewIfNeeded();
 check((await sellerRow.getByRole("link", { name: /ฟ้า/ }).locator("img[src^='data:image/jpeg']").count()) > 0, "รูปโปรไฟล์ที่ตั้งเองแสดงในแถวร้านของหน้าตลาด");
 await shot("home-sellers-with-photo");
-await page.goto(`${base}/users/u-me`, { waitUntil: "networkidle" });
+await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);
 
 // 7) ฐานลูกค้า

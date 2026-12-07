@@ -2,7 +2,7 @@
 // ใช้: node scripts/home-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-home)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart } from "./flow-start.mjs";
+import { freshStart, isNoise, slow } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-home";
@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 const errors = [];
 const checks = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
 let n = 0;
 const shot = async (name, full = false) => {
   n += 1;
@@ -21,7 +21,7 @@ const shot = async (name, full = false) => {
   await page.screenshot({ path: f, fullPage: full });
   console.log("📸", f);
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = (ms) => page.waitForTimeout(slow(ms));
 const check = (ok, label) => {
   checks.push({ ok, label });
   console.log(`${ok ? "✓" : "✗"} ${label}`);

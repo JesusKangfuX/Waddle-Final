@@ -3,7 +3,7 @@
 // ใช้: node scripts/access-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-access)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart } from "./flow-start.mjs";
+import { freshStart, isNoise, slow } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-access";
@@ -13,7 +13,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
 let n = 0;
 const shot = async (name, full = false) => {
   n += 1;
@@ -21,7 +21,7 @@ const shot = async (name, full = false) => {
   await page.screenshot({ path: f, fullPage: full });
   console.log("✓", f);
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = (ms) => page.waitForTimeout(slow(ms));
 const expectText = async (text, visible = true) => {
   const loc = page.getByText(text).first();
   if (visible) await loc.waitFor({ state: "visible", timeout: 8000 });
@@ -108,7 +108,14 @@ await page.getByRole("button", { name: "เปิดร้าน" }).click();
 await page.waitForURL(/\/shop\/manage/, { timeout: 10000 });
 
 // 8) เพิ่มสินค้า + ออเดอร์ DEMO
-await page.getByRole("button", { name: "เพิ่มสินค้า" }).first().click();
+// กดซ้ำได้ถ้ารอบแรกไม่ติด (หน้าเพิ่งโหลดข้อมูลร้านเสร็จ) — บันทึกไว้ให้เห็นว่าเกิดขึ้น
+for (let attempt = 1; ; attempt += 1) {
+  await page.getByRole("button", { name: "เพิ่มสินค้า" }).first().click();
+  if (await page.locator("#p-name").waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+  if (attempt === 3) throw new Error("กด เพิ่มสินค้า 3 ครั้งแล้วฟอร์มไม่เปิด");
+  console.log(`  ⚠ กด เพิ่มสินค้า ครั้งที่ ${attempt} ฟอร์มไม่เปิด ลองใหม่`);
+  await shot(`add-product-retry-${attempt}`);
+}
 await page.locator("#p-name").fill("คุกกี้เนยสด (กล่อง 6 ชิ้น)");
 await page.locator("#p-price").fill("59");
 await page.locator("#p-stock").fill("10");

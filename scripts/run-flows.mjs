@@ -1,14 +1,17 @@
 // รัน flow ทดสอบชุดเดิมทั้ง 7 ชุดต่อกัน ไม่หยุดที่ชุดแรกที่ล้ม แล้วสรุปผล
 // ใช้: node scripts/run-flows.mjs [home profile …]   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), FLOW_DATA_SOURCE=supabase|mock
+//     SHOTS_DIR=<โฟลเดอร์> คัดลอกภาพทุกขั้นของชุดที่ล้มไปไว้ที่นั่น (run-e2e.ps1 ใช้ส่งภาพให้ดู)
 // โหมด supabase: แต่ละ flow รีเซ็ตข้อมูลเดโมก่อนเริ่ม (scripts/flow-start.mjs) และรีเซ็ตอีกครั้งตอนจบ ให้ฐานจริงพร้อมโชว์
 // ก่อนเริ่มจะเปิดทุกหน้าใน scripts/routes.mjs หนึ่งรอบ (dev server คอมไพล์หน้าแรกช้า ปุ่มที่ยังไม่ hydrate จะกดไม่ติด)
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { ROUTES } from "./routes.mjs";
 import { dataSource, resetDemoData } from "./supabase-demo.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const ALL = ["home", "profile", "runner", "chat", "request", "ant", "access"];
+/** โฟลเดอร์ภาพของแต่ละชุด (ค่า OUT เริ่มต้นในสคริปต์) */
+const OUT_DIR = { home: "flow-home", profile: "flow-profile", runner: "flow-runner", chat: "flow-chat", request: "flow", ant: "flow-ant", access: "flow-access" };
 const picked = process.argv.slice(2).filter((n) => ALL.includes(n));
 const flows = picked.length ? picked : ALL;
 
@@ -41,6 +44,7 @@ console.log(`อุ่นหน้า ${paths.length} หน้าแล้ว (
 // 2) รันทีละชุด
 mkdirSync("artifacts", { recursive: true });
 for (const f of readdirSync("artifacts")) if (/^fail-.*\.png$/.test(f)) rmSync(`artifacts/${f}`);
+for (const name of flows) rmSync(`artifacts/${OUT_DIR[name]}`, { recursive: true, force: true });
 const results = [];
 for (const name of flows) {
   const t = Date.now();
@@ -64,5 +68,20 @@ if (dataSource === "supabase") {
 console.log("\nสรุป flow ชุดเดิม");
 for (const r of results) console.log(`  ${r.ok ? "✓" : "✗"} ${r.name.padEnd(8)} ${String(r.secs).padStart(4)} วิ${r.shot ? `  ภาพตอนล้ม: artifacts/fail-${r.name}-flow.png` : ""}`);
 const failed = results.filter((r) => !r.ok).length;
+
+// ภาพของชุดที่ล้ม → SHOTS_DIR/<ชื่อชุด>/ (ภาพทุกขั้น ไม่ใช่แค่ตอนล้ม — ข้อ ✗ ที่ไม่ทำให้สคริปต์หยุดจะไม่มีภาพตอนล้ม)
+const shotsDir = process.env.SHOTS_DIR;
+if (shotsDir && failed) {
+  for (const r of results.filter((x) => !x.ok)) {
+    try {
+      const src = `artifacts/${OUT_DIR[r.name]}`;
+      if (existsSync(src)) cpSync(src, `${shotsDir}/${r.name}`, { recursive: true });
+      if (r.shot) cpSync(`artifacts/fail-${r.name}-flow.png`, `${shotsDir}/${r.name}/zz-fail.png`);
+    } catch (e) {
+      console.log(`⚠ คัดลอกภาพของ ${r.name} ไม่สำเร็จ: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  console.log(`\nภาพของชุดที่ล้มอยู่ที่ ${shotsDir}`);
+}
 console.log(failed ? `\n✗ ไม่ผ่าน ${failed} จาก ${results.length} ชุด` : `\n✓ ผ่านครบ ${results.length} ชุด`);
 process.exit(failed ? 1 : 0);
