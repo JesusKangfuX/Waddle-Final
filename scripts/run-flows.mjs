@@ -9,9 +9,10 @@ import { ROUTES } from "./routes.mjs";
 import { dataSource, resetDemoData } from "./supabase-demo.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
-const ALL = ["home", "profile", "runner", "chat", "request", "ant", "access"];
+/** ชุดใน npm run test:flows (16) + ชุดเสริม finance/shop/market-room */
+const ALL = ["home", "profile", "runner", "chat", "request", "ant", "access", "freelance", "journey", "account", "bid", "manage", "fixed-price", "quote", "handoff", "lang", "finance", "shop", "market-room"];
 /** โฟลเดอร์ภาพของแต่ละชุด (ค่า OUT เริ่มต้นในสคริปต์) */
-const OUT_DIR = { home: "flow-home", profile: "flow-profile", runner: "flow-runner", chat: "flow-chat", request: "flow", ant: "flow-ant", access: "flow-access" };
+const OUT_DIR = Object.fromEntries(ALL.map((n) => [n, n === "request" ? "flow" : `flow-${n}`]));
 const picked = process.argv.slice(2).filter((n) => ALL.includes(n));
 const flows = picked.length ? picked : ALL;
 
