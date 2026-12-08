@@ -29,18 +29,32 @@ const opt = <T>(v: T | null | undefined): T | undefined => (v === null || v === 
 const num = (v: unknown): number => (typeof v === "number" ? v : Number(v ?? 0));
 
 /* ---------------- จุดนัดรับ ---------------- */
-export type PickupPointRow = { id: string; name: string; area: string; hint: string; map_x: number | string; map_y: number | string };
-/** ลำดับเดียวกับข้อมูลตัวอย่าง (ตารางไม่มีคอลัมน์ลำดับ) */
-const POINT_ORDER = ["pp-canteen", "pp-lecture", "pp-library", "pp-dorm", "pp-gate", "pp-gym"];
+export type PickupPointRow = {
+  id: string;
+  name: string;
+  area: string;
+  hint: string;
+  map_x: number | string | null;
+  map_y: number | string | null;
+  is_example?: boolean | null;
+  owner_id?: string | null;
+  seed_order?: number | null;
+};
 export function mapPickupPoint(r: PickupPointRow): PickupPoint {
-  return { id: r.id, name: r.name, area: r.area, hint: r.hint, mapX: num(r.map_x), mapY: num(r.map_y), isExample: true };
+  const p: PickupPoint = { id: r.id, name: r.name, area: r.area, hint: r.hint };
+  // จุดที่ผู้ใช้กรอกเองไม่มีพิกัดบนแผนที่ตัวอย่าง (D-082)
+  if (r.map_x !== null && r.map_x !== undefined) p.mapX = num(r.map_x);
+  if (r.map_y !== null && r.map_y !== undefined) p.mapY = num(r.map_y);
+  if (r.is_example ?? !r.owner_id) p.isExample = true;
+  if (r.owner_id) p.ownerId = r.owner_id;
+  return p;
+}
+/** ลำดับเดียวกับข้อมูลตัวอย่าง (seed_order) แล้วจุดที่ผู้ใช้เพิ่มเองตามชื่อ */
+export function sortPickupPointRows<T extends PickupPointRow>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => (a.seed_order ?? 1e9) - (b.seed_order ?? 1e9) || a.name.localeCompare(b.name, "th"));
 }
 export function sortPickupPoints(list: PickupPoint[]): PickupPoint[] {
-  const rank = (id: string) => {
-    const i = POINT_ORDER.indexOf(id);
-    return i < 0 ? POINT_ORDER.length : i;
-  };
-  return [...list].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name, "th"));
+  return list;
 }
 
 /* ---------------- ร้าน + เมนู ---------------- */
@@ -66,6 +80,14 @@ export type StoreRow = {
   pickup_point_id: string | null;
   allergens: string | null;
   created_at: string;
+  photo?: string | null;
+  canteen?: Store["canteen"] | null;
+  counter_emoji?: string | null;
+  staff_ids?: string[] | null;
+  host_id?: string | null;
+  logo?: string | null;
+  banner?: string | null;
+  seed_order?: number | null;
 };
 export function mapStore(r: StoreRow): Store {
   const s: Store = {
@@ -97,23 +119,27 @@ export function mapStore(r: StoreRow): Store {
   if (r.delivery) s.delivery = r.delivery;
   if (r.pickup_point_id) s.pickupPointId = r.pickup_point_id;
   if (r.allergens) s.allergens = r.allergens;
+  if (r.photo) s.photo = r.photo;
+  if (r.canteen) s.canteen = r.canteen;
+  if (r.counter_emoji) s.counterEmoji = r.counter_emoji;
+  if (r.staff_ids?.length) s.staffIds = r.staff_ids;
+  if (r.host_id) s.hostId = r.host_id;
+  if (r.logo) s.logo = r.logo;
+  if (r.banner) s.banner = r.banner;
   return s;
 }
-/** ร้านตัวอย่างตามลำดับในข้อมูลตัวอย่าง (ตารางไม่มีคอลัมน์ลำดับ · วันที่เข้าระบบของร้านตัวอย่างเท่ากันหมด) */
-const STORE_ORDER = ["st-padaeng", "st-boat", "st-cha", "st-salad", "st-sweet", "st-ploy-cookie", "st-ping"];
-/** ร้านที่เปิดอยู่ขึ้นก่อน (เหมือน mock) แล้วเรียงตามวันที่เข้าระบบ */
-export function sortStores(list: Store[]): Store[] {
-  const rank = (id: string) => {
-    const i = STORE_ORDER.indexOf(id);
-    return i < 0 ? STORE_ORDER.length : i;
-  };
-  return [...list].sort(
+/** ลำดับแถวเหมือนอาร์เรย์ใน mock: ข้อมูลตัวอย่างตาม seed_order แล้วร้าน/เมนูที่เพิ่มทีหลังตามเวลา */
+export function sortRowsBySeed<T extends { seed_order?: number | null; created_at: string; id: string }>(rows: T[]): T[] {
+  return [...rows].sort(
     (a, b) =>
-      Number(b.isOpen) - Number(a.isOpen) ||
-      (a.createdAt ?? "").localeCompare(b.createdAt ?? "") ||
-      rank(a.id) - rank(b.id) ||
+      (a.seed_order ?? 1e9) - (b.seed_order ?? 1e9) ||
+      (a.created_at ?? "").localeCompare(b.created_at ?? "") ||
       a.id.localeCompare(b.id, "en", { numeric: true }),
   );
+}
+/** ร้านที่เปิดอยู่ขึ้นก่อน (เหมือน mock) — sort ของ JS เสถียร จึงคงลำดับเดิมภายในกลุ่ม (เรียงแถวด้วย sortRowsBySeed ก่อน) */
+export function sortStores(list: Store[]): Store[] {
+  return [...list].sort((a, b) => Number(b.isOpen) - Number(a.isOpen));
 }
 
 export type MenuItemRow = {
@@ -131,6 +157,10 @@ export type MenuItemRow = {
   allergens: string | null;
   sold_count: number;
   created_at: string;
+  pic?: MenuItem["pic"] | null;
+  custom?: boolean | null;
+  photo?: string | null;
+  seed_order?: number | null;
 };
 export function mapMenuItem(r: MenuItemRow): MenuItem {
   const m: MenuItem = {
@@ -150,13 +180,14 @@ export function mapMenuItem(r: MenuItemRow): MenuItem {
   if (r.sold_out || r.stock === 0) m.soldOut = true;
   if (r.stock !== null && r.stock !== undefined) m.stock = r.stock;
   if (r.allergens) m.allergens = r.allergens;
+  if (r.pic) m.pic = r.pic;
+  if (r.custom) m.custom = true;
+  if (r.photo) m.photo = r.photo;
   return m;
 }
-/** ลำดับเมนูตามที่ร้านลงไว้ (วันที่ แล้ว id แบบตัวเลข m-2 < m-10) */
+/** เมนูเรียงตามแถว (เรียงแถวด้วย sortRowsBySeed ก่อน map) */
 export function sortMenu(list: MenuItem[]): MenuItem[] {
-  return [...list].sort(
-    (a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id, "en", { numeric: true }),
-  );
+  return list;
 }
 
 export type OrderRoundRow = {
@@ -322,6 +353,7 @@ export type ThreadRow = {
   last_at: string;
   participant_ids: string[] | null;
   unread: number | null;
+  activity_id?: string | null;
 };
 export function mapThread(r: ThreadRow, pinnedIds: string[]): ChatThread {
   const t: ChatThread = {
@@ -339,6 +371,12 @@ export function mapThread(r: ThreadRow, pinnedIds: string[]): ChatThread {
   if (taskId) t.taskId = taskId;
   if (listingId) t.listingId = listingId;
   if (requestId) t.requestId = requestId;
+  // ห้องกลุ่มของกิจกรรม (สมาชิก = ผู้ชวน + คนที่เข้าร่วม)
+  const activityId = opt(r.activity_id);
+  if (activityId) {
+    t.activityId = activityId;
+    t.group = true;
+  }
   return t;
 }
 /** ปักหมุดขึ้นก่อน แล้วข้อความล่าสุดก่อน (เหมือน listThreads ใน mock) */

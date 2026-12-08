@@ -52,6 +52,8 @@ const num = (n: number | undefined | null) => (n === undefined || n === null ? "
 const bool = (b: boolean | undefined | null, dflt = false) => ((b ?? dflt) ? "true" : "false");
 const jsonLit = (v: unknown) => (v === undefined || v === null ? "null" : `${str(JSON.stringify(v))}::jsonb`);
 const textArr = (a: string[] | undefined) => (a && a.length ? `array[${a.map(str).join(", ")}]::text[]` : "'{}'::text[]");
+/** id ผู้ใช้ mock หลายคน → uuid[] */
+const uuidArr = (a: string[]) => (a.length ? `array[${a.map((x) => uid(x)).join(", ")}]::uuid[]` : "'{}'::uuid[]");
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
 /** jsonb ที่มีค่าเวลาข้างใน → สร้างด้วย jsonb_build_object ให้เวลาเทียบกับ now() ด้วย */
@@ -88,6 +90,18 @@ function insert(table: string, cols: string[], rows: string[][], suffix = "") {
 /* ข้อมูล                                                               */
 /* ------------------------------------------------------------------ */
 const db = createSeed(NOW);
+// ฟรีแลนซ์ยังอยู่บน mock (lib/data/supabase/bridge.ts) → ไม่ลงฐาน: งาน kind=freelance + ห้องแชท/ข้อความ/รีวิว/เงิน/แจ้งเตือนที่ผูกกับงานเหล่านั้น
+{
+  const fl = new Set(db.tasks.filter((t) => t.kind === "freelance").map((t) => t.id));
+  const flThreads = new Set(db.threads.filter((th) => th.gigId || (th.taskId && fl.has(th.taskId))).map((th) => th.id));
+  db.tasks = db.tasks.filter((t) => !fl.has(t.id));
+  db.threads = db.threads.filter((th) => !flThreads.has(th.id));
+  db.messages = db.messages.filter((m) => !flThreads.has(m.threadId));
+  db.reviews = db.reviews.filter((r) => !fl.has(r.taskId));
+  db.wallet = db.wallet.filter((w) => !w.taskId || !fl.has(w.taskId));
+  db.notifications = db.notifications.filter((n) => ![...fl].some((id) => (n.href ?? "").includes(id)) && ![...flThreads].some((id) => (n.href ?? "").includes(id)));
+  db.session.pinnedThreadIds = db.session.pinnedThreadIds.filter((id) => !flThreads.has(id));
+}
 const minAgo = (m: number) => iso(NOW - m * 60_000);
 const problems: string[] = [];
 
@@ -181,19 +195,19 @@ emit(
 
 insert(
   "profiles",
-  ["id", "name", "faculty", "year", "tone", "bio", "avatar", "rating", "review_count", "ant_jobs_done", "requests_done", "verified", "is_admin", "joined_at"],
+  ["id", "name", "faculty", "year", "tone", "bio", "avatar", "rating", "review_count", "ant_jobs_done", "requests_done", "verified", "is_admin", "joined_at", "username"],
   Object.keys(USER_UUID).map((id) => {
     const u = knownUsers.find((x) => x.id === id);
     if (!u)
-      return [uid(id), str(nameOf(id)), "''", "null", "'ink'", "null", "null", "0", "0", "0", "0", "false", "false", ts(minAgo(60 * 24 * 30))];
+      return [uid(id), str(nameOf(id)), "''", "null", "'ink'", "null", "null", "0", "0", "0", "0", "false", "false", ts(minAgo(60 * 24 * 30)), "null"];
     return [
       uid(id), str(u.name), str(u.faculty), num(u.year), str(u.tone), str(u.bio), str(u.avatar), num(u.rating), num(u.reviewCount),
-      num(u.antJobsDone), num(id === ME_ID ? meUser.requestsDone : 0), bool(u.verified), bool(id === "u-admin"), ts(u.joinedAt),
+      num(u.antJobsDone), num(id === ME_ID ? meUser.requestsDone : 0), bool(u.verified), bool(id === "u-admin"), ts(u.joinedAt), str(u.username),
     ];
   }),
   `on conflict (id) do update set name = excluded.name, faculty = excluded.faculty, year = excluded.year, tone = excluded.tone, bio = excluded.bio,
   avatar = excluded.avatar, rating = excluded.rating, review_count = excluded.review_count, ant_jobs_done = excluded.ant_jobs_done,
-  requests_done = excluded.requests_done, verified = excluded.verified, is_admin = excluded.is_admin, joined_at = excluded.joined_at`,
+  requests_done = excluded.requests_done, verified = excluded.verified, is_admin = excluded.is_admin, joined_at = excluded.joined_at, username = excluded.username`,
 );
 
 insert(
@@ -223,14 +237,14 @@ for (const [k, v] of Object.entries(s.nicknames)) {
 }
 insert(
   "user_prefs",
-  ["user_id", "role", "ant_online", "pinned_thread_ids", "nicknames", "evolution"],
+  ["user_id", "role", "ant_online", "pinned_thread_ids", "nicknames", "evolution", "favorite_store_ids", "favorite_item_ids"],
   Object.keys(USER_UUID).map((id) =>
     id === ME_ID
-      ? [uid(id), str(s.role), bool(s.antOnline), textArr(s.pinnedThreadIds), jsonLit(nick), jsonLit(s.evolution ?? null)]
-      : [uid(id), "'user'", "false", "'{}'::text[]", "'{}'::jsonb", "null"],
+      ? [uid(id), str(s.role), bool(s.antOnline), textArr(s.pinnedThreadIds), jsonLit(nick), jsonLit(s.evolution ?? null), textArr(db.favoriteStoreIds ?? []), textArr(db.favoriteItemIds ?? [])]
+      : [uid(id), "'user'", "false", "'{}'::text[]", "'{}'::jsonb", "null", "'{}'::text[]", "'{}'::text[]"],
   ),
   `on conflict (user_id) do update set role = excluded.role, ant_online = excluded.ant_online, pinned_thread_ids = excluded.pinned_thread_ids,
-  nicknames = excluded.nicknames, evolution = excluded.evolution`,
+  nicknames = excluded.nicknames, evolution = excluded.evolution, favorite_store_ids = excluded.favorite_store_ids, favorite_item_ids = excluded.favorite_item_ids`,
 );
 
 insert("user_blocks", ["user_id", "blocked_id"], s.blockedUserIds.map((b) => [uid(ME_ID), uid(b)]));
@@ -239,8 +253,8 @@ insert("user_blocks", ["user_id", "blocked_id"], s.blockedUserIds.map((b) => [ui
 emit("-- จุดนัดรับ ร้าน เมนู รอบสั่งรวม ตะกร้า");
 insert(
   "pickup_points",
-  ["id", "name", "area", "hint", "map_x", "map_y", "is_example"],
-  db.pickupPoints.map((p) => [str(p.id), str(p.name), str(p.area), str(p.hint), num(p.mapX), num(p.mapY), bool(p.isExample)]),
+  ["id", "name", "area", "hint", "map_x", "map_y", "is_example", "owner_id", "seed_order"],
+  db.pickupPoints.map((p, i) => [str(p.id), str(p.name), str(p.area), str(p.hint), num(p.mapX), num(p.mapY), bool(p.isExample), uid(p.ownerId), num(i + 1)]),
 );
 
 // ร้านตัวอย่างที่ไม่มีวันเปิดร้าน → เก่ากว่าเกณฑ์ "ร้านมือใหม่" (เหมือน mock ที่ถือว่าไม่ใช่ร้านใหม่)
@@ -248,19 +262,21 @@ const OLD_SHOP = minAgo(60 * 24 * 400);
 const storeCreated = (id: string) => db.stores.find((st) => st.id === id)?.createdAt ?? OLD_SHOP;
 insert(
   "stores",
-  ["id", "name", "category", "tagline", "location", "rating", "rating_count", "eta_min", "fee", "distance_m", "is_open", "open_hours", "tone", "is_example", "owner_id", "homemade", "preorder", "delivery", "pickup_point_id", "allergens", "created_at"],
-  db.stores.map((st) => [
+  ["id", "name", "category", "tagline", "location", "rating", "rating_count", "eta_min", "fee", "distance_m", "is_open", "open_hours", "tone", "is_example", "owner_id", "homemade", "preorder", "delivery", "pickup_point_id", "allergens", "created_at", "photo", "canteen", "counter_emoji", "staff_ids", "host_id", "logo", "banner", "seed_order"],
+  db.stores.map((st, i) => [
     str(st.id), str(st.name), str(st.category), str(st.tagline), str(st.location), num(st.rating), num(st.ratingCount), num(st.etaMin), num(st.fee),
     num(st.distanceM), bool(st.isOpen), str(st.openHours), str(st.tone), bool(st.isExample), uid(st.ownerId), bool(st.homemade), bool(st.preorder),
     str(st.delivery), str(st.pickupPointId), str(st.allergens), ts(st.createdAt ?? OLD_SHOP),
+    str(st.photo), str(st.canteen), str(st.counterEmoji), uuidArr(st.staffIds ?? []), uid(st.hostId), str(st.logo), str(st.banner), num(i + 1),
   ]),
 );
 insert(
   "menu_items",
-  ["id", "store_id", "name", "description", "price", "section", "art", "popular", "sold_out", "option_groups", "stock", "allergens", "sold_count", "created_at"],
-  db.menu.map((m) => [
+  ["id", "store_id", "name", "description", "price", "section", "art", "popular", "sold_out", "option_groups", "stock", "allergens", "sold_count", "created_at", "pic", "custom", "photo", "seed_order"],
+  db.menu.map((m, i) => [
     str(m.id), str(m.storeId), str(m.name), str(m.description), num(m.price), str(m.section), str(m.art), bool(m.popular), bool(m.soldOut),
     jsonLit(m.optionGroups), num(m.stock), str(m.allergens), num(m.soldCount ?? 0), ts(m.createdAt ?? storeCreated(m.storeId)),
+    m.pic ? jsonLit(m.pic) : "null", bool(m.custom), str(m.photo), num(i + 1),
   ]),
 );
 insert(
@@ -302,12 +318,14 @@ insert(
 
 /* ---------- งาน ---------- */
 emit("-- งาน (thread/request/offer ใส่ทีหลัง เพราะอ้างถึงกันเป็นวง)");
-const taskCols = ["id", "kind", "title", "status", "created_at", "updated_at", "requester_id", "ant_id", "store_id", "listing_id", "round_id", "pickup_label", "pickup_point_id", "dropoff_label", "dropoff_point_id", "items_total", "fee", "handoff_photo", "expires_at", "closed_reason", "note", "eta_min", "laundry", "library", "parcel", "gift"];
+const taskCols = ["id", "kind", "title", "status", "created_at", "updated_at", "requester_id", "ant_id", "store_id", "listing_id", "round_id", "pickup_label", "pickup_point_id", "dropoff_label", "dropoff_point_id", "items_total", "fee", "handoff_photo", "expires_at", "closed_reason", "note", "eta_min", "laundry", "library", "parcel", "gift",
+  "open_price", "was_open_price", "suggested_fee", "request_category", "print", "edited_at", "handoff", "auto_release_at", "auto_released"];
 const taskRows = db.tasks.map((t) => [
   str(t.id), str(t.kind), str(t.title), str(t.status), ts(t.createdAt), ts(t.timeline.at(-1)?.at ?? t.createdAt), uid(t.requesterId), uid(t.antId),
   str(t.storeId), str(t.listingId), str(t.roundId), str(t.pickup.label), str(t.pickup.pointId), str(t.dropoff.label), str(t.dropoff.pointId),
   num(t.itemsTotal), num(t.fee), str(t.handoffPhoto), ts(t.expiresAt), str(t.closedReason), str(t.note), num(t.etaMin),
   metaJson(t.laundry), metaJson(t.library), metaJson(t.parcel), metaJson(t.gift),
+  bool(t.openPrice), bool(t.wasOpenPrice), num(t.suggestedFee), str(t.requestCategory), metaJson(t.print), ts(t.editedAt), str(t.handoff), ts(t.autoReleaseAt), bool(t.autoReleased),
 ]);
 type PhEvent = { status: string; at: string };
 const phEvents: Record<string, PhEvent[]> = {};
@@ -321,9 +339,16 @@ for (const [id, p] of placeholders) {
     str(pointName(p.point)), str(p.point), str(pointName(p.point)), str(p.point), "0", num(p.fee), p.status === "released" ? "'demo-photo'" : "null",
     "null", p.status === "cancelled" ? "'ผู้ฝากยกเลิก · คืนเงินเต็มจำนวน (DEMO)'" : "null", "null", "null", "null", "null",
     p.kind === "parcel" ? metaJson({ size: "M", fragile: false }) : "null", "null",
+    "false", "false", "null", "null", "null", "null", "null", "null", "false",
   ]);
 }
 insert("tasks", taskCols, taskRows);
+
+insert(
+  "task_bids",
+  ["id", "task_id", "ant_id", "fee", "message", "at", "status"],
+  db.tasks.flatMap((t) => (t.bids ?? []).map((b) => [str(b.id), str(t.id), uid(b.antId), num(b.fee), str(b.message), ts(b.at), str(b.status)])),
+);
 
 const phoneOf = (id: string) => (id === ME_ID ? meUser.phone : knownUsers.find((u) => u.id === id)?.phone ?? "");
 insert(
@@ -396,11 +421,11 @@ for (const m of db.messages) if (!msgAt.has(m.id)) problems.push(`message ${m.id
 
 insert(
   "chat_threads",
-  ["id", "task_id", "listing_id", "request_id", "lost_found_id", "title", "created_at", "last_message", "last_at"],
+  ["id", "task_id", "listing_id", "request_id", "lost_found_id", "title", "created_at", "last_message", "last_at", "activity_id"],
   db.threads.map((th) => {
     const first = db.messages.filter((m) => m.threadId === th.id).map((m) => msgAt.get(m.id)!);
     const created = first.length ? Math.min(...first) : Date.parse(th.lastAt);
-    return [str(th.id), str(th.taskId), str(th.listingId), str(th.requestId), "null" /* ChatThread ไม่มี lostFoundId ใน types.ts */, str(th.title), ts(iso(created)), str(th.lastMessage), ts(th.lastAt)];
+    return [str(th.id), str(th.taskId), str(th.listingId), str(th.requestId), "null" /* ChatThread ไม่มี lostFoundId ใน types.ts */, str(th.title), ts(iso(created)), str(th.lastMessage), ts(th.lastAt), str(th.activityId)];
   }),
 );
 
@@ -550,7 +575,7 @@ if (!AS_FUNCTION) {
     process.exit(1);
   }
   process.stdout.write(`-- Waddle · ฟังก์ชันรีเซ็ตข้อมูลเดโม (สร้างอัตโนมัติ — อย่าแก้ด้วยมือ)
--- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261207008970_demo_reset.sql
+-- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261209000400_demo_reset_v2.sql
 -- เนื้อเดียวกับ supabase/reset-demo.sql: ล้างข้อมูลแอปทุกตารางใน public ยกเว้น profiles/accounts/user_prefs แล้วโหลดข้อมูลตัวอย่างใหม่
 -- เรียกได้เฉพาะ service role (ไม่อยู่ใน lib/server/rpc-registry.ts จึงเรียกผ่าน /api/rpc ไม่ได้)
 --   ใช้: node scripts/demo-reset.mjs  (อ่าน SUPABASE_SERVICE_ROLE_KEY จาก .env.local) หรือ SQL Editor: select public.demo_reset();

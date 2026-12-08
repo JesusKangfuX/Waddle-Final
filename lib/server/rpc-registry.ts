@@ -106,8 +106,8 @@ export const RPC: Record<string, RpcSpec> = {
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 
   /* ---------- ยืนยันตัวตน (migration 700 · FR-26, FR-27, FR-30) — ไม่คัดกรอง ไม่มีข้อความที่คนอื่นเห็น ---------- */
-  submit_student_card: { where: "ส่งบัตรนักศึกษา" },
-  submit_id_card: { where: "ส่งบัตรประชาชน" },
+  submit_student_card: { where: "ส่งบัตรนักศึกษา", after: removeVerifiedDocs },
+  submit_id_card: { where: "ส่งบัตรประชาชน", after: removeVerifiedDocs },
   review_verification: { where: "ตรวจเอกสาร (แอดมิน)", after: removeVerifiedDocs },
   demo_approve_verification: { where: "DEMO: อนุมัติเอกสาร", demo: true, after: removeVerifiedDocs },
 
@@ -116,6 +116,40 @@ export const RPC: Record<string, RpcSpec> = {
 
   /* ---------- หน้าร้าน ติดตาม รีวิวโปรไฟล์ กิจกรรม ของหาย ห่าน เดโม (migration 660) ---------- */
   ...SOCIAL_RPC,
+
+  /* ---------- frontend v2 (migration 20261209000300) ---------- */
+  // งานในมอ: แก้/ลบงาน · ข้อเสนอค่าหิ้ว (D-054, D-057, D-071)
+  update_task: { where: "แก้ไขงานฝาก", what: "บันทึกการแก้ไข", texts: (a) => [str(a.p_note)] },
+  delete_task: { where: "ลบงาน" },
+  bid_job: { where: "เสนอค่าหิ้ว", what: "ส่งข้อเสนอ", texts: (a) => [str(a.p_message)] },
+  withdraw_bid: { where: "ถอนข้อเสนอค่าหิ้ว" },
+  accept_bid: { where: "เลือกข้อเสนอค่าหิ้ว" },
+  decline_bid: { where: "ปฏิเสธข้อเสนอค่าหิ้ว" },
+  demo_task_bid: { where: "DEMO: มีคนเสนอค่าหิ้ว", demo: true },
+  demo_accept_my_bid: { where: "DEMO: คนฝากเลือกข้อเสนอ", demo: true },
+  demo_auto_release: { where: "DEMO: โอนอัตโนมัติ", demo: true },
+  // จุดนัดรับของฉัน (D-082)
+  add_pickup_point: { where: "สถานที่นัดรับ", what: "เพิ่มสถานที่", texts: (a) => [str(a.p_name), str(a.p_hint)] },
+  delete_pickup_point: { where: "ลบสถานที่นัดรับ" },
+  // ตลาด · ประกาศขอยืม
+  update_listing: { where: "ตลาด", what: "บันทึกการแก้ไข", texts: (a) => [str(a.p_title), str(a.p_description)] },
+  set_listing_status: { where: "สถานะสินค้า" },
+  delete_listing: { where: "ลบสินค้า" },
+  update_request: {
+    where: "แก้ไขคำขอ",
+    what: "บันทึกการแก้ไข",
+    texts: (a) => [str(a.p_title), str(a.p_detail)],
+    budget: (a) => num(a.p_budget),
+  },
+  // ร้าน: โปรด · ผู้ช่วยร้าน · ทวงลูกค้า (D-115)
+  toggle_favorite: { where: "รายการโปรด" },
+  set_shop_staff: { where: "ผู้ช่วยร้าน" },
+  remind_shop_customer: { where: "ทวงลูกค้า" },
+  seed_shop_demo: { where: "DEMO: เติมข้อมูลตัวอย่างร้าน", demo: true },
+  // บัญชี · กิจกรรม
+  set_my_name: { where: "ชื่อที่แสดง", what: "บันทึกชื่อ", texts: (a) => [str(a.p_name)] },
+  set_my_username: { where: "ชื่อผู้ใช้", what: "บันทึกชื่อผู้ใช้", texts: (a) => [str(a.p_username)] },
+  activity_chat: { where: "แชทกลุ่มกิจกรรม" },
 };
 
 /** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */

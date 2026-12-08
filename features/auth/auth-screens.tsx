@@ -252,7 +252,8 @@ function KmuttLogin() {
   const [error, setError] = useState<string | null>(null);
   const request = useMutation(data.requestLoginCode);
   const confirm = useMutation(data.confirmLoginCode);
-  const step = demoCode ? "code" : "email";
+  // รหัสว่าง ("") = ส่งรหัสทางอีเมลจริงแล้ว (โหมด Supabase) → ไปหน้ากรอกรหัสแต่ไม่แสดงรหัส
+  const step = demoCode !== null ? "code" : "email";
   const clean = email.trim().toLowerCase();
   const emailError = error === EMAIL_ERROR;
 
@@ -336,14 +337,18 @@ function KmuttLogin() {
           className="text-center text-xl font-semibold tracking-[0.4em]"
         />
       </Field>
-      <div className="flex items-center gap-3 rounded-2xl bg-sun-100 p-3 text-sm text-ink-soft">
-        <span className="min-w-0 flex-1">
-          DEMO: ยังไม่ส่งอีเมลจริง รหัสคือ <span className="font-bold tracking-widest text-ink">{demoCode}</span>
-        </span>
-        <Button type="button" size="sm" variant="secondary" onClick={() => setCode(demoCode ?? "")}>
-          กรอกให้
-        </Button>
-      </div>
+      {demoCode ? (
+        <div className="flex items-center gap-3 rounded-2xl bg-sun-100 p-3 text-sm text-ink-soft">
+          <span className="min-w-0 flex-1">
+            DEMO: ยังไม่ส่งอีเมลจริง รหัสคือ <span className="font-bold tracking-widest text-ink">{demoCode}</span>
+          </span>
+          <Button type="button" size="sm" variant="secondary" onClick={() => setCode(demoCode)}>
+            กรอกให้
+          </Button>
+        </div>
+      ) : (
+        <p className="rounded-2xl bg-sun-100 p-3 text-sm text-ink-soft">เปิดอีเมลแล้วกรอกรหัส 6 หลัก · ไม่เจอให้ดูในโฟลเดอร์สแปม</p>
+      )}
       <Button type="submit" size="lg" className="w-full" loading={confirm.pending} disabled={code.length !== 6}>
         เข้าสู่ระบบ
       </Button>

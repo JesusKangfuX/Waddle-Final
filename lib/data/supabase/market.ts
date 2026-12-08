@@ -26,7 +26,8 @@ import {
   mapStore,
   sortListings,
   sortMenu,
-  sortPickupPoints,
+  sortPickupPointRows,
+  sortRowsBySeed,
   sortStores,
   type ActivityRow,
   type ListingRow,
@@ -75,7 +76,7 @@ export async function loadMarketSource(sellerId?: string): Promise<MarketSource>
   const [listingsRes, storesRes, blocked] = await Promise.all([listingQ, storeQ, myBlockedIds(uid)]);
   if (listingsRes.error || storesRes.error) fail("ตลาด");
   const listings = ((listingsRes.data ?? []) as ListingRow[]).map(mapListing);
-  const stores = ((storesRes.data ?? []) as StoreRow[]).map(mapStore);
+  const stores = sortRowsBySeed((storesRes.data ?? []) as StoreRow[]).map(mapStore);
   const storeIds = stores.map((s) => s.id);
   const sellerIds = [...new Set([...listings.map((l) => l.sellerId), ...stores.map((s) => s.ownerId ?? "")].filter(Boolean))];
   const [menuRes, profilesRes, frontsRes] = await Promise.all([
@@ -93,7 +94,7 @@ export async function loadMarketSource(sellerId?: string): Promise<MarketSource>
   return {
     listings,
     stores,
-    menu: sortMenu(((menuRes.data ?? []) as MenuItemRow[]).map(mapMenuItem)),
+    menu: sortMenu(sortRowsBySeed((menuRes.data ?? []) as MenuItemRow[]).map(mapMenuItem)),
     joinedAt,
     sections,
     blockedUserIds: [...blocked],
@@ -156,9 +157,9 @@ export const marketPart: Pick<
 > = {
   /* ---------------- สถานที่ ---------------- */
   async listPickupPoints(): Promise<PickupPoint[]> {
-    const { data, error } = await sb().from("pickup_points").select("id, name, area, hint, map_x, map_y");
+    const { data, error } = await sb().from("pickup_points").select("id, name, area, hint, map_x, map_y, is_example, owner_id, seed_order");
     if (error) fail("จุดนัดรับ");
-    return sortPickupPoints(((data ?? []) as PickupPointRow[]).map(mapPickupPoint));
+    return sortPickupPointRows((data ?? []) as PickupPointRow[]).map(mapPickupPoint);
   },
 
   /* ---------------- ร้านอาหาร ---------------- */
@@ -167,13 +168,13 @@ export const marketPart: Pick<
     if (category !== "all") q = q.eq("category", category);
     const { data, error } = await q;
     if (error) fail("ร้าน");
-    return sortStores(((data ?? []) as StoreRow[]).map(mapStore));
+    return sortStores(sortRowsBySeed((data ?? []) as StoreRow[]).map(mapStore));
   },
   getStore: (id) => fetchStore(id),
   async listMenu(storeId): Promise<MenuItem[]> {
     const { data, error } = await sb().from("menu_items").select("*").eq("store_id", storeId);
     if (error) fail("เมนู");
-    return sortMenu(((data ?? []) as MenuItemRow[]).map(mapMenuItem));
+    return sortMenu(sortRowsBySeed((data ?? []) as MenuItemRow[]).map(mapMenuItem));
   },
   async getMenuItem(itemId): Promise<MenuItem | null> {
     const { data } = await sb().from("menu_items").select("*").eq("id", itemId).maybeSingle();
@@ -199,15 +200,16 @@ export const marketPart: Pick<
       roundId: r.round_id,
     };
   },
-  async addToCart(storeId, line) {
-    const res = await rpc<{ replacedStore?: boolean } | null>("cart_add", {
+  async addToCart(storeId, line, opts) {
+    const res = await rpc<{ replacedStore?: boolean; split?: boolean } | null>("cart_add", {
       p_store: storeId,
       p_item: line.itemId,
       p_options: line.options.map((o) => ({ groupId: o.groupId, optionId: o.optionId })),
       p_qty: line.qty,
       p_note: line.note ?? "",
+      p_replace: Boolean(opts?.replace),
     });
-    return { replacedStore: Boolean(res?.replacedStore) };
+    return { replacedStore: Boolean(res?.replacedStore), split: Boolean(res?.split) };
   },
   async updateCartQty(lineId, qty) {
     await rpc("cart_update_qty", { p_line: lineId, p_qty: qty });
@@ -221,8 +223,8 @@ export const marketPart: Pick<
   async clearCart() {
     await rpc("cart_clear");
   },
-  async checkoutCart(note) {
-    const id = await rpc<string>("checkout_cart", { p_note: note ?? null });
+  async checkoutCart(note, fee) {
+    const id = await rpc<string>("checkout_cart", { p_note: note ?? null, p_fee: fee ?? null });
     return fetchTask(id);
   },
 
@@ -324,11 +326,11 @@ export const marketPart: Pick<
       loadActivities(),
       myBlockedIds(uid),
     ]);
-    const stores = sortStores(((storesRes.data ?? []) as StoreRow[]).map(mapStore));
+    const stores = sortStores(sortRowsBySeed((storesRes.data ?? []) as StoreRow[]).map(mapStore));
     const storeName = new Map(stores.map((s) => [s.id, s.name]));
     return {
       stores: stores.filter((s) => has(s.name, s.tagline, s.location)),
-      menuItems: sortMenu(((menuRes.data ?? []) as MenuItemRow[]).map(mapMenuItem))
+      menuItems: sortMenu(sortRowsBySeed((menuRes.data ?? []) as MenuItemRow[]).map(mapMenuItem))
         .filter((m) => has(m.name, m.description))
         .map((m) => ({ ...m, storeName: storeName.get(m.storeId) ?? "" })),
       listings: sortListings(((listingsRes.data ?? []) as ListingRow[]).map(mapListing))

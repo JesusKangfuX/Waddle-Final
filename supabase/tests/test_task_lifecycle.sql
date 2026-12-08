@@ -61,7 +61,7 @@ select pg_temp.ok(not can_request(:O) and not can_run(:O), 'outsider is view-onl
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000004', 'custom', 'ซื้อปากกา',
   '{"label":"หน้าหอสมุด","pointId":null}', '{"label":"หน้าหอสมุด"}', '[]', 30)$$, 'ยืนยันตัวตนก่อนฝากงาน');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
-  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าจ้างต้องอยู่ระหว่าง');
+  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าหิ้วต้องอยู่ระหว่าง');
 
 -- งานทั่วไป: ค่าของ 2×15 + ค่าจ้าง 30 = 60
 create temp table ids (k text primary key, v text);
@@ -74,13 +74,17 @@ select pg_temp.ok((select items_total = 30 and fee = 30 and total = 60 and statu
 select pg_temp.ok((select dropoff_detail = 'ห้อง 302' and contact_phone = '0812345678'
   from task_private where task_id = (select v from ids where k = 't1')), 'private detail stored');
 
--- ค่าบริการมาจากเซิร์ฟเวอร์ ไม่ใช่ค่าที่ส่งมา
+-- ค่าหิ้ว: คนฝากตั้งเองทุกฟอร์ม ฿5–500 (D-048) · 0 = ให้คนรับงานเสนอราคา (D-057)
 insert into ids values ('parcel', create_task(:R, 'parcel', 'ส่งพัสดุ', '{"label":"หอ"}', '{"label":"ไปรษณีย์"}',
-  '[{"name":"กล่อง","qty":1,"price":0}]', 999, null, null, null, null, null, '{"size":"M","fragile":false}'));
-select pg_temp.ok((select fee = 20 and total = 20 from tasks where id = (select v from ids where k = 'parcel')), 'parcel fee from server');
+  '[{"name":"กล่อง","qty":1,"price":0}]', 25, null, null, null, null, null, '{"size":"M","fragile":false}'));
+select pg_temp.ok((select fee = 25 and total = 25 and not open_price from tasks where id = (select v from ids where k = 'parcel')), 'parcel fee set by requester');
 insert into ids values ('laundry', create_task(:R, 'laundry', 'ซักผ้า', '{"label":"หอ"}', '{"label":"หอ"}',
-  '[{"name":"ซัก","qty":1,"price":1}]', 0, null, null, null, '{"bags":2,"service":"wash_dry_fold","returnBy":"พรุ่งนี้"}'));
-select pg_temp.ok((select items_total = 160 and fee = 20 from tasks where id = (select v from ids where k = 'laundry')), 'laundry price from server');
+  '[{"name":"ซัก เครื่อง 9 กก.","qty":2,"price":40}]', 0, null, null, null, '{"loads":[{"kg":9,"qty":2}],"service":"wash"}',
+  null, null, null, 30));
+select pg_temp.ok((select items_total = 80 and fee = 0 and open_price and suggested_fee = 30 from tasks where id = (select v from ids where k = 'laundry')), 'open price laundry');
+select pg_temp.fails(format('select accept_job(%L, %L)', :A, (select v from ids where k = 'laundry')), 'กด “เสนอราคา” แทน');
+select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
+  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 3)$$, 'ค่าหิ้วต้องอยู่ระหว่าง');
 
 -- รับงาน
 select pg_temp.fails(format('select accept_job(%L, %L)', :R, (select v from ids where k = 't1')), 'รับงานได้เฉพาะคน มจธ.');

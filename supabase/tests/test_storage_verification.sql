@@ -117,26 +117,20 @@ select pg_temp.fails(format('select submit_student_card(%L, %L, %L)', :K1, '6607
 select pg_temp.fails(format('select submit_student_card(%L, %L, %L)', :K1, '66070511111', '33333333-0000-4000-8000-000000000004/card.jpg'), 'ไฟล์เอกสารไม่ถูกต้อง');
 select pg_temp.fails(format('select submit_student_card(%L, %L, %L)', :K1, '66070511111', '33333333-0000-4000-8000-000000000001/nope.jpg'), 'ไม่พบไฟล์เอกสาร');
 select pg_temp.fails(format('select submit_student_card(%L, %L, %L)', :K1, '66070511111', '33333333-0000-4000-8000-000000000001/../x.jpg'), 'ไฟล์เอกสารไม่ถูกต้อง');
-insert into ids values ('vr1', submit_student_card(:K1, '66070511111', 'id-docs/33333333-0000-4000-8000-000000000001/card.jpg'));
-select pg_temp.ok((select status = 'pending' and kind = 'student_card' and student_id = '66070511111'
-  and doc_paths = array['33333333-0000-4000-8000-000000000001/card.jpg'] from verification_requests where id = (select v from ids where k = 'vr1')),
-  'student card request pending (bucket prefix stripped)');
-select pg_temp.ok((select student_card = 'pending' from accounts where user_id = :K1), 'account pending');
-select pg_temp.ok(not can_run(:K1), 'still cannot run while pending');
-select pg_temp.ok(exists (select 1 from notifications where user_id = :AD and title = 'มีเอกสารรอตรวจ'), 'admins notified');
-select pg_temp.fails(format('select submit_student_card(%L, %L, %L)', :K1, '66070511111', '33333333-0000-4000-8000-000000000001/card.jpg'), 'รอตรวจอยู่');
-
--- ตรวจ: เฉพาะแอดมิน · ปฏิเสธต้องมีเหตุผล · อนุมัติแล้วคืนรายการไฟล์และล้างออกจากแถว (FR-30)
-select pg_temp.fails(format('select review_verification(%L, %L, true)', :K3, (select v from ids where k = 'vr1')), 'เฉพาะแอดมิน');
-select pg_temp.fails(format('select review_verification(%L, %L, false)', :AD, (select v from ids where k = 'vr1')), 'ระบุเหตุผล');
+-- ส่งแล้วผ่านทันที ไม่ต้องรอแอดมิน (D-091) · คืน path ของไฟล์ให้ /api/rpc ลบทิ้ง (FR-30)
 create temp table res (k text primary key, v jsonb);
-insert into res values ('r1', review_verification(:AD, (select v from ids where k = 'vr1'), true));
-select pg_temp.ok((select v->'docPaths' = '["33333333-0000-4000-8000-000000000001/card.jpg"]'::jsonb from res where k = 'r1'), 'review returns docPaths');
-select pg_temp.ok((select status = 'approved' and doc_paths = '{}' and reviewed_by = :AD and reviewed_at is not null
+insert into res values ('s1', submit_student_card(:K1, '66070511111', 'id-docs/33333333-0000-4000-8000-000000000001/card.jpg'));
+select pg_temp.ok((select (v->>'approved')::boolean and v->'docPaths' = '["33333333-0000-4000-8000-000000000001/card.jpg"]'::jsonb from res where k = 's1'),
+  'auto approve returns docPaths (bucket prefix stripped)');
+insert into ids values ('vr1', (select id from verification_requests where user_id = :K1 and kind = 'student_card'));
+select pg_temp.ok((select status = 'approved' and student_id = '66070511111' and doc_paths = '{}' and reviewed_at is not null
   from verification_requests where id = (select v from ids where k = 'vr1')), 'request approved and paths cleared');
+select pg_temp.ok((select student_card = 'approved' from accounts where user_id = :K1), 'account approved');
 select pg_temp.ok(can_run(:K1) and can_sell(:K1), 'approved student can run and sell');
 select pg_temp.ok((select verified from profiles where id = :K1), 'profile verified');
 select pg_temp.ok(exists (select 1 from notifications where user_id = :K1 and title = 'ยืนยันตัวตนสำเร็จ'), 'user notified');
+select pg_temp.fails(format('select submit_student_card(%L, %L, %L)', :K1, '66070511111', '33333333-0000-4000-8000-000000000001/card.jpg'), 'ผ่านการตรวจแล้ว');
+select pg_temp.fails(format('select review_verification(%L, %L, true)', :K3, (select v from ids where k = 'vr1')), 'เฉพาะแอดมิน');
 select pg_temp.fails(format('select review_verification(%L, %L, true)', :AD, (select v from ids where k = 'vr1')), 'ตรวจไปแล้ว');
 -- รหัสนักศึกษาเดียวกันใช้ยืนยันอีกบัญชีไม่ได้
 select pg_temp.ok(pg_temp.upload(:K3, 'id-docs', '33333333-0000-4000-8000-000000000003/c.jpg'), 'k3 doc');
@@ -157,28 +151,27 @@ select pg_temp.fails(format('select submit_id_card(%L, %L, %L, %L, true)', :E1, 
   '33333333-0000-4000-8000-000000000004/card.jpg', ''), 'แนบรูปบัตรและรูปถ่ายคู่บัตร');
 select pg_temp.fails(format('select submit_id_card(%L, %L, %L, %L, true)', :K1, '1101700230708',
   '33333333-0000-4000-8000-000000000001/card.jpg', '33333333-0000-4000-8000-000000000001/card.jpg'), 'บัญชี มจธ.');
-insert into ids values ('vr2', submit_id_card(:E1, '1-1017-00230-70-8',
+insert into res values ('i1', submit_id_card(:E1, '1-1017-00230-70-8',
   '33333333-0000-4000-8000-000000000004/card.jpg', '33333333-0000-4000-8000-000000000004/selfie.jpg', true));
-select pg_temp.ok((select status = 'pending' and id_last4 = '0708' and student_id is null and cardinality(doc_paths) = 2
-  from verification_requests where id = (select v from ids where k = 'vr2')), 'id card pending, last4 only');
+select pg_temp.ok((select jsonb_array_length(v->'docPaths') = 2 from res where k = 'i1'), 'id card auto approve returns docPaths');
+select pg_temp.ok((select status = 'approved' and id_last4 = '0708' and student_id is null and doc_paths = '{}'
+  from verification_requests where user_id = :E1 and kind = 'id_card'), 'id card approved, last4 only');
 select pg_temp.ok(not exists (select 1 from verification_requests v where v.user_id = :E1
   and (v.id_last4 like '%1101%' or array_to_string(v.doc_paths, ' ') like '%1101700230708%')), 'full national id not stored');
-select pg_temp.ok((select id_card = 'pending' and consent_at is not null from accounts where user_id = :E1), 'consent recorded');
-select pg_temp.ok(not can_request(:E1), 'outsider still view-only while pending');
-
--- E2 มีคำขอรอตรวจด้วย → DEMO อนุมัติได้เฉพาะของตัวเอง
-select pg_temp.ok(pg_temp.upload(:E2, 'id-docs', '33333333-0000-4000-8000-000000000005/card.jpg'), 'e2 card');
-select pg_temp.ok(pg_temp.upload(:E2, 'id-docs', '33333333-0000-4000-8000-000000000005/selfie.jpg'), 'e2 selfie');
-insert into ids values ('vr3', submit_id_card(:E2, '3100500123458',
-  '33333333-0000-4000-8000-000000000005/card.jpg', '33333333-0000-4000-8000-000000000005/selfie.jpg', true));
-insert into res values ('d1', demo_approve_verification(:E1));
-select pg_temp.ok((select (v->>'changed')::boolean and jsonb_array_length(v->'docPaths') = 2 from res where k = 'd1'), 'demo approve returns own docPaths');
+select pg_temp.ok((select id_card = 'approved' and consent_at is not null from accounts where user_id = :E1), 'consent recorded');
 select pg_temp.ok(can_request(:E1) and not can_run(:E1), 'approved outsider can request but never run');
 select pg_temp.ok((select verified from profiles where id = :E1), 'outsider verified');
+
+-- คำขอเก่าที่ค้างรอตรวจ (ก่อน D-091) ยังให้แอดมินตรวจได้ · DEMO อนุมัติได้เฉพาะของตัวเอง
+insert into verification_requests (user_id, kind, id_last4, doc_paths)
+values (:E2, 'id_card', '3458', array['33333333-0000-4000-8000-000000000005/card.jpg', '33333333-0000-4000-8000-000000000005/selfie.jpg']);
+insert into ids values ('vr3', (select id from verification_requests where user_id = :E2 and status = 'pending'));
+update accounts set id_card = 'pending' where user_id = :E2;
+insert into res values ('d2', demo_approve_verification(:E1));
+select pg_temp.ok((select not (v->>'changed')::boolean and v->'docPaths' = '[]'::jsonb from res where k = 'd2'), 'demo approve with nothing pending = no-op');
 select pg_temp.ok((select status = 'pending' from verification_requests where id = (select v from ids where k = 'vr3')), 'demo did not touch other user');
 select pg_temp.ok(not can_request(:E2), 'E2 still pending');
-insert into res values ('d2', demo_approve_verification(:E1));
-select pg_temp.ok((select not (v->>'changed')::boolean and v->'docPaths' = '[]'::jsonb from res where k = 'd2'), 'demo approve again = no-op');
+select pg_temp.fails(format('select review_verification(%L, %L, false)', :AD, (select v from ids where k = 'vr3')), 'ระบุเหตุผล');
 
 -- แอดมินปฏิเสธพร้อมเหตุผล
 insert into res values ('r3', review_verification(:AD, (select v from ids where k = 'vr3'), false, 'รูปบัตรไม่ชัด'));

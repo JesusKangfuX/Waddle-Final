@@ -65,8 +65,10 @@ select pg_temp.ok((select (lines->0->>'basePrice')::int = 40 and (lines->0->'opt
   and lines->0->'options'->1->>'name' = 'ไข่ดาว' and lines->0->>'name' = 'ข้าวแกง 2 อย่าง' and lines->0->>'lineId' like 'cl-%'
   and store_id = 'st-padaeng' from carts where user_id = :R), 'server-side line pricing');
 
--- เปลี่ยนร้าน = ล้างตะกร้าเดิม
-select pg_temp.ok((select cart_add(:R, 'st-cha', 'm-8', '[{"groupId":"sweet","optionId":"50"}]', 1, '') ->> 'replacedStore') = 'true', 'store switch replaces');
+-- ร้านต่างศูนย์อาหาร = ถามก่อน (split) · ยืนยันแทนที่ (p_replace) = ล้างตะกร้าเดิม (D-114)
+select pg_temp.ok((select cart_add(:R, 'st-cha', 'm-8', '[{"groupId":"sweet","optionId":"50"}]', 1, '') ->> 'split') = 'true'
+  or (select _store_group(a) = _store_group(b) from stores a, stores b where a.id = 'st-padaeng' and b.id = 'st-cha'), 'other group asks first');
+select pg_temp.ok((select cart_add(:R, 'st-cha', 'm-8', '[{"groupId":"sweet","optionId":"50"}]', 1, '', true) ->> 'split') = 'false', 'replace confirmed');
 select pg_temp.ok((select store_id = 'st-cha' and jsonb_array_length(lines) = 1 from carts where user_id = :R), 'cart now st-cha only');
 select cart_update_qty(:R, (select lines->0->>'lineId' from carts where user_id = :R), 3);
 select pg_temp.ok((select (lines->0->>'qty')::int = 3 from carts where user_id = :R), 'qty updated');
@@ -115,16 +117,16 @@ select pg_temp.fails(format('select checkout_cart(%L, null)', :PLOY), 'สั่
 select cart_clear(:PLOY);
 
 /* ---------- สั่งรวมรอบ → มดของรอบรับ ค่าหิ้ว = fee_share ---------- */
-select cart_add(:R, 'st-padaeng', 'm-2', '[{"groupId":"spicy","optionId":"none"}]', 1, '');
+select cart_add(:R, 'mh-female-dorm-05', 'mh-female-dorm-05-m1', '[]', 1, '');
 select pg_temp.fails(format('select cart_set_round(%L, %L)', :R, 'r-2'), 'รอบนี้เป็นของร้านอื่น');
 select cart_set_round(:R, 'r-1');
 select pg_temp.ok((select round_id = 'r-1' and pickup_point_id = 'pp-lecture' from carts where user_id = :R), 'round set moves pickup');
 insert into ids values ('round', checkout_cart(:R, null));
-select pg_temp.ok((select status = 'awaiting_payment' and ant_id = :TON and fee = 5 and round_id = 'r-1' and items_total = 45
+select pg_temp.ok((select status = 'awaiting_payment' and ant_id = :TON and fee = 5 and round_id = 'r-1' and items_total = 39
   from tasks where id = (select v from ids where k = 'round')), 'round order');
 select pg_temp.ok((select slots_left = 2 from order_rounds where id = 'r-1'), 'round slot used');
 -- มดของรอบสั่งผ่านรอบตัวเองไม่ได้
-select cart_add(:TON, 'st-padaeng', 'm-2', '[{"groupId":"spicy","optionId":"none"}]', 1, '');
+select cart_add(:TON, 'mh-female-dorm-05', 'mh-female-dorm-05-m1', '[]', 1, '');
 select cart_set_round(:TON, 'r-1');
 select pg_temp.fails(format('select checkout_cart(%L, null)', :TON), 'คุณเป็นคนหิ้วรอบนี้เอง');
 select cart_clear(:TON);

@@ -37,7 +37,7 @@ select pg_temp.ok((select count(*) from public.user_summary_view) > 0, 'anon ย
 select pg_temp.ok((select count(*) from public.user_summary_view where phone is not null) = 0, 'anon ไม่เห็นเบอร์ใคร');
 -- 4) งานจบแล้ว (released) → เบอร์หายไป
 reset role;
-update public.tasks set status = 'released' where id = 't-1001';
+update public.tasks set status = 'released' where id in ('t-1001', 't-1009');  -- seed v2 มีงานจ่ายแล้วของคู่นี้ 2 งาน
 select pg_temp.as_user(:FAH);
 select pg_temp.ok(pg_temp.phone_of(:TON) is null, 'งานจบแล้วไม่เห็นเบอร์อีกฝ่าย');
 reset role;

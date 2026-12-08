@@ -100,6 +100,7 @@ export function mapUser(row: Row): UserSummary {
     bio: str(row.bio) || undefined,
     avatar: str(row.avatar) || undefined,
     phone: str(row.phone) || undefined,
+    username: str(row.username) || undefined,
   });
 }
 
@@ -152,6 +153,8 @@ export function mapReview(r: ReviewJson | Row): Review {
   };
 }
 
+type BidJson = { id: string; antId: string; fee: number; message?: string | null; at: string; status: NonNullable<Task["bids"]>[number]["status"] };
+
 /** task_view → Task */
 export function mapTask(row: Row): Task {
   const items: TaskItem[] = arr<ItemJson>(row.items).map((i) =>
@@ -199,6 +202,22 @@ export function mapTask(row: Row): Task {
     library: meta<Task["library"]>(row.library),
     parcel: meta<Task["parcel"]>(row.parcel),
     gift: meta<Task["gift"]>(row.gift),
+    // v2: ราคาให้เสนอ · ข้อเสนอค่าหิ้ว · แก้ไข · ส่งมอบ/โอนอัตโนมัติ (D-057 D-071 D-101)
+    openPrice: row.open_price ? true : undefined,
+    wasOpenPrice: row.was_open_price ? (true as const) : undefined,
+    suggestedFee: optNum(row.suggested_fee),
+    requestCategory: str(row.request_category) as Task["requestCategory"],
+    print: meta<Task["print"]>(row.print),
+    editedAt: iso(row.edited_at),
+    handoff: (str(row.handoff) as Task["handoff"]) || undefined,
+    autoReleaseAt: iso(row.auto_release_at),
+    autoReleased: row.auto_released ? (true as const) : undefined,
+    bids: (() => {
+      const b = obj<BidJson[]>(row.bids);
+      return b?.length
+        ? b.map((x) => compact({ id: String(x.id), antId: String(x.antId), fee: num(x.fee), message: x.message ?? undefined, at: isoReq(x.at), status: x.status }))
+        : undefined;
+    })(),
     review: review ? mapReview(review) : undefined,
     dispute: dispute
       ? compact({

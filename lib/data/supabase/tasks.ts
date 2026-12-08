@@ -108,6 +108,9 @@ export const tasksPart: Pick<
       p_library: input.library ?? null,
       p_parcel: input.parcel ?? null,
       p_gift: input.gift ?? null,
+      p_suggested_fee: input.suggestedFee ?? null,
+      p_request_category: input.requestCategory ?? null,
+      p_print: input.print ?? null,
     });
     return mustTask(id);
   },
@@ -176,11 +179,11 @@ export const tasksPart: Pick<
   },
   /** รูปส่งของ (data URL) อัปขึ้น bucket handoff/<taskId>/ ก่อน แล้วส่ง path ให้ deliver_job
    *  ค่าอื่นที่ไม่ใช่รูปจริง (เช่น ชื่อไฟล์แบบ mock) ไม่ส่งไป — DB ตรวจว่าไฟล์ต้องมีอยู่จริงในโฟลเดอร์ของงาน */
-  async deliverJob(id, photo) {
+  async deliverJob(id, photo, handoff = "hand") {
     let path: string | null = null;
     if (photo && photo.startsWith("data:")) path = await uploadDataUrl("handoff", `${id}/`, photo);
     else if (photo && photo.startsWith(`${id}/`)) path = photo;
-    await rpc("deliver_job", { p_task: id, p_photo: path });
+    await rpc("deliver_job", { p_task: id, p_photo: path, p_handoff: handoff });
   },
   async withdrawJob(id, reason, note) {
     await rpc("withdraw_job", { p_task: id, p_reason: reason, p_note: note ?? null });
