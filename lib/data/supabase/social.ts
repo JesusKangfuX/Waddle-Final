@@ -95,13 +95,14 @@ export const socialPart: Pick<
   /* ---------------- หน้าร้าน ---------------- */
   async getStorefront(userId): Promise<StorefrontView | null> {
     const uid = await currentUserId();
-    const [profileRes, sfRes, followsRes, prRes, shopRes, src] = await Promise.all([
+    const [profileRes, sfRes, followsRes, prRes, shopRes, src, followingRes] = await Promise.all([
       sb().from("profiles").select("id, tone, rating, review_count").eq("id", userId).maybeSingle(),
       sb().from("storefronts").select("*").eq("user_id", userId).maybeSingle(),
       sb().from("follows").select("follower_id, at").eq("followee_id", userId).order("at", { ascending: true }),
       sb().from("profile_reviews").select("rating").eq("to_id", userId),
       sb().from("stores").select("id, name").eq("owner_id", userId).maybeSingle(),
       loadMarketSource(userId),
+      sb().from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", userId),
     ]);
     const profile = profileRes.data as { tone: UserSummary["tone"]; rating: number | string; review_count: number } | null;
     if (!profile) return null;
@@ -117,6 +118,7 @@ export const socialPart: Pick<
       ...sf,
       pinnedIds: sf.pinnedIds.filter((id) => items.some((i) => i.id === id)),
       followers: sf.baseFollowers + followerIds.length,
+      followingCount: followingRes.count ?? 0,
       following: Boolean(uid && followerIds.includes(uid)),
       isMe: uid === userId,
       itemsCount: items.length,
@@ -258,7 +260,8 @@ export const socialPart: Pick<
     return a;
   },
   async joinActivity(id) {
-    await rpc("join_activity", { p_activity: id });
+    // เข้าร่วมแล้วได้ห้องแชทกลุ่มของกิจกรรม (migration v2) → คืน id ห้อง
+    return (await rpc<string | null>("join_activity", { p_activity: id })) ?? "";
   },
   async leaveActivity(id) {
     await rpc("leave_activity", { p_activity: id });
