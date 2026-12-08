@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
-import { AntHomeScreen } from "@/features/ant/ant-screens";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/ui/skeleton";
+import { ProviderHomeScreen } from "@/features/provider/provider-screens";
 
-export const metadata: Metadata = { title: "งานรอบตัว" };
+export const metadata: Metadata = { title: "โหมดรับงาน" };
 
 export default function Page() {
-  return <AntHomeScreen />;
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ProviderHomeScreen />
+    </Suspense>
+  );
 }

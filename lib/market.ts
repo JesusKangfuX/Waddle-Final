@@ -15,13 +15,15 @@ import {
 } from "lucide-react";
 import type { ListingCategory, StoreCategory } from "@/lib/data/types";
 
-/** ผู้ขายที่เข้าแอปไม่เกินกี่วันนับเป็น "มือใหม่" (ขึ้นแถว "ของใหม่จากร้านมือใหม่") */
+/** ผู้ขายที่เข้าแอปไม่เกินกี่วันนับเป็น "มือใหม่" (ขึ้น New Product) */
 export const NEW_SELLER_DAYS = 60;
 /** ร้านที่เปิดไม่เกินกี่วันนับเป็นร้านใหม่ */
 export const NEW_SHOP_DAYS = 30;
 
 export type MarketCategoryMeta = {
   key: ListingCategory;
+  /** ไอคอนหมวดแบบอีโมจิ */
+  emoji: string;
   label: string;
   icon: LucideIcon;
   /** พื้นพาสเทลของไอคอนหมวด (คลาส Tailwind) */
@@ -30,21 +32,21 @@ export type MarketCategoryMeta = {
 
 /** หมวดตลาดทั้งหมด (ลำดับ = ลำดับแสดงผล) */
 export const MARKET_CATEGORIES: MarketCategoryMeta[] = [
-  { key: "food", label: "ของกิน", icon: UtensilsCrossed, bg: "bg-orange-100" },
-  { key: "snack", label: "ขนม", icon: Cookie, bg: "bg-sun-100" },
-  { key: "drink", label: "เครื่องดื่ม", icon: CupSoda, bg: "bg-sky-100" },
-  { key: "dorm", label: "ของใช้", icon: Backpack, bg: "bg-mint-100" },
-  { key: "sticker", label: "สติกเกอร์", icon: Sticker, bg: "bg-pink-100" },
-  { key: "stationery", label: "เครื่องเขียน", icon: PencilRuler, bg: "bg-grape-100" },
-  { key: "craft", label: "แฮนด์เมด", icon: Scissors, bg: "bg-red-100" },
-  { key: "book", label: "หนังสือ", icon: BookOpen, bg: "bg-sky-100" },
-  { key: "electronics", label: "อิเล็กทรอนิกส์", icon: Laptop, bg: "bg-grape-100" },
-  { key: "fashion", label: "เสื้อผ้า", icon: Shirt, bg: "bg-pink-100" },
-  { key: "sport", label: "กีฬา", icon: Dumbbell, bg: "bg-grass-100" },
-  { key: "other", label: "อื่น ๆ", icon: Package, bg: "bg-cream-deep" },
+  { key: "food", emoji: "🍛", label: "ของกิน", icon: UtensilsCrossed, bg: "bg-orange-100" },
+  { key: "snack", emoji: "🍪", label: "ขนม", icon: Cookie, bg: "bg-sun-100" },
+  { key: "drink", emoji: "🧋", label: "เครื่องดื่ม", icon: CupSoda, bg: "bg-sky-100" },
+  { key: "dorm", emoji: "🧺", label: "ของใช้", icon: Backpack, bg: "bg-mint-100" },
+  { key: "sticker", emoji: "🏷️", label: "สติกเกอร์", icon: Sticker, bg: "bg-pink-100" },
+  { key: "stationery", emoji: "✏️", label: "เครื่องเขียน", icon: PencilRuler, bg: "bg-grape-100" },
+  { key: "craft", emoji: "🧶", label: "แฮนด์เมด", icon: Scissors, bg: "bg-red-100" },
+  { key: "book", emoji: "📚", label: "หนังสือ", icon: BookOpen, bg: "bg-sky-100" },
+  { key: "electronics", emoji: "💻", label: "อิเล็กทรอนิกส์", icon: Laptop, bg: "bg-grape-100" },
+  { key: "fashion", emoji: "👕", label: "เสื้อผ้า", icon: Shirt, bg: "bg-pink-100" },
+  { key: "sport", emoji: "🏸", label: "กีฬา", icon: Dumbbell, bg: "bg-grass-100" },
+  { key: "other", emoji: "🎁", label: "อื่น ๆ", icon: Package, bg: "bg-cream-deep" },
 ];
 
-/** หมวดที่ขึ้นแถบหน้าแรก — หมวดอื่นอยู่ใน "หมวดอื่น ๆ" (ดูทั้งหมด) */
+/** หมวดที่ขึ้นแถบหน้าแรก — หมวดอื่นอยู่ใน "Other" (ดูทั้งหมด) */
 export const HOME_CATEGORY_KEYS: ListingCategory[] = ["food", "snack", "drink", "dorm", "sticker", "stationery", "craft"];
 
 export function marketCategoryOf(key: ListingCategory): MarketCategoryMeta {
@@ -84,7 +86,7 @@ export const POSTERS: Poster[] = [
     id: "market",
     kicker: "ตลาดนักศึกษา มจธ.",
     title: "ขายอะไรก็ได้\nในรั้วมอ!",
-    body: "ของกิน ขนม น้ำ ของใช้ สติกเกอร์ งานทำมือ และอีกเพียบ",
+    body: "ของกิน ขนม ของใช้ สติกเกอร์ งานทำมือ",
     cta: { label: "เริ่มขายเลย", href: "/market/new" },
     theme: "orange",
     art: ["drink", "snack", "sticker"],
@@ -93,7 +95,7 @@ export const POSTERS: Poster[] = [
     id: "newbie",
     kicker: "มือใหม่หัดขาย",
     title: "ร้านใหม่\nเราช่วยดัน!",
-    body: "ลงขายครั้งแรก ขึ้นแถว “ของใหม่” ให้คนทั้งมอ เห็นทันที",
+    body: "ลงขายครั้งแรก ขึ้นหมวดของใหม่ ให้คนทั้งมอเห็นทันที",
     cta: { label: "เปิดร้านในแอป", href: "/shop/manage" },
     theme: "pink",
     art: ["sticker", "craft", "stationery"],
@@ -101,8 +103,8 @@ export const POSTERS: Poster[] = [
   {
     id: "errand",
     kicker: "ไม่ว่างไปรับเอง?",
-    title: "ฝากมด\nหิ้วให้!",
-    body: "ซื้อของในตลาด แล้วให้มดในมอ ไปรับส่งถึงจุดนัดรับ",
+    title: "ฝากคนรับงาน\nหิ้วให้!",
+    body: "ซื้อของในตลาด แล้วให้เพื่อนในมอ ไปรับส่งถึงจุดนัดรับ",
     cta: { label: "ฝากงานเลย", href: "/request/new" },
     theme: "sky",
     art: ["other", "food", "dorm"],

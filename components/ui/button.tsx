@@ -5,13 +5,13 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * ปุ่มแบบ Soft Pop: พื้นสีเรียบ มุมมน ไม่มีขอบหนา กดแล้วยุบเล็กน้อย
- * primary = ส้มห่าน (ตัวอักษร ink เพื่อ contrast) + เงาส้มจาง ๆ ให้ดูลอย · ghost/link ไม่มีเงา
+ * ปุ่มมินิมอล (Premium minimal): พื้นเรียบ มุมมน เงานุ่ม กดแล้วยุบเล็กน้อย — ใช้แบบเดียวทั้งแอป
+ * primary = ส้มห่าน (ตัวอักษร ink เพื่อ contrast AA), dark = น้ำเงินเข้ม
  */
 const buttonVariants = cva(
   [
     "press relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap",
-    "rounded-full border border-transparent font-semibold outline-none",
+    "rounded-2xl border border-transparent font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
     "disabled:shadow-none aria-disabled:shadow-none",
     "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
@@ -19,14 +19,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-orange-500 text-ink shadow-cta hover:brightness-[1.04]",
-        dark: "bg-ink text-white shadow-pop-sm hover:bg-ink-soft",
-        secondary: "border-line-strong bg-white text-ink hover:bg-cream",
+        primary: "bg-orange-500 text-ink shadow-[0_10px_22px_-12px_rgb(245_146_42/0.9)] hover:bg-orange-600/90",
+        dark: "bg-ink text-white hover:bg-ink-soft",
+        secondary: "border-ink/10 bg-white text-ink hover:bg-cream",
         soft: "bg-orange-50 text-orange-700 hover:bg-orange-100",
-        sky: "bg-sky-100 text-sky-700 hover:brightness-[0.98]",
-        grass: "bg-grass-500 text-ink shadow-pop-sm hover:brightness-[1.04]",
-        sun: "bg-sun-400 text-ink shadow-pop-sm hover:brightness-[1.04]",
-        danger: "bg-red-600 text-white shadow-pop-sm hover:bg-red-700",
+        sky: "bg-sky-100 text-sky-700 hover:bg-sky-300/50",
+        grass: "bg-grass-500 text-ink hover:brightness-[1.03]",
+        sun: "bg-sun-400 text-ink hover:brightness-[1.03]",
+        danger: "bg-red-600 text-white hover:bg-red-700",
         ghost: "bg-transparent text-ink hover:bg-ink/5 active:bg-ink/10",
         link: "h-auto bg-transparent px-0 text-orange-700 underline-offset-4 hover:underline",
       },
@@ -34,8 +34,8 @@ const buttonVariants = cva(
         sm: "h-10 px-4 text-sm [&_svg:not([class*='size-'])]:size-4",
         md: "h-12 px-5 text-base",
         lg: "h-14 px-6 text-base",
-        icon: "size-11 p-0",
-        "icon-sm": "size-10 p-0",
+        icon: "size-11 rounded-full p-0",
+        "icon-sm": "size-10 rounded-full p-0",
       },
     },
     compoundVariants: [{ variant: "link", size: ["sm", "md", "lg"], className: "h-auto px-0" }],

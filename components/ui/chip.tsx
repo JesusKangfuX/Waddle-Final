@@ -9,7 +9,7 @@ type ChipProps = React.ComponentProps<"button"> & {
 };
 
 /**
- * ตัวกรองแบบเม็ด เลือกแล้ว = พื้นส้มอ่อน ขอบส้ม (แบบเดียวกับหมวดบนหน้าแรก)
+ * ตัวกรองแบบเม็ด เลือกแล้ว = ขอบส้ม พื้นส้มอ่อน
  * ปกติเป็นปุ่มสลับ (aria-pressed); ใส่ role="radio" เมื่อใช้ในกลุ่มเลือกได้ค่าเดียว
  */
 function Chip({ selected = false, icon, className, children, role, ...props }: ChipProps) {
@@ -21,10 +21,8 @@ function Chip({ selected = false, icon, className, children, role, ...props }: C
       {...state}
       data-selected={selected}
       className={cn(
-        "press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-sm font-medium",
-        selected
-          ? "border-orange-500 bg-orange-50 font-semibold text-orange-700"
-          : "border-line bg-white text-ink-soft hover:border-line-strong",
+        "press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-sm outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+        selected ? "border-orange-500 bg-orange-50 font-semibold text-orange-700" : "border-transparent bg-white font-medium text-ink-soft shadow-soft",
         "[&_svg]:size-4 [&_svg]:shrink-0",
         className,
       )}

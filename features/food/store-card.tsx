@@ -1,19 +1,75 @@
 import Link from "next/link";
-import { Bike, Clock } from "lucide-react";
+import { Bike, Clock, MapPin } from "lucide-react";
 import type { Store } from "@/lib/data/types";
 import { baht } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ExampleTag } from "@/components/ui/example-tag";
 import { RatingStars } from "@/components/ui/task-bits";
 import { Thumb } from "@/components/ui/thumb-art";
+import { StorefrontArt } from "@/components/ui/storefront-art";
+import { FavoriteButton } from "@/features/food/favorite-button";
+
+/** ร้านนักศึกษาแบบ "รับเอง" — ไม่มีคนหิ้ว จึงไม่มีค่าหิ้ว */
+export const isPickupShop = (store: Pick<Store, "ownerId" | "delivery">) => Boolean(store.ownerId && store.delivery === "pickup");
+
+/** ชื่อจุดรับของร้านนักศึกษา (location = "ร้านนักศึกษา · รับที่<จุด>") */
+export const shopPickupName = (store: Pick<Store, "location">) => store.location.split("รับที่")[1]?.trim() || "จุดนัดรับของร้าน";
 
 /** การ์ดร้าน (ใช้ในหน้าแรกและหน้ารายการร้าน) */
-export function StoreCard({ store }: { store: Store }) {
+export function StoreCard({ store, variant = "row" }: { store: Store; variant?: "row" | "tile" }) {
+  if (variant === "tile") {
+    return (
+      <Link
+        href={`/food/${store.id}`}
+        className={`press group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-white shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30 ${store.isOpen ? "" : "opacity-75"}`}
+      >
+        <span aria-hidden className={`relative block overflow-hidden ${store.logo ? "aspect-square" : "aspect-[4/3]"}`}>
+          {store.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- โลโก้ร้านที่ร้านให้มา (public/brand/stores)
+            <img src={store.logo} alt="" className="size-full object-cover" />
+          ) : store.photo && store.canteen === "campus" ? (
+            // eslint-disable-next-line @next/next/no-img-element -- รูปปกร้านที่ทีมส่งมา
+            <img src={store.photo} alt="" className="size-full object-cover" />
+          ) : store.canteen ? (
+            <StorefrontArt name={store.name} tone={store.tone} category={store.category} emoji={store.counterEmoji} className="size-full" />
+          ) : (
+            <Thumb art={store.category} photo={store.photo} tone={store.tone} size="lg" className="size-full rounded-none border-0" />
+          )}
+          <span className="absolute bottom-0 left-0 rounded-tr-2xl bg-orange-500 px-3 py-1 text-xs font-semibold text-white">
+            {store.isOpen ? (isPickupShop(store) ? "รับเอง" : `ค่าหิ้ว ${baht(store.fee)}`) : "ปิดอยู่"}
+          </span>
+        </span>
+        <span className="flex flex-1 flex-col gap-1 p-3">
+          <span className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-snug text-ink">{store.name}</span>
+          <span className="flex items-center justify-between gap-2 text-sm text-ink-muted">
+            {store.ratingCount ? <RatingStars value={store.rating} /> : <span className="truncate">{store.canteen ? "ร้านในมอ" : "ร้านใหม่"}</span>}
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <Clock className="size-4" aria-hidden />
+              {store.etaMin} นาที
+            </span>
+          </span>
+        </span>
+        <FavoriteButton storeId={store.id} name={store.name} className="absolute right-2 top-2" />
+      </Link>
+    );
+  }
   return (
     <Card asChild interactive className={store.isOpen ? undefined : "opacity-75"}>
       <Link href={`/food/${store.id}`} className="flex items-center gap-3 p-3">
-        <Thumb art={store.category} title={store.name} tone={store.tone} size="lg" />
+        {store.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- โลโก้ร้านที่ร้านให้มา
+          <img src={store.logo} alt="" className="size-20 shrink-0 rounded-xl border border-line object-cover" />
+        ) : store.photo && store.canteen === "campus" ? (
+          // eslint-disable-next-line @next/next/no-img-element -- รูปปกร้านที่ทีมส่งมา
+          <img src={store.photo} alt="" className="size-20 shrink-0 rounded-lg border border-line object-cover" />
+        ) : store.canteen ? (
+          // ร้านในโรงอาหาร/ในมอ: ภาพหน้าร้าน ไม่ใช่รูปอาหาร (D-090)
+          <span aria-hidden className="size-20 shrink-0 overflow-hidden rounded-lg border border-line">
+            <StorefrontArt name={store.name} tone={store.tone} category={store.category} emoji={store.counterEmoji} className="size-full" />
+          </span>
+        ) : (
+          <Thumb art={store.category} photo={store.photo} tone={store.tone} size="lg" />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate font-bold text-ink">{store.name}</p>
@@ -21,18 +77,25 @@ export function StoreCard({ store }: { store: Store }) {
           </div>
           <p className="truncate text-sm text-ink-muted">{store.tagline}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
-            <RatingStars value={store.rating} />
+            {store.ratingCount ? <RatingStars value={store.rating} /> : store.canteen ? null : <span>ร้านใหม่</span>}
             <span className="inline-flex items-center gap-1">
               <Clock className="size-4" aria-hidden />
               {store.etaMin} นาที
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Bike className="size-4" aria-hidden />
-              ค่าหิ้ว {baht(store.fee)}
-            </span>
+            {isPickupShop(store) ? (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-4" aria-hidden />
+                รับเองที่ {shopPickupName(store)}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Bike className="size-4" aria-hidden />
+                ค่าหิ้วแนะนำ {baht(store.fee)}
+              </span>
+            )}
           </div>
         </div>
-        {store.isExample ? <ExampleTag className="self-start" compact /> : null}
+        <FavoriteButton storeId={store.id} name={store.name} className="self-start bg-cream" />
       </Link>
     </Card>
   );

@@ -20,7 +20,7 @@ import { Notice } from "@/components/ui/notice";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge, StatusTracker } from "@/components/ui/status-tracker";
 import { RatingStars } from "@/components/ui/task-bits";
-import { HandoffPhoto, Receipt } from "@/components/ui/task-blocks";
+import { HandoffPhoto, Receipt, shortRef } from "@/components/ui/task-blocks";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const REPORT_REASON: Record<Report["reason"], string> = {
@@ -187,7 +187,7 @@ export function AdminDisputeScreen() {
         <div>
           <h1 className="font-display text-2xl font-bold">{task.title}</h1>
           <p className="text-sm text-ink-muted">
-            {taskKindLabel(task)} · {task.id}
+            {taskKindLabel(task)} · {shortRef(task.id)}
           </p>
         </div>
       </div>
@@ -204,7 +204,7 @@ export function AdminDisputeScreen() {
           <Card className="flex flex-col gap-3 p-4">
             {[
               { role: "ผู้ฝาก", u: requester },
-              { role: "มด", u: ant },
+              { role: "คนรับงาน", u: ant },
             ].map(({ role, u }) =>
               u ? (
                 <div key={role} className="flex items-center gap-3">
@@ -238,14 +238,14 @@ export function AdminDisputeScreen() {
       <div className="mt-4 flex flex-col gap-3">
         {resolved ? (
           <Notice tone="info" title="ตัดสินแล้ว">
-            {task.dispute.resolution === "refund_user" ? "คืนเงินผู้ฝาก (DEMO)" : "โอนเงินให้มด (DEMO)"} · {task.dispute.resolvedAt ? dateTime(task.dispute.resolvedAt) : ""}
+            {task.dispute.resolution === "refund_user" ? "คืนเงินผู้ฝาก (DEMO)" : "โอนเงินให้คนรับงาน (DEMO)"} · {task.dispute.resolvedAt ? dateTime(task.dispute.resolvedAt) : ""}
           </Notice>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <Button variant="secondary" onClick={() => setDecision("refund_user")}>
               คืนเงินผู้ฝาก
             </Button>
-            <Button onClick={() => setDecision("release_ant")}>โอนเงินให้มด</Button>
+            <Button onClick={() => setDecision("release_ant")}>โอนเงินให้คนรับงาน</Button>
           </div>
         )}
       </div>
@@ -253,13 +253,13 @@ export function AdminDisputeScreen() {
         open={decision !== null}
         onOpenChange={(v) => !v && setDecision(null)}
         tone={decision === "release_ant" ? "primary" : "danger"}
-        title={decision === "release_ant" ? "ตัดสินให้โอนเงินให้มด?" : "ตัดสินให้คืนเงินผู้ฝาก?"}
+        title={decision === "release_ant" ? "ตัดสินให้โอนเงินให้คนรับงาน?" : "ตัดสินให้คืนเงินผู้ฝาก?"}
         description={`ยอด ${baht(task.total)} · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`}
-        confirmLabel={decision === "release_ant" ? "โอนให้มด" : "คืนเงินผู้ฝาก"}
+        confirmLabel={decision === "release_ant" ? "โอนให้คนรับงาน" : "คืนเงินผู้ฝาก"}
         cancelLabel="ยังไม่ตัดสิน"
         onConfirm={async () => {
           if (!decision) return;
-          if ((await resolve.mutate(task.id, decision)).ok) toast(decision === "release_ant" ? "โอนเงินให้มดแล้ว (DEMO)" : "คืนเงินผู้ฝากแล้ว (DEMO)", "success");
+          if ((await resolve.mutate(task.id, decision)).ok) toast(decision === "release_ant" ? "โอนเงินให้คนรับงานแล้ว (DEMO)" : "คืนเงินผู้ฝากแล้ว (DEMO)", "success");
         }}
       />
     </>
@@ -318,7 +318,7 @@ export function AdminUsersScreen() {
         <ul className="flex flex-col gap-2">
           {users?.map((u) => (
             <li key={u.id}>
-              <Link href={`/users/${u.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3">
+              <Link href={`/users/${u.id}`} className="flex items-center gap-3 rounded-2xl border border-ink/5 bg-white p-3">
                 <Avatar name={u.name} tone={u.tone} src={u.avatar} size="sm" verified={u.verified} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{u.name}</span>
@@ -326,7 +326,7 @@ export function AdminUsersScreen() {
                 </span>
                 <span className="text-right text-xs text-ink-muted">
                   <RatingStars value={u.rating} />
-                  <span className="block">มด {u.antJobsDone} งาน</span>
+                  <span className="block">คนรับงาน {u.antJobsDone} งาน</span>
                 </span>
               </Link>
             </li>
@@ -355,7 +355,7 @@ export function AdminListingsScreen() {
           <section key={s.title} className="flex flex-col gap-2" aria-label={s.title}>
             <h2 className="text-lg font-bold">{s.title}</h2>
             {s.items ? (
-              <ul className="divide-y divide-line rounded-2xl border border-line bg-white">
+              <ul className="divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white">
                 {s.items.map((i) => (
                   <li key={i.id}>
                     <Link href={i.href} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">

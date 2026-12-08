@@ -1,17 +1,17 @@
 import {
   Gift,
+  HandHelping,
   Package,
   Search,
   ShoppingBag,
+  BriefcaseBusiness,
   UtensilsCrossed,
   Users,
   WashingMachine,
   Armchair,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import type { ServiceKind, Task, Tone } from "@/lib/data/types";
-import { REQUEST_CATEGORIES } from "@/lib/requests";
+import type { RequestCategory, ServiceKind, Tone } from "@/lib/data/types";
 
 export type ServiceEntry = {
   key: ServiceKind | "lost-found" | "activities";
@@ -29,10 +29,13 @@ export const SERVICES: ServiceEntry[] = [
   { key: "gift", label: "ฝากของให้เพื่อน", short: "ฝากของ", href: "/gift", icon: Gift, tone: "red" },
   { key: "laundry", label: "ซักผ้า", short: "ซักผ้า", href: "/laundry", icon: WashingMachine, tone: "sky" },
   { key: "library", label: "จองที่นั่งห้องสมุด", short: "ห้องสมุด", href: "/library", icon: Armchair, tone: "grass" },
-  { key: "lost-found", label: "Lost & Found", short: "ของหาย", href: "/lost-found", icon: Search, tone: "sun" },
+  { key: "lost-found", label: "ของหาย / เจอของ", short: "ของหาย", href: "/lost-found", icon: Search, tone: "sun" },
   { key: "market", label: "ตลาดนักศึกษา", short: "ตลาด", href: "/market", icon: ShoppingBag, tone: "orange" },
   { key: "activities", label: "หาเพื่อนทำกิจกรรม", short: "หาเพื่อน", href: "/activities", icon: Users, tone: "grass" },
 ];
+
+/** บริการสำเร็จรูปที่เป็นงานฝาก (แถวไอคอนบนหน้าแรกและแท็บฝากงาน) */
+export const ERRAND_SERVICES = SERVICES.filter((s) => ["food", "parcel", "gift", "laundry", "library"].includes(s.key));
 
 export const KIND_LABEL: Record<ServiceKind, string> = {
   food: "ฝากซื้ออาหาร",
@@ -42,36 +45,19 @@ export const KIND_LABEL: Record<ServiceKind, string> = {
   library: "จองที่นั่งห้องสมุด",
   market: "ส่งของจากตลาด",
   custom: "ฝากอื่น ๆ",
+  freelance: "จ้างฟรีแลนซ์",
 };
 
-/** งาน "ฝากอื่น ๆ" (ผู้ฝากตั้งค่าจ้างเอง) — ไม่อยู่ในรายการบริการ จึงต้องมีไอคอนของตัวเอง ไม่งั้นตกไปใช้ไอคอนอาหาร */
-const CUSTOM_SERVICE: ServiceEntry = { key: "custom", label: "ฝากอื่น ๆ", short: "อื่น ๆ", href: "/request/new", icon: Sparkles, tone: "ink" };
+/** งาน "ฝากอื่น ๆ" (ตั้งค่าจ้างเอง/ขอยืม) ไม่อยู่ในแถวไอคอนบริการ แต่ต้องมีไอคอนของตัวเอง */
+const CUSTOM_SERVICE: ServiceEntry = { key: "custom", label: "ฝากอื่น ๆ", short: "ฝากอื่น ๆ", href: "/request/new", icon: HandHelping, tone: "sun" };
+
+/** จ้างฟรีแลนซ์ (เลือกคนตามฝีมือ) */
+const FREELANCE_SERVICE: ServiceEntry = { key: "freelance", label: "จ้างฟรีแลนซ์", short: "ฟรีแลนซ์", href: "/freelance", icon: BriefcaseBusiness, tone: "sky" };
 
 export function serviceFor(kind: ServiceKind): ServiceEntry {
   if (kind === "custom") return CUSTOM_SERVICE;
+  if (kind === "freelance") return FREELANCE_SERVICE;
   return SERVICES.find((s) => s.key === kind) ?? CUSTOM_SERVICE;
-}
-
-/**
- * ไอคอน/ชื่อประเภทของงานแต่ละงาน — งาน "ฝากอื่น ๆ" ดูหมวดจริงจากรายการแรก (เช่น "ช่วยยกของ")
- * เพื่อให้บอร์ดงานแสดงไอคอนตรงกับงาน (ยกของ = ดัมเบล, ปริ้น = เครื่องปริ้น ฯลฯ)
- */
-export function serviceForTask(task: Pick<Task, "kind" | "items">): ServiceEntry {
-  if (task.kind !== "custom") return serviceFor(task.kind);
-  const detail = task.items[0]?.detail ?? "";
-  const cat = REQUEST_CATEGORIES.find((c) => c.key !== "other" && detail.startsWith(c.label));
-  return cat ? { ...CUSTOM_SERVICE, label: cat.label, short: cat.label, icon: cat.icon, tone: cat.tone } : CUSTOM_SERVICE;
-}
-
-/** ชื่อประเภทงานที่แสดงให้คนอ่าน (งานฝากอื่น ๆ แสดงหมวดจริง) */
-export const taskKindLabel = (task: Pick<Task, "kind" | "items">) => serviceForTask(task).label;
-
-/** จุดรับ → จุดส่ง แบบสั้น · ถ้าเป็นที่เดียวกัน (งานนัดเจอจุดเดียว) แสดงชื่อเดียว ไม่ซ้ำ "หน้าหอสมุด → หน้าหอสมุด" */
-export function routeLabel(task: Pick<Task, "pickup" | "dropoff">): string {
-  const from = task.pickup.label.split(" · ")[0];
-  const to = task.dropoff.label;
-  const same = (task.pickup.pointId && task.pickup.pointId === task.dropoff.pointId) || from === to;
-  return same ? `นัดที่ ${to}` : `${from} → ${to}`;
 }
 
 /** พื้นวงกลมตามโทน (ข้อความ/ไอคอนบนพื้นเหล่านี้เป็น ink เสมอ) */
@@ -93,12 +79,27 @@ export const TONE_SOFT_BG: Record<Tone, string> = {
   ink: "bg-cream-deep",
 };
 
-/** สีไอคอนบนพื้นพาสเทล (ผ่าน contrast บนพื้น *-100 ทุกสี) */
-export const TONE_ICON: Record<Tone, string> = {
-  orange: "text-orange-700",
-  sky: "text-sky-700",
-  grass: "text-grass-700",
-  sun: "text-sun-700",
-  red: "text-red-700",
-  ink: "text-ink",
+/** ชื่อประเภทงานที่แสดง: งานฝากทั่วไปใช้หมวดที่คนฝากเลือก (ฝากซื้อของ ปริ้นงาน …) · พัสดุแยก "รับพัสดุ" กับ "ส่งพัสดุ" */
+/** ค่าหิ้วที่แสดง: งานที่รอคนรับงานเสนอราคา = "รอข้อเสนอ" (D-057) */
+export function feeText(t: { fee: number; openPrice?: boolean }) {
+  return t.openPrice ? "รอข้อเสนอ" : `฿${t.fee.toLocaleString("en-US")}`;
+}
+
+/** ค่าหิ้วไว้เรียง/เทียบ: รอเสนอราคา = ราคาทั่วไป */
+export const effectiveFee = (t: { fee: number; openPrice?: boolean; suggestedFee?: number }) => (t.openPrice ? (t.suggestedFee ?? 0) : t.fee);
+
+export function taskKindLabel(t: { kind: ServiceKind; requestCategory?: RequestCategory; parcel?: { mode: "pickup" | "send" } }) {
+  if (t.kind === "custom" && t.requestCategory) return REQUEST_LABEL[t.requestCategory] ?? KIND_LABEL.custom;
+  if (t.kind === "parcel" && t.parcel?.mode === "pickup") return "รับพัสดุ";
+  return KIND_LABEL[t.kind];
+}
+
+const REQUEST_LABEL: Record<RequestCategory, string> = {
+  buy: "ฝากซื้อของ",
+  deliver: "ฝากส่งของ",
+  carry: "ช่วยยกของ",
+  queue: "ต่อคิวแทน",
+  print: "ปริ้นงาน",
+  borrow: "ขอยืมของ",
+  other: "งานอื่น ๆ",
 };

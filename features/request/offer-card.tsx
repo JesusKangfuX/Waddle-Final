@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Clock3, MessageCircle, Star } from "lucide-react";
+import { Clock3, MessageCircle } from "lucide-react";
 import type { Offer, UserSummary } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
 import { stageFor } from "@/components/goose/evolution";
 import { Goose } from "@/components/goose/goose";
 import { Badge } from "@/components/ui/badge";
+import { StarGlyph } from "@/components/ui/task-art";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -16,12 +17,13 @@ const STATUS_TEXT: Record<Offer["status"], { label: string; tone: "grass" | "neu
   superseded: { label: "มีข้อเสนอใหม่แทน", tone: "neutral" },
   declined: { label: "ถูกปฏิเสธ", tone: "red" },
   closed: { label: "ปิดแล้ว", tone: "neutral" },
-  withdrawn: { label: "มดถอนตัวแล้ว", tone: "red" },
+  withdrawn: { label: "ผู้ให้ยืมถอนตัวแล้ว", tone: "red" },
 };
 
 /**
  * การ์ดข้อเสนอราคา — หัวใจของ flow: ราคาที่ตกลงต้องอยู่ในการ์ดนี้ ไม่ใช่ข้อความแชท
- * (ระบบจึงพักเงินกลาง คืนเงิน และตัดสินข้อพิพาทได้)
+ * (ระบบจึงถือเงินไว้ คืนเงิน และตัดสินข้อพิพาทได้)
+ * ข้อเสนอมีเฉพาะประกาศ "ขอยืมของ" (D-025) → อีกฝ่ายคือ "ผู้ให้ยืม" ราคาคือ "ค่ายืม"
  */
 export function OfferCard({
   offer,
@@ -35,7 +37,7 @@ export function OfferCard({
 }: {
   offer: Offer;
   ant?: UserSummary;
-  /** requester = ผู้ฝากเห็น (กดยอมรับได้) · ant = มดเจ้าของข้อเสนอ · plain = แสดงอย่างเดียว */
+  /** requester = คนฝากเห็น (กดยอมรับได้) · ant = คนรับงานเจ้าของข้อเสนอ · plain = แสดงอย่างเดียว */
   mode: "requester" | "ant" | "plain";
   onAccept?: () => void;
   onDecline?: () => void;
@@ -62,7 +64,7 @@ export function OfferCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 font-semibold">
-            <span className="truncate">{ant?.name ?? "มด"}</span>
+            <span className="truncate">{ant?.name ?? "ผู้ให้ยืม"}</span>
             {best && offer.status === "active" ? (
               <Badge tone="orange" size="sm">
                 ถูกสุด
@@ -70,8 +72,8 @@ export function OfferCard({
             ) : null}
           </p>
           <p className="flex items-center gap-1 text-xs text-ink-muted">
-            <Star className="size-3.5 shrink-0 fill-sun-400 text-sun-400" aria-hidden />
-            {ant ? `${ant.rating.toFixed(1)} · หิ้วแล้ว ${ant.antJobsDone} งาน` : "—"}
+            <StarGlyph className="text-[12px]" />
+            {ant ? `${ant.rating.toFixed(1)} · งานสำเร็จ ${ant.antJobsDone}\u00a0งาน` : "—"}
           </p>
           {goose ? (
             <p className="mt-0.5 truncate text-[11px] font-medium text-orange-700">
@@ -80,16 +82,17 @@ export function OfferCard({
           ) : null}
         </div>
         <div className="text-right">
+          <p className="text-xs text-ink-muted">ค่ายืม</p>
           <p className={cn("text-2xl font-bold leading-none tracking-tight", inactive && "line-through")}>{baht(offer.price)}</p>
           <p className="mt-1 flex items-center justify-end gap-1 text-xs text-ink-muted">
             <Clock3 className="size-3.5" aria-hidden />
-            ถึงใน {offer.etaMin} นาที
+            นัดรับได้ใน {offer.etaMin} นาที
           </p>
         </div>
       </div>
       {offer.message ? <p className="rounded-xl bg-cream px-3 py-2 text-sm text-ink-soft">“{offer.message}”</p> : null}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-ink-muted">ส่งเมื่อ {timeAgo(offer.createdAt)}</span>
+        <span className="text-xs text-ink-muted">{timeAgo(offer.createdAt) === "เมื่อสักครู่" ? "ส่งเมื่อสักครู่" : `ส่ง ${timeAgo(offer.createdAt)}`}</span>
         {status ? <Badge tone={status.tone}>{status.label}</Badge> : null}
       </div>
       {mode === "requester" && offer.status === "active" ? (
@@ -107,7 +110,7 @@ export function OfferCard({
             </Button>
           ) : null}
           <Button size="sm" className="flex-1" onClick={onAccept}>
-            ยอมรับ {baht(offer.price)}
+            ยอมรับ · ค่ายืม {baht(offer.price)}
           </Button>
         </div>
       ) : null}

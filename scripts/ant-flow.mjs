@@ -1,4 +1,4 @@
-// เดิน flow ฝั่งมด: บอร์ดขอยืมของ → เสนอค่ายืม → แชท → ผู้ฝากยอมรับ (DEMO) → ผู้ฝากจ่าย → เริ่มงาน → แจ้งส่งของ → ผู้ฝากกดได้รับ → เงินเข้า → ห่านนักหิ้วกลายร่าง
+// เดิน flow ฝั่งคนรับงาน: บอร์ดขอยืมของ → เสนอค่ายืม → แชท → คนฝากยอมรับ (DEMO) → คนฝากจ่าย → เริ่มงาน → แจ้งส่งของ → คนฝากกดได้รับ → เงินเข้า → ห่านนักหิ้วกลายร่าง
 // ใช้: node scripts/ant-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-ant)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -10,6 +10,8 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
+// ทดสอบนี้เช็กข้อความภาษาไทย → ตรึงภาษาไทยไว้ (ค่าเริ่มต้นของแอปเป็นอังกฤษตั้งแต่ D-111)
+await page.addInitScript(() => { try { const k = "modhiw-prefs-v1"; const p = JSON.parse(localStorage.getItem(k) || "{}"); if (p.lang !== "en" && p.lang !== "th") { p.lang = "th"; localStorage.setItem(k, JSON.stringify(p)); } } catch {} });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
@@ -22,7 +24,7 @@ const shot = async (name, full = false) => {
 };
 const wait = (ms) => page.waitForTimeout(slow(ms));
 
-await freshStart(page, base, { path: "/ant" });
+await freshStart(page, base, { path: "/ant/board" });
 await wait(900);
 await page.getByRole("tab", { name: /ขอยืมของ/ }).click();
 await wait(400);
@@ -39,24 +41,24 @@ await page.locator("#chat-input").fill("โทรมาที่ 081-234-5678 �
 await wait(300);
 await shot("chat-offer-contact-warning");
 await page.locator("#chat-input").fill("");
-await page.getByRole("button", { name: /ผู้ฝากกดยอมรับ/ }).click();
+await page.getByRole("button", { name: /คนฝากกดยอมรับ/ }).click();
 await page.waitForURL(/\/ant\/jobs\//, { timeout: 10000 });
 await wait(900);
 await shot("ant-job-awaiting-payment", true);
-// ผู้ฝากต้องจ่ายก่อน มดจึงเริ่มงานได้
-await page.getByRole("button", { name: /จำลอง: ผู้ฝากชำระเงิน/ }).click();
+// คนฝากต้องจ่ายก่อน คนรับงานจึงเริ่มงานได้
+await page.getByRole("button", { name: /จำลอง: คนฝากชำระเงิน/ }).click();
 await wait(700);
 await page.getByRole("button", { name: /^เริ่มงาน$/ }).click();
 await wait(700);
 await shot("ant-in-progress", true);
-await page.getByRole("button", { name: "แจ้งว่าส่งของแล้ว" }).click();
+await page.getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
 await wait(400);
 await shot("ant-confirm-deliver");
-await page.getByRole("button", { name: "แจ้งส่งของ" }).click();
+await page.getByRole("dialog").getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
 await wait(700);
 await shot("ant-delivered", true);
-// ไม่มีรหัส: ผู้ฝากกด "ได้รับของแล้ว" → เงินเข้ากระเป๋ามดทันที
-await page.getByRole("button", { name: /จำลอง: ผู้ฝากกดได้รับของแล้ว/ }).click();
+// ไม่มีรหัส: คนฝากกด "ได้รับของแล้ว" → เงินเข้ากระเป๋าคนรับงานทันที
+await page.getByRole("button", { name: /จำลอง: คนฝากกดได้รับของแล้ว/ }).click();
 await wait(700);
 await shot("ant-evolution-start");
 await wait(2400);

@@ -1,22 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Mali, Prompt } from "next/font/google";
 import { Providers } from "@/components/ui/providers";
+import "./fonts.css";
 import "./globals.css";
-
-/** ฟอนต์หลัก: Prompt (เรขาคณิตกลม ๆ เข้าคู่กับ Poppins) — ไทย+อังกฤษ */
-const prompt = Prompt({
-  variable: "--font-prompt",
-  subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-const mali = Mali({
-  variable: "--font-mali",
-  subsets: ["thai", "latin"],
-  weight: ["600", "700"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -31,12 +16,21 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#faf7f2",
+  themeColor: "#f7f7f9",
 };
+
+/**
+ * ภาษาอังกฤษ (D-110): อ่านค่าที่เลือกไว้ก่อนหน้าแสดง → ซ่อนหน้าไว้จนตัวแปลทำรอบแรกเสร็จ (กันเห็นภาษาไทยแวบ)
+ * ซ่อนนานสุด 2 วินาทีเผื่อสคริปต์โหลดไม่ขึ้น · ตัวแปลอยู่ที่ components/ui/i18n-runtime.tsx
+ */
+const LANG_BOOT = `try{var p=JSON.parse(localStorage.getItem("modhiw-prefs-v1")||"{}");if(p.lang!=="th"){var h=document.documentElement;h.lang="en";h.setAttribute("data-i18n","pending");setTimeout(function(){h.removeAttribute("data-i18n")},2000)}}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th" className={`${prompt.variable} ${mali.variable} h-full`}>
+    <html lang="th" className="h-full" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
+      </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>
       </body>

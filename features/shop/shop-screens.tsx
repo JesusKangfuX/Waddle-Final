@@ -3,16 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronRight, Minus, Plus, Store as StoreIcon, Trash2 } from "lucide-react";
+import { Store as StoreIcon } from "lucide-react";
 import { data, useMutation, useQuery, type StoreCategory } from "@/lib/data";
-import { baht, timeAgo } from "@/lib/format";
-import { TASK_STATUS_META } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { Goose } from "@/components/goose/goose";
 import { Badge } from "@/components/ui/badge";
+import { StarGlyph } from "@/components/ui/task-art";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { Chip } from "@/components/ui/chip";
 import { DemoBanner } from "@/components/ui/demo-banner";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -20,12 +19,15 @@ import { StickyAction } from "@/components/ui/mobile-frame";
 import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
 import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
 import { RuleAck } from "@/components/ui/rule-ack";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { StatusBadge } from "@/components/ui/status-tracker";
 import { Switch } from "@/components/ui/switch";
 import { Thumb } from "@/components/ui/thumb-art";
 import { TopBar } from "@/components/ui/top-bar";
+import { ResetDemoButton } from "@/components/ui/reset-demo";
+import { ShopOrders, type OrderFilter } from "./shop-orders";
+import { ShopOverview } from "./shop-overview";
+import { ShopProducts } from "./shop-products";
+import { isOpenOrder } from "./shop-insights";
 
 const SHOP_CATEGORIES: { key: StoreCategory; label: string }[] = [
   { key: "dessert", label: "ขนม / เบเกอรี่" },
@@ -78,7 +80,7 @@ export function ShopNewScreen() {
           <Goose state="market" size={64} decorative />
           <p className="text-sm text-ink-soft">
             <b className="block text-ink">ขายคุกกี้ ขนม หรือของทำเอง</b>
-            ลูกค้าสั่งและจ่ายผ่านแอป เงินพักกลางจนส่งของด้วยรหัส 4 หลัก
+            ลูกค้าจ่ายผ่านแอป ระบบถือเงินไว้จนลูกค้ากด “ได้รับของแล้ว”
           </p>
         </div>
         <Field label="ชื่อร้าน" htmlFor="shop-name">
@@ -100,12 +102,12 @@ export function ShopNewScreen() {
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-semibold">ลูกค้ารับของยังไง</legend>
           <RadioGroup value={delivery} onValueChange={(v) => setDelivery(v as "pickup" | "runner")}>
-            <RadioRow id="dl-pickup" value="pickup" title="รับเองที่จุดนัดรับ" description="ไม่มีค่าส่ง · นัดรับด้วยรหัส 4 หลัก" />
-            <RadioRow id="dl-runner" value="runner" title="ให้มดส่ง" description="ลูกค้าจ่ายค่าหิ้ว · มดมารับของที่ร้าน" />
+            <RadioRow id="dl-pickup" value="pickup" title="รับเองที่จุดนัดรับ" description="ไม่มีค่าส่ง · นัดเวลารับในแชท" />
+            <RadioRow id="dl-runner" value="runner" title="ให้คนรับงานส่ง" description="ลูกค้าจ่ายค่าหิ้ว · คนรับงานมารับของที่ร้าน" />
           </RadioGroup>
         </fieldset>
         <PickupPointPicker id="shop-point" value={pointId} onChange={setPointId} label="จุดนัดรับของร้าน" />
-        <label htmlFor="sw-home" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+        <label htmlFor="sw-home" className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3">
           <span>
             <span className="block font-semibold">ของกินทำเอง (Homemade)</span>
             <span className="text-sm text-ink-muted">ต้องแจ้งส่วนผสมที่อาจแพ้</span>
@@ -117,7 +119,7 @@ export function ShopNewScreen() {
             <Textarea id="allergens" className="min-h-16" value={allergens} onChange={(e) => setAllergens(e.target.value)} />
           </Field>
         ) : null}
-        <label htmlFor="sw-pre" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+        <label htmlFor="sw-pre" className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3">
           <span>
             <span className="block font-semibold">รับพรีออเดอร์</span>
             <span className="text-sm text-ink-muted">ลูกค้าสั่งล่วงหน้าได้</span>
@@ -141,18 +143,21 @@ export function ShopNewScreen() {
   );
 }
 
-/** S2 ร้านของฉัน: เปิด/ปิดร้าน · สินค้าและสต็อก · ออเดอร์ */
+/** S2 ร้านของฉัน: การ์ดร้าน + 3 แท็บ — ภาพรวม (รายรับ/ขายดี/เงินเข้าออก) · ออเดอร์ · สินค้า */
+type Tab = "overview" | "orders" | "products";
+const TABS: { key: Tab; label: string }[] = [
+  { key: "overview", label: "ภาพรวม" },
+  { key: "orders", label: "ออเดอร์" },
+  { key: "products", label: "สินค้า" },
+];
+
 export function ShopManageScreen() {
   const { data: shop, loading } = useQuery("my-shop", () => data.getMyShop());
-  const shopId = shop?.id;
-  const { data: products } = useQuery(shopId ? `menu:${shopId}` : null, () => data.listMenu(shopId ?? ""));
+  const { data: me } = useQuery("me", () => data.getMe());
   const { data: orders } = useQuery("shop-orders", () => data.listShopOrders());
-  const { data: users } = useQuery("users", () => data.listUsers());
   const update = useMutation(data.updateShop);
-  const updateProduct = useMutation(data.updateProduct);
-  const remove = useMutation(data.removeProduct);
-  const simulate = useMutation(data.simulateShopOrder);
-  const [adding, setAdding] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [ofilter, setOfilter] = useState<OrderFilter>("all");
 
   if (loading && shop === undefined) return <PageSkeleton />;
   if (!shop)
@@ -170,25 +175,41 @@ export function ShopManageScreen() {
       </>
     );
 
-  const active = (orders ?? []).filter((o) => ["awaiting_payment", "paid", "in_progress", "delivered"].includes(o.status));
-  const sales = (orders ?? []).filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total, 0);
+  const list = orders ?? [];
+  const isHost = shop.ownerId === me?.id;
+  const waiting = list.filter(isOpenOrder).length;
+  const goOrders = (f: "unpaid" | "prepare" | "receipt") => {
+    setOfilter(f);
+    setTab("orders");
+  };
 
   return (
     <>
       <TopBar title="ร้านของฉัน" subtitle={shop.name} backHref="/profile" />
-      <div className="flex flex-col gap-5 px-4 pb-10 pt-1">
+      <div className="flex flex-col gap-4 px-4 pb-10 pt-1">
         <Card className="flex flex-col gap-3 p-4">
           <div className="flex items-center gap-3">
-            <Thumb art={shop.category} title={shop.name} tone={shop.tone} size="md" />
+            <Thumb art={shop.category} photo={shop.photo} tone={shop.tone} size="md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-lg font-semibold">{shop.name}</p>
               <p className="truncate text-sm text-ink-muted">{shop.location}</p>
+              <p className="flex items-center gap-1 text-sm text-ink-soft">
+                {shop.ratingCount ? (
+                  <>
+                    <StarGlyph className="text-[13px]" />
+                    <b className="text-ink">{shop.rating.toFixed(1)}</b> ({shop.ratingCount} รีวิว)
+                  </>
+                ) : (
+                  "ร้านใหม่ · ยังไม่มีรีวิว"
+                )}
+              </p>
               <div className="mt-1 flex flex-wrap gap-1">
                 {shop.homemade ? <Badge tone="sun" size="sm">ทำเอง</Badge> : null}
                 {shop.preorder ? <Badge tone="sky" size="sm">รับพรีออเดอร์</Badge> : null}
                 <Badge tone={shop.delivery === "pickup" ? "grass" : "orange"} size="sm">
-                  {shop.delivery === "pickup" ? "ลูกค้ารับเอง" : "มดส่ง"}
+                  {shop.delivery === "pickup" ? "ลูกค้ารับเอง" : "คนรับงานส่ง"}
                 </Badge>
+                <Badge tone={isHost ? "sun" : "neutral"} size="sm">{isHost ? "Host" : "ผู้ช่วย"}</Badge>
               </div>
             </div>
           </div>
@@ -196,167 +217,37 @@ export function ShopManageScreen() {
             <span className="font-medium">{shop.isOpen ? "ร้านเปิดอยู่ รับออเดอร์" : "ร้านปิดชั่วคราว"}</span>
             <Switch id="shop-open" checked={shop.isOpen} onCheckedChange={(v) => update.mutate({ isOpen: v })} />
           </label>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <Stat label="รอส่ง" value={String(active.length)} />
-            <Stat label="ยอดขาย" value={baht(sales)} />
-            <Stat label="สินค้า" value={String(products?.length ?? 0)} />
-          </div>
           <Button asChild variant="secondary" size="sm">
             <Link href={`/food/${shop.id}`}>ดูหน้าร้านแบบที่ลูกค้าเห็น</Link>
           </Button>
         </Card>
 
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">สินค้า</h2>
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <Plus aria-hidden />
-              เพิ่มสินค้า
-            </Button>
-          </div>
-          {products && products.length ? (
-            <ul className="flex flex-col gap-2">
-              {products.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3">
-                  <Thumb art={p.art} tone={shop.tone} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{p.name}</p>
-                    <p className="text-sm text-ink-muted">
-                      {baht(p.price)} · {p.stock === 0 ? <span className="font-semibold text-red-700">หมด</span> : `เหลือ ${p.stock ?? "ไม่จำกัด"}`}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button size="icon-sm" variant="secondary" aria-label={`ลดจำนวน ${p.name}`} onClick={() => updateProduct.mutate(p.id, { stock: Math.max(0, (p.stock ?? 0) - 1) })}>
-                      <Minus aria-hidden />
-                    </Button>
-                    <Button size="icon-sm" variant="secondary" aria-label={`เพิ่มจำนวน ${p.name}`} onClick={() => updateProduct.mutate(p.id, { stock: (p.stock ?? 0) + 1 })}>
-                      <Plus aria-hidden />
-                    </Button>
-                    <ConfirmButton
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`ลบ ${p.name}`}
-                      title={`ลบ “${p.name}” ออกจากร้าน?`}
-                      description="ลูกค้าจะไม่เห็นสินค้านี้อีก ออเดอร์ที่สั่งไปแล้วไม่กระทบ · ลบแล้วกู้คืนไม่ได้"
-                      confirmLabel="ลบสินค้า"
-                      cancelLabel="ไม่ลบ"
-                      onConfirm={async () => {
-                        await remove.mutate(p.id);
-                      }}
-                    >
-                      <Trash2 className="text-red-700" aria-hidden />
-                    </ConfirmButton>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-2xl border border-dashed border-line-strong p-4 text-center text-sm text-ink-muted">ยังไม่มีสินค้า กด “เพิ่มสินค้า” เพื่อเริ่มขาย</p>
-          )}
-        </section>
-
-        <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold">ออเดอร์</h2>
-          {orders && orders.length ? (
-            <ul className="flex flex-col gap-2">
-              {orders.map((o) => (
-                <li key={o.id}>
-                  <Link href={`/ant/jobs/${o.id}`} className="press flex items-center gap-3 rounded-2xl border border-line bg-white p-3 outline-none">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{users?.find((u) => u.id === o.requesterId)?.name ?? "ลูกค้า"} · {baht(o.total)}</p>
-                      <p className="truncate text-sm text-ink-muted">
-                        {o.items.map((i) => `${i.name} ×${i.qty}`).join(", ")} · {timeAgo(o.createdAt)}
-                      </p>
-                      <p className="text-xs text-ink-muted">{TASK_STATUS_META[o.status].description}</p>
-                    </div>
-                    <StatusBadge status={o.status} />
-                    <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-2xl border border-dashed border-line-strong p-4 text-center text-sm text-ink-muted">ยังไม่มีออเดอร์</p>
-          )}
-          <Button
-            variant="soft"
-            loading={simulate.pending}
-            onClick={async () => {
-              const res = await simulate.mutate();
-              if (res.ok) toast("มีออเดอร์ใหม่เข้าร้าน", "success");
-            }}
-          >
-            DEMO: จำลองออเดอร์ใหม่
-          </Button>
-          <DemoBanner />
-        </section>
-      </div>
-
-      <AddProductSheet open={adding} onOpenChange={setAdding} defaultAllergens={shop.allergens} homemade={Boolean(shop.homemade)} />
-    </>
-  );
-
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-cream px-2 py-2">
-      <p className="text-lg font-bold leading-tight">{value}</p>
-      <p className="text-xs text-ink-muted">{label}</p>
-    </div>
-  );
-}
-
-function AddProductSheet({ open, onOpenChange, defaultAllergens, homemade }: { open: boolean; onOpenChange: (v: boolean) => void; defaultAllergens?: string; homemade: boolean }) {
-  const add = useMutation(data.addProduct);
-  const [name, setName] = useState("");
-  const [desc, setDesc] = useState("");
-  const [price, setPrice] = useState("");
-  const [stock, setStock] = useState("10");
-  const [allergens, setAllergens] = useState(defaultAllergens ?? "");
-
-  const submit = async () => {
-    const res = await add.mutate({ name, description: desc, price: Number(price), stock: Number(stock), allergens });
-    if (!res.ok) return;
-    toast("เพิ่มสินค้าแล้ว", "success");
-    setName("");
-    setDesc("");
-    setPrice("");
-    onOpenChange(false);
-  };
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent>
-        <div className="flex flex-col gap-4 pb-2">
-          <div>
-            <SheetTitle>เพิ่มสินค้า</SheetTitle>
-            <SheetDescription>ทุกสินค้าผ่านการตรวจอัตโนมัติก่อนขึ้นหน้าร้าน</SheetDescription>
-          </div>
-          <Field label="ชื่อสินค้า" htmlFor="p-name">
-            <Input id="p-name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder="เช่น คุกกี้ช็อกชิป (กล่อง 6 ชิ้น)" />
-          </Field>
-          <Field label="รายละเอียด" htmlFor="p-desc" optional>
-            <Input id="p-desc" value={desc} maxLength={80} onChange={(e) => setDesc(e.target.value)} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="ราคา (฿)" htmlFor="p-price">
-              <Input id="p-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} />
-            </Field>
-            <Field label="จำนวน" htmlFor="p-stock">
-              <Input id="p-stock" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))} />
-            </Field>
-          </div>
-          {homemade ? (
-            <Field label="ส่วนผสมที่อาจแพ้" htmlFor="p-all">
-              <Input id="p-all" value={allergens} onChange={(e) => setAllergens(e.target.value)} />
-            </Field>
-          ) : null}
-          <Button size="lg" onClick={submit} loading={add.pending}>
-            เพิ่มสินค้า
-          </Button>
+        <div role="tablist" aria-label="เมนูจัดการร้าน" className="grid grid-cols-3 gap-1 rounded-full bg-cream-deep p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`tab-${t.key}`}
+              aria-selected={tab === t.key}
+              aria-controls="shop-panel"
+              onClick={() => setTab(t.key)}
+              className={cn("press relative h-10 rounded-full text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", tab === t.key ? "bg-white text-ink shadow-soft" : "text-ink-muted")}
+            >
+              {t.label}
+              {t.key === "orders" && waiting ? <span className="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-orange-500 px-1 text-[11px] font-bold leading-5 text-ink">{waiting}</span> : null}
+            </button>
+          ))}
         </div>
-      </SheetContent>
-    </Sheet>
+
+        <div id="shop-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+          {tab === "overview" ? <ShopOverview orders={list} onGoOrders={goOrders} isHost={isHost} /> : null}
+          {tab === "orders" ? <ShopOrders orders={list} filter={ofilter} onFilter={setOfilter} /> : null}
+          {tab === "products" ? <ShopProducts shopId={shop.id} orders={list} homemade={Boolean(shop.homemade)} defaultAllergens={shop.allergens} /> : null}
+        </div>
+        <ResetDemoButton />
+        <DemoBanner />
+      </div>
+    </>
   );
 }

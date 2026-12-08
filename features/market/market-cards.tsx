@@ -1,37 +1,63 @@
 import Link from "next/link";
-import { Flame, Plus } from "lucide-react";
+import { Store } from "lucide-react";
 import type { MarketItem, UserSummary } from "@/lib/data/types";
 import { baht } from "@/lib/format";
 import { marketCategoryOf } from "@/lib/market";
 import { ProductArt } from "@/components/ui/market-art";
+import { FavoriteButton } from "@/features/food/favorite-button";
 import { cn } from "@/lib/utils";
 
 const sellerLabel = (item: MarketItem, seller?: UserSummary) => item.shopName ?? (seller ? `ร้านของ ${seller.name}` : "นักศึกษา มจธ.");
 
 function StatusTag({ item }: { item: MarketItem }) {
-  if (item.status === "soldout") return <span className="absolute right-2 top-2 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-white">หมดแล้ว</span>;
-  if (item.status === "reserved") return <span className="absolute right-2 top-2 rounded-full bg-sun-300 px-2 py-0.5 text-[11px] font-semibold text-ink">ติดจอง</span>;
+  if (item.status === "soldout") return <span className="absolute bottom-2 left-2 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white">หมดแล้ว</span>;
+  if (item.status === "reserved") return <span className="absolute bottom-2 left-2 rounded-full bg-sun-300 px-2.5 py-0.5 text-[11px] font-semibold text-ink">ติดจอง</span>;
   return null;
 }
 
 /**
- * การ์ด "ขายดีตอนนี้" (แบบแอปสั่งอาหาร): พื้นขาว เงานุ่ม ภาพลอยเด่นขึ้นจากขอบบน
+ * การ์ด Popular Now (แบบแอปสั่งอาหาร): พื้นขาว เงานุ่ม ภาพลอยเด่นขึ้นจากขอบบน
  * ขนาด/ความจางของแต่ละใบตั้งจากแถบเลื่อน (ค่อย ๆ ขยายตามระยะถึงกลางจอ)
  */
-export function PopularCard({ item, rank, seller }: { item: MarketItem; rank: number; seller?: UserSummary }) {
+/** ไอคอนไฟไล่สี (ขายแล้ว) */
+function FireIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 drop-shadow-[0_1px_2px_rgb(234_88_12/0.35)]" aria-hidden>
+      <defs>
+        <linearGradient id="fire-out" x1="12" y1="2" x2="12" y2="23" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FF9A1F" />
+          <stop offset="1" stopColor="#E5322D" />
+        </linearGradient>
+        <linearGradient id="fire-in" x1="12" y1="11" x2="12" y2="22" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFE066" />
+          <stop offset="1" stopColor="#FFA928" />
+        </linearGradient>
+      </defs>
+      <path d="M12.6 2.2c.5 3-1 4.7-2.6 6.4C8.3 10.4 6 12.4 6 15.8 6 19.5 8.7 22 12 22s6-2.5 6-6.2c0-2.3-1-4-2.2-5.4-.2 1.2-.8 2-1.7 2.4.6-3.4-.1-7.9-1.5-10.6Z" fill="url(#fire-out)" />
+      <path d="M12 22c-2 0-3.5-1.5-3.5-3.5 0-2 1.5-3 2.6-4.4.4-.5.7-1.1.8-1.8 1.7 1.3 3.6 3.3 3.6 6.2 0 2-1.5 3.5-3.5 3.5Z" fill="url(#fire-in)" />
+    </svg>
+  );
+}
+
+export function PopularCard({ item, rank, seller, clone = false }: { item: MarketItem; rank: number; seller?: UserSummary; clone?: boolean }) {
   const cat = marketCategoryOf(item.category);
   return (
     <Link
       href={item.href}
+      aria-hidden={clone || undefined}
+      inert={clone || undefined}
+      tabIndex={clone ? -1 : undefined}
       className="group relative flex w-[168px] shrink-0 snap-center flex-col items-center rounded-[28px] bg-white px-3 pb-4 text-center shadow-soft outline-none transition-[scale,opacity] duration-150 ease-out will-change-[scale] focus-visible:ring-4 focus-visible:ring-orange-500/40"
     >
       <span aria-hidden className={cn("absolute inset-x-5 top-3 h-20 rounded-full opacity-80 blur-[2px]", cat.bg)} />
       <span className="relative -mt-8 grid size-[120px] place-items-center">
         <ProductArt
-          art={item.art}
+          photo={item.photo}
           category={item.category}
-          title={item.title}
-          className="size-[108px] drop-shadow-[0_12px_10px_rgb(31_42_74/0.16)] transition-transform duration-700 ease-out group-hover:-rotate-3 group-hover:scale-[1.04]"
+          className={cn(
+            "transition-transform duration-700 ease-out group-hover:scale-[1.04]",
+            item.photo ? "size-[116px] rounded-full shadow-[0_14px_22px_-10px_rgb(31_42_74/0.45)] ring-4 ring-white" : "size-[100px] drop-shadow-[0_12px_10px_rgb(31_42_74/0.16)] group-hover:-rotate-3",
+          )}
         />
       </span>
       <span aria-hidden className="absolute left-3 top-3 rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-ink">
@@ -42,39 +68,50 @@ export function PopularCard({ item, rank, seller }: { item: MarketItem; rank: nu
       <span className="relative w-full truncate text-xs text-ink-muted">{sellerLabel(item, seller)}</span>
       <span className="relative mt-2 text-lg font-bold text-ink">{baht(item.price)}</span>
       <span className="relative inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
-        <Flame className="size-3.5 fill-orange-500 text-orange-600" aria-hidden />
+        <FireIcon />
         ขายแล้ว {item.soldCount}
       </span>
     </Link>
   );
 }
 
-/** การ์ดสินค้าแบบตาราง (ของใหม่ / ดูทั้งหมด) */
+/** การ์ดสินค้าแบบตาราง (New Product / ดูทั้งหมด) */
 export function ProductCard({ item, seller, highlightNew = true }: { item: MarketItem; seller?: UserSummary; highlightNew?: boolean }) {
   const cat = marketCategoryOf(item.category);
   return (
     <Link
       href={item.href}
       className={cn(
-        "press group relative flex h-full flex-col rounded-[24px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
+        "press group relative flex h-full flex-col rounded-[26px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
         item.status === "soldout" && "opacity-75",
       )}
     >
-      <span className={cn("relative grid aspect-[4/3] place-items-center rounded-[18px]", cat.bg)}>
-        <ProductArt art={item.art} category={item.category} title={item.title} className="size-20 transition-transform duration-700 ease-out group-hover:scale-[1.05]" />
+      <span className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-[20px]", cat.bg)}>
+        <ProductArt
+          photo={item.photo}
+          category={item.category}
+          className={cn("transition-transform duration-700 ease-out group-hover:scale-[1.05]", item.photo ? "absolute inset-0 size-full rounded-none" : "size-20")}
+        />
         {highlightNew && item.newSeller ? (
-          <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-orange-700">ร้านใหม่</span>
+          <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span>
         ) : null}
+        <FavoriteButton itemId={item.id} name={item.title} className="absolute right-2 top-2 size-9" />
         <StatusTag item={item} />
       </span>
-      <span className="flex flex-1 flex-col gap-0.5 px-1 pt-2">
-        <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{item.title}</span>
-        <span className="truncate text-xs text-ink-muted">{sellerLabel(item, seller)}</span>
-        <span className="mt-auto flex items-center justify-between pt-1.5">
-          <span className="text-base font-bold text-ink">{baht(item.price)}</span>
-          <span aria-hidden className="grid size-8 place-items-center rounded-full bg-orange-500 text-ink transition-transform duration-500 ease-out group-hover:rotate-90">
-            <Plus className="size-4" strokeWidth={2.8} />
-          </span>
+      <span className="flex flex-1 flex-col gap-0.5 px-1 pt-2.5">
+        <span className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-snug text-ink">{item.title}</span>
+        <span className="flex items-center gap-1 truncate text-xs text-ink-muted">
+          <Store className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{sellerLabel(item, seller)}</span>
+        </span>
+        <span className="mt-auto flex items-center justify-between pt-2">
+          <span className="text-lg font-bold text-ink">{baht(item.price)}</span>
+          {item.soldCount ? (
+            <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
+              <FireIcon />
+              {item.soldCount}
+            </span>
+          ) : null}
         </span>
       </span>
       <span className="sr-only">

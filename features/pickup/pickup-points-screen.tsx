@@ -32,19 +32,21 @@ function IllustratedMap({ points, selected }: { points: PickupPoint[]; selected:
           <circle key={i} cx={x} cy={[30, 62, 24, 40, 44][i]} r="3" fill="var(--color-grass-500)" stroke="var(--color-ink)" strokeWidth="0.5" />
         ))}
       </svg>
-      {points.map((p, i) => (
-        <span
-          key={p.id}
-          className={cn(
-            "absolute grid size-8 -translate-x-1/2 -translate-y-full place-items-center rounded-full rounded-br-none border border-line text-xs font-bold text-ink [transform-origin:bottom]",
-            p.id === selected ? "z-10 bg-orange-500 shadow-pop-sm" : "bg-white",
-          )}
-          style={{ left: `${p.mapX}%`, top: `${p.mapY}%`, rotate: "45deg" }}
-          title={p.name}
-        >
-          <span style={{ rotate: "-45deg" }}>{i + 1}</span>
-        </span>
-      ))}
+      {points.map((p, i) =>
+        p.mapX === undefined || p.mapY === undefined ? null : (
+          <span
+            key={p.id}
+            className={cn(
+              "absolute grid size-8 -translate-x-1/2 -translate-y-full place-items-center rounded-full rounded-br-none border border-line text-xs font-bold text-ink [transform-origin:bottom]",
+              p.id === selected ? "z-10 bg-orange-500 shadow-pop-sm" : "bg-white",
+            )}
+            style={{ left: `${p.mapX}%`, top: `${p.mapY}%`, rotate: "45deg" }}
+            title={p.name}
+          >
+            <span style={{ rotate: "-45deg" }}>{i + 1}</span>
+          </span>
+        ),
+      )}
       <ExampleTag className="absolute left-2 top-2" label="แผนที่ตัวอย่าง" />
     </div>
   );
@@ -60,7 +62,7 @@ export function PickupPointsScreen() {
     <FlowPage title="จุดนัดรับ" subtitle="ส่งที่จุดนัดรับปลอดภัยกว่า">
       {points ? <IllustratedMap points={points} selected={selected} /> : null}
       <Notice tone="warn" title="ตำแหน่งยังเป็นตัวอย่าง">
-        รายชื่อและพิกัดจริงต้องยืนยันกับทีมโครงงาน แผนที่จริงจะใช้ MapLibre + OpenStreetMap ในเฟส 7
+        แผนที่จุดนัดรับจะเปิดเร็ว ๆ นี้
       </Notice>
       {points ? (
         <ul className="flex flex-col gap-2">
@@ -75,14 +77,9 @@ export function PickupPointsScreen() {
                     await data.setCartPickup(p.id);
                     toast(`ตั้ง “${p.name}” เป็นค่าเริ่มต้นแล้ว`, "success");
                   }}
-                  className={cn(
-                    "flex min-h-16 w-full items-center gap-3 rounded-xl border px-4 py-2 text-left",
-                    on ? "border-orange-500 bg-orange-50 shadow-pop-sm" : "border-line bg-white",
-                  )}
+                  className={cn("flex min-h-16 w-full items-center gap-3 rounded-xl border px-4 py-2 text-left", on ? "border-orange-500 bg-orange-50 shadow-pop-sm" : "border-line bg-white")}
                 >
-                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-full border border-line font-bold", on ? "bg-orange-500" : "bg-white")}>
-                    {i + 1}
-                  </span>
+                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-full border border-line font-bold", on ? "bg-orange-500" : "bg-white")}>{i + 1}</span>
                   <span className="flex-1">
                     <span className="block font-semibold">{p.name}</span>
                     <span className="flex items-center gap-1 text-sm text-ink-muted">

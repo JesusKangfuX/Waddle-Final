@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { cn } from "@/lib/utils";
+import { CartFab } from "@/features/food/cart-fab";
 
 /**
  * คอลัมน์มือถือ (max 430px) — บนเดสก์ท็อปจัดกลางบนพื้นฟ้าอ่อนลายจุด
@@ -8,11 +10,14 @@ export function MobileFrame({ children, className }: { children: React.ReactNode
     <div className="min-h-dvh bg-cream md:bg-cream-deep">
       <div
         className={cn(
-          "relative mx-auto min-h-dvh w-full max-w-[430px] bg-cream md:border-x md:border-line md:shadow-card",
+          "relative mx-auto min-h-dvh w-full max-w-[430px] bg-cream md:border-x md:border-line md:shadow-float",
           className,
         )}
       >
         {children}
+        <Suspense fallback={null}>
+          <CartFab />
+        </Suspense>
       </div>
     </div>
   );

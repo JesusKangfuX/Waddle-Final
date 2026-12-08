@@ -10,6 +10,8 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
+// ทดสอบนี้เช็กข้อความภาษาไทย → ตรึงภาษาไทยไว้ (ค่าเริ่มต้นของแอปเป็นอังกฤษตั้งแต่ D-111)
+await page.addInitScript(() => { try { const k = "modhiw-prefs-v1"; const p = JSON.parse(localStorage.getItem(k) || "{}"); if (p.lang !== "en" && p.lang !== "th") { p.lang = "th"; localStorage.setItem(k, JSON.stringify(p)); } } catch {} });
 const errors = [];
 const checks = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -27,26 +29,26 @@ const check = (ok, label) => {
   console.log(`${ok ? "✓" : "✗"} ${label}`);
 };
 const visible = async (text) => (await page.getByText(text, { exact: false }).count()) > 0;
-const followers = async () => Number((await page.locator("dt", { hasText: "ผู้ติดตาม" }).locator("xpath=following-sibling::dd[1]").textContent())?.trim());
+const followers = async () => Number((await page.locator("dt", { hasText: "ผู้ติดตาม" }).locator("xpath=../dd").textContent())?.trim());
 // รูป PNG 2x1 สำหรับทดสอบอัปโหลดแบนเนอร์
 const png = { name: "banner.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAHg0C/1Yd9z0AAAAASUVORK5CYII=", "base64") };
 
 await freshStart(page, base);
 await wait(800);
 
-// 1) หน้าตลาด → วงกลมร้าน → หน้าโปรไฟล์ร้าน
+// 1) หน้าตลาด → วงกลมร้าน → หน้าโปรไฟล์ร้าน (แถวร้านย้ายจากหน้าแรกมาอยู่หน้าตลาด)
 await page.goto(`${base}/market`, { waitUntil: "networkidle" });
 await wait(800);
-await page.locator("#market-shops-title").scrollIntoViewIfNeeded();
+await page.locator("#home-student-shops-title").scrollIntoViewIfNeeded();
 await wait(300);
 await shot("home-sellers");
-const sellerRow = page.locator("#market-shops-title").locator("xpath=ancestor::section[1]");
+const sellerRow = page.locator("#home-student-shops-title").locator("xpath=ancestor::section[1]");
 check(
   (await sellerRow.getByRole("link", { name: /คุกกี้บ้านพลอย/ }).locator("svg rect").count()) > 0 &&
     (await sellerRow.getByRole("link", { name: /คุกกี้บ้านพลอย/ }).getByText("พ", { exact: true }).count()) === 0,
   "แถวร้านของนักศึกษาแสดงรูปโปรไฟล์ของผู้ขาย (ไม่ใช่รูปสินค้า)",
 );
-await sellerRow.getByRole("link", { name: /คุกกี้บ้านพลอย/ }).click();
+await page.locator("#home-student-shops-title").locator("xpath=ancestor::section[1]").getByRole("link", { name: /คุกกี้บ้านพลอย/ }).click();
 await page.waitForURL(new RegExp(`/users/${uid("u-ploy")}`), { timeout: 8000 });
 await wait(900);
 await shot("storefront-ploy", true);
@@ -128,12 +130,15 @@ await page.getByRole("radio", { name: "ห่านแว่น" }).click();
 check((await page.getByRole("radio", { name: "ห่านแว่น" }).getAttribute("aria-checked")) === "true", "เลือกหน้าห่านเป็นรูปโปรไฟล์ได้");
 await page.locator("#sf-avatar-upload").setInputFiles(png);
 await wait(500);
+// เลือกรูปแล้วเปิดหน้าจัดรูปให้พอดีวงกลม → กด "ใช้รูปนี้" (D-112)
+await page.getByRole("button", { name: "ใช้รูปนี้" }).click();
+await wait(400);
 check((await page.locator("img[src^='data:image/jpeg']").count()) > 0, "อัปโหลดรูปโปรไฟล์ของตัวเองแล้วเห็นตัวอย่างทันที");
 await page.locator("#sf-upload").setInputFiles(png);
 await wait(600);
 check((await page.locator("img[src^='data:image/jpeg']").count()) > 0, "อัปโหลดรูปแบนเนอร์แล้วเห็นตัวอย่างทันที");
-await page.getByRole("button", { name: "บันทึกหน้าร้าน" }).click();
-await page.waitForURL(new RegExp(`/users/${uid("u-me")}`), { timeout: 8000 });
+await page.getByRole("button", { name: "บันทึกโปรไฟล์" }).click();
+await page.waitForURL(new RegExp(`/users/${uid("u-me")}$`), { timeout: 8000 });
 await wait(800);
 await shot("my-storefront", true);
 check(await visible("ของน่ารักจากฟ้า") && await visible("สินค้าแนะนำ"), "หน้าร้านของฉันแสดงข้อความและสินค้าแนะนำที่จัดไว้");
@@ -144,20 +149,20 @@ check((await page.locator("#sec-l-6").inputValue()) === "ของใช้ใ�
 await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);
 
-// 6b) รูปโปรไฟล์ที่อัปโหลดขึ้นแถวร้านในหน้าตลาด
+// 6b) รูปโปรไฟล์ที่อัปโหลดขึ้นแถวร้านบนหน้าตลาด และมุมขวาบนของหน้าแรก
+await page.goto(`${base}/`, { waitUntil: "networkidle" });
+await wait(800);
 await page.goto(`${base}/market`, { waitUntil: "networkidle" });
 await wait(800);
 await sellerRow.scrollIntoViewIfNeeded();
-// mock เก็บรูปเป็น data URL · ฐานจริงอัปโหลดขึ้น Storage แล้วเก็บ URL สาธารณะของ bucket avatars
-check(
-  (await sellerRow.getByRole("link", { name: /ฟ้า/ }).locator("img[src^='data:image/jpeg'], img[src*='/storage/v1/object/public/avatars/']").count()) > 0,
-  "รูปโปรไฟล์ที่ตั้งเองแสดงในแถวร้านของหน้าตลาด",
-);
+check((await sellerRow.getByRole("link", { name: /ฟ้า/ }).locator("img[src^='data:image/jpeg'], img[src*='/storage/v1/object/public/avatars/']").count()) > 0, "รูปโปรไฟล์ที่ตั้งเองแสดงบนแถวร้านในหน้าตลาด"); // ฐานจริงเก็บเป็น URL ของ Storage
 await shot("home-sellers-with-photo");
 await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);
 
-// 7) ฐานลูกค้า
+// 7) ฐานลูกค้า (อยู่ในหน้าตั้งค่า · D-066)
+await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
+await wait(600);
 await page.getByRole("link", { name: /ฐานลูกค้า/ }).first().click();
 await page.waitForURL(/\/profile\/followers/, { timeout: 8000 });
 await wait(600);

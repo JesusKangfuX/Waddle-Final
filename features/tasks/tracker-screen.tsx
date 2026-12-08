@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { FlaskConical, Hourglass, MessageCircle, RefreshCw, Scale, Star, UserRoundX } from "lucide-react";
-import { data, useMutation, useQuery } from "@/lib/data";
-import { baht, clock } from "@/lib/format";
+import { EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
+import { data, useMutation, useQuery, type Task } from "@/lib/data";
+import { baht, clock, dateTime } from "@/lib/format";
 import { taskKindLabel } from "@/lib/services";
-import { canConfirmReceived, contactRevealed, TASK_STATUS_META, WAIT_MINUTES, WITHDRAW_REASONS } from "@/lib/status";
+import { canConfirmReceived, contactRevealed, statusMetaFor, WITHDRAW_REASONS } from "@/lib/status";
 import { toast } from "@/lib/toast";
+import { AutoReleaseNote } from "@/components/ui/auto-release";
+import { StarGlyph } from "@/components/ui/task-art";
 import { useKickOutOnExpire } from "@/lib/use-kick-out";
+import { useNow } from "@/lib/use-now";
 import { Goose } from "@/components/goose/goose";
+import { useCapabilities } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,28 +28,80 @@ import { StatusTracker } from "@/components/ui/status-tracker";
 import { MaskedContact, RatingStars } from "@/components/ui/task-bits";
 import { gooseForTask, HandoffPhoto, Receipt, shortRef } from "@/components/ui/task-blocks";
 import { TopBar } from "@/components/ui/top-bar";
+import { currentMilestone, DeliveryHistory, FreelanceBrief, ReviewWorkCard } from "@/features/freelance/work-blocks";
+import { EditTaskSheet, useRepost } from "@/features/tasks/tasks-screen";
+import { TaskBids } from "@/features/tasks/task-bids";
+import { LiveLocation } from "@/components/ui/live-location";
+import { StepTrack } from "@/components/ui/task-card";
+import { cn } from "@/lib/utils";
 
 type Confirm = null | "cancel" | "replace" | "received";
 
-/** T2 ติดตามงาน (ฝั่งผู้ฝาก) */
+/** เวลาปิดรับงาน: วันนี้ = "18:30 น." · วันอื่น = "ส. 15 พ.ย. · 09:00 น." (ตรงกับตัวนับถอยหลัง) */
+function closeTime(iso: string, now: number | null) {
+  const d = new Date(iso);
+  return now !== null && d.toDateString() === new Date(now).toDateString() ? clock(iso) : dateTime(iso);
+}
+
+/** ผู้จ้างขอแก้หลังการส่งงานครั้งล่าสุด = ฟรีแลนซ์กำลังแก้งานอยู่ */
+function isRevising(task: Task) {
+  const f = task.freelance;
+  if (task.kind !== "freelance" || task.status !== "in_progress" || !f) return false;
+  const lastRevision = f.revisionNotes.at(-1)?.at;
+  const lastDelivery = f.deliveries.at(-1)?.at;
+  return Boolean(lastRevision && (!lastDelivery || lastRevision > lastDelivery));
+}
+
+/**
+ * สถานะงานฟรีแลนซ์ที่ละเอียดกว่าป้ายสถานะ (ใช้ทั้งหัวการ์ดและขั้นปัจจุบันในตัวติดตาม)
+ * กำลังแก้งานรอบไหน · กำลังทำงวดไหน · ใช้สิทธิ์ขอแก้ครบแล้ว
+ */
+function freelanceNote(task: Task): string | undefined {
+  const f = task.freelance;
+  if (task.kind !== "freelance" || !f) return undefined;
+  if (isRevising(task)) return `ฟรีแลนซ์กำลังแก้งาน (ครั้งที่ ${f.revisionNotes.length})`;
+  if (task.status === "in_progress") {
+    const ms = currentMilestone(task);
+    if (ms) return `ฟรีแลนซ์กำลังทำงวดที่ ${ms.i + 1}/${ms.total} “${ms.m.title}”`;
+  }
+  return undefined;
+}
+
+const RUNNER_STEP_TONE: Partial<Record<Task["status"], string>> = {
+  awaiting_payment: "bg-sun-100 text-sun-700",
+  paid: "bg-sky-100 text-sky-700",
+  in_progress: "bg-orange-100 text-orange-700",
+  delivered: "bg-grass-100 text-grass-700",
+  released: "bg-grass-100 text-grass-700",
+  disputed: "bg-red-100 text-red-700",
+};
+
+/** T2 ติดตามงาน (ฝั่งคนฝาก/ผู้จ้าง) */
 export function TrackerScreen() {
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const { data: task, loading } = useQuery(`task:${id}`, () => data.getTask(id));
   const antId = task?.antId;
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  const { me } = useCapabilities();
+  const now = useNow(60_000);
+  // ?do=received จากปุ่ม "ได้รับของแล้ว" ในรอคุณทำต่อ → เปิดกล่องยืนยันทันที (ยืนยันก่อนโอนเงินเสมอ)
+  const params = useSearchParams();
+  const [confirm, setConfirm] = useState<Confirm>(params.get("do") === "received" ? "received" : null);
+  const [editing, setEditing] = useState(false);
+  const [showMap, setShowMap] = useState<boolean | null>(null);
   const release = useMutation(data.releaseTask);
   const cancel = useMutation(data.cancelTask);
   const replace = useMutation(data.replaceRunner);
-  const repost = useMutation(data.repostTask);
+  const repost = useRepost();
   const simulate = useMutation(data.simulateNext);
   const expire = useMutation(data.demoExpire);
   const runnerLeaves = useMutation(data.demoRunnerWithdraw);
+  const demoBid = useMutation(data.demoTaskBid);
   const block = useMutation(data.blockUser);
   const { data: users } = useQuery("users", () => data.listUsers());
 
-  useKickOutOnExpire(task?.status, "/tasks?tab=mine", "หมดเวลา ไม่มีคนรับงาน — งานถูกนำออกจากบอร์ดแล้ว");
+  useKickOutOnExpire(task?.status, "/tasks?tab=mine&view=unclaimed", "หมดเวลา ไม่มีคนรับงาน — ฝากซ้ำได้จากแท็บหมดเวลา/ยกเลิก");
 
   if (loading && !task) return <PageSkeleton />;
   if (!task)
@@ -56,17 +112,42 @@ export function TrackerScreen() {
       </>
     );
 
-  const meta = TASK_STATUS_META[task.status];
+  const meta = statusMetaFor(task);
+  const freelance = task.kind === "freelance";
+  const f = task.freelance;
+  const runnerWord = freelance ? "ฟรีแลนซ์" : "คนรับงาน";
+  const ms = currentMilestone(task);
+  const partial = Boolean(ms && !ms.last);
+  const note = freelanceNote(task);
+  // ขอแก้ได้ไม่จำกัด (D-086)
+  const noRevisionsLeft = false;
+  const onsite = freelance && f?.mode === "onsite";
   const lastLeft = task.runnerHistory?.at(-1);
-  const userName = (uid: string) => users?.find((u) => u.id === uid)?.name ?? "มด";
+  const userName = (uid: string) => users?.find((u) => u.id === uid)?.name ?? "คนรับงาน";
   const revealed = contactRevealed(task.status);
+  const mine = Boolean(me && task.requesterId === me.id);
   const hasRunner = Boolean(ant && !["open", "expired"].includes(task.status) && !(task.status === "cancelled" && task.requestId));
-  const canCancel = ["open", "awaiting_payment", "paid"].includes(task.status);
-  const canReplace = ["awaiting_payment", "paid"].includes(task.status) && Boolean(task.antId);
-  const demoLabel: Partial<Record<typeof task.status, string>> = {
-    open: "จำลอง: มีมดกดรับงาน",
-    paid: "จำลอง: มดเริ่มงาน",
-    in_progress: "จำลอง: มดแจ้งว่าส่งของแล้ว",
+  const canCancel = ["open", "awaiting_payment"].includes(task.status);
+  const canReplace = !freelance && ["awaiting_payment", "paid"].includes(task.status) && Boolean(task.antId);
+  const canEdit = mine && task.status === "open";
+  // ตำแหน่งคนรับงาน: งานในมอ (และฟรีแลนซ์นัดเจอ) ระหว่างจ่ายแล้ว → ส่งของ · เปิดไว้เองตอนกำลังมาส่ง
+  const canTrack = hasRunner && (!freelance || onsite) && ["paid", "in_progress", "delivered"].includes(task.status);
+  const mapOpen = showMap ?? task.status === "in_progress";
+  // ฟรีแลนซ์: งานไม่ตรงที่ตกลง/ไม่ส่งตามนัด → แจ้งปัญหา (ตอนรอตรวจที่ยังขอแก้ได้ ปุ่มอยู่ในการ์ดตรวจงาน)
+  const showProblem = freelance && (task.status === "in_progress" || task.status === "delivered");
+  const actions = [canEdit, canReplace, canCancel].filter(Boolean).length;
+  const demoLabel: Partial<Record<typeof task.status, string>> = freelance
+    ? { paid: "จำลอง: ฟรีแลนซ์เริ่มงาน", in_progress: "จำลอง: ฟรีแลนซ์ส่งงาน" }
+    : {
+        open: task.openPrice ? "จำลอง: มีคนเสนอราคาแล้วคุณเลือก" : "จำลอง: มีคนกดรับงาน",
+        paid: "จำลอง: คนรับงานเริ่มงาน",
+        in_progress: "จำลอง: คนรับงานกดสินค้าถึงแล้ว",
+      };
+
+  const doRepost = async (thenEdit: boolean) => {
+    if (!(await repost.run(task))) return;
+    toast(thenEdit ? "ฝากซ้ำแล้ว · ปรับค่าหิ้วได้เลย" : "ฝากซ้ำแล้ว งานกลับขึ้นบอร์ดรอคนรับ", "success");
+    if (thenEdit) setEditing(true);
   };
 
   return (
@@ -77,7 +158,7 @@ export function TrackerScreen() {
         backHref="/tasks?tab=mine"
         right={
           task.threadId && hasRunner ? (
-            <IconButton aria-label="แชทกับมด" size="icon-sm" icon={<MessageCircle />} onClick={() => router.push(`/chat/${task.threadId}`)} />
+            <IconButton aria-label={`แชทกับ${runnerWord}`} size="icon-sm" icon={<MessageCircle />} onClick={() => router.push(`/chat/${task.threadId}`)} />
           ) : null
         }
       />
@@ -92,19 +173,90 @@ export function TrackerScreen() {
           <div className="min-w-0 flex-1">
             <p className="text-xl font-bold">{meta.label}</p>
             <p className="text-sm text-ink-soft">
-              {task.status === "awaiting_payment" && ant ? `${ant.name} รับงานแล้ว ชำระเงินเพื่อให้เริ่มงาน` : meta.description}
+              {task.status === "awaiting_payment" && ant
+                ? `${ant.name} ${freelance ? "พร้อมเริ่มงาน" : "รับงานแล้ว"} ชำระเงินเพื่อให้เริ่มงาน`
+                : task.status === "open" && task.openPrice
+                  ? "รอคนรับงานเสนอค่าหิ้ว · เลือกข้อเสนอที่ชอบด้านล่าง ยังไม่ต้องจ่ายเงิน"
+                  : (note ?? meta.description)}
             </p>
+            {task.status === "open" && task.editedAt ? (
+              <span className="mt-1 inline-block rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">แก้ไขแล้ว · คนรับงานเห็นข้อมูลล่าสุด</span>
+            ) : null}
             {task.status === "open" && task.expiresAt ? (
               <div className="mt-2 flex flex-col gap-1">
                 <ExpiryChip expiresAt={task.expiresAt} prefix="ปิดเองใน" className="w-fit text-sm" />
-                <span className="text-xs text-ink-muted">ถ้าไม่มีใครรับภายใน {WAIT_MINUTES[task.kind]} นาที งานจะหายจากบอร์ดเอง</span>
+                <span className="text-xs text-ink-muted">ถ้าไม่มีใครรับก่อน {closeTime(task.expiresAt, now)} งานจะหายจากบอร์ดเอง (ไม่เสียเงิน)</span>
               </div>
             ) : null}
-            {task.etaMin && ["paid", "in_progress"].includes(task.status) ? (
+            {/* มีแผนที่ตำแหน่งแล้ว เวลาถึงอยู่ในแผนที่ (คำนวณสด) — ไม่แสดงซ้ำที่นี่ */}
+            {task.etaMin && !canTrack && ["paid", "in_progress"].includes(task.status) ? (
               <p className="mt-1 text-sm font-semibold text-ink">ถึงประมาณ {task.etaMin} นาที</p>
             ) : null}
           </div>
         </Card>
+
+        {/* ผู้รับงาน (D-073): ใคร · อยู่ขั้นไหน · แชท · โทร · ตำแหน่ง */}
+        {hasRunner && ant ? (
+          <section aria-labelledby="runner-title" className="flex flex-col gap-3 rounded-[22px] bg-white p-4 shadow-soft">
+            <div className="flex items-center justify-between">
+              <h2 id="runner-title" className="text-sm font-semibold text-ink-muted">
+                {freelance ? "ฟรีแลนซ์ที่จ้าง" : "ผู้รับงานนี้"}
+              </h2>
+              <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", RUNNER_STEP_TONE[task.status] ?? "bg-cream-deep text-ink-soft")}>{meta.label}</span>
+            </div>
+            <Link href={`/users/${ant.id}`} className="press flex items-center gap-3 rounded-2xl outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+              <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} verified={ant.verified} size="lg" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-lg font-semibold text-ink">{ant.name}</span>
+                <span className="flex items-center gap-1.5 text-sm text-ink-muted">
+                  <RatingStars value={ant.rating} />
+                </span>
+                <span className="block truncate text-xs text-ink-muted">
+                  {ant.faculty}
+                  {ant.year ? ` ปี ${ant.year}` : ""} · {freelance ? `จ้างแล้ว ${ant.antJobsDone} งาน` : `ส่งแล้ว ${ant.antJobsDone} งาน`}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-orange-700">โปรไฟล์</span>
+            </Link>
+            {/* ขั้นของงาน: จุดเล็ก ๆ ให้เห็นว่าไปถึงไหนแล้ว */}
+            <StepTrack task={task} />
+            {task.status === "awaiting_payment" ? (
+              <p className="flex items-center gap-2 text-sm text-ink-muted">
+                <EyeOff className="size-4 shrink-0" aria-hidden />
+                เบอร์ติดต่อและตำแหน่งแสดงหลังคุณชำระเงิน
+              </p>
+            ) : revealed ? (
+              <MaskedContact revealed phone="08x-xxx-1234 (ตัวอย่าง)" />
+            ) : null}
+            <div className={cn("grid gap-2", canTrack ? "grid-cols-2" : "grid-cols-1")}>
+              {task.threadId ? (
+                <Button size="sm" variant="secondary" onClick={() => router.push(`/chat/${task.threadId}`)}>
+                  <MessageCircle aria-hidden /> แชทกับ{ant.name}
+                </Button>
+              ) : null}
+              {canTrack ? (
+                <Button size="sm" variant={mapOpen ? "secondary" : "sky"} onClick={() => setShowMap(!mapOpen)} aria-expanded={mapOpen} aria-controls="runner-map">
+                  <Navigation aria-hidden /> {mapOpen ? "ซ่อนตำแหน่ง" : "ดูตำแหน่ง"}
+                </Button>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+        {hasRunner && ant && canTrack && mapOpen ? <LiveLocation task={task} runnerName={ant.name} className="-mt-1" /> : null}
+
+        {onsite && f && ["awaiting_payment", "paid", "in_progress", "delivered"].includes(task.status) ? (
+          <Card tone="sky" className="flex items-start gap-3 p-4">
+            <MapPin className="mt-0.5 size-5 shrink-0 text-sky-700" aria-hidden />
+            <div className="min-w-0 flex-1 text-sm text-ink-soft">
+              <p className="font-semibold text-ink">นัดเจอ · {f.when ?? "นัดวันเวลาในแชท"}</p>
+              <p>{f.place ?? "สถานที่ตกลงกันในแชท"}</p>
+              <p className="mt-1 flex items-start gap-1.5 text-xs">
+                <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-grass-700" aria-hidden />
+                นัดในที่สาธารณะ บอกเพื่อนก่อนไป มีอะไรกด SOS ได้ทันที
+              </p>
+            </div>
+          </Card>
+        ) : null}
 
         {task.status === "open" && lastLeft ? (
           <Card tone="sky" className="flex items-start gap-3 p-4 text-sm text-ink-soft">
@@ -114,10 +266,13 @@ export function TrackerScreen() {
                 {lastLeft.by === "ant" ? `${userName(lastLeft.antId)} ถอนตัวจากงานนี้` : `เปลี่ยนคนรับงานแทน${userName(lastLeft.antId)}แล้ว`}
               </span>
               {lastLeft.by === "ant" ? WITHDRAW_REASONS.find((r) => r.key === lastLeft.reason)?.label ?? "" : "ตามที่คุณขอ"} · งานกลับขึ้นบอร์ดแล้ว
-              รอมดคนใหม่รับงาน ถ้าจ่ายไปแล้วระบบคืนเงินให้ (DEMO)
+              รอคนรับงานคนใหม่รับงาน ถ้าจ่ายไปแล้วระบบคืนเงินให้ (DEMO)
             </p>
           </Card>
         ) : null}
+
+        {/* ข้อเสนอค่าหิ้วจากคนรับงาน (งานในมอที่ยังไม่มีคนรับ · D-054) */}
+        {mine && task.status === "open" && !freelance && !task.antId ? <TaskBids task={task} /> : null}
 
         {/* การกระทำหลักตามสถานะ */}
         {task.status === "awaiting_payment" ? (
@@ -126,16 +281,35 @@ export function TrackerScreen() {
           </Button>
         ) : null}
         {task.status === "paid" ? (
-          <p className="rounded-xl bg-sky-100 px-4 py-3 text-sm text-sky-700">จ่ายแล้ว เงินพักกลางไว้ · รอมดเริ่มงาน</p>
+          <p className="rounded-xl bg-sky-100 px-4 py-3 text-sm text-sky-700">จ่ายแล้ว ระบบถือเงินไว้ · รอ{runnerWord}เริ่มงาน</p>
         ) : null}
-        {canConfirmReceived(task.status) ? (
+        {freelance && task.status === "delivered" ? <ReviewWorkCard task={task} onApprove={() => setConfirm("received")} /> : null}
+        {freelance && task.status === "delivered" ? <AutoReleaseNote task={task} viewer="client" /> : null}
+        {freelance && task.status === "in_progress" ? (
+          <p className="rounded-xl bg-orange-50 px-4 py-3 text-sm text-ink-soft">
+            {isRevising(task) ? "กำลังแก้ตามที่คุณขอ (ดูใน “ส่งงานและขอแก้”) · ส่งงานรอบใหม่แล้วจะมีแจ้งเตือน" : (note ?? "ฟรีแลนซ์กำลังทำงาน")}
+            {" · "}
+            {onsite ? `เจอกันตามนัด${f?.when ? ` ${f.when}` : ""} เสร็จแล้วฟรีแลนซ์จะส่งงานในแอปให้อนุมัติ` : `ส่งงานภายใน ${f?.days ?? "-"} วัน`} · คุยรายละเอียดเพิ่มในแชทได้
+          </p>
+        ) : null}
+        {showProblem && !(task.status === "delivered" && noRevisionsLeft) ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link href={`/tasks/${task.id}/dispute`}>
+              <Scale aria-hidden /> งานมีปัญหา / ไม่ตรงที่ตกลง
+            </Link>
+          </Button>
+        ) : null}
+        {freelance ? <FreelanceBrief task={task} /> : null}
+        {freelance ? <DeliveryHistory task={task} /> : null}
+        {!freelance && canConfirmReceived(task.status) ? (
           <Card className="flex flex-col gap-3 p-4">
-            {task.status === "delivered" ? <HandoffPhoto /> : null}
+            <HandoffPhoto />
             <p className="text-sm text-ink-soft">
-              {task.status === "delivered" ? "มดแจ้งว่าส่งของแล้ว" : "มดกำลังทำงาน"} · ได้ของครบแล้วกดปุ่มด้านล่าง ระบบจะโอนเงินให้มดทันที
+              {task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “สินค้าถึงแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที
             </p>
+            <AutoReleaseNote task={task} viewer="client" />
             <Button size="lg" onClick={() => setConfirm("received")}>
-              ได้รับของแล้ว · โอนเงินให้มด
+              ได้รับของแล้ว
             </Button>
             <Button asChild variant="ghost" size="sm">
               <Link href={`/tasks/${task.id}/dispute`}>
@@ -154,71 +328,59 @@ export function TrackerScreen() {
           ) : task.antId ? (
             <Button asChild size="lg">
               <Link href={`/tasks/${task.id}/review`}>
-                <Star aria-hidden /> รีวิวมด
+                <StarGlyph className="text-[18px]" /> รีวิว{runnerWord}
               </Link>
             </Button>
           ) : null
         ) : null}
         {task.status === "disputed" && task.dispute ? (
           <Card tone="red" className="p-4 text-sm text-ink-soft">
-            <p className="font-bold text-ink">ข้อพิพาทเปิดเมื่อ {clock(task.dispute.openedAt)}</p>
+            <p className="font-bold text-ink">แจ้งปัญหาเมื่อ {clock(task.dispute.openedAt)}</p>
             <p>{task.dispute.detail}</p>
-            <p className="mt-1">แอดมินจะติดต่อกลับในแชท เงินยังพักกลางจนกว่าจะตัดสิน</p>
+            <p className="mt-1">แอดมินจะติดต่อกลับในแชท ระบบยังถือเงินไว้จนกว่าจะตัดสิน</p>
           </Card>
         ) : null}
-        {task.status === "expired" ? (
+        {task.status === "expired" || (task.status === "cancelled" && !task.requestId && task.kind !== "freelance") ? (
           <Card className="flex flex-col items-center gap-2 p-5 text-center">
             <Hourglass className="size-8 text-ink-muted" aria-hidden />
-            <p className="font-semibold">ไม่มีคนรับงานภายในเวลาที่กำหนด</p>
-            <p className="text-sm text-ink-muted">งานถูกนำออกจากบอร์ดแล้ว ไม่มีการเก็บเงิน · เพิ่มค่าหิ้วหรือโพสต์ใหม่ช่วงที่คนเยอะกว่านี้</p>
-            <Button
-              className="mt-2 w-full"
-              loading={repost.pending}
-              onClick={async () => {
-                if ((await repost.mutate(task.id)).ok) toast("โพสต์อีกครั้งแล้ว รอคนรับงาน", "success");
-              }}
-            >
-              <RefreshCw aria-hidden /> โพสต์อีกครั้ง
-            </Button>
+            <p className="font-semibold">{task.status === "expired" ? "ไม่มีคนรับงานภายในเวลาที่กำหนด" : "ยกเลิกงานนี้แล้ว"}</p>
+            <p className="text-sm text-ink-muted">{task.status === "expired" ? "งานถูกนำออกจากบอร์ดแล้ว ไม่มีการเก็บเงิน · ฝากซ้ำด้วยข้อมูลเดิม หรือเพิ่มค่าหิ้วให้คนสนใจมากขึ้น" : "ฝากซ้ำด้วยข้อมูลเดิมได้เลย หรือเพิ่มค่าหิ้วก่อนฝาก"}</p>
+            {mine ? (
+              <div className="mt-2 grid w-full grid-cols-2 gap-2">
+                <Button loading={repost.pending} onClick={() => doRepost(false)}>
+                  <RefreshCw aria-hidden /> ฝากซ้ำ
+                </Button>
+                <Button variant="soft" loading={repost.pending} onClick={() => doRepost(true)}>
+                  <Plus aria-hidden /> เพิ่มค่าหิ้วแล้วฝากซ้ำ
+                </Button>
+              </div>
+            ) : null}
           </Card>
         ) : null}
         {task.status === "cancelled" && task.requestId && task.closedReason?.includes("กลับขึ้นบอร์ด") ? (
           <Card tone="sky" className="flex items-center gap-3 p-4">
             <UserRoundX className="size-6 shrink-0 text-sky-700" aria-hidden />
-            <p className="flex-1 text-sm text-ink-soft">{task.closedReason} · รอข้อเสนอจากมดคนใหม่ได้เลย</p>
+            <p className="flex-1 text-sm text-ink-soft">{task.closedReason} · รอข้อเสนอจากคนรับงานคนใหม่ได้เลย</p>
             <Button asChild size="sm">
               <Link href={`/request/${task.requestId}`}>ไปที่คำขอ</Link>
             </Button>
           </Card>
         ) : null}
 
-        {hasRunner && ant ? (
-          <Card className="flex items-center gap-3 p-4">
-            <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} verified={ant.verified} />
-            <div className="min-w-0 flex-1">
-              <p className="font-bold">
-                {ant.name} <span className="font-normal text-ink-muted">· มดที่รับงานนี้</span>
-              </p>
-              <p className="flex items-center gap-2 text-sm text-ink-muted">
-                <RatingStars value={ant.rating} /> ส่งแล้ว {ant.antJobsDone} งาน
-              </p>
-              <MaskedContact revealed={revealed} phone="08x-xxx-1234 (ตัวอย่าง)" className="mt-1" />
-            </div>
-            <Button asChild variant="secondary" size="sm">
-              <Link href={`/users/${ant.id}`}>โปรไฟล์</Link>
-            </Button>
-          </Card>
-        ) : null}
-
-        {canCancel || canReplace ? (
+        {actions ? (
           <div className="grid grid-cols-2 gap-3">
+            {canEdit ? (
+              <Button variant="soft" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setEditing(true)}>
+                <PencilLine aria-hidden /> แก้ไขข้อมูล
+              </Button>
+            ) : null}
             {canReplace ? (
               <Button variant="secondary" size="sm" onClick={() => setConfirm("replace")}>
                 เปลี่ยนคนรับงาน
               </Button>
             ) : null}
             {canCancel ? (
-              <Button variant="secondary" size="sm" className={canReplace ? undefined : "col-span-2"} onClick={() => setConfirm("cancel")}>
+              <Button variant="secondary" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setConfirm("cancel")}>
                 ยกเลิกงาน
               </Button>
             ) : null}
@@ -227,7 +389,7 @@ export function TrackerScreen() {
 
         <Card className="p-4">
           <h2 className="mb-3 text-lg font-bold">สถานะงาน</h2>
-          <StatusTracker status={task.status} timeline={task.timeline} />
+          <StatusTracker status={task.status} timeline={task.timeline} kind={task.kind} note={note} />
         </Card>
 
         <Receipt task={task} revealed />
@@ -249,7 +411,7 @@ export function TrackerScreen() {
           </section>
         ) : null}
 
-        {demoLabel[task.status] || ["awaiting_payment", "paid", "in_progress"].includes(task.status) ? (
+        {demoLabel[task.status] || (!freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status)) ? (
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียวเล่นได้ทั้งสองฝั่ง)
@@ -259,14 +421,19 @@ export function TrackerScreen() {
                 {demoLabel[task.status]}
               </Button>
             ) : null}
+            {task.status === "open" && !freelance && mine ? (
+              <Button variant="sky" size="sm" loading={demoBid.pending} onClick={() => demoBid.mutate(task.id)}>
+                จำลอง: มีคนเสนอค่าหิ้วเข้ามา
+              </Button>
+            ) : null}
             {task.status === "open" ? (
               <Button variant="secondary" size="sm" loading={expire.pending} onClick={() => expire.mutate({ type: "task", id: task.id })}>
                 จำลอง: หมดเวลาทันที
               </Button>
             ) : null}
-            {["awaiting_payment", "paid", "in_progress"].includes(task.status) ? (
+            {!freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) ? (
               <Button variant="secondary" size="sm" loading={runnerLeaves.pending} onClick={() => runnerLeaves.mutate(task.id)}>
-                จำลอง: มดมีเหตุฉุกเฉิน ถอนตัว
+                จำลอง: คนรับงานมีเหตุฉุกเฉิน ถอนตัว
               </Button>
             ) : null}
           </div>
@@ -276,28 +443,30 @@ export function TrackerScreen() {
       <ConfirmDialog
         open={confirm === "cancel"}
         onOpenChange={(v) => !v && setConfirm(null)}
-        title="ยกเลิกงานนี้จริงไหม?"
+        title={freelance ? "ยกเลิกการจ้างงานนี้จริงไหม?" : "ยกเลิกงานนี้จริงไหม?"}
         description={
           task.status === "paid"
-            ? "มดยังไม่เริ่มงาน เงินพักกลางจะคืนเต็มจำนวน (DEMO) · ยกเลิกแล้วย้อนกลับไม่ได้"
+            ? `${runnerWord}ยังไม่เริ่มงาน เงินที่ระบบถือไว้จะคืนเต็มจำนวน (DEMO) · ยกเลิกแล้วย้อนกลับไม่ได้`
             : task.status === "awaiting_payment"
-              ? "มดรับงานไว้แล้วแต่ยังไม่ได้จ่ายเงิน งานจะปิดทันที · ย้อนกลับไม่ได้"
+              ? freelance
+                ? "ตกลงจ้างแล้วแต่ยังไม่ได้จ่ายเงิน งานจะปิดทันที ไม่มีการเก็บเงิน · ย้อนกลับไม่ได้"
+                : "มีคนรับงานไว้แล้วแต่คุณยังไม่ได้จ่ายเงิน งานจะปิดทันที · ย้อนกลับไม่ได้"
               : "งานจะหายจากบอร์ดทันที ยังไม่มีการเก็บเงิน · ย้อนกลับไม่ได้"
         }
-        confirmLabel="ยกเลิกงาน"
+        confirmLabel={freelance ? "ยกเลิกการจ้าง" : "ยกเลิกงาน"}
         cancelLabel="ไม่ยกเลิก"
         onConfirm={async () => {
-          if ((await cancel.mutate(task.id)).ok) toast("ยกเลิกงานแล้ว", "info");
+          if ((await cancel.mutate(task.id)).ok) toast(freelance ? "ยกเลิกการจ้างแล้ว" : "ยกเลิกงานแล้ว", "info");
         }}
       />
       <ConfirmDialog
         open={confirm === "replace"}
         onOpenChange={(v) => !v && setConfirm(null)}
-        title={`เปลี่ยนคนรับงานแทน${ant?.name ?? "มด"}?`}
+        title={`เปลี่ยนคนรับงานแทน${ant?.name ?? "คนรับงาน"}?`}
         description={
           task.requestId
-            ? "งานนี้จะปิด แล้วคำขอกลับขึ้นบอร์ดให้มดคนอื่นเสนอราคาใหม่" + (task.status === "paid" ? " · คืนเงินที่จ่ายแล้ว (DEMO)" : "")
-            : "งานจะกลับขึ้นบอร์ดให้มดคนอื่นรับต่อ" + (task.status === "paid" ? " · คืนเงินที่จ่ายแล้ว (DEMO) แล้วจ่ายใหม่เมื่อมีคนรับ" : "")
+            ? "งานนี้จะปิด แล้วคำขอกลับขึ้นบอร์ดให้คนรับงานคนอื่นเสนอราคาใหม่" + (task.status === "paid" ? " · คืนเงินที่จ่ายแล้ว (DEMO)" : "")
+            : "งานจะกลับขึ้นบอร์ดให้คนรับงานคนอื่นรับต่อ" + (task.status === "paid" ? " · คืนเงินที่จ่ายแล้ว (DEMO) แล้วจ่ายใหม่เมื่อมีคนรับ" : "")
         }
         confirmLabel="เปลี่ยนคนรับงาน"
         onConfirm={async () => {
@@ -305,19 +474,32 @@ export function TrackerScreen() {
         }}
       />
       <ConfirmDialog
-        open={confirm === "received"}
+        open={confirm === "received" && (task.status === "delivered" || (!freelance && canConfirmReceived(task.status)))}
         onOpenChange={(v) => !v && setConfirm(null)}
         tone="primary"
-        title="ได้รับของครบแล้วใช่ไหม?"
-        description={`ระบบจะโอน ${baht(task.total)} ให้${ant?.name ?? "มด"}ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ถ้าของไม่ครบให้กด “มีปัญหา” แทน`}
-        confirmLabel="ได้รับแล้ว โอนเงิน"
+        title={partial && ms ? `อนุมัติงวดที่ ${ms.i + 1} “${ms.m.title}”?` : freelance ? "อนุมัติงานนี้?" : "ได้รับของครบแล้วใช่ไหม?"}
+        description={
+          partial && ms
+            ? `ระบบโอนเฉพาะงวดนี้ ${baht(ms.m.amount)} ให้${ant?.name ?? "ฟรีแลนซ์"} (DEMO) ส่วนที่เหลือระบบยังถือไว้ไว้จนงวดถัดไป · โอนแล้วย้อนกลับไม่ได้`
+            : freelance
+              ? `ระบบจะโอน${f?.milestones ? "งวดสุดท้าย" : ""} ${baht(ms ? ms.m.amount : task.total)} ให้${ant?.name ?? "ฟรีแลนซ์"}ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ${
+                  noRevisionsLeft ? "ถ้างานไม่ตรงที่ตกลง ให้กด “แจ้งปัญหา” แทน" : "ถ้ายังไม่ตรงใจให้กด “ขอแก้” แทน"
+                }`
+              : `ระบบจะโอน ${baht(task.total)} ให้${ant?.name ?? "คนรับงาน"}ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ถ้าของไม่ครบให้กด “มีปัญหา” แทน`
+        }
+        confirmLabel={freelance ? "อนุมัติ โอนเงิน" : "ได้รับแล้ว โอนเงิน"}
         cancelLabel="ยังก่อน"
         onConfirm={async () => {
           if (!(await release.mutate(task.id)).ok) return false;
-          toast("โอนเงินให้มดแล้ว (DEMO) ขอบคุณที่ใช้ Waddle", "success");
+          if (partial && ms) {
+            toast(`โอนงวดที่ ${ms.i + 1} ให้ฟรีแลนซ์แล้ว (DEMO) · ฟรีแลนซ์ทำงวดถัดไปต่อ`, "success");
+            return;
+          }
+          toast(`โอนเงินให้${runnerWord}แล้ว (DEMO) ขอบคุณที่ใช้ Waddle`, "success");
           router.push(`/tasks/${task.id}/review`);
         }}
       />
+      {editing ? <EditTaskSheet key={`edit-${task.id}`} task={task} onClose={() => setEditing(false)} /> : null}
     </>
   );
 }

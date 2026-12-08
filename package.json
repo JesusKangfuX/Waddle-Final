@@ -19,7 +19,9 @@
     "test:sql": "bash supabase/tests/run.sh",
     "test:supabase": "node scripts/supabase-e2e.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
-    "test:flows": "node scripts/home-flow.mjs && node scripts/profile-flow.mjs && node scripts/runner-flow.mjs && node scripts/chat-flow.mjs && node scripts/request-flow.mjs && node scripts/ant-flow.mjs && node scripts/access-flow.mjs",
+    "i18n:missing": "node scripts/i18n-missing.mjs",
+    "i18n:crawl": "node scripts/en-crawl.mjs",
+    "test:flows": "node scripts/home-flow.mjs && node scripts/profile-flow.mjs && node scripts/runner-flow.mjs && node scripts/chat-flow.mjs && node scripts/request-flow.mjs && node scripts/ant-flow.mjs && node scripts/access-flow.mjs && node scripts/freelance-flow.mjs && node scripts/journey-flow.mjs && node scripts/account-flow.mjs && node scripts/bid-flow.mjs && node scripts/manage-flow.mjs && node scripts/fixed-price-flow.mjs && node scripts/quote-flow.mjs && node scripts/handoff-flow.mjs && node scripts/lang-flow.mjs",
     "test:flows:report": "node scripts/run-flows.mjs"
   },
   "dependencies": {

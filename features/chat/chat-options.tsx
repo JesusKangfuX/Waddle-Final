@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ChevronRight, PencilLine, Pin, PinOff, ShieldAlert, UserRound } from "lucide-react";
+import { ChevronRight, PencilLine, Pin, PinOff, ShieldAlert, UserRound, Users } from "lucide-react";
 import { data, useMutation, type ChatThread, type UserSummary } from "@/lib/data";
 import { MAX_PINNED } from "@/lib/chat";
 import { toast } from "@/lib/toast";
@@ -23,6 +23,7 @@ export function ChatOptionsSheet({
   open,
   onOpenChange,
   onSafety,
+  onMembers,
 }: {
   thread: ChatThread;
   other: UserSummary | undefined;
@@ -31,6 +32,8 @@ export function ChatOptionsSheet({
   onOpenChange: (open: boolean) => void;
   /** แสดงเมนู "ความปลอดภัย" (ใช้ในห้องแชท) */
   onSafety?: () => void;
+  /** ห้องกลุ่ม: เมนู "สมาชิกในกลุ่ม" (ดูรายชื่อ + ตั้งชื่อเล่นให้เพื่อน) */
+  onMembers?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -59,12 +62,21 @@ export function ChatOptionsSheet({
     <Sheet open={open} onOpenChange={close}>
       <SheetContent>
         <div className="flex items-center gap-3 pb-1">
-          {other ? <Avatar name={other.name} tone={other.tone} src={other.avatar} verified={other.verified} /> : <Avatar name="?" />}
+          {thread.group ? (
+            <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-sun-100 text-sun-700">
+              <Users className="size-6" />
+            </span>
+          ) : other ? (
+            <Avatar name={other.name} tone={other.tone} src={other.avatar} verified={other.verified} />
+          ) : (
+            <Avatar name="?" />
+          )}
           <div className="min-w-0">
-            <SheetTitle className="truncate">{nickname || other?.name || "ผู้ใช้"}</SheetTitle>
+            <SheetTitle className="truncate">{thread.group ? thread.title : nickname || other?.name || "ผู้ใช้"}</SheetTitle>
             <SheetDescription className="truncate">
-              {nickname ? `ชื่อจริง ${other?.name} · ` : ""}
-              {thread.title}
+              {thread.group ? `ตั้งค่ากลุ่ม · ${thread.participantIds.length} คน` : null}
+              {!thread.group && nickname ? `ชื่อจริง ${other?.name} · ` : ""}
+              {thread.group ? "" : thread.title}
             </SheetDescription>
           </div>
         </div>
@@ -100,7 +112,18 @@ export function ChatOptionsSheet({
               onClick={() => void togglePin()}
               disabled={pin.pending}
             />
-            <OptionRow
+            {thread.group && onMembers ? (
+              <OptionRow
+                icon={<Users />}
+                label={`สมาชิกในกลุ่ม (${thread.participantIds.length})`}
+                hint="ดูรายชื่อ และตั้งชื่อเล่นให้เพื่อน (เห็นเฉพาะคุณ)"
+                onClick={() => {
+                  close(false);
+                  onMembers();
+                }}
+              />
+            ) : null}
+            {thread.group ? null : <OptionRow
               icon={<PencilLine />}
               label={nickname ? "แก้ชื่อเล่น" : "ตั้งชื่อเล่น"}
               hint={nickname ? `ตอนนี้: ${nickname}` : "จำลูกค้าประจำได้ง่ายขึ้น เห็นเฉพาะคุณ"}
@@ -109,8 +132,8 @@ export function ChatOptionsSheet({
                 setEditing(true);
               }}
               disabled={!other}
-            />
-            {other ? <OptionRow icon={<UserRound />} label="ดูโปรไฟล์" href={`/users/${other.id}`} /> : null}
+            />}
+            {other && !thread.group ? <OptionRow icon={<UserRound />} label="ดูโปรไฟล์" href={`/users/${other.id}`} /> : null}
             {onSafety ? (
               <OptionRow
                 icon={<ShieldAlert />}

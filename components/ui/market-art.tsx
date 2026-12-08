@@ -1,105 +1,115 @@
-import type { ListingCategory, StoreCategory } from "@/lib/data/types";
-import { artForTitle, ItemArt } from "@/components/ui/item-art";
-import { FoodArt } from "@/components/ui/thumb-art";
+import type { ListingCategory, ProductPic, StoreCategory } from "@/lib/data/types";
+import { marketCategoryOf } from "@/lib/market";
 import { cn } from "@/lib/utils";
+import { emoji3d } from "@/lib/emoji3d";
 
 /**
- * ภาพหมวดสินค้าลายเส้น ink (ชุดเดียวกับ FoodArt) — viewBox 64
- * ของกิน/ขนม/เครื่องดื่มใช้ FoodArt, หมวดอื่นวาดในไฟล์นี้
+ * ภาพวัตถุ 3D ขยายตามขนาดกล่อง (ใช้ className กำหนดขนาดเหมือนไอคอน)
+ * มีในชุด Fluent 3D (public/emoji3d) = ใช้ภาพนั้น ทุกอุปกรณ์เห็นเหมือนกัน (D-061) · ไม่มี = อีโมจิของระบบวาดใน SVG
  */
+export function EmojiArt({ emoji, className }: { emoji: string; className?: string }) {
+  const src = emoji3d(emoji);
+  if (src)
+    // eslint-disable-next-line @next/next/no-img-element -- ไอคอนเล็ก 128px ใน public/emoji3d
+    return <img src={src} alt="" aria-hidden draggable={false} loading="lazy" decoding="async" className={cn("block object-contain", className)} />;
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden focusable="false" className={cn("block", className)}>
+      <text x="32" y="34" fontSize="48" textAnchor="middle" dominantBaseline="middle">
+        {emoji}
+      </text>
+    </svg>
+  );
+}
+
+/** ไอคอนหมวดสินค้า = อีโมจิของหมวด (lib/market.ts) */
 export function CategoryArt({ kind, className }: { kind: ListingCategory; className?: string }) {
-  if (kind === "food") return <FoodArt kind="rice" className={className} />;
-  if (kind === "snack") return <FoodArt kind="dessert" className={className} />;
-  if (kind === "drink") return <FoodArt kind="drink" className={className} />;
+  return <EmojiArt emoji={marketCategoryOf(kind).emoji} className={className} />;
+}
+
+/** ภาพสินค้าเฉพาะชิ้น ลายเส้น ink ชุดเดียวกัน — viewBox 64 */
+export function PicArt({ pic, className }: { pic: ProductPic; className?: string }) {
   const s = { stroke: "var(--color-ink)", strokeWidth: 2.5, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
   return (
     <svg viewBox="0 0 64 64" aria-hidden focusable="false" className={cn("block", className)}>
-      {kind === "sticker" && (
+      {pic === "cookie" && (
         <g>
-          <circle cx="31" cy="31" r="22" fill="var(--color-pink-400)" {...s} />
-          <circle cx="24" cy="28" r="2.6" fill="var(--color-ink)" />
-          <circle cx="38" cy="28" r="2.6" fill="var(--color-ink)" />
-          <path d="M24 36 q7 7 14 0" fill="none" {...s} />
-          <circle cx="19" cy="34" r="2.5" fill="var(--color-white)" opacity="0.7" />
-          <path d="M41 51 q11 -2 12 -12 q-7 -2 -10 2 q-3 4 -2 10 Z" fill="var(--color-white)" {...s} />
+          <circle cx="32" cy="33" r="22" fill="var(--color-sun-400)" {...s} />
+          <path d="M16 26 q4 -9 13 -11" fill="none" stroke="var(--color-white)" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+          {[[24, 27], [38, 24], [43, 37], [29, 41], [35, 33], [22, 38]].map(([x, y]) => (
+            <ellipse key={`${x}-${y}`} cx={x} cy={y} rx="3.2" ry="2.8" fill="var(--color-orange-700)" />
+          ))}
         </g>
       )}
-      {kind === "stationery" && (
+      {pic === "butter-cookie" && (
         <g>
-          <rect x="30" y="8" width="14" height="46" rx="3" transform="rotate(28 37 31)" fill="var(--color-grape-100)" {...s} />
-          <path d="M33 14 v6 M36 13 v4 M39 12 v6" transform="rotate(28 37 31)" {...s} strokeWidth={2} />
-          <path d="M12 48 L34 18 l7 5 L19 53 Z" fill="var(--color-sun-400)" {...s} />
-          <path d="M12 48 L9 58 L19 53 Z" fill="var(--color-orange-100)" {...s} />
-          <path d="M10.5 54 L9 58 L13 56 Z" fill="var(--color-ink)" />
-          <path d="M34 18 l3 -4 7 5 -3 4 Z" fill="var(--color-pink-400)" {...s} />
+          <path d="M32 9 l6 5 8 -1 2 8 7 4 -3 7 3 7 -7 4 -2 8 -8 -1 -6 5 -6 -5 -8 1 -2 -8 -7 -4 3 -7 -3 -7 7 -4 2 -8 8 1 Z" fill="var(--color-sun-300)" {...s} />
+          <circle cx="32" cy="32" r="8" fill="var(--color-orange-100)" {...s} strokeWidth={2} />
+          <circle cx="32" cy="32" r="2.2" fill="var(--color-orange-700)" />
         </g>
       )}
-      {kind === "craft" && (
+      {pic === "brownie" && (
         <g>
-          {/* ไหมพรม + เข็มถักสองเล่มเสียบด้านบน + เส้นด้ายหาง */}
-          <path d="M30 16 L46 4 M36 18 L54 10" {...s} strokeWidth={3} />
-          <circle cx="46" cy="4" r="2.6" fill="var(--color-sun-400)" {...s} strokeWidth={2} />
-          <circle cx="54" cy="10" r="2.6" fill="var(--color-sun-400)" {...s} strokeWidth={2} />
-          <path d="M44 48 q8 8 16 4" fill="none" stroke="var(--color-pink-600)" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="28" cy="38" r="20" fill="var(--color-pink-400)" {...s} />
-          <path d="M12 32 q16 -6 32 2 M10 40 q18 -6 36 2 M13 48 q15 -5 30 1" fill="none" stroke="var(--color-pink-600)" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M20 21 q-6 8 -4 17" fill="none" stroke="var(--color-white)" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
+          <path d="M8 30 L32 18 L56 30 V44 L32 56 L8 44 Z" fill="var(--color-orange-700)" {...s} />
+          <path d="M8 30 L32 42 L56 30 M32 42 V56" fill="none" {...s} />
+          <path d="M8 30 L32 18 L56 30 L32 42 Z" fill="#7a3f12" {...s} />
+          <path d="M22 29 l5 -2 M34 26 l6 2 M30 33 l5 2" stroke="var(--color-sun-300)" strokeWidth="2.5" strokeLinecap="round" />
         </g>
       )}
-      {kind === "dorm" && (
+      {pic === "toast" && (
         <g>
-          <path d="M24 14 q8 -10 16 0" fill="none" {...s} strokeWidth={3} />
-          <rect x="13" y="14" width="38" height="42" rx="12" fill="var(--color-mint-400)" {...s} />
-          <rect x="20" y="36" width="24" height="14" rx="5" fill="var(--color-mint-100)" {...s} />
-          <path d="M20 42 h24" {...s} strokeWidth={2} />
-          <path d="M22 24 h20" stroke="var(--color-white)" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
+          <path d="M14 26 C8 22 12 10 22 12 C26 6 38 6 42 12 C52 10 56 22 50 26 V52 a4 4 0 0 1 -4 4 H18 a4 4 0 0 1 -4 -4 Z" fill="var(--color-sun-300)" {...s} />
+          <path d="M22 28 C19 25 22 20 27 21 C30 17 34 17 37 21 C42 20 45 25 42 28 V46 H22 Z" fill="var(--color-orange-100)" {...s} strokeWidth={2} />
+          <path d="M28 34 h8 M27 40 h10" stroke="var(--color-orange-500)" strokeWidth="2.5" strokeLinecap="round" />
         </g>
       )}
-      {kind === "book" && (
+      {pic === "sandwich" && (
         <g>
-          <path d="M32 16 C24 11 14 11 8 14 V52 C14 49 24 49 32 54 Z" fill="var(--color-white)" {...s} />
-          <path d="M32 16 C40 11 50 11 56 14 V52 C50 49 40 49 32 54 Z" fill="var(--color-sky-100)" {...s} />
-          <path d="M14 22 q8 -2 13 1 M14 30 q8 -2 13 1 M38 23 q5 -3 12 -1 M38 31 q5 -3 12 -1" fill="none" stroke="var(--color-sky-500)" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M6 46 L34 16 L58 46 Z" fill="var(--color-sun-300)" {...s} />
+          <path d="M6 46 h52 v6 a3 3 0 0 1 -3 3 H9 a3 3 0 0 1 -3 -3 Z" fill="var(--color-orange-100)" {...s} />
+          <path d="M8 46 q5 -5 9 0 t9 0 t9 0 t9 0 t9 0" fill="var(--color-grass-500)" {...s} strokeWidth={2} />
+          <path d="M22 40 h22" stroke="var(--color-red-600)" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="33" cy="28" r="2" fill="var(--color-orange-700)" />
         </g>
       )}
-      {kind === "electronics" && (
+      {pic === "blue-drink" && (
         <g>
-          <rect x="12" y="12" width="40" height="28" rx="4" fill="var(--color-grape-100)" {...s} />
-          <path d="M20 22 h14 M20 29 h22" stroke="var(--color-grape-700)" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M6 46 h52 l-4 8 H10 Z" fill="var(--color-white)" {...s} />
-          <path d="M26 50 h12" {...s} strokeWidth={2} />
+          <path d="M40 4 L35 20" {...s} strokeWidth={4} />
+          <path d="M40 4 L35 20" stroke="var(--color-pink-400)" strokeWidth="2" strokeLinecap="round" />
+          <path d="M18 18 h28 l-4 38 c0 2 -2 4 -4 4 h-12 c-2 0 -4 -2 -4 -4 Z" fill="var(--color-grape-100)" {...s} />
+          <path d="M19.4 30 h25.2 l-2.6 26 c0 2 -2 4 -4 4 h-12 c-2 0 -4 -2 -4 -4 Z" fill="var(--color-grape-400)" />
+          <path d="M18 18 h28 l-4 38 c0 2 -2 4 -4 4 h-12 c-2 0 -4 -2 -4 -4 Z" fill="none" {...s} />
+          <rect x="15" y="14" width="34" height="6" rx="3" fill="var(--color-white)" {...s} />
+          <path d="M24 40 a7 7 0 0 1 14 0 Z" fill="var(--color-sun-300)" {...s} strokeWidth={2} />
+          <path d="M31 40 v-6" {...s} strokeWidth={1.6} />
         </g>
       )}
-      {kind === "fashion" && (
+      {pic === "gear-sticker" && (
         <g>
-          <path d="M22 10 L8 18 l5 11 6 -3 V56 h26 V26 l6 3 5 -11 -14 -8 q-4 6 -10 6 q-6 0 -10 -6 Z" fill="var(--color-pink-400)" {...s} />
-          <path d="M22 10 q10 10 20 0" fill="none" {...s} />
-          <circle cx="32" cy="36" r="5" fill="var(--color-white)" {...s} strokeWidth={2} />
+          <path d="M28 6 h8 l2 7 6 3 6 -4 6 6 -4 6 3 6 7 2 v8 l-7 2 -3 6 4 6 -6 6 -6 -4 -6 3 -2 7 h-8 l-2 -7 -6 -3 -6 4 -6 -6 4 -6 -3 -6 -7 -2 v-8 l7 -2 3 -6 -4 -6 6 -6 6 4 6 -3 Z" fill="var(--color-sky-300)" {...s} transform="translate(4 4) scale(0.875)" />
+          <circle cx="32" cy="32" r="9" fill="var(--color-white)" {...s} />
+          <circle cx="32" cy="32" r="3" fill="var(--color-orange-500)" {...s} strokeWidth={2} />
         </g>
       )}
-      {kind === "sport" && (
+      {pic === "notebook" && (
         <g>
-          <circle cx="32" cy="32" r="22" fill="var(--color-orange-500)" {...s} />
-          <path d="M10 32 h44 M32 10 v44" {...s} strokeWidth={2.2} />
-          <path d="M16 16 q10 16 0 32 M48 16 q-10 16 0 32" fill="none" {...s} strokeWidth={2.2} />
-        </g>
-      )}
-      {kind === "other" && (
-        <g>
-          <rect x="10" y="26" width="44" height="30" rx="4" fill="var(--color-sky-300)" {...s} />
-          <rect x="7" y="18" width="50" height="10" rx="3" fill="var(--color-sky-100)" {...s} />
-          <path d="M32 18 V56" stroke="var(--color-red-600)" strokeWidth="5" />
-          <path d="M32 18 V56" fill="none" {...s} strokeWidth={1.5} />
-          <path d="M32 18 c-8 -12 -18 -4 -10 0 Z M32 18 c8 -12 18 -4 10 0 Z" fill="var(--color-red-600)" {...s} />
+          <rect x="14" y="8" width="38" height="48" rx="5" fill="var(--color-mint-400)" {...s} />
+          <rect x="22" y="18" width="22" height="12" rx="3" fill="var(--color-white)" {...s} strokeWidth={2} />
+          <path d="M26 24 h14" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" />
+          {[16, 26, 36, 46].map((y) => (
+            <path key={y} d={`M10 ${y} h8`} {...s} strokeWidth={3} />
+          ))}
+          <path d="M22 40 h22 M22 46 h14" stroke="var(--color-white)" strokeWidth="2.5" strokeLinecap="round" opacity="0.8" />
         </g>
       )}
     </svg>
   );
 }
 
-/** ภาพสินค้า: ชื่อตรงกับภาพเฉพาะชิ้น → ใช้ภาพนั้น · ไม่งั้นใช้ภาพอาหาร (ถ้ามี) หรือภาพหมวด */
-export function ProductArt({ art, category, title, className }: { art?: StoreCategory; category: ListingCategory; title?: string; className?: string }) {
-  const item = title ? artForTitle(title) : undefined;
-  if (item) return <ItemArt kind={item} className={className} />;
-  return art ? <FoodArt kind={art} className={className} /> : <CategoryArt kind={category} className={className} />;
+/** ภาพสินค้า: รูปถ่ายจริง (ถ้ามี) → อีโมจิของหมวด */
+export function ProductArt({ photo, category, className }: { photo?: string; pic?: ProductPic; art?: StoreCategory; category: ListingCategory; className?: string }) {
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าตัวอย่างใน public/products หรือรูปที่ผู้ขายอัปโหลด
+    return <img src={photo} alt="" loading="lazy" className={cn("block rounded-[inherit] object-cover", className)} />;
+  }
+  return <CategoryArt kind={category} className={className} />;
 }

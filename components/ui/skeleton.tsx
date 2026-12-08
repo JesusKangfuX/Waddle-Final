@@ -9,7 +9,7 @@ export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div role="status" aria-label="กำลังโหลด" className="flex flex-col gap-3">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4">
+        <div key={i} className="flex items-center gap-3 rounded-2xl border border-ink/5 bg-white p-4">
           <Skeleton className="size-14 shrink-0 rounded-lg" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-2/3" />

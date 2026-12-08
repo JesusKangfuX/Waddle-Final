@@ -75,7 +75,7 @@ export function DesignSystemScreen() {
           <SceneBanner className="h-32">
             <div className="flex h-full flex-col justify-center p-4">
               <p className="text-outline text-2xl">สั่งรวมรอบ ค่าหิ้วหาร!</p>
-              <p className="mt-1 w-fit rounded-full bg-white/90 px-2 text-sm font-semibold text-ink">มดกำลังไปโรงอาหาร 12:00 น.</p>
+              <p className="mt-1 w-fit rounded-full bg-white/90 px-2 text-sm font-semibold text-ink">คนรับงานกำลังไปโรงอาหาร 12:00 น.</p>
             </div>
           </SceneBanner>
         </Section>
@@ -139,7 +139,7 @@ export function DesignSystemScreen() {
             <Badge tone="grass">เปิดอยู่</Badge>
             <Badge tone="sun">รอยืนยันกฎห้องสมุด</Badge>
             <Badge tone="red">ข้อพิพาท</Badge>
-            <Badge tone="ink">มด</Badge>
+            <Badge tone="ink">คนรับงาน</Badge>
             <ExampleTag />
             <StatusBadge status="in_progress" />
           </div>
@@ -188,7 +188,7 @@ export function DesignSystemScreen() {
             </Field>
             <RadioGroup defaultValue="point">
               <RadioRow id="ds-r1" value="point" title="จุดนัดรับ" description="ปลอดภัยกว่า แนะนำ" trailing={<MapPin className="size-5" />} />
-              <RadioRow id="ds-r2" value="room" title="หน้าห้อง" description="มดจะเห็นเลขห้องหลังรับงาน" />
+              <RadioRow id="ds-r2" value="room" title="หน้าห้อง" description="คนรับงานจะเห็นเลขห้องหลังรับงาน" />
             </RadioGroup>
             <label className="flex items-center gap-3 text-base">
               <Checkbox defaultChecked /> ยอมรับกฎสินค้าต้องห้าม
@@ -226,11 +226,11 @@ export function DesignSystemScreen() {
           <Card className="flex items-center gap-3 p-4">
             <Avatar name="ต้น" tone="grass" verified />
             <div className="flex-1">
-              <p className="font-bold">ต้น · มด</p>
+              <p className="font-bold">ต้น · คนรับงาน</p>
               <p className="text-sm text-ink-muted">สถาปัตย์ ปี 3 · ส่งแล้ว 128 งาน</p>
             </div>
             <Badge tone="ink">
-              <Bike /> มด
+              <Bike /> คนรับงาน
             </Badge>
           </Card>
           <div className="flex gap-3">
@@ -293,7 +293,7 @@ export function DesignSystemScreen() {
               </DialogTrigger>
               <DialogContent>
                 <DialogTitle>ยกเลิกงานนี้?</DialogTitle>
-                <DialogDescription>เงินพักกลางจะคืนเข้ากระเป๋า DEMO</DialogDescription>
+                <DialogDescription>เงินที่ระบบถือไว้จะคืนเข้ากระเป๋า DEMO</DialogDescription>
                 <div className="mt-5 grid grid-cols-2 gap-3">
                   <DialogClose asChild>
                     <Button variant="secondary">ไม่ยกเลิก</Button>

@@ -1,34 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import {
-  Ban,
-  BellPlus,
-  Check,
-  ChevronLeft,
-  Flag,
-  ImagePlus,
-  MessageCircle,
-  PencilLine,
-  Pin,
-  Plus,
-  Star,
-  Store,
-  Trash2,
-  UserCheck,
-  Users,
-} from "lucide-react";
+import { BadgeCheck, Ban, BellPlus, BriefcaseBusiness, Clock3, Eye, Check, ChevronLeft, Flag, ImagePlus, Menu, MessageCircle, Palette, PencilLine, Pin, Plus, Share2, Store, Trash2, UserCheck, Users } from "lucide-react";
+import { ArtTile, StarGlyph } from "@/components/ui/task-art";
 import { data, useMutation, useQuery, type BannerTheme, type MarketItem, type ProfileReview, type StorefrontView, type UserSummary } from "@/lib/data";
 import { baht, shortDate, timeAgo } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { AVATAR_PRESETS, Avatar, GooseFace } from "@/components/ui/avatar";
+import { AvatarCropper } from "@/components/ui/avatar-cropper";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Heart, Sparkle, Star as StarDoodle } from "@/components/ui/doodles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KeepWords } from "@/components/ui/keep-words";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -39,19 +24,27 @@ import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TopBar } from "@/components/ui/top-bar";
 import { ProductCard } from "@/features/market/market-cards";
+import { GigCard } from "@/features/freelance/freelance-bits";
+import { GateSheet, useCapabilities } from "@/components/ui/access";
 import { cn } from "@/lib/utils";
 
 /* ================================================================== */
 /* แบนเนอร์หลังรูปโปรไฟล์                                                */
 /* ================================================================== */
 
-export const BANNER_THEMES: Record<BannerTheme, { label: string; bg: string; a: string; b: string }> = {
-  orange: { label: "ส้มสด", bg: "bg-orange-500", a: "#ffa64d", b: "var(--color-orange-500)" },
-  pink: { label: "ชมพูหวาน", bg: "bg-pink-400", a: "#ffa3cd", b: "var(--color-pink-400)" },
-  sky: { label: "ฟ้าใส", bg: "bg-sky-300", a: "#bfe0f6", b: "var(--color-sky-300)" },
-  mint: { label: "มิ้นต์", bg: "bg-mint-400", a: "#86e0c6", b: "var(--color-mint-400)" },
-  grape: { label: "องุ่น", bg: "bg-grape-400", a: "#bba6ff", b: "var(--color-grape-400)" },
-  sun: { label: "เหลืองแดด", bg: "bg-sun-400", a: "#ffd66b", b: "var(--color-sun-400)" },
+export const BANNER_THEMES: Record<BannerTheme, { label: string; bg: string }> = {
+  orange: { label: "ส้มสด", bg: "bg-gradient-to-br from-orange-100 to-orange-500" },
+  pink: { label: "ชมพูหวาน", bg: "bg-gradient-to-br from-pink-100 to-pink-400" },
+  sky: { label: "ฟ้าใส", bg: "bg-gradient-to-br from-sky-100 to-sky-300" },
+  mint: { label: "มิ้นต์", bg: "bg-gradient-to-br from-mint-100 to-mint-400" },
+  grape: { label: "องุ่น", bg: "bg-gradient-to-br from-grape-100 to-grape-400" },
+  sun: { label: "เหลืองแดด", bg: "bg-gradient-to-br from-sun-100 to-sun-400" },
+  sunset: { label: "พระอาทิตย์ตก", bg: "bg-gradient-to-br from-sun-300 via-orange-500 to-pink-400" },
+  ocean: { label: "ทะเล", bg: "bg-gradient-to-br from-sky-300 to-grape-400" },
+  forest: { label: "ป่าเขียว", bg: "bg-gradient-to-br from-mint-400 to-grass-700" },
+  night: { label: "ค่ำคืน", bg: "bg-gradient-to-br from-grape-700 to-ink" },
+  peach: { label: "พีช", bg: "bg-gradient-to-br from-orange-100 to-pink-100" },
+  lilac: { label: "ไลแลค", bg: "bg-gradient-to-br from-grape-100 to-sky-100" },
 };
 
 export function StorefrontBanner({
@@ -75,14 +68,8 @@ export function StorefrontBanner({
         <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
       ) : (
         <>
-          <div
-            aria-hidden
-            className="bg-checker absolute inset-0 opacity-60"
-            style={{ "--checker-a": t.a, "--checker-b": t.b, "--checker-size": "36px" } as React.CSSProperties}
-          />
-          <Sparkle className="absolute left-[44%] top-5 size-7 animate-float" />
-          <StarDoodle className="absolute right-8 top-6 size-6 animate-spin-slow" fill="var(--color-white)" />
-          <Heart className="absolute left-[64%] top-14 size-5 animate-float [animation-delay:600ms]" />
+          <span aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-white/25" />
+          <span aria-hidden className="absolute right-24 top-20 size-24 rounded-full bg-white/20" />
         </>
       )}
       {headline ? (
@@ -93,26 +80,6 @@ export function StorefrontBanner({
       {children}
     </div>
   );
-}
-
-/** ครอบรูปเป็นสี่เหลี่ยมจัตุรัสกลางภาพ 256px (JPEG) สำหรับรูปโปรไฟล์ */
-async function fileToAvatar(file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) throw new Error("เลือกไฟล์รูปภาพเท่านั้น");
-  if (file.size > 12 * 1024 * 1024) throw new Error("รูปใหญ่เกิน 12MB");
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const side = Math.min(img.width, img.height);
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 256;
-    canvas.getContext("2d")?.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
-    return canvas.toDataURL("image/jpeg", 0.82);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
 
 /** ย่อรูปที่อัปโหลดให้เหลือกว้างไม่เกิน 960px (JPEG) เพื่อเก็บในเครื่องได้ */
@@ -141,13 +108,19 @@ async function fileToBanner(file: File): Promise<string> {
 
 const REVIEW_TAGS = ["ของดีตรงปก", "อร่อย", "ส่งไว", "ตอบแชทไว", "แพ็กดี", "น่ารัก เป็นกันเอง"];
 
-export function SellerProfileScreen() {
+export function SellerProfileScreen({ userId, own = false }: { userId?: string; own?: boolean } = {}) {
   const router = useRouter();
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ id?: string }>();
+  const id = userId ?? params.id ?? "";
   const { data: user, loading } = useQuery(`user:${id}`, () => data.getUser(id));
   const { data: sf } = useQuery(`storefront:${id}`, () => data.getStorefront(id));
   const { data: items } = useQuery(`market:seller:${id}`, () => data.listMarketItems({ sellerId: id, sort: "popular" }));
   const { data: reviews } = useQuery(`profile-reviews:${id}`, () => data.listProfileReviews(id));
+  const { data: gigs } = useQuery(`gigs:owner:${id}`, () => data.listGigs({ ownerId: id }));
+  const sp = useSearchParams();
+  const tabParam = sp.get("tab");
+  // ?preview=1 = "โปรไฟล์ที่คนอื่นเห็น" ของฉันเอง: แสดงแบบที่คนอื่นเห็นจริง ไม่มีปุ่มของเจ้าของ และกดปุ่มของผู้เยี่ยมชมไม่ได้
+  const preview = sp.get("preview") === "1";
   const { data: users } = useQuery("users", () => data.listUsers());
   const { data: session } = useQuery("session", () => data.getSession());
   const follow = useMutation(data.setFollow);
@@ -157,99 +130,172 @@ export function SellerProfileScreen() {
   const demoNew = useMutation(data.demoSellerPostNew);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
+  const { guest, caps } = useCapabilities();
+  const [gate, setGate] = useState(false);
 
   if (loading && !user) return <PageSkeleton />;
   if (!user) return <EmptyState goose="error" title="ไม่พบผู้ใช้นี้" />;
-  const isMe = sf?.isMe ?? session?.userId === user.id;
+  const owner = !guest && (sf?.isMe ?? session?.userId === user.id);
+  const isMe = owner && !preview;
   const blocked = session?.blockedUserIds.includes(user.id);
   const pinned = (sf?.pinnedIds ?? []).map((pid) => items?.find((i) => i.id === pid)).filter((i): i is MarketItem => Boolean(i));
   const myReview = reviews?.find((r) => r.source === "profile" && r.fromId === session?.userId);
-  const displayName = sf?.shopName ?? user.name;
+  // หัวหน้า = ชื่อคน (ร้านเป็นส่วนหนึ่งของโปรไฟล์)
+  const displayName = user.name;
+  const hasGigs = Boolean(gigs?.length);
+  const gigOrders = gigs?.reduce((s, g) => s + g.ordersDone, 0) ?? 0;
+  const gigReviews = gigs?.reduce((s, g) => s + g.reviews.length, 0) ?? 0;
+  const gigRating = gigReviews ? (gigs ?? []).reduce((s, g) => s + g.rating * g.reviews.length, 0) / gigReviews : 0;
+  const replyHours = gigs?.length ? Math.min(...gigs.map((g) => g.responseHours)) : 0;
+  // แท็บแรก = งานหลักของคนนี้: บริการ (ถ้ามี) เว้นแต่ขายของได้มากกว่างานฟรีแลนซ์ชัดเจน
+  const servicesFirst = hasGigs && (!items?.length || gigOrders >= (sf?.soldTotal ?? 0));
+  // บุคคลทั่วไปขายของในตลาดนักศึกษาไม่ได้ → ไม่มีแท็บสินค้า/ปุ่มลงขายที่กดแล้วเจอทางตัน
+  const outsiderUser = isMe ? !caps.isKmutt : user.faculty.startsWith("บุคคลทั่วไป");
+  const showItems = Boolean(items?.length) || (!outsiderUser && (isMe || !hasGigs));
+  const firstTab = tabParam === "services" || tabParam === "items" || tabParam === "reviews" ? tabParam : servicesFirst ? "services" : showItems ? "items" : "reviews";
 
   const toggleFollow = async () => {
+    if (guest) return setGate(true);
     if (!sf) return;
     const next = !sf.following;
     if (!(await follow.mutate(user.id, next)).ok) return;
     toast(next ? `ติดตาม ${displayName} แล้ว — ลงของใหม่เมื่อไรจะแจ้งเตือน` : "เลิกติดตามแล้ว", next ? "success" : "info");
   };
+  const shareProfile = async () => {
+    const url = `${window.location.origin}/users/${user.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: displayName, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast("คัดลอกลิงก์โปรไฟล์แล้ว", "success");
+      }
+    } catch {
+      /* ผู้ใช้กดยกเลิกการแชร์ */
+    }
+  };
   const chat = async () => {
-    const res = await openThread.mutate({ userId: user.id, title: `คุยกับร้าน ${displayName}` });
+    if (guest) return setGate(true);
+    const res = await openThread.mutate({ userId: user.id, title: sf?.shopName ? `คุยกับร้าน ${sf.shopName}` : `คุยกับ ${user.name}` });
     if (res.ok) router.push(`/chat/${res.value}`);
   };
 
   return (
     <div className="pb-10">
-      <StorefrontBanner theme={sf?.theme ?? "orange"} image={sf?.bannerImage} headline={sf?.headline}>
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
+      {preview && owner ? (
+        <div className="sticky top-0 z-30 flex items-center gap-2 bg-ink px-4 py-2.5 text-sm text-white">
+          <Eye className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">ตัวอย่าง: หน้านี้คือสิ่งที่คนอื่นเห็น · ปุ่มกดไม่ได้</span>
+          <Link href="/profile" className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink">
+            เสร็จ
+          </Link>
+        </div>
+      ) : null}
+
+      {/* แถบบนแบบ IG (D-070): ย้อนกลับ · ชื่อ · ≡ ตั้งค่า (เฉพาะโปรไฟล์ของฉัน) */}
+      <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-cream/95 px-2 backdrop-blur">
+        {own ? (
+          <span className="w-2" />
+        ) : (
           <IconButton
             aria-label="ย้อนกลับ"
-            variant="secondary"
+            variant="ghost"
             size="icon-sm"
             icon={<ChevronLeft className="size-6" />}
             onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
           />
-          {isMe ? (
-            <Button asChild size="sm" variant="secondary">
-              <Link href="/profile/storefront">
-                <PencilLine aria-hidden /> จัดหน้าร้าน
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-      </StorefrontBanner>
+        )}
+        <p className="flex min-w-0 flex-1 items-center gap-1 text-lg font-semibold text-ink">
+          <span className="truncate">{displayName}</span>
+          {user.verified ? <BadgeCheck className="size-4.5 shrink-0 fill-sky-500 text-white" aria-label="ยืนยันตัวตนแล้ว" /> : null}
+        </p>
+        {isMe ? (
+          <IconButton aria-label="ตั้งค่า" variant="ghost" size="icon-sm" icon={<Menu className="size-6" />} onClick={() => router.push("/settings")} />
+        ) : null}
+      </div>
+
+      {/* แบนเนอร์ด้านหลัง (ธีม/รูปที่ร้านตั้ง) · รูปโปรไฟล์ซ้อนขอบล่าง (D-074) */}
+      <StorefrontBanner theme={sf?.theme ?? "orange"} image={sf?.bannerImage} className="h-32" />
 
       <div className="relative px-4">
+        {/* รูป (วงแหวนสีธีมร้านแบบสตอรี่) + ตัวเลข 3 ช่องข้างรูปแบบ IG: ผู้ติดตาม · กำลังติดตาม · รีวิว */}
         <div className="-mt-12 flex items-end gap-3">
-          <span className="rounded-full bg-cream p-1">
-            <Avatar name={user.name} tone={user.tone} src={user.avatar} size="xl" verified={user.verified} />
-          </span>
-          <div className="min-w-0 flex-1 pb-2">
-            <h1 className="truncate text-xl font-semibold leading-tight text-ink">{displayName}</h1>
-            <p className="truncate text-sm text-ink-muted">
-              {sf?.shopName ? `${user.name} · ` : ""}
-              {user.faculty}
-              {user.year ? ` ปี ${user.year}` : ""}
-            </p>
+          <div className="relative shrink-0">
+            {sf?.headline ? (
+              <p className="absolute bottom-[calc(100%-14px)] left-1/2 z-10 w-max max-w-[128px] -translate-x-1/2 rounded-2xl bg-white px-2.5 py-1.5 text-center text-xs font-medium leading-snug text-ink shadow-soft">
+                <KeepWords text={sf.headline} />
+                <span aria-hidden className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45 bg-white" />
+              </p>
+            ) : null}
+            <span className={cn("flex rounded-full p-[3px]", BANNER_THEMES[sf?.theme ?? "orange"].bg)}>
+              <span className="flex rounded-full bg-cream p-[3px]">
+                <Avatar name={user.name} tone={user.tone} src={user.avatar} size="xl" />
+              </span>
+            </span>
           </div>
+          <dl className="grid flex-1 grid-cols-3 pb-1 text-center">
+            <ProfileStat value={sf?.followers ?? "–"} label="ผู้ติดตาม" href={isMe ? "/profile/followers" : undefined} />
+            <ProfileStat value={sf?.followingCount ?? "–"} label="กำลังติดตาม" href={isMe ? "/profile/followers?tab=following" : undefined} />
+            <ProfileStat
+              value={
+                <span className="inline-flex items-center gap-1">
+                  <StarGlyph className="text-[13px]" />
+                  {sf?.reviewCount ? sf.rating.toFixed(1) : "ใหม่"}
+                </span>
+              }
+              label={`${sf?.reviewCount ?? 0} รีวิว`}
+            />
+          </dl>
         </div>
 
-        {user.bio ? <p className="mt-3 text-[15px] leading-relaxed text-ink">{user.bio}</p> : null}
+        <div className="mt-3">
+          <h1 className="text-base font-semibold leading-tight text-ink">{displayName}</h1>
+          {user.username ? <p className="text-sm text-ink-muted">@{user.username}</p> : null}
+          <p className="text-sm text-ink-muted">
+            {user.faculty}
+            {user.year ? ` ปี ${user.year}` : ""}
+          </p>
+          {sf?.shopName || sf?.soldTotal ? (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm">
+              <Store className="size-4 shrink-0 text-orange-700" aria-hidden />
+              {sf.shopName ? <span className="font-medium text-orange-700">ร้าน {sf.shopName}</span> : null}
+              {sf.soldTotal ? <span className="text-ink-soft">{sf.shopName ? "· " : ""}ขายแล้ว {sf.soldTotal} ชิ้น</span> : null}
+            </p>
+          ) : null}
+          {user.bio ? <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink">{user.bio}</p> : null}
+          {hasGigs ? (
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+              <span className="flex items-center gap-1 font-semibold text-ink">
+                <BriefcaseBusiness className="size-4 text-sky-700" aria-hidden /> ฟรีแลนซ์
+              </span>
+              <span>จ้างแล้ว {gigOrders} ครั้ง</span>
+              <span className="flex items-center gap-1">
+                <Clock3 className="size-4" aria-hidden /> ตอบแชทใน ~{replyHours} ชม.
+              </span>
+              {gigReviews ? (
+                <span className="flex items-center gap-1">
+                  <StarGlyph className="text-[13px]" />
+                  {gigRating.toFixed(1)} ({gigReviews} รีวิวงาน)
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
 
-        <dl className="mt-4 grid grid-cols-3 rounded-[22px] bg-white py-3 text-center shadow-soft">
-          <div>
-            <dt className="text-xs text-ink-muted">ผู้ติดตาม</dt>
-            <dd className="text-lg font-bold text-ink">{sf?.followers ?? "–"}</dd>
-          </div>
-          <div className="border-x border-ink/8">
-            <dt className="text-xs text-ink-muted">ขายแล้ว</dt>
-            <dd className="text-lg font-bold text-ink">{sf ? `${sf.soldTotal} ชิ้น` : "–"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-muted">{sf?.reviewCount ?? 0} รีวิว</dt>
-            <dd className="inline-flex items-center gap-1 text-lg font-bold text-ink">
-              <Star className="size-4 fill-sun-400 text-sun-700" aria-hidden />
-              {sf?.reviewCount ? sf.rating.toFixed(1) : "ใหม่"}
-            </dd>
-          </div>
-        </dl>
-
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="mt-4 grid grid-cols-2 gap-2">
           {isMe ? (
             <>
-              <Button asChild>
+              <Button asChild size="sm" variant="secondary">
                 <Link href="/profile/storefront">
-                  <PencilLine aria-hidden /> จัดหน้าร้าน
+                  <PencilLine aria-hidden /> แก้ไขโปรไฟล์
                 </Link>
               </Button>
-              <Button asChild variant="secondary">
-                <Link href="/profile/followers">
-                  <Users aria-hidden /> ฐานลูกค้า {sf?.followers ?? ""}
-                </Link>
+              <Button size="sm" variant="secondary" onClick={shareProfile}>
+                <Share2 aria-hidden /> แชร์โปรไฟล์
               </Button>
             </>
           ) : (
             <>
-              <Button variant={sf?.following ? "secondary" : "primary"} loading={follow.pending} onClick={toggleFollow} disabled={blocked}>
+              <Button size="sm" variant={sf?.following ? "secondary" : "primary"} loading={follow.pending} onClick={toggleFollow} disabled={blocked || preview}>
                 {sf?.following ? (
                   <>
                     <UserCheck aria-hidden /> กำลังติดตาม
@@ -260,7 +306,7 @@ export function SellerProfileScreen() {
                   </>
                 )}
               </Button>
-              <Button variant="secondary" loading={openThread.pending} onClick={chat} disabled={blocked}>
+              <Button size="sm" variant="secondary" loading={openThread.pending} onClick={chat} disabled={blocked || preview}>
                 <MessageCircle aria-hidden /> แชท
               </Button>
             </>
@@ -283,12 +329,41 @@ export function SellerProfileScreen() {
           </section>
         ) : null}
 
-        <Tabs defaultValue="items" className="mt-5">
+        <Tabs key={firstTab} defaultValue={firstTab} className="mt-5">
           <TabsList>
-            <TabsTrigger value="items">สินค้า{items ? ` (${items.length})` : ""}</TabsTrigger>
+            {hasGigs || (isMe && tabParam === "services") ? <TabsTrigger value="services">บริการ{gigs ? ` (${gigs.length})` : ""}</TabsTrigger> : null}
+            {showItems ? <TabsTrigger value="items">สินค้า{items ? ` (${items.length})` : ""}</TabsTrigger> : null}
             <TabsTrigger value="reviews">รีวิว{reviews ? ` (${reviews.length})` : ""}</TabsTrigger>
             <TabsTrigger value="about">ข้อมูล</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="services" className="flex flex-col gap-3">
+            {gigs?.length ? (
+              <ul className="flex flex-col gap-3">
+                {gigs.map((g) => (
+                  <li key={g.id}>
+                    <GigCard gig={g} owner={user} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                goose={null}
+                title="ยังไม่มีบริการฟรีแลนซ์"
+                description={isMe ? "เปิดรับงานตามฝีมือ เช่น ทำเว็บ ถ่ายรูป ติว — ทำออนไลน์หรือนัดเจอก็ได้" : "คนนี้ยังไม่ได้เปิดบริการฟรีแลนซ์"}
+                action={
+                  isMe ? (
+                    <Button asChild>
+                      <Link href="/ant/services/new">
+                        <Plus aria-hidden /> เปิดบริการ
+                      </Link>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+            {isMe ? <p className="text-center text-xs text-ink-muted">ลูกค้าจะทักมาที่แชท แล้วคุณส่งใบเสนอราคาในแชทได้</p> : null}
+          </TabsContent>
 
           <TabsContent value="items" className="flex flex-col gap-3">
             {!items ? (
@@ -311,19 +386,25 @@ export function SellerProfileScreen() {
                 }
               />
             )}
-            {sf?.shopId ? (
-              <Link href={`/food/${sf.shopId}`} className="press flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
-                <span className="grid size-10 place-items-center rounded-xl bg-orange-100 text-orange-700">
-                  <Store className="size-5" aria-hidden />
-                </span>
+            {sf?.shopId && preview ? (
+              <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
+                <ArtTile emoji="🏪" className="size-10 rounded-xl bg-orange-50" artClassName="size-7" />
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block font-semibold text-ink">สั่งจากร้าน {sf.shopName}</span>
-                  <span className="text-ink-muted">ใส่ตะกร้า เลือกนัดรับหรือให้มดส่ง</span>
+                  <span className="text-ink-muted">ลูกค้าใส่ตะกร้าแล้วนัดรับหรือให้คนรับงานส่ง</span>
+                </span>
+              </div>
+            ) : sf?.shopId ? (
+              <Link href={isMe ? "/shop/manage" : `/food/${sf.shopId}`} className="press flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
+                <ArtTile emoji="🏪" className="size-10 rounded-xl bg-orange-50" artClassName="size-7" />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="block font-semibold text-ink">{isMe ? `จัดการร้าน ${sf.shopName}` : `สั่งจากร้าน ${sf.shopName}`}</span>
+                  <span className="text-ink-muted">{isMe ? "สินค้า สต็อก และออเดอร์" : "ใส่ตะกร้า เลือกนัดรับหรือให้คนรับงานส่ง"}</span>
                 </span>
               </Link>
             ) : null}
-            {!isMe ? (
-              <div className="rounded-2xl border-2 border-dashed border-line-strong p-3 text-sm">
+            {!owner ? (
+              <div className="rounded-2xl border-2 border-dashed border-ink/20 p-3 text-sm">
                 <p className="font-semibold text-ink-soft">เครื่องมือเดโม</p>
                 <Button
                   size="sm"
@@ -355,7 +436,7 @@ export function SellerProfileScreen() {
                 ) : (
                   <>
                     <p>{myReview ? "คุณรีวิวไปแล้ว แก้ไขได้" : "เคยซื้อหรือทำงานด้วยกัน? ชมหรือรีวิวได้เลย"}</p>
-                    <Button size="sm" className="mt-2" onClick={() => setReviewOpen(true)} disabled={blocked}>
+                    <Button size="sm" className="mt-2" onClick={() => (guest ? setGate(true) : setReviewOpen(true))} disabled={blocked || preview}>
                       <PencilLine aria-hidden /> {myReview ? "แก้รีวิวของฉัน" : "เขียนรีวิว"}
                     </Button>
                   </>
@@ -382,7 +463,7 @@ export function SellerProfileScreen() {
               <InfoRow label="ยืนยันตัวตน" value={user.verified ? "บัญชี มจธ. แล้ว" : "ยังไม่ยืนยัน"} />
               <InfoRow label="งานรับหิ้ว" value={`ส่งแล้ว ${user.antJobsDone} งาน`} />
             </dl>
-            {!isMe ? (
+            {!owner ? (
               <div className="grid grid-cols-2 gap-3">
                 <Button variant="secondary" onClick={() => router.push(`/report?target=user:${user.id}`)}>
                   <Flag aria-hidden /> รายงาน
@@ -408,7 +489,8 @@ export function SellerProfileScreen() {
         </Tabs>
       </div>
 
-      {!isMe && sf ? <ReviewSheet open={reviewOpen} onOpenChange={setReviewOpen} user={user} storefront={sf} previous={myReview} /> : null}
+      {!owner && sf ? <ReviewSheet open={reviewOpen} onOpenChange={setReviewOpen} user={user} storefront={sf} previous={myReview} /> : null}
+      <GateSheet need="request" open={gate} onOpenChange={setGate} />
 
       <Dialog open={blockOpen} onOpenChange={setBlockOpen}>
         <DialogContent>
@@ -433,6 +515,24 @@ export function SellerProfileScreen() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** ตัวเลขบนหัวโปรไฟล์ (เลขบน ชื่อล่าง แบบ IG) · มี href = แตะดูรายชื่อได้ (เฉพาะโปรไฟล์ของฉัน) */
+function ProfileStat({ value, label, href }: { value: React.ReactNode; label: string; href?: string }) {
+  const body = (
+    <>
+      {/* dt ก่อน dd ตามความหมาย · flex-col-reverse ให้ตัวเลขอยู่บน */}
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className="text-lg font-bold leading-tight text-ink">{value}</dd>
+    </>
+  );
+  return href ? (
+    <Link href={href} className="press flex flex-col-reverse rounded-xl py-0.5 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+      {body}
+    </Link>
+  ) : (
+    <div className="flex flex-col-reverse py-0.5">{body}</div>
   );
 }
 
@@ -508,7 +608,7 @@ function Stars({ value }: { value: number }) {
   return (
     <span className="inline-flex" aria-label={`${value.toFixed(1)} ดาว จาก 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} className={cn("size-3.5", n <= Math.round(value) ? "fill-sun-400 text-sun-700" : "text-ink/20")} aria-hidden />
+        <StarGlyph key={n} on={n <= Math.round(value)} className="text-[12px]" />
       ))}
     </span>
   );
@@ -564,7 +664,7 @@ function ReviewSheet({
   const [comment, setComment] = useState(previous?.comment ?? "");
   const [tags, setTags] = useState<string[]>(previous?.tags ?? []);
   const submit = useMutation(data.submitProfileReview);
-  const name = storefront.shopName ?? user.name;
+  const name = storefront.shopName ? `${user.name} · ร้าน ${storefront.shopName}` : user.name;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -591,7 +691,7 @@ function ReviewSheet({
                 onClick={() => setRating(n)}
                 className="press grid size-12 place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
               >
-                <Star className={cn("size-9 transition-colors", n <= rating ? "fill-sun-400 text-sun-700" : "text-ink/25")} aria-hidden />
+                <StarGlyph on={n <= rating} className="text-[30px] transition-all" />
               </button>
             ))}
           </div>
@@ -636,10 +736,21 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
   const [pinned, setPinned] = useState<string[]>(sf.pinnedIds);
   const [sections, setSections] = useState<Record<string, string>>(sf.sections ?? {});
   const [avatar, setAvatar] = useState<string | undefined>(me.avatar);
+  const [name, setName] = useState(me.name);
+  const [username, setUsername] = useState(me.username ?? "");
+  const [bgOpen, setBgOpen] = useState(false);
+  const [triedName, setTriedName] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const avatarRef = useRef<HTMLInputElement>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const save = useMutation(data.updateStorefront);
   const saveAvatar = useMutation(data.setMyAvatar);
+  const saveName = useMutation(data.setMyName);
+  const saveUsername = useMutation(data.setMyUsername);
+  const cleanName = name.trim().replace(/\s+/g, " ");
+  const cleanUser = username.trim().replace(/^@/, "").toLowerCase();
+  const userError = cleanUser && !/^[a-z][a-z0-9_.]{2,19}$/.test(cleanUser) ? "3–20 ตัว ใช้ a-z ตัวเลข _ . และขึ้นต้นด้วยตัวอักษร" : undefined;
+  const nameError = cleanName.length < 2 || cleanName.length > 30 ? "ชื่อที่แสดง 2–30 ตัวอักษร (ชื่อเล่นก็ได้)" : undefined;
 
   const togglePin = (id: string) =>
     setPinned((p) => {
@@ -652,27 +763,139 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
     });
 
   const submit = async () => {
+    setTriedName(true);
+    if (nameError) {
+      toast(nameError, "error");
+      document.getElementById("sf-name")?.focus();
+      return;
+    }
+    if (userError) {
+      toast(userError, "error");
+      document.getElementById("sf-username")?.focus();
+      return;
+    }
+    if (cleanName !== me.name && !(await saveName.mutate(cleanName)).ok) return;
+    if (cleanUser !== (me.username ?? "") && !(await saveUsername.mutate(cleanUser)).ok) return;
     if (avatar !== me.avatar && !(await saveAvatar.mutate(avatar ?? null)).ok) return;
     const res = await save.mutate({ theme, bannerImage: image ?? null, headline, pinnedIds: pinned, bio, sections });
     if (!res.ok) return;
-    toast("บันทึกหน้าร้านแล้ว", "success");
+    toast("บันทึกโปรไฟล์แล้ว", "success");
     onDone();
   };
 
   return (
     <>
-      <TopBar title="จัดหน้าร้านของฉัน" subtitle="แบนเนอร์ · ข้อความ · สินค้าแนะนำ" backHref={`/users/${me.id}`} />
+      <TopBar title="แก้ไขโปรไฟล์" subtitle="ชื่อ · รูป · แบนเนอร์ · ข้อความ · สินค้าแนะนำ" backHref="/profile" />
+      <Sheet open={bgOpen} onOpenChange={setBgOpen}>
+        <SheetContent>
+          <SheetTitle>พื้นหลังแบนเนอร์</SheetTitle>
+          <SheetDescription>เลือกสีสำเร็จรูป หรืออัปโหลดรูปของคุณเอง</SheetDescription>
+          <div className="flex max-h-[62vh] flex-col gap-4 overflow-y-auto py-3">
+            <div role="radiogroup" aria-label="ธีมแบนเนอร์" className="grid grid-cols-3 gap-3">
+              {(Object.keys(BANNER_THEMES) as BannerTheme[]).map((k) => {
+                const on = theme === k && !image;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={`ธีม${BANNER_THEMES[k].label}`}
+                    onClick={() => {
+                      setTheme(k);
+                      setImage(undefined);
+                    }}
+                    className={cn("press flex flex-col items-center gap-1.5 rounded-2xl p-1.5 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", on ? "bg-orange-100 ring-2 ring-orange-500" : "bg-white shadow-soft")}
+                  >
+                    <span className={cn("grid h-14 w-full place-items-center rounded-xl", BANNER_THEMES[k].bg)}>{on ? <Check className="size-5 text-white drop-shadow" strokeWidth={3} aria-hidden /> : null}</span>
+                    <span className="text-xs font-semibold text-ink">{BANNER_THEMES[k].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              ref={fileRef}
+              id="sf-upload"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  setImage(await fileToBanner(file));
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : "อัปโหลดรูปไม่ได้", "error");
+                }
+              }}
+            />
+            <div className="flex gap-2">
+              <Button variant="secondary" className="flex-1" onClick={() => fileRef.current?.click()}>
+                <ImagePlus aria-hidden /> {image ? "เปลี่ยนรูปแบนเนอร์" : "อัปโหลดรูปของคุณ"}
+              </Button>
+              {image ? <IconButton aria-label="ลบรูปแบนเนอร์" variant="secondary" icon={<Trash2 />} onClick={() => setImage(undefined)} /> : null}
+            </div>
+            <p className="text-xs text-ink-muted">แนะนำรูปแนวนอน · รูปต้องไม่ละเมิดลิขสิทธิ์และไม่ผิดกฎของแอป</p>
+          </div>
+          <Button onClick={() => setBgOpen(false)} className="w-full">
+            เสร็จแล้ว
+          </Button>
+        </SheetContent>
+      </Sheet>
       <div className="flex flex-col gap-6 pb-action">
         <div>
-          <StorefrontBanner theme={theme} image={image} headline={headline} />
+          <div className="relative">
+            <StorefrontBanner theme={theme} image={image} headline={headline} />
+            <button
+              type="button"
+              onClick={() => setBgOpen(true)}
+              aria-haspopup="dialog"
+              className="press absolute left-3 top-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3.5 text-sm font-semibold text-ink shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+            >
+              <Palette className="size-4" aria-hidden /> เปลี่ยนพื้นหลัง
+            </button>
+          </div>
           <div className="-mt-10 flex items-end gap-3 px-4">
             <span className="rounded-full bg-cream p-1">
               <Avatar name={me.name} tone={me.tone} src={avatar} size="lg" verified={me.verified} />
             </span>
-            <p className="pb-2 font-semibold text-ink">{sf.shopName ?? me.name}</p>
+            <p className="min-w-0 pb-2">
+              <span className="block truncate font-semibold text-ink">{cleanName || me.name}</span>
+              {cleanUser && !userError ? <span className="block truncate text-sm text-ink-muted">@{cleanUser}</span> : null}
+              {sf.shopName ? <span className="block truncate text-sm text-orange-700">ร้าน {sf.shopName}</span> : null}
+            </p>
           </div>
           <p className="px-4 pt-1 text-xs text-ink-muted">ตัวอย่างหน้าร้าน (อัปเดตทันทีเมื่อแก้)</p>
         </div>
+
+        <section aria-labelledby="sf-name-title" className="flex flex-col gap-3 px-4">
+          <h2 id="sf-name-title" className="text-lg font-semibold">
+            ชื่อและชื่อผู้ใช้
+          </h2>
+          <Field label="ชื่อหลัก" htmlFor="sf-name" error={triedName ? nameError : undefined} hint="ชื่อที่คนอื่นเห็น ชื่อเล่นก็ได้ · แสดงในแชท รีวิว และหน้าโปรไฟล์">
+            <Input id="sf-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoComplete="nickname" aria-invalid={Boolean(triedName && nameError)} />
+          </Field>
+          <Field label="ชื่อผู้ใช้ (username)" htmlFor="sf-username" optional error={userError} hint="ใช้ค้นหาและแท็กคุณ · a-z ตัวเลข _ . 3–20 ตัว · ไม่ซ้ำกับคนอื่น">
+            <div className="relative">
+              <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-ink-muted">
+                @
+              </span>
+              <Input
+                id="sf-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value.replace(/[^A-Za-z0-9_.@]/g, "").slice(0, 21))}
+                maxLength={21}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="เช่น fah.kmutt"
+                aria-invalid={Boolean(userError)}
+                className="pl-9"
+              />
+            </div>
+          </Field>
+        </section>
 
         <section aria-labelledby="sf-avatar" className="flex flex-col gap-3 px-4">
           <div>
@@ -694,11 +917,9 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (!file) return;
-                  try {
-                    setAvatar(await fileToAvatar(file));
-                  } catch (err) {
-                    toast(err instanceof Error ? err.message : "อัปโหลดรูปไม่ได้", "error");
-                  }
+                  if (!file.type.startsWith("image/")) return toast("เลือกไฟล์รูปภาพเท่านั้น", "error");
+                  if (file.size > 12 * 1024 * 1024) return toast("รูปใหญ่เกิน 12MB", "error");
+                  setCropFile(file); // เปิดหน้าจัดรูปให้พอดีวงกลมก่อนบันทึก (D-112)
                 }}
               />
               <Button variant="secondary" size="sm" onClick={() => avatarRef.current?.click()}>
@@ -711,6 +932,14 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
               ) : null}
             </div>
           </div>
+          <AvatarCropper
+            file={cropFile}
+            onCancel={() => setCropFile(null)}
+            onDone={(url) => {
+              setAvatar(url);
+              setCropFile(null);
+            }}
+          />
           <div role="radiogroup" aria-label="หน้าห่านสำเร็จรูป" className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
             {AVATAR_PRESETS.map((p) => {
               const value = `preset:${p.key}`;
@@ -740,54 +969,9 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
           <h2 id="sf-banner" className="text-lg font-semibold">
             แบนเนอร์หลังรูปโปรไฟล์
           </h2>
-          <div role="radiogroup" aria-label="ธีมแบนเนอร์" className="flex flex-wrap gap-3">
-            {(Object.keys(BANNER_THEMES) as BannerTheme[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={theme === k && !image}
-                aria-label={`ธีม${BANNER_THEMES[k].label}`}
-                onClick={() => {
-                  setTheme(k);
-                  setImage(undefined);
-                }}
-                className={cn(
-                  "press grid size-12 place-items-center rounded-2xl border-2 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-                  BANNER_THEMES[k].bg,
-                  theme === k && !image ? "border-ink" : "border-transparent",
-                )}
-              >
-                {theme === k && !image ? <Check className="size-5 text-ink" strokeWidth={3} aria-hidden /> : null}
-              </button>
-            ))}
-          </div>
-          <input
-            ref={fileRef}
-            id="sf-upload"
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (!file) return;
-              try {
-                setImage(await fileToBanner(file));
-              } catch (err) {
-                toast(err instanceof Error ? err.message : "อัปโหลดรูปไม่ได้", "error");
-              }
-            }}
-          />
-          <div className="flex gap-2">
-            <Button variant="secondary" className="flex-1" onClick={() => fileRef.current?.click()}>
-              <ImagePlus aria-hidden /> {image ? "เปลี่ยนรูปแบนเนอร์" : "อัปโหลดรูปของคุณ"}
-            </Button>
-            {image ? (
-              <IconButton aria-label="ลบรูปแบนเนอร์" variant="secondary" icon={<Trash2 />} onClick={() => setImage(undefined)} />
-            ) : null}
-          </div>
-          <p className="text-xs text-ink-muted">แนะนำรูปแนวนอน · รูปต้องไม่ละเมิดลิขสิทธิ์และไม่ผิดกฎของแอป</p>
+          <Button variant="secondary" onClick={() => setBgOpen(true)}>
+            <Palette aria-hidden /> เปลี่ยนพื้นหลังแบนเนอร์
+          </Button>
           <Field label="ข้อความบนแบนเนอร์" htmlFor="sf-headline" optional hint={`${headline.length}/40 · เช่น “คุกกี้โฮมเมด อบสดทุกเช้า”`}>
             <Input id="sf-headline" value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={40} />
           </Field>
@@ -820,7 +1004,7 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
                       )}
                     >
                       <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-orange-50">
-                        <ProductArt art={item.art} category={item.category} title={item.title} className="size-10" />
+                        <ProductArt photo={item.photo} category={item.category} className={item.photo ? "size-12 rounded-xl" : "size-10"} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold text-ink">{item.title}</span>
@@ -861,8 +1045,8 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
         </Link>
       </div>
       <StickyAction>
-        <Button size="lg" className="w-full" onClick={submit} loading={save.pending || saveAvatar.pending}>
-          บันทึกหน้าร้าน
+        <Button size="lg" className="w-full" onClick={submit} loading={save.pending || saveAvatar.pending || saveName.pending}>
+          บันทึกโปรไฟล์
         </Button>
       </StickyAction>
     </>
@@ -909,7 +1093,7 @@ function SectionEditor({
         {items.map((item) => (
           <li key={item.id} className="flex items-center gap-3 rounded-2xl bg-white p-2.5 shadow-soft">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-orange-50">
-              <ProductArt art={item.art} category={item.category} title={item.title} className="size-10" />
+              <ProductArt photo={item.photo} category={item.category} className={item.photo ? "size-12 rounded-xl" : "size-10"} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-ink">{item.title}</span>
@@ -939,6 +1123,7 @@ function SectionEditor({
 /* ================================================================== */
 
 export function FollowersScreen() {
+  const tabParam = useSearchParams().get("tab");
   const { data: followers, loading } = useQuery("my-followers", () => data.listMyFollowers());
   const { data: following } = useQuery("my-following", () => data.listFollowing());
   const { data: me } = useQuery("me", () => data.getMe());
@@ -963,8 +1148,8 @@ export function FollowersScreen() {
 
   return (
     <>
-      <TopBar title="ฐานลูกค้า" subtitle={sf ? `ผู้ติดตาม ${sf.followers} คน` : undefined} backHref={meId ? `/users/${meId}` : "/profile"} />
-      <Tabs defaultValue="followers" className="px-4 pb-10">
+      <TopBar title="ฐานลูกค้า" subtitle={sf ? `ผู้ติดตาม ${sf.followers} คน` : undefined} backHref="/profile" />
+      <Tabs defaultValue={tabParam === "following" ? "following" : "followers"} className="px-4 pb-10">
         <TabsList>
           <TabsTrigger value="followers">ผู้ติดตามฉัน</TabsTrigger>
           <TabsTrigger value="following">ร้านที่ฉันติดตาม</TabsTrigger>

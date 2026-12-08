@@ -2,7 +2,7 @@ import type { ListingCategory, ListingCondition } from "@/lib/data/types";
 import { MARKET_CATEGORIES } from "@/lib/market";
 
 /** หมวดสินค้าในตลาด (แหล่งเดียวกับหน้าแรก: lib/market.ts) */
-export const LISTING_CATEGORIES = MARKET_CATEGORIES.map(({ key, label, icon }) => ({ key, label, icon }));
+export const LISTING_CATEGORIES = MARKET_CATEGORIES.map(({ key, label, icon, emoji, bg }) => ({ key, label, icon, emoji, bg }));
 
 export const CONDITION_LABEL: Record<ListingCondition, string> = {
   new: "ใหม่",

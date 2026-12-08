@@ -1,0 +1,94 @@
+# ภาพวัตถุ 3D (emoji3d)
+
+Microsoft Fluent Emoji 3D — https://github.com/microsoft/fluentui-emoji — MIT License (c) Microsoft Corporation.
+ย่อเป็น 128px webp เพื่อให้ทุกอุปกรณ์เห็นภาพเดียวกัน (D-061)
+
+- 1f310.webp — Globe with meridians
+- 1f35b.webp — Curry rice
+- 1f35c.webp — Steaming bowl
+- 1f36a.webp — Cookie
+- 1f370.webp — Shortcake
+- 1f375.webp — Teacup without handle
+- 1f381.webp — Wrapped gift
+- 1f382.webp — Birthday cake
+- 1f389.webp — Party popper
+- 1f392.webp — Backpack
+- 1f393.webp — Graduation cap
+- 1f39e.webp — Film frames
+- 1f3a4.webp — Microphone
+- 1f3a8.webp — Artist palette
+- 1f3ab.webp — Ticket
+- 1f3ac.webp — Clapper board
+- 1f3b8.webp — Guitar
+- 1f3b9.webp — Musical keyboard
+- 1f3c6.webp — Trophy
+- 1f3cb.webp — Person lifting weights
+- 1f3d0.webp — Volleyball
+- 1f3ea.webp — Convenience store
+- 1f3f7.webp — Label
+- 1f3f8.webp — Badminton
+- 1f40d.webp — Snake
+- 1f414.webp — Chicken
+- 1f44b.webp — Waving hand
+- 1f455.webp — T-shirt
+- 1f484.webp — Lipstick
+- 1f487.webp — Person getting haircut
+- 1f490.webp — Bouquet
+- 1f4ac.webp — Speech balloon
+- 1f4bb.webp — Laptop
+- 1f4bc.webp — Briefcase
+- 1f4c8.webp — Chart increasing
+- 1f4ca.webp — Bar chart
+- 1f4cb.webp — Clipboard
+- 1f4cf.webp — Straight ruler
+- 1f4d0.webp — Triangular ruler
+- 1f4d5.webp — Closed book
+- 1f4d6.webp — Open book
+- 1f4da.webp — Books
+- 1f4dd.webp — Memo
+- 1f4e3.webp — Megaphone
+- 1f4e6.webp — Package
+- 1f4f1.webp — Mobile phone
+- 1f4f2.webp — Mobile phone with arrow
+- 1f4f7.webp — Camera
+- 1f4f8.webp — Camera with flash
+- 1f50d.webp — Magnifying glass tilted left
+- 1f511.webp — Key
+- 1f514.webp — Bell
+- 1f56f.webp — Candle
+- 1f5a5.webp — Desktop computer
+- 1f5a8.webp — Printer
+- 1f5bc.webp — Framed picture
+- 1f5c2.webp — Card index dividers
+- 1f5e3.webp — Speaking head
+- 1f642.webp — Slightly smiling face
+- 1f69a.webp — Delivery truck
+- 1f6cd.webp — Shopping bags
+- 1f6d2.webp — Shopping cart
+- 1f6e0.webp — Hammer and wrench
+- 1f6e1.webp — Shield
+- 1f6f5.webp — Motor scooter
+- 1f916.webp — Robot
+- 1f91d.webp — Handshake
+- 1f964.webp — Cup with straw
+- 1f9ca.webp — Ice
+- 1f9cb.webp — Bubble tea
+- 1f9d1-200d-1f4bb.webp — Technologist
+- 1f9d1-200d-1f4bc.webp — Office worker
+- 1f9ee.webp — Abacus
+- 1f9f2.webp — Magnet
+- 1f9f3.webp — Luggage
+- 1f9f6.webp — Yarn
+- 1f9fa.webp — Basket
+- 1f9fe.webp — Receipt
+- 1faaa.webp — Identification card
+- 1fabf.webp — Goose
+- 2602.webp — Umbrella
+- 2615.webp — Hot beverage
+- 26fa.webp — Tent
+- 270d.webp — Writing hand
+- 270f.webp — Pencil
+- 2713.webp — Check mark
+- 2728.webp — Sparkles
+- 2b50.webp — Star (คะแนนรีวิว · D-113)
+- 1f4cc.webp — Pushpin (แชทที่ปักหมุด)

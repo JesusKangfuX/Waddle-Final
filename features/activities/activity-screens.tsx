@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
-import { CalendarDays, Flag, HeartHandshake, MapPin, Plus, Users } from "lucide-react";
+import { useDeferredValue, useState } from "react";
+import { CalendarDays, Flag, HeartHandshake, MapPin, MessagesSquare, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { ArtGlyph } from "@/components/ui/task-art";
 import { data, useMutation, useQuery, type Activity, type ActivityCategory } from "@/lib/data";
 import { dateTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -22,6 +23,7 @@ import { Notice } from "@/components/ui/notice";
 import { QtyStepper } from "@/components/ui/qty-stepper";
 import { RuleAck } from "@/components/ui/rule-ack";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Thumb } from "@/components/ui/thumb-art";
 import { TopBar } from "@/components/ui/top-bar";
 import { ACTIVITY_CATEGORIES, activityCategory } from "@/features/activities/activity-meta";
@@ -48,7 +50,7 @@ function ActivityCard({ a, joined }: { a: Activity; joined: boolean }) {
     <Card asChild interactive>
       <Link href={`/activities/${a.id}`} className="flex flex-col gap-3 p-4">
         <div className="flex items-start gap-3">
-          <Thumb icon={cat.icon} tone={cat.tone} size="md" />
+          <Thumb emoji={cat.emoji} tone={cat.tone} size="md" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap gap-1.5">
               <Badge tone="sky" size="sm">
@@ -77,9 +79,22 @@ function ActivityCard({ a, joined }: { a: Activity; joined: boolean }) {
 
 /** A1 บอร์ดหาเพื่อนทำกิจกรรม (ไม่เกี่ยวกับเงิน) */
 export function ActivitiesScreen() {
-  const [category, setCategory] = useState<ActivityCategory | "all">("all");
-  const { data: activities, loading } = useQuery(`activities:${category}`, () => data.listActivities(category));
+  // คัดกรอง: หมวด (เลือกได้หลายหมวด) + สถานะที่นั่ง (ทั้งหมด / ยังไม่เต็ม / เต็มแล้ว)
+  const [cats, setCats] = useState<ActivityCategory[]>([]);
+  const [seat, setSeat] = useState<"all" | "open" | "full">("all");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const { data: activities, loading } = useQuery("activities:all", () => data.listActivities("all"));
   const { data: me } = useQuery("me", () => data.getMe());
+  const [query, setQuery] = useState("");
+  const q = useDeferredValue(query).trim().toLowerCase();
+  // ค้นจากชื่อกิจกรรม รายละเอียด สถานที่ และชื่อหมวด
+  const isFull = (x: Activity) => x.participantIds.length >= x.capacity;
+  const filterCount = cats.length + (seat === "all" ? 0 : 1);
+  const toggleCat = (k: ActivityCategory) => setCats((cur) => (cur.includes(k) ? cur.filter((c) => c !== k) : [...cur, k]));
+  const shown = (activities ?? [])
+    .filter((x) => !cats.length || cats.includes(x.category))
+    .filter((x) => seat === "all" || (seat === "full") === isFull(x))
+    .filter((x) => !q || [x.title, x.description, x.place, activityCategory(x.category).label].some((t) => t.toLowerCase().includes(q)));
 
   return (
     <FlowPage
@@ -102,26 +117,89 @@ export function ActivitiesScreen() {
         </StickyAction>
       }
     >
-      <div role="group" aria-label="หมวดกิจกรรม" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
-        <Chip selected={category === "all"} onClick={() => setCategory("all")}>
-          ทั้งหมด
-        </Chip>
-        {ACTIVITY_CATEGORIES.map((c) => (
-          <Chip key={c.key} selected={category === c.key} onClick={() => setCategory(c.key)} icon={<c.icon aria-hidden />}>
-            {c.label}
-          </Chip>
-        ))}
+      <div className="flex items-center gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <span className="sr-only">ค้นหากิจกรรม</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink" aria-hidden />
+          <Input
+            id="activity-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="หากิจกรรม ค่าย แข่งขัน สถานที่…"
+            className="rounded-2xl border-ink/5 pl-12 shadow-soft"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => setFilterOpen(true)}
+          aria-label={filterCount ? `คัดกรอง (${filterCount})` : "คัดกรอง"}
+          className={cn("press relative grid size-12 shrink-0 place-items-center rounded-2xl shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", filterCount ? "bg-orange-500 text-white" : "bg-white text-ink")}
+        >
+          <SlidersHorizontal className="size-5" aria-hidden />
+          {filterCount ? <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-red-600 text-[11px] font-bold text-white">{filterCount}</span> : null}
+        </button>
       </div>
+      {filterCount ? (
+        <div role="group" aria-label="ตัวกรองที่ใช้อยู่" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+          {seat !== "all" ? (
+            <Chip selected className="h-8 px-3" icon={<X />} onClick={() => setSeat("all")}>
+              {seat === "full" ? "เต็มแล้ว" : "ยังไม่เต็ม"}
+            </Chip>
+          ) : null}
+          {cats.map((k) => (
+            <Chip key={k} selected className="h-8 px-3" icon={<X />} onClick={() => toggleCat(k)}>
+              {activityCategory(k).label}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
+        <SheetContent>
+          <div className="flex flex-col gap-4 px-1 pb-2">
+            <div>
+              <SheetTitle>คัดกรองกิจกรรม</SheetTitle>
+              <SheetDescription>เลือกสถานะที่นั่ง และหมวดที่สนใจ (เลือกได้หลายหมวด)</SheetDescription>
+            </div>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-ink">สถานะที่นั่ง</p>
+              <div role="radiogroup" aria-label="สถานะที่นั่ง" className="flex flex-wrap gap-2">
+                <Chip role="radio" selected={seat === "all"} onClick={() => setSeat("all")}>ทั้งหมด</Chip>
+                <Chip role="radio" selected={seat === "open"} onClick={() => setSeat("open")}>กลุ่มที่ยังไม่เต็ม</Chip>
+                <Chip role="radio" selected={seat === "full"} onClick={() => setSeat("full")}>กลุ่มที่เต็มแล้ว</Chip>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-ink">หมวดหมู่</p>
+              <div role="group" aria-label="หมวดกิจกรรม" className="flex flex-wrap gap-2">
+                {ACTIVITY_CATEGORIES.map((c) => (
+                  <Chip key={c.key} selected={cats.includes(c.key)} onClick={() => toggleCat(c.key)} icon={<ArtGlyph emoji={c.emoji} />}>
+                    {c.label}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" variant="secondary" className="flex-1" disabled={!filterCount} onClick={() => (setCats([]), setSeat("all"))}>
+                ล้างตัวกรอง
+              </Button>
+              <Button type="button" className="flex-1" onClick={() => setFilterOpen(false)}>
+                ดู {shown.length} กิจกรรม
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
       {loading && !activities ? (
         <ListSkeleton rows={3} />
-      ) : activities && activities.length > 0 ? (
+      ) : shown.length > 0 ? (
         <div className="flex flex-col gap-3">
-          {activities.map((a) => (
+          {shown.map((a) => (
             <ActivityCard key={a.id} a={a} joined={Boolean(me && a.participantIds.includes(me.id))} />
           ))}
         </div>
       ) : (
-        <EmptyState goose="empty" title="ยังไม่มีกิจกรรมหมวดนี้" description="เป็นคนแรกที่ชวนเพื่อนเลย" />
+        <EmptyState goose="empty" title={q || filterCount ? "ไม่พบกิจกรรมที่ตรงกัน" : "ยังไม่มีกิจกรรม"} description={q || filterCount ? "ลองคำค้นอื่น หรือล้างตัวกรอง" : "เป็นคนแรกที่ชวนเพื่อนเลย"} />
       )}
     </FlowPage>
   );
@@ -136,6 +214,8 @@ export function ActivityScreen() {
   const { data: me } = useQuery("me", () => data.getMe());
   const join = useMutation(data.joinActivity);
   const leave = useMutation(data.leaveActivity);
+  // ห้องแชทกลุ่มของกิจกรรม — มีเฉพาะผู้ชวนและคนที่เข้าร่วมแล้ว (key ตามรายชื่อสมาชิก จะดึงใหม่เมื่อเข้า/ออก)
+  const { data: chatId } = useQuery(me && a ? `activity-chat:${id}:${me.id}:${a.participantIds.join(",")}` : null, () => data.getActivityChat(id));
 
   if (loading && !a) return <PageSkeleton />;
   if (!a) return <EmptyState goose="error" title="ไม่พบกิจกรรมนี้" />;
@@ -156,7 +236,7 @@ export function ActivityScreen() {
       />
       <div className="flex flex-col gap-4 px-4 pb-action">
         <div className="relative">
-          <Thumb icon={cat.icon} tone={cat.tone} className="aspect-[16/9] h-auto w-full rounded-xl p-10" />
+          <Thumb emoji={cat.emoji} tone={cat.tone} className="aspect-[16/9] h-auto w-full rounded-xl p-10" />
           <ExampleTag className="absolute left-3 top-3" />
         </div>
         <Card className="flex flex-col gap-2 p-4 text-sm">
@@ -189,10 +269,10 @@ export function ActivityScreen() {
           </h2>
           <div className="flex flex-wrap gap-2">
             {people.map((p) => (
-              <span key={p.id} className="flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pl-1 pr-3 text-sm">
+              <Link key={p.id} href={`/users/${p.id}`} className="flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pl-1 pr-3 text-sm outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
                 <Avatar name={p.name} tone={p.tone} src={"avatar" in p ? p.avatar : undefined} size="xs" />
                 {p.name}
-              </span>
+              </Link>
             ))}
           </div>
         </section>
@@ -203,38 +283,49 @@ export function ActivityScreen() {
           </span>
         </Notice>
       </div>
-      {!isHost ? (
-        <StickyAction>
-          {joined ? (
-            <ConfirmButton
-              variant="secondary"
-              size="lg"
-              className="w-full"
-              title="ออกจากกิจกรรมนี้?"
-              description="ที่ของคุณจะว่างให้คนอื่นเข้าร่วมแทน ถ้าเต็มแล้วอาจกลับเข้าไม่ได้"
-              confirmLabel="ออกจากกิจกรรม"
-              cancelLabel="อยู่ต่อ"
-              onConfirm={async () => {
-                if ((await leave.mutate(a.id)).ok) toast("ออกจากกิจกรรมแล้ว", "info");
-              }}
-            >
-              ออกจากกิจกรรม
-            </ConfirmButton>
-          ) : (
-            <Button
-              size="lg"
-              className="w-full"
-              disabled={full}
-              loading={join.pending}
-              onClick={async () => {
-                if ((await join.mutate(a.id)).ok) toast("เข้าร่วมแล้ว เจอกันนะ!", "success");
-              }}
-            >
-              {full ? "กิจกรรมเต็มแล้ว" : "เข้าร่วม"}
-            </Button>
-          )}
-        </StickyAction>
-      ) : null}
+      <StickyAction className="flex flex-col gap-2">
+        {chatId ? (
+          <Button asChild size="lg" className="w-full">
+            <Link href={`/chat/${chatId}`}>
+              <MessagesSquare aria-hidden /> เข้าแชทกลุ่ม
+            </Link>
+          </Button>
+        ) : null}
+        {isHost ? null : joined ? (
+          <ConfirmButton
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            title="ออกจากกิจกรรมนี้?"
+            description="ที่ของคุณจะว่างให้คนอื่นเข้าร่วมแทน และคุณจะออกจากแชทกลุ่มด้วย ถ้าเต็มแล้วอาจกลับเข้าไม่ได้"
+            confirmLabel="ออกจากกิจกรรม"
+            cancelLabel="อยู่ต่อ"
+            onConfirm={async () => {
+              if ((await leave.mutate(a.id)).ok) toast("ออกจากกิจกรรมแล้ว", "info");
+            }}
+          >
+            ออกจากกิจกรรม
+          </ConfirmButton>
+        ) : (
+          <ConfirmButton
+            key="join"
+            size="lg"
+            className="w-full"
+            tone="primary"
+            disabled={full}
+            loading={join.pending}
+            title="เข้าร่วมกิจกรรมนี้?"
+            description={`“${a.title}” · ${dateTime(a.startAt)} · ${a.place} · เข้าร่วมแล้วระบบจะสร้างแชทกลุ่มให้ และสมาชิกคนอื่นเห็นชื่อคุณในรายชื่อ`}
+            confirmLabel="ยืนยันเข้าร่วม"
+            cancelLabel="ยังไม่เข้าร่วม"
+            onConfirm={async () => {
+              if ((await join.mutate(a.id)).ok) toast("เข้าร่วมแล้ว · สร้างแชทกลุ่มให้แล้ว เจอกันนะ!", "success");
+            }}
+          >
+            {full ? "กิจกรรมเต็มแล้ว" : "เข้าร่วม"}
+          </ConfirmButton>
+        )}
+      </StickyAction>
     </>
   );
 }

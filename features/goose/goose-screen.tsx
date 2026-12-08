@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TopBar } from "@/components/ui/top-bar";
 import { cn } from "@/lib/utils";
 
-/** G1 ห่านของฉัน — ห่าน 2 สาย (ผู้ฝาก/ผู้หิ้ว) กลายร่างตามจำนวนงาน */
+/** G1 ห่านของฉัน — ห่าน 2 สาย (คนฝาก/ผู้หิ้ว) กลายร่างตามจำนวนงาน */
 export function GooseScreen() {
   const [track, setTrack] = useState<GooseTrack>("user");
   return (
@@ -125,9 +125,9 @@ function TrackView({ track }: { track: GooseTrack }) {
         {track === "user" ? (
           <p>ทุกครั้งที่ฝากงานสำเร็จ (กด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p>
         ) : (
-          <p>ทุกครั้งที่หิ้วงานสำเร็จ (ผู้ฝากกด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p>
+          <p>ทุกครั้งที่หิ้วงานสำเร็จ (คนฝากกด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p>
         )}
-        <p>ห่านของคุณจะโชว์ในโปรไฟล์ และในการ์ดข้อเสนอราคาเวลาเป็นมด</p>
+        <p>ห่านของคุณจะโชว์ในโปรไฟล์ และในการ์ดข้อเสนอราคาเวลาเป็นคนรับงาน</p>
       </Card>
 
       <Button variant="secondary" onClick={() => bump.mutate(track, 1)} loading={bump.pending}>

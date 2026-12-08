@@ -4,9 +4,14 @@
  * TODO(คน): ร้าน เมนู ราคา ค่าหิ้ว จุดนัดรับ เบอร์ฉุกเฉิน และกฎห้องสมุด เป็นข้อมูลสมมติ
  *           ต้องแทนด้วยข้อมูลจริงจากผู้รับผิดชอบโครงงานก่อนเปิดใช้งาน (ห้ามเดา)
  */
-import type {
+import type { CreditEntry, Payout,
   Activity,
   AppNotification,
+  Gig,
+  JobPost,
+  Proposal,
+  Quote,
+  QuoteRequest,
   Cart,
   ChatMessage,
   ChatThread,
@@ -31,6 +36,8 @@ import type {
   UserSummary,
   WalletEntry,
 } from "@/lib/data/types";
+import { createFreelanceSeed } from "@/lib/data/mock/seed-freelance";
+import { createCanteenSeed } from "@/lib/data/mock/seed-canteen";
 
 export type DB = {
   version: number;
@@ -57,9 +64,22 @@ export type DB = {
   moderationLog: ModerationLogEntry[];
   storefronts: Storefront[];
   profileReviews: ProfileReview[];
+  /** จ้างฟรีแลนซ์ */
+  gigs: Gig[];
+  quotes: Quote[];
+  /** คำขอใบเสนอราคา (D-094) */
+  quoteRequests: QuoteRequest[];
+  jobPosts: JobPost[];
+  proposals: Proposal[];
+  /** กระเป๋า Waddle ของผู้ซื้อ: ยอดคงเหลือ + ประวัติ (D-114) */
+  credit: number;
+  creditLog: CreditEntry[];
+  payouts: Payout[];
+  favoriteStoreIds: string[];
+  favoriteItemIds: string[];
 };
 
-export const DB_VERSION = 11;
+export const DB_VERSION = 55;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -104,16 +124,16 @@ export function createSeed(now: number = Date.now()): DB {
 
   const users: UserSummary[] = [
     me,
-    { id: "u-ton", avatar: "preset:goose-sky", phone: "08x-xxx-1123 (ตัวอย่าง)", name: "ต้น", faculty: "คณะสถาปัตยกรรมศาสตร์และการออกแบบ", year: 3, tone: "grass", rating: 4.8, reviewCount: 96, antJobsDone: 128, verified: true, joinedAt: day(-300, 10), bio: "เดินผ่านโรงอาหารทุกเที่ยง ฝากได้" },
-    { id: "u-may", phone: "09x-xxx-4410 (ตัวอย่าง)", name: "เมย์", faculty: "คณะวิทยาศาสตร์ (ป.โท)", tone: "orange", rating: 4.9, reviewCount: 41, antJobsDone: 8, verified: true, joinedAt: day(-500, 13), bio: "ขายหนังสือมือสองสภาพดี" },
-    { id: "u-bank", phone: "06x-xxx-7788 (ตัวอย่าง)", name: "แบงก์", faculty: "คณะวิศวกรรมศาสตร์", year: 4, tone: "sun", rating: 4.6, reviewCount: 57, antJobsDone: 74, verified: true, joinedAt: day(-410, 8) },
+    { id: "u-ton", avatar: "preset:goose-designer", phone: "08x-xxx-1123 (ตัวอย่าง)", name: "ต้น", faculty: "คณะสถาปัตยกรรมศาสตร์และการออกแบบ", year: 3, tone: "grass", rating: 4.8, reviewCount: 96, antJobsDone: 128, verified: true, joinedAt: day(-300, 10), bio: "เดินผ่านโรงอาหารทุกเที่ยง ฝากได้" },
+    { id: "u-may", avatar: "preset:goose-writer", phone: "09x-xxx-4410 (ตัวอย่าง)", name: "เมย์", faculty: "คณะวิทยาศาสตร์ (ป.โท)", tone: "orange", rating: 4.9, reviewCount: 41, antJobsDone: 8, verified: true, joinedAt: day(-500, 13), bio: "ขายหนังสือมือสองสภาพดี" },
+    { id: "u-bank", avatar: "preset:goose-tutor", phone: "06x-xxx-7788 (ตัวอย่าง)", name: "แบงก์", faculty: "คณะวิศวกรรมศาสตร์", year: 4, tone: "sun", rating: 4.6, reviewCount: 57, antJobsDone: 74, verified: true, joinedAt: day(-410, 8) },
     { id: "u-ploy", avatar: "preset:goose-pink", phone: "09x-xxx-1357 (ตัวอย่าง)", name: "พลอย", faculty: "คณะครุศาสตร์อุตสาหกรรมและเทคโนโลยี", year: 1, tone: "red", rating: 5, reviewCount: 4, antJobsDone: 0, verified: true, joinedAt: day(-30, 16) },
-    { id: "u-nut", phone: "06x-xxx-8080 (ตัวอย่าง)", name: "นัท", faculty: "คณะเทคโนโลยีสารสนเทศ", year: 3, tone: "sky", rating: 4.7, reviewCount: 19, antJobsDone: 21, verified: true, joinedAt: day(-200, 11) },
+    { id: "u-nut", avatar: "preset:goose-tech", phone: "06x-xxx-8080 (ตัวอย่าง)", name: "นัท", faculty: "คณะเทคโนโลยีสารสนเทศ", year: 3, tone: "sky", rating: 4.7, reviewCount: 19, antJobsDone: 21, verified: true, joinedAt: day(-200, 11) },
     // ผู้ขายมือใหม่ในตลาดนักศึกษา (เพิ่งเข้าแอป ≤ 60 วัน → ขึ้น New Product)
-    { id: "u-mew", avatar: "preset:goose-grape", phone: "08x-xxx-5521 (ตัวอย่าง)", name: "มิว", faculty: "คณะศิลปศาสตร์", year: 1, tone: "red", rating: 5, reviewCount: 6, antJobsDone: 0, verified: true, joinedAt: day(-12, 10), bio: "วาดสติกเกอร์ห่าน ๆ ขายเอง" },
-    { id: "u-pun", avatar: "preset:goose-sun", phone: "09x-xxx-3390 (ตัวอย่าง)", name: "ปั้น", faculty: "คณะพลังงานสิ่งแวดล้อมและวัสดุ", year: 2, tone: "sun", rating: 4.9, reviewCount: 18, antJobsDone: 2, verified: true, joinedAt: day(-6, 9), bio: "ชงชาไทยขวดทุกเช้า" },
+    { id: "u-mew", avatar: "preset:goose-artist", phone: "08x-xxx-5521 (ตัวอย่าง)", name: "มิว", faculty: "คณะศิลปศาสตร์", year: 1, tone: "red", rating: 5, reviewCount: 6, antJobsDone: 0, verified: true, joinedAt: day(-12, 10), bio: "วาดสติกเกอร์ห่าน ๆ ขายเอง" },
+    { id: "u-pun", avatar: "preset:goose-music", phone: "09x-xxx-3390 (ตัวอย่าง)", name: "ปั้น", faculty: "คณะพลังงานสิ่งแวดล้อมและวัสดุ", year: 2, tone: "sun", rating: 4.9, reviewCount: 18, antJobsDone: 2, verified: true, joinedAt: day(-6, 9), bio: "ชงชาไทยขวดทุกเช้า" },
     { id: "u-june", phone: "06x-xxx-7015 (ตัวอย่าง)", name: "จูน", faculty: "คณะวิทยาศาสตร์", year: 3, tone: "grass", rating: 4.8, reviewCount: 9, antJobsDone: 1, verified: true, joinedAt: day(-25, 15), bio: "ทำสมุดโน้ตทำมือ" },
-    { id: "u-admin", phone: "02x-xxx-0000 (ตัวอย่าง)", name: "แอดมิน ModHiw", faculty: "ทีมโครงงาน", tone: "ink", rating: 5, reviewCount: 0, antJobsDone: 0, verified: true, joinedAt: day(-365, 9) },
+    { id: "u-admin", phone: "02x-xxx-0000 (ตัวอย่าง)", name: "แอดมิน Waddle", faculty: "ทีมโครงงาน", tone: "ink", rating: 5, reviewCount: 0, antJobsDone: 0, verified: true, joinedAt: day(-365, 9) },
   ];
 
   const pickupPoints: PickupPoint[] = [
@@ -126,17 +146,18 @@ export function createSeed(now: number = Date.now()): DB {
   ];
 
   const stores: Store[] = [
-    { id: "st-padaeng", name: "ข้าวแกงป้าแดง", category: "rice", tagline: "ข้าวแกง 2 อย่าง ราดจุใจ", location: "โรงอาหารกลาง", rating: 4.7, ratingCount: 212, etaMin: 15, fee: 10, distanceM: 180, isOpen: true, openHours: "07:00–14:00 น.", tone: "orange", isExample: true },
-    { id: "st-boat", name: "ก๋วยเตี๋ยวเรือลุงหมี", category: "noodle", tagline: "น้ำตกเข้มข้น เส้นเหนียวนุ่ม", location: "โรงอาหารกลาง", rating: 4.6, ratingCount: 158, etaMin: 18, fee: 10, distanceM: 200, isOpen: true, openHours: "08:00–15:00 น.", tone: "red", isExample: true },
-    { id: "st-cha", name: "ชาเย็นมดแดง", category: "drink", tagline: "ชาไทย นมสด ไข่มุกนุ่ม", location: "ใต้อาคารเรียนรวม", rating: 4.8, ratingCount: 320, etaMin: 10, fee: 8, distanceM: 90, isOpen: true, openHours: "08:00–18:00 น.", tone: "sun", isExample: true },
-    { id: "st-salad", name: "สลัดบ้านสวน", category: "healthy", tagline: "ผักสดทุกเช้า น้ำสลัดทำเอง", location: "โซนหอพัก", rating: 4.5, ratingCount: 76, etaMin: 20, fee: 12, distanceM: 650, isOpen: true, openHours: "10:00–19:00 น.", tone: "grass", isExample: true },
-    { id: "st-sweet", name: "ขนมหวานแม่มด", category: "dessert", tagline: "บิงซู เค้กกล้วยหอม", location: "หน้าหอสมุด", rating: 4.9, ratingCount: 98, etaMin: 14, fee: 10, distanceM: 320, isOpen: true, openHours: "11:00–20:00 น.", tone: "sky", isExample: true },
+    { id: "st-padaeng", photo: "/food/curry-rice.jpg", name: "ข้าวแกงป้าแดง", category: "rice", tagline: "ข้าวแกง 2 อย่าง ราดจุใจ", location: "โรงอาหารกลาง", rating: 4.7, ratingCount: 212, etaMin: 15, fee: 10, distanceM: 180, isOpen: true, openHours: "07:00–14:00 น.", tone: "orange", isExample: true },
+    { id: "st-boat", photo: "/food/boat-noodle.jpg", name: "ก๋วยเตี๋ยวเรือลุงหมี", category: "noodle", tagline: "น้ำตกเข้มข้น เส้นเหนียวนุ่ม", location: "โรงอาหารกลาง", rating: 4.6, ratingCount: 158, etaMin: 18, fee: 10, distanceM: 200, isOpen: true, openHours: "08:00–15:00 น.", tone: "red", isExample: true },
+    { id: "st-cha", photo: "/food/stock/thaitea.webp", name: "ชาเย็นมดแดง", category: "drink", tagline: "ชาไทย นมสด ไข่มุกนุ่ม", location: "ใต้อาคารเรียนรวม", rating: 4.8, ratingCount: 320, etaMin: 10, fee: 8, distanceM: 90, isOpen: true, openHours: "08:00–18:00 น.", tone: "sun", isExample: true },
+    { id: "st-salad", photo: "/food/chicken-salad.jpg", name: "สลัดบ้านสวน", category: "healthy", tagline: "ผักสดทุกเช้า น้ำสลัดทำเอง", location: "โซนหอพัก", rating: 4.5, ratingCount: 76, etaMin: 20, fee: 12, distanceM: 650, isOpen: true, openHours: "10:00–19:00 น.", tone: "grass", isExample: true },
+    { id: "st-sweet", photo: "/food/mango-dessert.jpg", name: "ขนมหวานแม่มด", category: "dessert", tagline: "บิงซู เค้กกล้วยหอม", location: "หน้าหอสมุด", rating: 4.9, ratingCount: 98, etaMin: 14, fee: 10, distanceM: 320, isOpen: true, openHours: "11:00–20:00 น.", tone: "sky", isExample: true },
     {
-      id: "st-ploy-cookie", name: "คุกกี้บ้านพลอย", category: "dessert", tagline: "คุกกี้โฮมเมด อบสดทุกเช้า", location: "ร้านนักศึกษา · รับที่หน้าหอสมุด",
+      id: "st-ploy-cookie", photo: "/products/cookie.jpg", name: "คุกกี้บ้านพลอย", category: "dessert", tagline: "คุกกี้โฮมเมด อบสดทุกเช้า", location: "ร้านนักศึกษา · รับที่หน้าหอสมุด",
       rating: 4.9, ratingCount: 37, etaMin: 10, fee: 0, distanceM: 320, isOpen: true, openHours: "สั่งล่วงหน้าได้ถึง 20:00 น.", tone: "sun", isExample: true,
       ownerId: "u-ploy", homemade: true, preorder: true, delivery: "pickup", pickupPointId: "pp-library", allergens: "แป้งสาลี นม ไข่ ถั่ว", createdAt: day(-20, 9),
     },
-    { id: "st-ping", name: "ลูกชิ้นปิ้งหน้าหอ", category: "snack", tagline: "ไม้ละ 10 น้ำจิ้มสูตรเด็ด", location: "หน้าหอพัก", rating: 4.4, ratingCount: 64, etaMin: 12, fee: 8, distanceM: 700, isOpen: false, openHours: "16:00–22:00 น.", tone: "orange", isExample: true },
+    { id: "st-ping", photo: "/food/grilled-skewers.jpg", name: "ลูกชิ้นปิ้งหน้าหอ", category: "snack", tagline: "ไม้ละ 10 น้ำจิ้มสูตรเด็ด", location: "หน้าหอพัก", rating: 4.4, ratingCount: 64, etaMin: 12, fee: 8, distanceM: 700, isOpen: false, openHours: "16:00–22:00 น.", tone: "orange", isExample: true },
+
   ];
 
   const spicy = { id: "spicy", name: "ระดับความเผ็ด", required: true, max: 1, options: [{ id: "none", name: "ไม่เผ็ด", price: 0 }, { id: "mild", name: "เผ็ดน้อย", price: 0 }, { id: "hot", name: "เผ็ดมาก", price: 0 }] };
@@ -146,29 +167,35 @@ export function createSeed(now: number = Date.now()): DB {
   const pearl = { id: "pearl", name: "เพิ่ม", required: false, max: 2, options: [{ id: "pearl", name: "ไข่มุก", price: 10 }, { id: "jelly", name: "บุก", price: 10 }] };
 
   const menu: MenuItem[] = [
-    { id: "m-1", storeId: "st-padaeng", name: "ข้าวแกง 2 อย่าง", description: "เลือกกับข้าว 2 อย่างจากหน้าร้าน", price: 40, section: "ขายดี", art: "rice", popular: true, optionGroups: [spicy, egg] },
-    { id: "m-2", storeId: "st-padaeng", name: "ข้าวกะเพราหมูสับ", description: "กะเพราใบเยอะ ผัดแห้ง ๆ", price: 45, section: "ขายดี", art: "rice", popular: true, optionGroups: [spicy, egg] },
-    { id: "m-3", storeId: "st-padaeng", name: "ข้าวผัดต้มยำ", description: "หอมเครื่องต้มยำ", price: 50, section: "จานเดียว", art: "rice", optionGroups: [spicy, egg] },
-    { id: "m-4", storeId: "st-padaeng", name: "ข้าวไข่เจียวหมูสับ", description: "ไข่เจียวฟูกรอบ", price: 35, section: "จานเดียว", art: "rice", optionGroups: [egg] },
-    { id: "m-5", storeId: "st-padaeng", name: "แกงเขียวหวานไก่ (ถุง)", description: "สำหรับกินกับข้าวที่ห้อง", price: 40, section: "กับข้าว", art: "rice", soldOut: true, optionGroups: [] },
-    { id: "m-6", storeId: "st-boat", name: "ก๋วยเตี๋ยวเรือหมู", description: "น้ำตก เส้นเล็ก", price: 45, section: "ขายดี", art: "noodle", popular: true, optionGroups: [size, spicy] },
-    { id: "m-7", storeId: "st-boat", name: "เกาเหลาเนื้อ", description: "ไม่มีเส้น เนื้อเปื่อย", price: 55, section: "เมนูอื่น", art: "noodle", optionGroups: [size] },
-    { id: "m-8", storeId: "st-cha", name: "ชาไทยเย็น", description: "ชาเข้ม นมสด", price: 30, section: "ขายดี", art: "drink", popular: true, optionGroups: [sweet, pearl] },
-    { id: "m-9", storeId: "st-cha", name: "ชาเขียวมะลิ", description: "หอมมะลิ สดชื่น", price: 30, section: "ชา", art: "drink", optionGroups: [sweet, pearl] },
-    { id: "m-10", storeId: "st-cha", name: "โกโก้เย็น", description: "โกโก้เข้มข้น", price: 35, section: "อื่น ๆ", art: "drink", optionGroups: [sweet] },
-    { id: "m-11", storeId: "st-salad", name: "สลัดอกไก่", description: "อกไก่ย่าง น้ำสลัดงา", price: 69, section: "ขายดี", art: "healthy", popular: true, optionGroups: [] },
-    { id: "m-12", storeId: "st-salad", name: "โยเกิร์ตผลไม้", description: "กราโนล่าโฮมเมด", price: 49, section: "ของว่าง", art: "healthy", optionGroups: [] },
-    { id: "m-13", storeId: "st-sweet", name: "บิงซูมะม่วง", description: "น้ำแข็งไสนม มะม่วงสด", price: 79, section: "ขายดี", art: "dessert", popular: true, optionGroups: [] },
-    { id: "m-14", storeId: "st-sweet", name: "เค้กกล้วยหอม", description: "ชิ้นใหญ่ นุ่มชุ่ม", price: 35, section: "เค้ก", art: "dessert", optionGroups: [] },
-    { id: "m-ck1", soldCount: 142, createdAt: day(-18, 9), storeId: "st-ploy-cookie", name: "คุกกี้ช็อกชิป (กล่อง 6 ชิ้น)", description: "ช็อกชิปเยอะ ขอบกรอบ กลางนุ่ม", price: 59, section: "คุกกี้", art: "dessert", popular: true, optionGroups: [], stock: 12, allergens: "แป้งสาลี นม ไข่" },
-    { id: "m-ck2", soldCount: 97, createdAt: day(-9, 9), storeId: "st-ploy-cookie", name: "บราวนี่หนึบ", description: "ช็อกโกแลตเข้มข้น ชิ้นใหญ่", price: 45, section: "บราวนี่", art: "dessert", optionGroups: [], stock: 8, allergens: "แป้งสาลี นม ไข่ ถั่ว" },
-    { id: "m-ck3", soldCount: 40, createdAt: day(-3, 9), storeId: "st-ploy-cookie", name: "คุกกี้เนยสด (กล่อง 6 ชิ้น)", description: "หอมเนย ละลายในปาก", price: 55, section: "คุกกี้", art: "dessert", optionGroups: [], stock: 0, allergens: "แป้งสาลี นม ไข่" },
-    { id: "m-15", storeId: "st-ping", name: "ลูกชิ้นปิ้ง 5 ไม้", description: "หมู/เนื้อ คละได้", price: 50, section: "ขายดี", art: "snack", popular: true, optionGroups: [spicy] },
+    { id: "m-1", photo: "/food/curry-rice.jpg", storeId: "st-padaeng", name: "ข้าวแกง 2 อย่าง", description: "เลือกกับข้าว 2 อย่างจากหน้าร้าน", price: 40, section: "ขายดี", art: "rice", popular: true, optionGroups: [spicy, egg] },
+    { id: "m-2", photo: "/food/kaprao-egg.jpg", storeId: "st-padaeng", name: "ข้าวกะเพราหมูสับ", description: "กะเพราใบเยอะ ผัดแห้ง ๆ", price: 45, section: "ขายดี", art: "rice", popular: true, optionGroups: [spicy, egg] },
+    { id: "m-3", photo: "/food/fried-rice.jpg", storeId: "st-padaeng", name: "ข้าวผัดต้มยำ", description: "หอมเครื่องต้มยำ", price: 50, section: "จานเดียว", art: "rice", optionGroups: [spicy, egg] },
+    { id: "m-4", photo: "/products/rice-egg.jpg", storeId: "st-padaeng", name: "ข้าวไข่เจียวหมูสับ", description: "ไข่เจียวฟูกรอบ", price: 35, section: "จานเดียว", art: "rice", optionGroups: [egg] },
+    { id: "m-5", photo: "/food/green-curry.jpg", storeId: "st-padaeng", name: "แกงเขียวหวานไก่ (ถุง)", description: "สำหรับกินกับข้าวที่ห้อง", price: 40, section: "กับข้าว", art: "rice", soldOut: true, optionGroups: [] },
+    { id: "m-6", photo: "/food/boat-noodle.jpg", storeId: "st-boat", name: "ก๋วยเตี๋ยวเรือหมู", description: "น้ำตก เส้นเล็ก", price: 45, section: "ขายดี", art: "noodle", popular: true, optionGroups: [size, spicy] },
+    { id: "m-7", photo: "/food/beef-soup.jpg", storeId: "st-boat", name: "เกาเหลาเนื้อ", description: "ไม่มีเส้น เนื้อเปื่อย", price: 55, section: "เมนูอื่น", art: "noodle", optionGroups: [size] },
+    { id: "m-8", photo: "/food/stock/thaitea.webp", storeId: "st-cha", name: "ชาไทยเย็น", description: "ชาเข้ม นมสด", price: 30, section: "ขายดี", art: "drink", popular: true, optionGroups: [sweet, pearl] },
+    { id: "m-9", photo: "/food/green-tea.jpg", storeId: "st-cha", name: "ชาเขียวมะลิ", description: "หอมมะลิ สดชื่น", price: 30, section: "ชา", art: "drink", optionGroups: [sweet, pearl] },
+    { id: "m-10", photo: "/food/iced-cocoa.jpg", storeId: "st-cha", name: "โกโก้เย็น", description: "โกโก้เข้มข้น", price: 35, section: "อื่น ๆ", art: "drink", optionGroups: [sweet] },
+    { id: "m-11", photo: "/food/chicken-salad.jpg", storeId: "st-salad", name: "สลัดอกไก่", description: "อกไก่ย่าง น้ำสลัดงา", price: 69, section: "ขายดี", art: "healthy", popular: true, optionGroups: [] },
+    { id: "m-12", photo: "/food/yogurt-parfait.jpg", storeId: "st-salad", name: "โยเกิร์ตผลไม้", description: "กราโนล่าโฮมเมด", price: 49, section: "ของว่าง", art: "healthy", optionGroups: [] },
+    { id: "m-13", photo: "/food/mango-dessert.jpg", storeId: "st-sweet", name: "บิงซูมะม่วง", description: "น้ำแข็งไสนม มะม่วงสด", price: 79, section: "ขายดี", art: "dessert", popular: true, optionGroups: [] },
+    { id: "m-14", photo: "/products/banana-cake.jpg", storeId: "st-sweet", name: "เค้กกล้วยหอม", description: "ชิ้นใหญ่ นุ่มชุ่ม", price: 35, section: "เค้ก", art: "dessert", optionGroups: [] },
+    { id: "m-ck1", photo: "/products/cookie.jpg", pic: "cookie", soldCount: 142, createdAt: day(-18, 9), storeId: "st-ploy-cookie", name: "คุกกี้ช็อกชิป (กล่อง 6 ชิ้น)", description: "ช็อกชิปเยอะ ขอบกรอบ กลางนุ่ม", price: 59, section: "คุกกี้", art: "dessert", popular: true, optionGroups: [], stock: 12, allergens: "แป้งสาลี นม ไข่" },
+    { id: "m-ck2", photo: "/products/brownie.jpg", pic: "brownie", soldCount: 97, createdAt: day(-9, 9), storeId: "st-ploy-cookie", name: "บราวนี่หนึบ", description: "ช็อกโกแลตเข้มข้น ชิ้นใหญ่", price: 45, section: "บราวนี่", art: "dessert", optionGroups: [], stock: 8, allergens: "แป้งสาลี นม ไข่ ถั่ว" },
+    { id: "m-ck3", photo: "/products/butter-cookie.jpg", pic: "butter-cookie", soldCount: 40, createdAt: day(-3, 9), storeId: "st-ploy-cookie", name: "คุกกี้เนยสด (กล่อง 6 ชิ้น)", description: "หอมเนย ละลายในปาก", price: 55, section: "คุกกี้", art: "dessert", optionGroups: [], stock: 0, allergens: "แป้งสาลี นม ไข่" },
+    { id: "m-15", photo: "/food/grilled-skewers.jpg", storeId: "st-ping", name: "ลูกชิ้นปิ้ง 5 ไม้", description: "หมู/เนื้อ คละได้", price: 50, section: "ขายดี", art: "snack", popular: true, optionGroups: [spicy] },
+
   ];
 
+  // ร้านในโรงอาหารหอหญิง · หอชาย · ร้านอื่นในมอ (D-088 · D-090)
+  const canteen = createCanteenSeed();
+  stores.push(...canteen.stores);
+  menu.push(...canteen.menu);
+
   const rounds: OrderRound[] = [
-    { id: "r-1", storeId: "st-padaeng", antId: "u-ton", departAt: ahead(20), slotsLeft: 3, pickupPointId: "pp-lecture", feeShare: 5 },
-    { id: "r-2", storeId: "st-cha", antId: "u-bank", departAt: ahead(35), slotsLeft: 2, pickupPointId: "pp-library", feeShare: 4 },
+    { id: "r-1", storeId: "mh-female-dorm-05", antId: "u-ton", departAt: ahead(20), slotsLeft: 3, pickupPointId: "pp-lecture", feeShare: 5 },
+    { id: "r-2", storeId: "mh-female-dorm-09", antId: "u-bank", departAt: ahead(35), slotsLeft: 2, pickupPointId: "pp-library", feeShare: 4 },
   ];
 
   const tasks: Task[] = [
@@ -182,21 +209,41 @@ export function createSeed(now: number = Date.now()): DB {
     {
       id: "t-1002", kind: "parcel", title: "ส่งชีทเลกเชอร์", status: "open", createdAt: ago(6), expiresAt: ahead(24), requesterId: ME_ID,
       pickup: { label: "ใต้อาคารเรียนรวม", pointId: "pp-lecture" }, dropoff: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm", privateDetail: "ห้อง 512 (ตัวอย่าง)" },
-      items: [{ name: "ซองเอกสาร A4", qty: 1, price: 0 }], itemsTotal: 0, fee: 15, total: 15, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
-      parcel: { size: "S", fragile: false }, timeline: timeline("open", 6, ["open"]),
+      items: [{ name: "ซองเอกสาร A4", qty: 1, price: 0 }], itemsTotal: 0, fee: 0, total: 0, openPrice: true, suggestedFee: 15, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
+      parcel: { mode: "send", size: "S", fragile: false }, timeline: timeline("open", 6, ["open"]),
+    },
+    // ตัวอย่างเดโมครบทุกขั้นของคนฝาก: รอจ่าย · จ่ายแล้ว · ได้รับของแล้วรอรีวิว
+    {
+      id: "t-1008", kind: "food", title: "ก๋วยเตี๋ยวเรือลุงหมี", status: "awaiting_payment", createdAt: ago(14), requesterId: ME_ID, antId: "u-bank", storeId: "st-boat",
+      pickup: { label: "ก๋วยเตี๋ยวเรือลุงหมี · โรงอาหารกลาง" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library" },
+      items: [{ name: "ก๋วยเตี๋ยวเรือหมู", qty: 2, price: 40 }], itemsTotal: 80, fee: 10, total: 90, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
+      timeline: timeline("awaiting_payment", 14, ["open", "awaiting_payment"]),
+    },
+    {
+      id: "t-1009", kind: "parcel", title: "รับพัสดุที่ป้อม รปภ.", status: "paid", createdAt: ago(20), requesterId: ME_ID, antId: "u-ton",
+      pickup: { label: "ป้อม รปภ. หน้ามหาวิทยาลัย" }, dropoff: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm", privateDetail: "ห้อง 512 (ตัวอย่าง)" },
+      items: [{ name: "พัสดุ 1 กล่อง", qty: 1, price: 0 }], itemsTotal: 0, fee: 20, total: 20, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
+      parcel: { mode: "pickup", size: "M", fragile: false }, timeline: timeline("paid", 20, ["open", "awaiting_payment", "paid"]),
+    },
+    {
+      id: "t-1010", kind: "gift", title: "ฝากช็อกโกแลตให้เพื่อน", status: "released", createdAt: ago(60 * 5), requesterId: ME_ID, antId: "u-ton", storeId: "st-sweet",
+      pickup: { label: "ขนมหวานแม่มด · หน้าหอสมุด" }, dropoff: { label: "หน้าโรงยิม", pointId: "pp-gym" },
+      items: [{ name: "บราวนี่", qty: 2, price: 35 }], itemsTotal: 70, fee: 20, total: 90, handoffPhoto: "demo-photo", contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
+      gift: { recipientName: "มุก", message: "ขอบคุณที่ช่วยนะ", source: "buy" },
+      timeline: timeline("released", 60 * 5, ["open", "awaiting_payment", "paid", "in_progress", "delivered", "released"]),
     },
     {
       id: "t-1007", kind: "parcel", title: "ส่งหนังสือคืนหอสมุด", status: "expired", createdAt: ago(60 * 30), expiresAt: ago(60 * 30 - 30), requesterId: ME_ID,
       pickup: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library" },
-      items: [{ name: "หนังสือ 2 เล่ม", qty: 1, price: 0 }], itemsTotal: 0, fee: 15, total: 15, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
-      parcel: { size: "M", fragile: false }, timeline: timeline("expired", 60 * 30, ["open"]),
+      items: [{ name: "หนังสือ 2 เล่ม", qty: 1, price: 0 }], itemsTotal: 0, fee: 20, total: 20, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
+      parcel: { mode: "send", size: "M", fragile: false }, timeline: timeline("expired", 60 * 30, ["open"]),
       closedReason: "ไม่มีคนรับงานภายในเวลาที่กำหนด งานปิดอัตโนมัติ",
     },
     {
       id: "t-1005", kind: "gift", title: "ฝากเค้กวันเกิดให้พลอย", status: "delivered", createdAt: ago(90), requesterId: ME_ID, antId: "u-bank", storeId: "st-sweet",
       pickup: { label: "ขนมหวานแม่มด · หน้าหอสมุด" }, dropoff: { label: "หน้าโรงยิม", pointId: "pp-gym" },
-      items: [{ name: "เค้กกล้วยหอม", qty: 2, price: 35 }], itemsTotal: 70, fee: 10, total: 80, handoffPhoto: "demo-photo",
-      contactPhone: "08x-xxx-2468 (ตัวอย่าง)", gift: { recipientName: "พลอย", message: "สุขสันต์วันเกิดนะ!" },
+      items: [{ name: "เค้กกล้วยหอม", qty: 2, price: 35 }], itemsTotal: 70, fee: 20, total: 90, handoffPhoto: "demo-photo",
+      contactPhone: "08x-xxx-2468 (ตัวอย่าง)", gift: { recipientName: "พลอย", message: "สุขสันต์วันเกิดนะ!", source: "buy" },
       timeline: timeline("delivered", 90, ["open", "awaiting_payment", "paid", "in_progress", "delivered"]), threadId: "th-3",
     },
     {
@@ -208,10 +255,10 @@ export function createSeed(now: number = Date.now()): DB {
       dispute: { reason: "wrong_item", detail: "ได้รุ่นที่ไม่ตรงกับในประกาศ หน้าจอมีรอยร้าว", openedAt: ago(60 * 25), openedBy: ME_ID },
     },
     {
-      id: "t-1003", kind: "laundry", title: "ซักผ้า 2 ถุง", status: "released", createdAt: ago(60 * 50), requesterId: ME_ID, antId: "u-ton",
+      id: "t-1003", kind: "laundry", title: "ซักผ้า เครื่อง 9 กก. × 2", status: "released", createdAt: ago(60 * 50), requesterId: ME_ID, antId: "u-ton",
       pickup: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm" }, dropoff: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm" },
-      items: [{ name: "ซัก + อบ", qty: 2, price: 60 }], itemsTotal: 120, fee: 20, total: 140, handoffPhoto: "demo-photo", contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
-      laundry: { bags: 2, service: "wash_dry", returnBy: ago(60 * 30) },
+      items: [{ name: "เครื่อง 9 กก. · ซัก ฿40 + อบ ฿40 + น้ำยา ฿10", qty: 2, price: 90 }], itemsTotal: 180, fee: 20, total: 200, handoffPhoto: "demo-photo", contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
+      laundry: { loads: [{ kg: 9, qty: 2 }], service: "wash_dry", detergent: "shop", returnBy: ago(60 * 30) },
       timeline: timeline("released", 60 * 50, ["open", "awaiting_payment", "paid", "in_progress", "delivered", "released"]),
       review: { id: "rv-1", taskId: "t-1003", fromId: ME_ID, toId: "u-ton", rating: 5, comment: "พับผ้าเรียบร้อยมาก ขอบคุณค่ะ", at: ago(60 * 29) },
     },
@@ -219,10 +266,10 @@ export function createSeed(now: number = Date.now()): DB {
       id: "t-1004", kind: "library", title: "จองที่นั่งห้องสมุด", status: "cancelled", createdAt: ago(60 * 70), requesterId: ME_ID,
       pickup: { label: "หอสมุด" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library" },
       items: [], itemsTotal: 0, fee: 15, total: 15, contactPhone: "08x-xxx-2468 (ตัวอย่าง)",
-      library: { date: day(-3, 0), timeSlot: "13:00–16:00 น.", seats: 2, zone: "โซนอ่านเงียบ" },
-      timeline: timeline("cancelled", 60 * 70, ["open"]), closedReason: "ผู้ฝากยกเลิกก่อนมีคนรับงาน",
+      library: { date: day(-3, 0), startTime: "13:00", holdMinutes: 30, seats: 2, zone: "โซนอ่านเงียบ" },
+      timeline: timeline("cancelled", 60 * 70, ["open"]), closedReason: "คนฝากยกเลิกก่อนมีคนรับงาน",
     },
-    // งานเปิดให้มดรับ (ของคนอื่น)
+    // งานเปิดให้คนรับ (ของคนอื่น)
     {
       id: "t-2001", kind: "food", title: "ก๋วยเตี๋ยวเรือลุงหมี", status: "open", createdAt: ago(4), expiresAt: ahead(16), requesterId: "u-ploy", storeId: "st-boat",
       pickup: { label: "ก๋วยเตี๋ยวเรือลุงหมี · โรงอาหารกลาง" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library", privateDetail: "โต๊ะหน้าประตูกระจก" },
@@ -232,16 +279,16 @@ export function createSeed(now: number = Date.now()): DB {
     {
       id: "t-2002", kind: "parcel", title: "พัสดุจากป้อม รปภ.", status: "open", createdAt: ago(9), expiresAt: ahead(21), requesterId: "u-nut",
       pickup: { label: "ประตูหน้ามหาวิทยาลัย", pointId: "pp-gate" }, dropoff: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm", privateDetail: "ห้อง 304 (ตัวอย่าง)" },
-      items: [{ name: "กล่องพัสดุขนาดกลาง", qty: 1, price: 0 }], itemsTotal: 0, fee: 20, total: 20, contactPhone: "06x-xxx-8080 (ตัวอย่าง)",
-      parcel: { size: "M", fragile: false }, timeline: timeline("open", 9, ["open"]),
+      items: [{ name: "กล่องพัสดุขนาดกลาง", qty: 1, price: 0 }], itemsTotal: 0, fee: 0, total: 0, openPrice: true, suggestedFee: 20, contactPhone: "06x-xxx-8080 (ตัวอย่าง)",
+      parcel: { mode: "pickup", size: "M", fragile: false, labelName: "ณัฐ ใจดี (ตัวอย่าง)", tracking: "…4821", carrier: "Flash Express" }, timeline: timeline("open", 9, ["open"]),
     },
     {
-      id: "t-2003", kind: "laundry", title: "ซักผ้า 1 ถุง", status: "open", createdAt: ago(15), expiresAt: ahead(45), requesterId: "u-may",
+      id: "t-2003", kind: "laundry", title: "ซักผ้า เครื่อง 9 กก. × 1 (พับให้ด้วย)", status: "open", createdAt: ago(15), expiresAt: ahead(45), requesterId: "u-may",
       pickup: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm" }, dropoff: { label: "ล็อบบี้หอพักนักศึกษา", pointId: "pp-dorm" },
-      items: [{ name: "ซัก + อบ + พับ", qty: 1, price: 80 }], itemsTotal: 80, fee: 20, total: 100, contactPhone: "08x-xxx-7777 (ตัวอย่าง)",
-      laundry: { bags: 1, service: "wash_dry_fold", returnBy: ahead(60 * 20) }, timeline: timeline("open", 15, ["open"]),
+      items: [{ name: "เครื่อง 9 กก. · ซัก ฿40 + อบ ฿40 + น้ำยา ฿10 + พับ ฿20", qty: 1, price: 110 }], itemsTotal: 110, fee: 20, total: 130, contactPhone: "08x-xxx-7777 (ตัวอย่าง)",
+      laundry: { loads: [{ kg: 9, qty: 1 }], service: "wash_dry_fold", detergent: "shop", returnBy: ahead(60 * 20) }, timeline: timeline("open", 15, ["open"]),
     },
-    // งานฝากอื่น ๆ: ผู้ฝากตั้งค่าจ้างเอง ใครว่างก็กดรับได้ (ไม่ต้องเสนอราคา)
+    // งานฝากอื่น ๆ: คนฝากตั้งค่าจ้างเอง ใครว่างก็กดรับได้ (ไม่ต้องเสนอราคา)
     {
       id: "t-2004", kind: "custom", title: "หาคนช่วยถ่ายรูปวันรับปริญญาพี่สาว (2 ชม.)", status: "open", createdAt: ago(6), expiresAt: ahead(60 * 24 * 3), requesterId: ME_ID,
       pickup: { label: "ประตูหน้ามหาวิทยาลัย", pointId: "pp-gate" }, dropoff: { label: "ประตูหน้ามหาวิทยาลัย", pointId: "pp-gate" },
@@ -249,24 +296,25 @@ export function createSeed(now: number = Date.now()): DB {
       note: "ใช้มือถือของเราเองก็ได้ ช่วงเช้าวันเสาร์ หน้าหอประชุม", timeline: timeline("open", 6, ["open"]),
     },
     {
-      id: "t-2005", kind: "custom", title: "ปริ้นสไลด์ 20 หน้า (สี) เย็บมุม", status: "open", createdAt: ago(8), expiresAt: ahead(60 * 6), requesterId: "u-ploy",
-      pickup: { label: "ใต้อาคารเรียนรวม", pointId: "pp-lecture" }, dropoff: { label: "ใต้อาคารเรียนรวม", pointId: "pp-lecture" },
+      id: "t-2005", kind: "custom", requestCategory: "print", title: "ปริ้นสไลด์ 20 หน้า (สี) เย็บมุม", status: "open", createdAt: ago(8), expiresAt: ahead(60 * 6), requesterId: "u-ploy",
+      pickup: { label: "ร้านถ่ายเอกสารหน้ามอ" }, dropoff: { label: "ใต้อาคารเรียนรวม", pointId: "pp-lecture" },
       items: [{ name: "ปริ้นสไลด์ 20 หน้า (สี) เย็บมุม", qty: 1, price: 60, detail: "ฝากปริ้นงาน · ค่าปริ้นโดยประมาณ" }], itemsTotal: 60, fee: 25, total: 85, contactPhone: "09x-xxx-1357 (ตัวอย่าง)",
       note: "ไฟล์ส่งในแชทหลังรับงาน ปริ้นร้านถ่ายเอกสารหน้ามอได้เลย", timeline: timeline("open", 8, ["open"]),
+      print: { pages: 20, perSheet: 1, copies: 1, color: true, duplex: false, binding: "staple" },
     },
     {
-      id: "t-2006", kind: "custom", title: "ช่วยยกกล่องหนังสือ 2 กล่อง ไปลานจอดรถ", status: "open", createdAt: ago(3), expiresAt: ahead(27), requesterId: "u-may",
-      pickup: { label: "หน้าหอสมุด", pointId: "pp-library" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library" },
+      id: "t-2006", kind: "custom", requestCategory: "carry", title: "ช่วยยกกล่องหนังสือ 2 กล่อง ไปลานจอดรถ", status: "open", createdAt: ago(3), expiresAt: ahead(27), requesterId: "u-may",
+      pickup: { label: "หน้าหอสมุด", pointId: "pp-library" }, dropoff: { label: "ลานจอดรถหลังหอสมุด" },
       items: [{ name: "ช่วยยกกล่องหนังสือ 2 กล่อง ไปลานจอดรถ", qty: 1, price: 0, detail: "ช่วยยกของ" }], itemsTotal: 0, fee: 40, total: 40, contactPhone: "09x-xxx-4410 (ตัวอย่าง)",
       note: "กล่องละประมาณ 5 กก. จากหน้าหอสมุดไปลานจอดรถ ใช้เวลาไม่เกิน 10 นาที", timeline: timeline("open", 3, ["open"]),
     },
     {
-      id: "t-2007", kind: "custom", title: "ต่อคิวรับเอกสารที่กองทะเบียนแทนช่วงบ่ายโมง", status: "open", createdAt: ago(14), expiresAt: ahead(60 * 3), requesterId: "u-nut",
-      pickup: { label: "หน้าหอสมุด", pointId: "pp-library" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library" },
+      id: "t-2007", kind: "custom", requestCategory: "queue", title: "ต่อคิวรับเอกสารที่กองทะเบียนแทนช่วงบ่ายโมง", status: "open", createdAt: ago(14), expiresAt: ahead(60 * 3), requesterId: "u-nut",
+      pickup: { label: "กองทะเบียน อาคารสำนักงานอธิการบดี" }, dropoff: { label: "หน้าหอสมุด", pointId: "pp-library" },
       items: [{ name: "ต่อคิวรับเอกสารที่กองทะเบียนแทนช่วงบ่ายโมง", qty: 1, price: 0, detail: "ต่อคิวแทน" }], itemsTotal: 0, fee: 50, total: 50, contactPhone: "06x-xxx-8080 (ตัวอย่าง)",
       note: "แค่ต่อคิวให้ พอใกล้ถึงคิวทักมา เดี๋ยวเดินไปยื่นเอง (ใช้บัตรนักศึกษาตัวเอง)", timeline: timeline("open", 14, ["open"]),
     },
-    // งานที่ฉันรับเป็นมด
+    // งานที่ฉันรับเป็นคนรับงาน
     {
       id: "t-3001", kind: "food", title: "ชาเย็นมดแดง", status: "paid", createdAt: ago(12), requesterId: "u-nut", antId: ME_ID, storeId: "st-cha",
       pickup: { label: "ชาเย็นมดแดง · ใต้อาคารเรียนรวม" }, dropoff: { label: "หน้าโรงยิม", pointId: "pp-gym", privateDetail: "ลานจอดจักรยาน แถวที่ 2" },
@@ -281,25 +329,25 @@ export function createSeed(now: number = Date.now()): DB {
   ): Listing => ({ id, sellerId, title, price, condition, category, description, pickupPointId, tone, createdAt: ago(minAgo), status, isExample: true });
 
   const listings: Listing[] = [
-    listing("l-1", "u-may", "หนังสือแคลคูลัส 1 (มือสอง)", 180, "good", "book", "มีไฮไลต์บางหน้า ไม่มีขาด เหมาะกับปี 1", "pp-library", "sky", 40),
-    listing("l-2", "u-nut", "เครื่องคิดเลขวิทยาศาสตร์", 350, "like_new", "electronics", "ใช้สอบไปเทอมเดียว มีฝาครอบ", "pp-lecture", "grass", 200, "sold"),
+    { ...listing("l-1", "u-may", "หนังสือแคลคูลัส 1 (มือสอง)", 180, "good", "book", "มีไฮไลต์บางหน้า ไม่มีขาด เหมาะกับปี 1", "pp-library", "sky", 40), photo: "/products/books.jpg" },
+    { ...listing("l-2", "u-nut", "เครื่องคิดเลขวิทยาศาสตร์", 350, "like_new", "electronics", "ใช้สอบไปเทอมเดียว มีฝาครอบ", "pp-lecture", "grass", 200, "sold"), photo: "/products/calculator.jpg" },
     listing("l-3", "u-bank", "พัดลมตั้งโต๊ะ 12 นิ้ว", 250, "good", "dorm", "ลมแรง เสียงเบา ย้ายหอเลยขาย", "pp-dorm", "orange", 300),
-    listing("l-4", "u-ploy", "เสื้อช็อปไซซ์ M", 150, "like_new", "fashion", "ใส่ 2 ครั้ง ซักรีดแล้ว", "pp-gym", "sun", 600),
-    listing("l-5", "u-ton", "ไม้แบดมินตัน + ลูก 3 ลูก", 400, "good", "sport", "ไม้ขึ้นเอ็นใหม่ ลูกขนไก่", "pp-gym", "red", 900),
+    { ...listing("l-4", "u-ploy", "เสื้อช็อปไซซ์ M", 150, "like_new", "fashion", "ใส่ 2 ครั้ง ซักรีดแล้ว", "pp-gym", "sun", 600), photo: "/products/tshirt.jpg" },
+    { ...listing("l-5", "u-ton", "ไม้แบดมินตัน + ลูก 3 ลูก", 400, "good", "sport", "ไม้ขึ้นเอ็นใหม่ ลูกขนไก่", "pp-gym", "red", 900), photo: "/products/badminton.jpg" },
     listing(
       "l-6", ME_ID, "กล่องเก็บของพับได้ 2 ใบ", 90, "new", "dorm", "ยังไม่แกะซีล ซื้อเกิน", "pp-dorm", "sky", 1500, "reserved",
     ),
     // ตลาดนักศึกษา: ของกิน ขนม เครื่องดื่ม สติกเกอร์ เครื่องเขียน งานแฮนด์เมด (ตัวอย่าง)
     { ...listing("l-7", "u-mew", "สติกเกอร์ห่านมดหิ้ว ชุด 6 ดวง", 39, "new", "sticker", "กันน้ำ ไดคัทรอบตัว ติดโน้ตบุ๊ก/กระบอกน้ำได้", "pp-lecture", "sun", 60 * 30), soldCount: 54 },
     { ...listing("l-8", "u-mew", "พวงกุญแจไหมพรมรูปส้ม", 59, "new", "craft", "ถักเองทีละชิ้น สีส้มสดใส ขนาด 5 ซม.", "pp-library", "orange", 60 * 8), soldCount: 12 },
-    { ...listing("l-9", "u-pun", "ชาไทยบ้านปั้น ขวด 350 มล.", 35, "new", "drink", "ชงสดทุกเช้า หวานน้อยได้ บอกในแชท", "pp-canteen", "orange", 60 * 20), soldCount: 88, art: "drink" },
-    { ...listing("l-10", "u-pun", "น้ำอัญชันมะนาว", 30, "new", "drink", "สีม่วงสวย เปรี้ยวหวานสดชื่น ใส่น้ำแข็งแยก", "pp-canteen", "sky", 60 * 3), soldCount: 20, art: "drink" },
-    { ...listing("l-11", "u-june", "สมุดโน้ตลายตาราง A5 ทำมือ", 45, "new", "stationery", "กระดาษ 100 แกรม 80 แผ่น เย็บกี่ ปกผ้าแคนวาส", "pp-library", "grass", 60 * 26), soldCount: 15 },
-    { ...listing("l-12", "u-june", "สติกเกอร์ไดคัทเกียร์วิศวะ", 25, "new", "sticker", "สีสด กันน้ำ ขนาด 6 ซม.", "pp-lecture", "red", 60 * 5), soldCount: 31 },
-    { ...listing("l-13", "u-ton", "ข้าวกล่องกะเพราไก่ไข่ดาว (สั่งล่วงหน้า)", 45, "new", "food", "ทำเช้า ส่งเที่ยง สั่งก่อน 10 โมง รับที่โรงอาหาร", "pp-canteen", "orange", 60 * 24 * 10), soldCount: 130, art: "rice" },
-    { ...listing("l-14", "u-bank", "ขนมปังกรอบเนยน้ำตาล", 25, "new", "snack", "อบใหม่ทุกวัน กรอบหอมเนย ถุงละ 10 ชิ้น", "pp-gym", "sun", 60 * 24 * 4), soldCount: 76, art: "snack" },
-    { ...listing("l-15", "u-may", "แซนด์วิชทูน่า", 35, "new", "food", "ขนมปังโฮลวีต ทูน่า ผักสด ทำสดทุกเช้า", "pp-library", "grass", 60 * 24 * 6), soldCount: 64, art: "healthy" },
-    { ...listing("l-16", "u-ploy", "เค้กกล้วยหอมชิ้นใหญ่", 30, "new", "snack", "หอมกล้วย นุ่มชุ่ม ไม่ใส่สารกันบูด", "pp-library", "sky", 60 * 9), soldCount: 23, art: "dessert" },
+    { ...listing("l-9", "u-pun", "ชาไทยบ้านปั้น ขวด 350 มล.", 35, "new", "drink", "ชงสดทุกเช้า หวานน้อยได้ บอกในแชท", "pp-canteen", "orange", 60 * 20), soldCount: 88, art: "drink", photo: "/food/stock/thaitea.webp" },
+    { ...listing("l-10", "u-pun", "น้ำอัญชันมะนาว", 30, "new", "drink", "สีม่วงสวย เปรี้ยวหวานสดชื่น ใส่น้ำแข็งแยก", "pp-canteen", "sky", 60 * 3), soldCount: 20, art: "drink", photo: "/food/stock/pea.webp" },
+    { ...listing("l-11", "u-june", "สมุดโน้ตลายตาราง A5 ทำมือ", 45, "new", "stationery", "กระดาษ 100 แกรม 80 แผ่น เย็บกี่ ปกผ้าแคนวาส", "pp-library", "grass", 60 * 26), soldCount: 15, pic: "notebook", photo: "/products/notebook.jpg" },
+    { ...listing("l-12", "u-june", "สติกเกอร์ไดคัทเกียร์วิศวะ", 25, "new", "sticker", "สีสด กันน้ำ ขนาด 6 ซม.", "pp-lecture", "red", 60 * 5), soldCount: 31, pic: "gear-sticker", photo: "/products/sticker-sheet.jpg" },
+    { ...listing("l-13", "u-ton", "ข้าวกล่องกะเพราไก่ไข่ดาว (สั่งล่วงหน้า)", 45, "new", "food", "ทำเช้า ส่งเที่ยง สั่งก่อน 10 โมง รับที่โรงอาหาร", "pp-canteen", "orange", 60 * 24 * 10), soldCount: 130, art: "rice", photo: "/products/rice-egg.jpg" },
+    { ...listing("l-14", "u-bank", "ขนมปังกรอบเนยน้ำตาล", 25, "new", "snack", "อบใหม่ทุกวัน กรอบหอมเนย ถุงละ 10 ชิ้น", "pp-gym", "sun", 60 * 24 * 4), soldCount: 76, art: "snack", pic: "toast", photo: "/food/stock/toast.webp" },
+    { ...listing("l-15", "u-may", "แซนด์วิชทูน่า", 35, "new", "food", "ขนมปังโฮลวีต ทูน่า ผักสด ทำสดทุกเช้า", "pp-library", "grass", 60 * 24 * 6), soldCount: 64, art: "healthy", pic: "sandwich", photo: "/products/sandwich.jpg" },
+    { ...listing("l-16", "u-ploy", "เค้กกล้วยหอมชิ้นใหญ่", 30, "new", "snack", "หอมกล้วย นุ่มชุ่ม ไม่ใส่สารกันบูด", "pp-library", "sky", 60 * 9), soldCount: 23, art: "dessert", photo: "/products/banana-cake.jpg" },
   ];
 
   const activities: Activity[] = [
@@ -342,12 +390,12 @@ export function createSeed(now: number = Date.now()): DB {
   ];
 
   const notifications: AppNotification[] = [
-    { id: "n-1", kind: "task", title: "มดกำลังทำงานของคุณ", body: "ต้นกำลังต่อคิวที่ข้าวแกงป้าแดง", at: ago(8), read: false, href: "/tasks/t-1001" },
+    { id: "n-1", kind: "task", title: "มีคนรับงานแล้ว", body: "ต้นกำลังต่อคิวที่ข้าวแกงป้าแดง", at: ago(8), read: false, href: "/tasks/t-1001" },
     { id: "n-2", kind: "chat", title: "ข้อความใหม่จากต้น", body: "ต่อคิวอยู่ อีก 5 นาทีได้ครับ", at: ago(3), read: false, href: "/chat/th-1" },
     { id: "n-3", kind: "task", title: "ส่งมอบแล้ว รอปล่อยเงิน", body: "ฝากเค้กวันเกิดให้พลอย — ตรวจรูปแล้วกดยืนยัน", at: ago(70), read: false, href: "/tasks/t-1005" },
     { id: "n-4", kind: "activity", title: "มีคนเข้าร่วม Hackathon เพิ่ม", body: "ทีมของคุณเหลืออีก 2 ที่", at: ago(60 * 5), read: true, href: "/activities/a-2" },
     { id: "n-5", kind: "market", title: "มีคนสนใจกล่องเก็บของ", body: "จองไว้แล้ว นัดรับที่ล็อบบี้หอพัก", at: ago(60 * 9), read: true, href: "/market/l-6" },
-    { id: "n-6", kind: "system", title: "ยินดีต้อนรับสู่ ModHiw", body: "โครงงานรายวิชา · ทุกการชำระเงินเป็น DEMO", at: ago(60 * 24 * 3), read: true, href: "/safety" },
+    { id: "n-6", kind: "system", title: "ยินดีต้อนรับสู่ Waddle", body: "โครงงานรายวิชา · ทุกการชำระเงินเป็น DEMO", at: ago(60 * 24 * 3), read: true, href: "/safety" },
   ];
 
   const reports: Report[] = [
@@ -360,14 +408,14 @@ export function createSeed(now: number = Date.now()): DB {
     { id: "rv-2", taskId: "t-x1", fromId: "u-ploy", toId: "u-ton", rating: 5, comment: "มาเร็วมาก ใจดี", at: ago(60 * 80) },
     { id: "rv-3", taskId: "t-x2", fromId: "u-nut", toId: "u-ton", rating: 4, comment: "ของครบ ช้านิดหน่อยเพราะคิวยาว", at: ago(60 * 140) },
     { id: "rv-4", taskId: "t-x3", fromId: "u-nut", toId: ME_ID, rating: 5, comment: "สื่อสารดี ส่งตรงจุดนัด", at: ago(60 * 200) },
-    { id: "rv-5", taskId: "t-x4", fromId: "u-bank", toId: ME_ID, rating: 5, comment: "ผู้ฝากใจดี มารับตรงเวลา", at: ago(60 * 300) },
+    { id: "rv-5", taskId: "t-x4", fromId: "u-bank", toId: ME_ID, rating: 5, comment: "คนฝากใจดี มารับตรงเวลา", at: ago(60 * 300) },
   ];
 
   const wallet: WalletEntry[] = [
-    { id: "w-1", taskId: "t-3001", label: "ชาเย็นมดแดง · เงินพักกลาง", amount: 88, kind: "hold", at: ago(1) },
+    { id: "w-1", taskId: "t-3001", label: "ชาเย็นมดแดง · เงินที่ระบบถือไว้", amount: 88, kind: "hold", at: ago(1), reimburse: 80 },
     { id: "w-2", taskId: "t-x5", label: "ส่งพัสดุให้นัท", amount: 20, kind: "release", at: ago(60 * 26) },
     { id: "w-3", taskId: "t-x6", label: "ข้าวมันไก่ 2 กล่อง", amount: 12, kind: "release", at: ago(60 * 50) },
-    { id: "w-4", taskId: "t-x7", label: "งานถูกยกเลิก (คืนผู้ฝาก)", amount: 10, kind: "refund", at: ago(60 * 72) },
+    { id: "w-4", taskId: "t-x7", label: "งานถูกยกเลิก (คืนคนฝาก)", amount: 10, kind: "refund", at: ago(60 * 72) },
   ];
 
   /* ---------------- คำขอ "ฝากอื่น ๆ" ---------------- */
@@ -430,23 +478,30 @@ export function createSeed(now: number = Date.now()): DB {
     },
   ];
 
+  const online = createFreelanceSeed(now);
+
   return {
     version: DB_VERSION,
     session: { userId: ME_ID, loggedIn: true, role: "user", antOnline: true, blockedUserIds: [], pinnedThreadIds: ["th-1"], nicknames: { "u-nut": "นัท ลูกค้าประจำชาเย็น" } },
     me,
-    users,
+    users: [...users, ...online.users],
     pickupPoints,
     stores,
     menu,
     rounds,
     cart: { storeId: null, lines: [], pickupPointId: "pp-lecture", roundId: null },
-    tasks,
+    credit: 250,
+    creditLog: [{ id: "cr-seed", label: "เติมเงินครั้งแรก (ตัวอย่าง)", amount: 250, at: ago(60 * 48), bank: "K PLUS" }],
+    favoriteStoreIds: [],
+    favoriteItemIds: [],
+    payouts: [],
+    tasks: [...online.tasks, ...tasks],
     listings,
     activities,
     lostFound,
-    threads,
-    messages,
-    notifications,
+    threads: [...online.threads, ...threads],
+    messages: [...messages, ...online.messages],
+    notifications: [...online.notifications, ...notifications],
     reports,
     reviews,
     wallet,
@@ -462,6 +517,11 @@ export function createSeed(now: number = Date.now()): DB {
       { userId: "u-ton", theme: "sky", headline: "ข้าวกล่องสั่งล่วงหน้า + รับหิ้วของ", pinnedIds: ["l-13"], followerIds: [], baseFollowers: 210 },
       { userId: ME_ID, theme: "mint", headline: "ร้านเล็ก ๆ ของฟ้า", pinnedIds: [], followerIds: ["u-ton", "u-ploy", "u-nut"], baseFollowers: 0 },
     ],
+    gigs: online.gigs,
+    quotes: online.quotes,
+    quoteRequests: [],
+    jobPosts: online.jobPosts,
+    proposals: online.proposals,
     profileReviews: [
       { id: "pr-1", toId: "u-ploy", fromId: "u-nut", rating: 5, comment: "คุกกี้กรอบนอกนุ่มใน หอมเนยมาก ซื้อซ้ำแล้ว", tags: ["อร่อย", "ของดีตรงปก"], at: ago(60 * 20), source: "profile", verified: true },
       { id: "pr-2", toId: "u-ploy", fromId: "u-may", rating: 5, comment: "แพ็กน่ารักมาก นัดรับตรงเวลา", tags: ["แพ็กดี", "น่ารัก เป็นกันเอง"], at: ago(60 * 50), source: "profile", verified: false },

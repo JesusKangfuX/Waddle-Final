@@ -1,0 +1,126 @@
+// บัญชีแยกข้อมูลกันจริง (D-050)
+// 1) อีเมล มจธ. ใหม่ = บัญชีว่าง (ไม่ได้งาน เงิน แชท ร้าน ของบัญชีตัวอย่าง)
+// 2) บุคคลทั่วไป: ยืนยันตัวตนแล้ว ออกจากระบบ → เข้าใหม่ ยังยืนยันอยู่ · งานในมอเข้าไม่ได้
+// 3) กลับเข้าบัญชีตัวอย่าง fah.example → ข้อมูลเดิมยังอยู่
+// ใช้: node scripts/account-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-account), CHANNEL (chrome)
+import { chromium } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+const base = process.env.BASE_URL ?? "http://localhost:3001";
+const out = process.env.OUT ?? "artifacts/flow-account";
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ channel: process.env.CHANNEL ?? "chrome" });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
+// ทดสอบนี้เช็กข้อความภาษาไทย → ตรึงภาษาไทยไว้ (ค่าเริ่มต้นของแอปเป็นอังกฤษตั้งแต่ D-111)
+await page.addInitScript(() => { try { const k = "modhiw-prefs-v1"; const p = JSON.parse(localStorage.getItem(k) || "{}"); if (p.lang !== "en" && p.lang !== "th") { p.lang = "th"; localStorage.setItem(k, JSON.stringify(p)); } } catch {} });
+const errors = [];
+const checks = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => m.type() === "error" && !/Download the React DevTools/.test(m.text()) && errors.push(m.text()));
+let n = 0;
+const shot = async (name) => {
+  n += 1;
+  await page.screenshot({ path: `${out}/${String(n).padStart(2, "0")}-${name}.png`, fullPage: true });
+};
+const wait = (ms) => page.waitForTimeout(ms);
+const check = (ok, label) => {
+  checks.push({ ok, label });
+  console.log(`${ok ? "✓" : "✗"} ${label}`);
+};
+const visible = async (text) => (await page.getByText(text, { exact: false }).count()) > 0;
+const go = async (path) => {
+  await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
+  await wait(700);
+};
+const btn = async (re) => {
+  await page.getByRole("button", { name: re }).first().click();
+  await wait(600);
+};
+const png = { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAHg0C/1Yd9z0AAAAASUVORK5CYII=", "base64") };
+const logout = async () => {
+  await go("/settings");
+  await btn(/ออกจากระบบ/);
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "ออกจากระบบ" }).click();
+  await page.waitForURL(/\/welcome/, { timeout: 8000 });
+  await wait(600);
+};
+const kmuttLogin = async (email) => {
+  await go("/login");
+  await page.locator("#login-email").fill(email);
+  await page.locator("#login-ack").click();
+  await btn(/ส่งรหัสเข้าอีเมล/);
+  await btn(/กรอกให้/);
+  await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+  await page.waitForURL(/\/onboarding/, { timeout: 8000 });
+  await wait(600);
+  // ยังไม่ครบ = "ไว้ทีหลัง" · ยืนยันครบแล้ว = "เริ่มใช้งาน"
+  await btn(/ไว้ทีหลัง|เริ่มใช้งาน/);
+  await page.waitForURL(/^https?:\/\/[^/]+\/(\?.*)?$/, { timeout: 8000 });
+  await wait(900);
+};
+const googleLogin = async () => {
+  await go("/login");
+  await page.getByRole("radio", { name: /บุคคลทั่วไป/ }).click();
+  await page.locator("#login-ack-ext").click();
+  await btn(/Google/);
+  await page.waitForURL(/\/onboarding/, { timeout: 8000 });
+  await wait(700);
+};
+const taskLinks = () => page.locator("main a[href^='/tasks/t-']:visible").count();
+
+await go("/");
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: "networkidle" });
+await wait(900);
+check((await page.getByRole("link", { name: /รายการใหม่ งานของฉัน/ }).count()) > 0, "บัญชีตัวอย่าง (ฟ้า) มีงานค้าง → เลขแจ้งเตือนที่แท็บงานของฉัน");
+
+/* ---------- 1) อีเมลใหม่ = บัญชีว่าง ---------- */
+await logout();
+await kmuttLogin("newbie.test@mail.kmutt.ac.th");
+await shot("new-student-home");
+check(!((await page.getByRole("link", { name: /รายการใหม่ งานของฉัน/ }).count()) > 0), "นักศึกษาใหม่: แท็บงานของฉันไม่มีเลขของบัญชีอื่น");
+await go("/tasks");
+check((await taskLinks()) === 0, "นักศึกษาใหม่: งานของฉันว่าง");
+await go("/profile");
+await shot("new-student-me");
+check((await visible("Newbie")) && !(await visible("ร้านเล็ก ๆ ของฟ้า")), "นักศึกษาใหม่: หน้า ฉัน เป็นของตัวเอง (ไม่มีร้าน/รีวิวของฟ้า)");
+await go("/ant/wallet");
+check(!(await visible("ชาเย็นมดแดง")), "นักศึกษาใหม่: ไม่มีรายการเงินของบัญชีอื่น");
+
+/* ---------- 2) บุคคลทั่วไป: ยืนยันแล้วเข้าใหม่ยังยืนยันอยู่ ---------- */
+await logout();
+await googleLogin();
+check(await visible("ยังไม่ทำ"), "บุคคลทั่วไปใหม่: ยังไม่ได้ยืนยันบัตร");
+await page.getByRole("link", { name: /ยืนยันบัตรประชาชน/ }).first().click();
+await wait(800);
+await page.locator("#idno").fill("1234567890121");
+await page.locator("#id-card").setInputFiles(png);
+await page.locator("#selfie").setInputFiles(png);
+await page.locator("#pdpa").click();
+await page.locator("#verify-phone").fill("0812345678");
+await btn(/^ขอรหัส$/);
+await btn(/กรอกให้/);
+await btn(/ยืนยันรหัส/);
+await btn(/ยืนยันตัวตน/); // ระบบตรวจอัตโนมัติ ผ่านทันที (D-091)
+check(await visible("ทักแชทและจ้างฟรีแลนซ์ได้แล้ว"), "บุคคลทั่วไป: ยืนยันบัตรแล้วจ้างได้");
+await logout();
+await googleLogin();
+await shot("outsider-relogin");
+check(!(await visible("ยังไม่ทำ")), "บุคคลทั่วไป: ออกแล้วเข้าใหม่ การยืนยันตัวตนยังอยู่");
+await go("/parcel");
+await shot("outsider-campus-gate");
+check(await visible("เฉพาะคน มจธ."), "บุคคลทั่วไป: เปิดฟอร์มงานในมอ → บอกว่าใช้ได้เฉพาะคน มจธ.");
+await go("/tasks");
+check((await taskLinks()) === 0, "บุคคลทั่วไป: ไม่เห็นงานของบัญชี มจธ.");
+
+/* ---------- 3) กลับบัญชีตัวอย่าง: ข้อมูลเดิมยังอยู่ ---------- */
+await logout();
+await kmuttLogin("fah.example@mail.kmutt.ac.th");
+check((await page.getByRole("link", { name: /รายการใหม่ งานของฉัน/ }).count()) > 0, "กลับเข้าบัญชีตัวอย่าง: ข้อมูลเดิมยังอยู่");
+
+const failed = checks.filter((c) => !c.ok);
+console.log(`\nผ่าน ${checks.length - failed.length}/${checks.length} ข้อ`);
+console.log(errors.length ? `พบ error ในคอนโซล ${errors.length} รายการ:\n${errors.slice(0, 8).join("\n")}` : "ไม่พบ error ในคอนโซล");
+await browser.close();
+process.exit(failed.length || errors.length ? 1 : 0);

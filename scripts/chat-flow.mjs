@@ -18,6 +18,8 @@ const page = await browser.newPage({
   hasTouch: true,
   permissions: ["microphone"],
 });
+// ทดสอบนี้เช็กข้อความภาษาไทย → ตรึงภาษาไทยไว้ (ค่าเริ่มต้นของแอปเป็นอังกฤษตั้งแต่ D-111)
+await page.addInitScript(() => { try { const k = "modhiw-prefs-v1"; const p = JSON.parse(localStorage.getItem(k) || "{}"); if (p.lang !== "en" && p.lang !== "th") { p.lang = "th"; localStorage.setItem(k, JSON.stringify(p)); } } catch {} });
 const errors = [];
 const checks = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -43,20 +45,69 @@ await wait(700);
 await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(800);
 await shot("chat-list", true);
-const pinnedSection = page.getByRole("region", { name: "ปักหมุดไว้" });
-check((await pinnedSection.getByText("ต้น", { exact: true }).count()) > 0, "แชทที่ปักหมุดแสดงในส่วน ปักหมุดไว้");
-check(await visible("นัท ลูกค้าประจำชาเย็น"), "แสดงชื่อเล่นที่ตั้งไว้แทนชื่อจริง");
+// ปักหมุดไม่ใช่หมวด — ลอยขึ้นบนสุดของรายการ (D-068)
+const firstRow = page.getByRole("list", { name: "แชททั้งหมด" }).locator("li").first();
+check((await firstRow.getByText("ต้น", { exact: true }).count()) > 0 && (await firstRow.getByLabel("ปักหมุดไว้").count()) > 0, "แชทที่ปักหมุดอยู่บนสุดของรายการ");
+// แชทแยกหมวดเป็นตัวกรองด้านบน: ทั้งหมด · งานจ้าง/ฝากงาน · ข้อเสนอ · สอบถาม ...
+const chatCats = page.getByRole("radiogroup", { name: "หมวดแชท" });
+check(
+  (await chatCats.getByRole("radio", { name: /ทั้งหมด/ }).getAttribute("aria-checked")) === "true" &&
+    (await chatCats.getByRole("radio", { name: /งานจ้าง\/ฝากงาน/ }).count()) === 1 &&
+    (await chatCats.getByRole("radio", { name: /^ข้อเสนอ/ }).count()) === 1,
+  "แชทแยกหมวด: ทั้งหมด · งานจ้าง/ฝากงาน · ข้อเสนอ",
+);
+const allCount = await page.getByRole("list", { name: "แชททั้งหมด" }).locator("li").count();
+await chatCats.getByRole("radio", { name: /งานจ้าง\/ฝากงาน/ }).click();
+await wait(300);
+const hireList = page.getByRole("list", { name: "งานจ้าง/ฝากงาน" });
+const hireCount = await hireList.locator("li").count();
+check(hireCount > 0 && hireCount < allCount && (await hireList.getByText("งานจ้าง/ฝาก", { exact: true }).count()) === hireCount, "เลือกหมวด → แสดงเฉพาะแชทในหมวดนั้น");
+await chatCats.getByRole("radio", { name: /ทั้งหมด/ }).click();
+await wait(300);
+// แยกแชทตามโหมด (D-058): แชทลูกค้าของร้านฉัน (ฝั่งผู้ให้บริการ) ไม่อยู่ในโหมดจ้าง/ฝากงาน
+check(!(await visible("นัท ลูกค้าประจำชาเย็น")) && (await visible("ในโหมดรับงาน")), "โหมดจ้าง/ฝากงาน: ไม่เห็นแชทฝั่งรับงาน แต่บอกว่ามีข้อความใหม่ในโหมดรับงาน");
+// หน้าแชทแค่บอก ไม่มีปุ่มเปลี่ยนโหมด (D-102) — เปลี่ยนที่ ตั้งค่า ที่เดียว + ถามยืนยัน (D-059)
+check((await page.getByRole("link", { name: "เปลี่ยนโหมด" }).count()) === 0, "หน้าแชทไม่มีปุ่มเปลี่ยนโหมด");
+await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
+await wait(500);
+await page.getByRole("radio", { name: /รับงาน/ }).click();
+await wait(400);
+await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+await page.waitForURL(/\/ant$/, { timeout: 8000 });
+await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
+await wait(700);
+check(
+  (await visible("นัท ลูกค้าประจำชาเย็น")) && (await page.getByRole("radio", { name: /งานจ้าง\/ฝากงาน/ }).count()) === 0 && (await page.getByText("งานจ้าง/ฝาก", { exact: true }).count()) === 0,
+  "เปลี่ยนเป็นโหมดรับงานที่ ตั้งค่า: เห็นแชทงานที่รับ + ชื่อเล่นที่ตั้งไว้แทนชื่อจริง",
+);
+await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
+await wait(500);
+await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).click();
+await wait(400);
+await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+await page.waitForURL(`${base}/`, { timeout: 8000 });
+await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
+await wait(700);
 
-// 2) ⋯ → ปักหมุด
-await page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }).click();
+// 2) กดค้าง/คลิกขวาที่แถวแชท → ปักหมุด (ไม่มีปุ่ม ⋯ บนแถวแล้ว · D-062)
+check(
+  await page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }).evaluate((e) => {
+    const st = getComputedStyle(e);
+    return st.position === "absolute" && (st.clipPath !== "none" || st.clip.startsWith("rect(0"));
+  }),
+  "แถวแชทไม่มีปุ่ม ⋯ ให้เห็น (ซ่อนไว้สำหรับคีย์บอร์ด)",
+);
+await page.locator("li").filter({ has: page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }) }).getByRole("link").dispatchEvent("contextmenu");
 await wait(400);
 await shot("chat-options");
 await page.getByRole("button", { name: /ปักหมุดแชทนี้/ }).click();
 await wait(600);
-check((await pinnedSection.getByText("แบงก์", { exact: true }).count()) > 0, "กด ⋯ → ปักหมุด แล้วแชทขึ้นไปอยู่ส่วนปักหมุด");
+const pinnedRows = page.getByRole("list", { name: "แชททั้งหมด" }).locator("li").filter({ has: page.getByLabel("ปักหมุดไว้") });
+check((await pinnedRows.filter({ hasText: "แบงก์" }).count()) > 0 && (await pinnedRows.count()) === 2, "กด ⋯ → ปักหมุด แล้วแชทขึ้นไปอยู่กลุ่มบนสุด");
 
-// 3) ⋯ → ตั้งชื่อเล่น (คำหยาบถูกบล็อก, ชื่อปกติบันทึกได้)
-await page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }).click();
+// 3) ตัวเลือก (ผ่านคีย์บอร์ด) → ตั้งชื่อเล่น (คำหยาบถูกบล็อก, ชื่อปกติบันทึกได้)
+await page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }).focus();
+await page.keyboard.press("Enter");
 await wait(400);
 await page.getByRole("button", { name: /ตั้งชื่อเล่น/ }).click();
 await page.locator("#chat-nickname").fill("ไอ้ควาย");
@@ -111,32 +162,30 @@ await wait(400);
 await shot("call-blocked");
 check(await visible("ยังโทรในห้องนี้ไม่ได้"), "ห้องตลาด/ประกาศโทรไม่ได้ (คุยในแชทแทน)");
 
-// 8) ฝากงานทั่วไป: ตั้งค่าจ้างเอง → ขึ้นบอร์ดให้ใครก็รับได้ (ไม่ต้องรอเสนอราคา)
+// 8) ฝากงานทั่วไป: ค่าเริ่มต้นให้คนรับงานเสนอราคา ไม่ต้องตั้งราคา (D-057) → ขึ้นบอร์ดรอข้อเสนอ
 await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });
 await wait(700);
 await shot("request-categories", true);
-check(await visible("ใครว่างก็กดรับได้") && await visible("ให้คนเสนอราคา"), "หน้าเลือกหมวดแยก งานใครก็รับได้ กับ ขอยืมของ (เสนอราคา)");
+check((await visible("คนรับงานเสนอราคามาให้เลือก")) && (await visible("ให้คนเสนอราคา")), "หน้าฝากบอกว่าคนรับงานเสนอราคามาให้เลือก (ขอยืมของก็ให้คนเสนอค่ายืม)");
 await page.getByRole("button", { name: /ช่วยยกของ/ }).click();
 await page.locator("#rq-title").fill("ช่วยยกตู้เย็นเล็กขึ้นหอชั้น 2");
-await page.locator("#rq-budget").fill("60");
 await page.locator("label[for=rq-ack]").click();
 await shot("request-anyone-form", true);
 await page.getByRole("button", { name: /โพสต์งาน/ }).click();
 await page.waitForURL(/\/tasks\/t-/, { timeout: 15000 });
 await wait(900);
 await shot("anyone-job-open", true);
-check(await visible("รอคนรับงาน"), "งานทั่วไปโพสต์แล้วอยู่สถานะ รอคนรับงาน (ใครก็รับได้)");
+check(await visible("รอคนรับงานเสนอค่าหิ้ว"), "งานทั่วไปโพสต์แล้ว รอคนรับงานเสนอค่าหิ้ว (ไม่ต้องตั้งราคา)");
 
-// 9) ทางลัดขอยืมจากหน้าฝากงาน → ฟอร์มขอยืม (เสนอราคา)
-await page.goto(`${base}/`, { waitUntil: "networkidle" });
+// 9) ขอยืมของจากหน้าฝาก → ฟอร์มขอยืม (เสนอราคา)
+await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });
 await wait(700);
-await page.getByRole("navigation", { name: "บริการ" }).getByRole("link", { name: "ขอยืมของ", exact: true }).click();
-await page.waitForURL(/category=borrow/, { timeout: 8000 });
-await wait(700);
-check(await visible("อยากยืมอะไร"), "ปุ่ม ขอยืมของ บนหน้าแรกเปิดฟอร์มประกาศขอยืมทันที");
+await page.getByRole("button", { name: /ขอยืมของ/ }).click();
+await wait(500);
+check(await visible("อยากยืมอะไร"), "เลือกขอยืมของจากหน้าฝากแล้วเปิดฟอร์มประกาศขอยืม");
 
-// 10) ฝั่งมด: แท็บแรกคืองานรอคนรับ, แท็บขอยืมให้เสนอค่ายืม
-await page.goto(`${base}/ant`, { waitUntil: "networkidle" });
+// 10) ฝั่งคนรับงาน: แท็บแรกคืองานรอคนรับ, แท็บขอยืมให้เสนอค่ายืม
+await page.goto(`${base}/ant/board`, { waitUntil: "networkidle" });
 await wait(800);
 await page.getByRole("tab", { name: /ขอยืมของ/ }).click();
 await wait(500);

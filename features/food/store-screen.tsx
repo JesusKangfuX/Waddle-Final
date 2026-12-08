@@ -8,14 +8,15 @@ import { baht } from "@/lib/format";
 import { TONE_SOFT_BG } from "@/lib/services";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FavoriteButton } from "@/features/food/favorite-button";
 import { ExampleTag } from "@/components/ui/example-tag";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { RatingStars } from "@/components/ui/task-bits";
-import { artForTitle, ItemArt } from "@/components/ui/item-art";
 import { FoodArt, Thumb } from "@/components/ui/thumb-art";
+import { StorefrontArt } from "@/components/ui/storefront-art";
 import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
-import { CartBar } from "@/features/food/cart-bar";
+import { isPickupShop, shopPickupName } from "@/features/food/store-card";
 import { cn } from "@/lib/utils";
 
 export function StoreScreen() {
@@ -33,33 +34,72 @@ export function StoreScreen() {
       </>
     );
 
-  const sections = Array.from(new Set(menu?.map((m) => m.section) ?? []));
+  const bestIds = new Set((menu ?? []).filter((m) => m.popular && !m.soldOut).slice(0, 8).map((m) => m.id));
+  const sections = Array.from(new Set(menu?.filter((m) => !(m.section === "ขายดี" && bestIds.has(m.id))).map((m) => m.section) ?? []));
+  // เมนูขายดี: เมนูที่ร้านติดป้ายขายดี (สั่งได้อยู่) เรียงไม่เกิน 8 อัน
+  const best = (menu ?? []).filter((m) => m.popular && !m.soldOut).slice(0, 8);
 
   return (
     <>
       <TopBar title={store.name} subtitle={store.location} backHref="/food" />
       <div className="flex flex-col gap-5 px-4 pb-action">
         <div className={cn("relative grid h-36 place-items-center overflow-hidden rounded-xl border border-line", TONE_SOFT_BG[store.tone])}>
-          {artForTitle(store.name) ? <ItemArt kind={artForTitle(store.name)!} className="size-28" /> : <FoodArt kind={store.category} className="size-28" />}
+          {store.banner ? (
+            // eslint-disable-next-line @next/next/no-img-element -- แบนเนอร์/โลโก้ร้านที่ร้านให้มา (public/brand/stores)
+            <img src={store.banner} alt="" className="absolute inset-0 size-full scale-125 object-cover opacity-40 blur-sm" />
+          ) : null}
+          {store.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- โลโก้ร้าน
+            <img src={store.logo} alt={`โลโก้ ${store.name}`} className="relative size-28 rounded-full object-cover shadow-soft ring-4 ring-white" />
+          ) : store.photo && store.canteen === "campus" ? (
+            // eslint-disable-next-line @next/next/no-img-element -- รูปปกร้านที่ทีมส่งมา (public/brand/stores)
+            <img src={store.photo} alt="" className="absolute inset-0 size-full object-cover" />
+          ) : store.canteen ? (
+            <StorefrontArt name={store.name} tone={store.tone} category={store.category} emoji={store.counterEmoji} fit="contain" className="absolute inset-0 size-full bg-cream" />
+          ) : store.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- รูปปกร้านตัวอย่างใน public/food (CC0)
+            <img src={store.photo} alt="" className="absolute inset-0 size-full object-cover" />
+          ) : (
+            <FoodArt kind={store.category} className="size-28" />
+          )}
           <ExampleTag className="absolute left-3 top-3" />
+          <FavoriteButton storeId={store.id} name={store.name} className="absolute right-3 top-3" />
           {!store.isOpen ? (
             <span className="absolute inset-0 grid place-items-center bg-ink/55">
               <span className="rounded-full border border-line bg-white px-4 py-1.5 font-bold text-ink">ปิดอยู่ · เปิด {store.openHours}</span>
             </span>
           ) : null}
         </div>
+        {store.banner ? (
+          <section aria-label="แบนเนอร์เมนูร้าน" className="no-scrollbar -mt-2 overflow-x-auto rounded-xl border border-line bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element -- แบนเนอร์เมนูที่ร้านให้มา · เลื่อนดูตามแนวนอน */}
+            <img src={store.banner} alt={`เมนู ${store.name}`} className="h-32 w-auto min-w-full max-w-none object-cover" />
+          </section>
+        ) : null}
         <div className="flex flex-col gap-2">
           <p className="text-ink-soft">{store.tagline}</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
             <span className="inline-flex items-center gap-1">
-              <RatingStars value={store.rating} /> ({store.ratingCount})
+              {store.ratingCount ? (
+                <>
+                  <RatingStars value={store.rating} /> ({store.ratingCount})
+                </>
+              ) : (
+                store.canteen ? "ยังไม่มีรีวิว" : "ร้านใหม่ · ยังไม่มีรีวิว"
+              )}
             </span>
             <span className="inline-flex items-center gap-1">
               <Clock className="size-4" aria-hidden /> {store.etaMin} นาที
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Bike className="size-4" aria-hidden /> ค่าหิ้ว {baht(store.fee)}
-            </span>
+            {isPickupShop(store) ? (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-4" aria-hidden /> รับเองที่ {shopPickupName(store)}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Bike className="size-4" aria-hidden /> ค่าหิ้วแนะนำ {baht(store.fee)}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <DoorOpen className="size-4" aria-hidden /> {store.openHours}
             </span>
@@ -75,7 +115,7 @@ export function StoreScreen() {
             </p>
             <p className="flex items-center gap-1.5">
               <MapPin className="size-4 shrink-0" aria-hidden />
-              {store.delivery === "pickup" ? `รับเองที่${store.location.split("รับที่")[1] ?? "จุดนัดรับ"} · ไม่มีค่าส่ง` : "มดมารับที่ร้านแล้วส่งให้คุณ"}
+              {store.delivery === "pickup" ? `รับเองที่ ${shopPickupName(store)} · ไม่มีค่าหิ้ว` : "คนรับงานมารับที่ร้านแล้วส่งให้คุณ"}
             </p>
             {store.allergens ? (
               <p className="flex items-start gap-1.5">
@@ -87,17 +127,73 @@ export function StoreScreen() {
         {roundId ? (
           <div className="flex items-center gap-2 rounded-lg border border-line bg-sky-100 p-3 text-sm font-semibold text-ink">
             <Users className="size-5 shrink-0" aria-hidden />
-            กำลังสั่งรวมรอบ — เมนูที่เลือกจะไปกับมดรอบนี้
+            กำลังสั่งรวมรอบ — เมนูที่เลือกจะไปกับคนรับงานรอบนี้
           </div>
+        ) : null}
+        {best.length ? (
+          <section aria-labelledby="best-sellers" className="flex flex-col gap-3">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 id="best-sellers" className="text-lg font-bold text-ink">
+                  เมนูขายดี
+                </h2>
+                <p className="text-sm text-ink-muted">ที่คนสั่งกันเยอะที่สุดในร้านนี้</p>
+              </div>
+            </div>
+            <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 pt-1">
+              {best.map((m, i) => {
+                const disabled = !store.isOpen;
+                const card = (
+                  <>
+                    <span className="relative block aspect-[4/3] overflow-hidden rounded-[18px] bg-cream">
+                      {m.photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- รูปเมนูตัวอย่าง
+                        <img src={m.photo} alt="" className={cn("size-full object-cover transition-transform duration-500 group-hover:scale-105", disabled && "grayscale")} />
+                      ) : (
+                        <span className="grid size-full place-items-center">
+                          <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" />
+                        </span>
+                      )}
+                      <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-soft", i === 0 ? "bg-red-600 text-white" : "bg-sun-300 text-ink")}>{i === 0 ? "อันดับ 1" : `#${i + 1}`}</span>
+                    </span>
+                    <span className="mt-2 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-ink">{m.name}</span>
+                    <span className="line-clamp-1 text-xs text-ink-muted">{m.description}</span>
+                    <span className="mt-1.5 flex items-center justify-between">
+                      <span className="text-base font-bold text-ink">{baht(m.price)}</span>
+                      {!disabled ? (
+                        <span className="grid size-8 place-items-center rounded-full bg-orange-500 shadow-soft">
+                          <Plus className="size-[18px] text-ink" strokeWidth={3} aria-hidden />
+                        </span>
+                      ) : null}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={m.id} className="relative w-[156px] shrink-0 snap-start">
+                    {disabled ? (
+                      <div className="flex h-full flex-col rounded-[24px] bg-white p-2.5 opacity-60 shadow-soft" aria-disabled>
+                        {card}
+                      </div>
+                    ) : (
+                      <Link href={`/food/${store.id}/${m.id}${roundId ? `?round=${roundId}` : ""}`} className="press group flex h-full flex-col rounded-[24px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40">
+                        {card}
+                      </Link>
+                    )}
+                    <FavoriteButton itemId={m.id} name={m.name} className="absolute right-4 top-4 z-10 size-8" />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ) : null}
         {sections.map((section) => (
           <section key={section} aria-labelledby={`sec-${section}`} className="flex flex-col gap-2">
             <h2 id={`sec-${section}`} className="text-lg font-bold">
               {section}
             </h2>
-            <ul className="flex flex-col divide-y divide-line rounded-2xl border border-line bg-white shadow-card">
+            <ul className="flex flex-col divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white shadow-soft">
               {menu
-                ?.filter((m) => m.section === section)
+                ?.filter((m) => m.section === section && !(m.section === "ขายดี" && bestIds.has(m.id)))
                 .map((m) => {
                   const disabled = m.soldOut || !store.isOpen;
                   const content = (
@@ -114,7 +210,13 @@ export function StoreScreen() {
                         </p>
                       </div>
                       <div className="relative shrink-0">
-                        <Thumb art={m.art} title={m.name} tone={store.tone} size="lg" className={disabled ? "grayscale" : undefined} />
+                        <FavoriteButton itemId={m.id} name={m.name} className="absolute -left-2 -top-2 z-10 size-7 [&_svg]:size-3.5" />
+                        {m.photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าตัวอย่าง
+                          <img src={m.photo} alt="" className={cn("size-20 shrink-0 rounded-2xl object-cover", disabled && "grayscale")} />
+                        ) : (
+                          <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} photo={m.photo} tone={store.tone} size="lg" className={disabled ? "grayscale" : undefined} />
+                        )}
                         {!disabled ? (
                           <span className="absolute -bottom-2 -right-2 grid size-9 place-items-center rounded-full border border-line bg-orange-500 shadow-pop-sm">
                             <Plus className="size-5 text-ink" strokeWidth={3} aria-hidden />
@@ -141,7 +243,6 @@ export function StoreScreen() {
           </section>
         ))}
       </div>
-      <CartBar storeId={store.id} />
     </>
   );
 }

@@ -1,12 +1,14 @@
 import { Ban, Camera, CheckCircle2, Clock3, EyeOff, Hourglass, Scale, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { TaskArt } from "@/components/ui/task-art";
 import type { Task } from "@/lib/data/types";
 import { baht, dateTime } from "@/lib/format";
-import { serviceForTask, TONE_ICON, TONE_SOFT_BG } from "@/lib/services";
+import { keepThai } from "@/lib/thai";
+import { taskKindLabel } from "@/lib/services";
 import type { GooseState } from "@/components/goose/goose";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-/* ชิ้นแสดงรายละเอียดงานที่ใช้ร่วม: tracker ผู้ใช้, หน้างานมด, ชำระเงิน, Admin */
+/* ชิ้นแสดงรายละเอียดงานที่ใช้ร่วม: tracker ผู้ใช้, หน้างานคนรับงาน, ชำระเงิน, Admin */
 
 export function gooseForTask(task: Pick<Task, "status" | "kind">): GooseState {
   switch (task.status) {
@@ -29,23 +31,73 @@ export function gooseForTask(task: Pick<Task, "status" | "kind">): GooseState {
   }
 }
 
-/** รายละเอียดเฉพาะบริการ (ขนาด ผู้รับ จำนวนถุง ฯลฯ) */
-function metaRows(task: Task): [string, React.ReactNode][] {
+/**
+ * รายละเอียดเฉพาะบริการ (ขนาด ผู้รับ เครื่องซัก งานพิมพ์ ฯลฯ)
+ * revealed=false ซ่อนข้อมูลส่วนตัว (ชื่อหน้ากล่อง เลขพัสดุ ลิงก์ไฟล์) จนกว่าคนฝากชำระเงิน
+ */
+function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
   const rows: [string, React.ReactNode][] = [];
-  if (task.parcel) rows.push(["ขนาดพัสดุ", `${task.parcel.size}${task.parcel.fragile ? " · แตกง่าย ถือระวัง" : ""}`]);
-  if (task.gift) {
-    rows.push(["ผู้รับ", task.gift.recipientName]);
-    if (task.gift.message) rows.push(["การ์ดข้อความ", `“${task.gift.message}”`]);
+  const hidden = "แสดงหลังคนฝากชำระเงิน";
+  if (task.parcel) {
+    const p = task.parcel;
+    const sizeText = { S: "ใส่เป้ได้ ไม่เกิน 2 กก.", M: "ถือมือเดียว ไม่เกิน 5 กก.", L: "ต้องใช้สองมือ ไม่เกิน 15 กก." }[p.size];
+    rows.push(["ขนาดพัสดุ", `${p.size} · ${sizeText}${p.fragile ? " · แตกง่าย ถือระวัง" : ""}`]);
+    if (p.mode === "pickup") {
+      rows.push(["ชื่อหน้ากล่อง", revealed ? (p.labelName ?? "—") : hidden]);
+      if (p.tracking) rows.push(["เลขพัสดุ", revealed ? p.tracking : hidden]);
+      if (p.carrier) rows.push(["ขนส่ง", p.carrier]);
+    }
+    if (p.cod) rows.push(["เก็บเงินปลายทาง", `${baht(p.cod)} · คนรับงานสำรองจ่าย`]);
+    if (p.toDoor) rows.push(["ส่งถึง", "หน้าห้อง (เลขห้องอยู่ที่จุดส่ง)"]);
+    if (p.receiverName) rows.push(["ผู้รับปลายทาง", p.receiverName]);
   }
-  if (task.laundry)
+  if (task.gift) {
+    const g = task.gift;
+    rows.push(["ผู้รับ", g.recipientName]);
+    rows.push(["ถึงมือผู้รับ", g.deliverAt ? dateTime(g.deliverAt) : "เร็วที่สุดหลังได้ของ"]);
+    if (g.anonymous) rows.push(["ผู้ส่ง", "ไม่บอกชื่อ (เซอร์ไพรส์)"]);
+    if (g.message) rows.push(["การ์ดข้อความ", `“${g.message}”`]);
+  }
+  if (task.laundry) {
+    const l = task.laundry;
+    const loads = (l.loads ?? []).map((x) => `${x.kg} กก. × ${x.qty}`).join(" · ");
+    const service = { wash: "ซักอย่างเดียว (ไม่อบ)", wash_dry: "ซัก + อบแห้ง", wash_dry_fold: "ซัก + อบ + พับ" }[l.service];
     rows.push(
-      ["จำนวน", `${task.laundry.bags} ถุง · ${task.laundry.service === "wash_dry" ? "ซัก + อบ" : "ซัก + อบ + พับ"}`],
-      ["ส่งคืนภายใน", dateTime(task.laundry.returnBy)],
+      ["เครื่องซัก", loads || "—"],
+      ["บริการ", service ?? "—"],
+      ["น้ำยา", l.detergent === "own" ? "คนฝากใส่น้ำยามาในถุง" : "ใช้ผงซัก + ปรับผ้านุ่มของร้าน"],
+      ["ส่งคืนภายใน", dateTime(l.returnBy)],
     );
-  if (task.library)
+  }
+  if (task.print) {
+    const pr = task.print;
+    const binding = { none: "ไม่เย็บ", staple: "เย็บมุม", glue: "เข้าเล่มสันกาว", ring: "เข้าเล่มสันห่วง" }[pr.binding];
+    const link = pr.fileLink && /^https?:\/\//i.test(pr.fileLink) ? pr.fileLink : undefined;
     rows.push(
-      ["วัน/เวลา", `${dateTime(task.library.date).split(" · ")[0]} · ${task.library.timeSlot}`],
-      ["ที่นั่ง", `${task.library.seats} ที่ · ${task.library.zone}`],
+      ["งานพิมพ์", `A4 · ${pr.color ? "สี" : "ขาวดำ"} · ${pr.duplex ? "หน้า-หลัง" : "หน้าเดียว"}${pr.perSheet > 1 ? ` · ${pr.perSheet} สไลด์/หน้า` : ""}`],
+      ["จำนวน", `${pr.pages} หน้าในไฟล์ × ${pr.copies} ชุด`],
+      ["เข้าเล่ม", binding],
+      [
+        "ไฟล์",
+        !link ? (
+          "ส่งไฟล์ในแชทหลังรับงาน"
+        ) : revealed ? (
+          <a key="file" href={link} target="_blank" rel="noreferrer" className="break-all font-semibold text-orange-700 underline">
+            เปิดลิงก์ไฟล์
+          </a>
+        ) : (
+          `แนบลิงก์แล้ว · ${hidden}`
+        ),
+      ],
+    );
+  }
+  if (task.library) {
+    const lb = task.library;
+    const hold = lb.holdMinutes >= 60 ? `${lb.holdMinutes / 60} ชม.` : `${lb.holdMinutes} นาที`;
+    rows.push(
+      ["วัน/เวลา", `${dateTime(lb.date).split(" · ")[0]} · ${lb.startTime === "asap" ? "เร็วที่สุด" : `มีที่นั่งรอตั้งแต่ ${lb.startTime} น.`}`],
+      ["ที่นั่ง", `${lb.seats} ที่ · ${lb.zone}${lb.needsPlug ? " · มีปลั๊กไฟ" : ""}`],
+      ["เฝ้าที่รอได้", `นานสุด ${hold}`],
       [
         "กฎห้องสมุด",
         <Badge key="rule" tone="sun" size="sm">
@@ -53,6 +105,13 @@ function metaRows(task: Task): [string, React.ReactNode][] {
         </Badge>,
       ],
     );
+  }
+  if (task.freelance) {
+    if (task.freelance.mode === "onsite" && task.freelance.when) rows.push(["นัดวันเวลา", task.freelance.when]);
+    rows.push(["ขอแก้", "ได้ไม่จำกัด"]);
+    if (task.freelance.milestones)
+      rows.push(["แบ่งโอน", task.freelance.milestones.map((m, i) => `${i + 1}) ${m.title} ${baht(m.amount)}${m.status === "released" ? " ✓" : ""}`).join(" · ")]);
+  }
   if (task.etaMin && !["released", "cancelled", "expired"].includes(task.status)) rows.push(["เวลาโดยประมาณ", `${task.etaMin} นาที`]);
   if (task.note) rows.push(["หมายเหตุ", task.note]);
   return rows;
@@ -60,20 +119,31 @@ function metaRows(task: Task): [string, React.ReactNode][] {
 
 type Stamp = { label: string; icon: LucideIcon; cls: string };
 
-function paymentStamp(task: Task): Stamp {
+/** ออเดอร์ร้านนักศึกษาแบบรับเอง (ไม่มีค่าหิ้ว เจ้าของร้านทำเอง) */
+const isShopOrder = (task: Task) => task.kind === "food" && task.fee === 0 && !task.openPrice && Boolean(task.storeId);
+
+function paymentStamp(task: Task, viewer: "requester" | "ant" | "admin"): Stamp {
   switch (task.status) {
     case "open":
-      return { label: "ยังไม่ต้องจ่าย · รอคนรับงาน", icon: Clock3, cls: "bg-cream-deep text-ink-soft" };
+      return viewer === "ant"
+        ? { label: "งานยังว่าง · คนฝากจ่ายหลังคุณรับ", icon: Clock3, cls: "bg-cream-deep text-ink-soft" }
+        : { label: "ยังไม่ต้องจ่าย · รอคนรับงาน", icon: Clock3, cls: "bg-cream-deep text-ink-soft" };
     case "awaiting_payment":
       return { label: "รอชำระเงิน", icon: Wallet, cls: "bg-sun-100 text-sun-700" };
     case "paid":
     case "in_progress":
     case "delivered":
-      return { label: "ชำระแล้ว · เงินพักกลาง", icon: ShieldCheck, cls: "bg-sky-100 text-sky-700" };
+      return { label: "ชำระแล้ว · เงินที่ระบบถือไว้", icon: ShieldCheck, cls: "bg-sky-100 text-sky-700" };
     case "disputed":
-      return { label: "เงินพักกลาง · รอแอดมินตัดสิน", icon: Scale, cls: "bg-red-100 text-red-700" };
+      return { label: "เงินที่ระบบถือไว้ · รอแอดมินตัดสิน", icon: Scale, cls: "bg-red-100 text-red-700" };
     case "released":
-      return { label: "ได้รับของแล้ว · โอนให้มดแล้ว", icon: CheckCircle2, cls: "bg-grass-100 text-grass-700" };
+      return task.kind === "freelance"
+        ? { label: "อนุมัติงานแล้ว · โอนให้ฟรีแลนซ์แล้ว", icon: CheckCircle2, cls: "bg-grass-100 text-grass-700" }
+        : isShopOrder(task)
+          ? { label: "ได้รับของแล้ว · โอนให้ร้านแล้ว", icon: CheckCircle2, cls: "bg-grass-100 text-grass-700" }
+          : task.kind === "market"
+            ? { label: "ได้รับของแล้ว · โอนให้ผู้ขายและคนรับงานแล้ว", icon: CheckCircle2, cls: "bg-grass-100 text-grass-700" }
+            : { label: "ได้รับของแล้ว · โอนให้คนรับงานแล้ว", icon: CheckCircle2, cls: "bg-grass-100 text-grass-700" };
     case "expired":
       return { label: "หมดเวลา · ไม่มีการเก็บเงิน", icon: Hourglass, cls: "bg-cream-deep text-ink-soft" };
     case "cancelled":
@@ -90,7 +160,7 @@ export function shortRef(id: string) {
 
 /**
  * ใบสรุปงานแบบใบเสร็จ: รับที่ → ส่งที่ · รายการ · รายละเอียด · ค่าของ/ค่าหิ้ว/รวม · สถานะเงิน
- * viewer "ant" แสดงยอดที่มดจะได้รับ · revealed=false ซ่อนเลขห้อง/ข้อมูลส่วนตัว
+ * viewer "ant" แสดงยอดที่คนรับงานจะได้รับ · revealed=false ซ่อนเลขห้อง/ข้อมูลส่วนตัว
  */
 export function Receipt({
   task,
@@ -103,11 +173,9 @@ export function Receipt({
   revealed?: boolean;
   className?: string;
 }) {
-  const service = serviceForTask(task);
-  const Icon = service.icon;
-  const rows = metaRows(task);
-  const samePlace = (task.pickup.pointId && task.pickup.pointId === task.dropoff.pointId) || task.pickup.label === task.dropoff.label;
-  const stamp = paymentStamp(task);
+  const rows = metaRows(task, revealed);
+  const stamp = paymentStamp(task, viewer);
+  const shopOrder = isShopOrder(task);
   const StampIcon = stamp.icon;
 
   return (
@@ -115,11 +183,9 @@ export function Receipt({
       <div className="rounded-t-2xl border border-b-0 border-line bg-white px-4 pb-3 pt-4">
         {/* หัวใบ */}
         <div className="flex items-start gap-3">
-          <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", TONE_SOFT_BG[service.tone], TONE_ICON[service.tone])}>
-            <Icon className="size-5" aria-hidden />
-          </span>
+          <TaskArt task={task} className="size-10 rounded-xl" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold tracking-wide text-ink-muted">ใบสรุปงาน · {service.label}</p>
+            <p className="text-xs font-semibold tracking-wide text-ink-muted">ใบสรุปงาน · {shopOrder ? "ออเดอร์ร้าน" : taskKindLabel(task)}</p>
             <h2 className="text-lg font-bold leading-snug">{task.title}</h2>
           </div>
           <div className="shrink-0 text-right text-xs text-ink-muted">
@@ -130,20 +196,20 @@ export function Receipt({
 
         {/* เส้นทาง */}
         <ol aria-label="เส้นทาง" className="mt-4 flex flex-col">
-          {samePlace ? null : (
-            <li className="relative flex gap-3 pb-3">
-              <span aria-hidden className="absolute left-[7px] top-5 h-[calc(100%-12px)] w-0.5 rounded-full bg-line-strong" />
-              <span aria-hidden className="mt-1 size-4 shrink-0 rounded-full border-[3px] border-orange-500 bg-white" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold text-ink-muted">รับที่</span>
-                <span className="block font-semibold leading-snug">{task.pickup.label}</span>
-              </span>
-            </li>
-          )}
+          <li className={cn("relative flex gap-3 pb-3", task.pickup.label === task.dropoff.label && "hidden")}>
+            <span aria-hidden className="absolute left-[7px] top-5 h-[calc(100%-12px)] w-0.5 rounded-full bg-line-strong" />
+            <span aria-hidden className="mt-1 size-4 shrink-0 rounded-full border-[3px] border-orange-500 bg-white" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-ink-muted">รับที่</span>
+              <span className="block font-semibold leading-snug">{task.pickup.label}</span>
+            </span>
+          </li>
           <li className="flex gap-3">
             <span aria-hidden className="mt-1 size-4 shrink-0 rounded-full bg-grass-500 ring-[3px] ring-grass-100" />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-ink-muted">{samePlace ? "นัดเจอที่" : "ส่งที่"}</span>
+              <span className="block text-xs font-semibold text-ink-muted">
+                {task.kind === "freelance" ? "ทำงานแบบ" : task.pickup.label === task.dropoff.label ? "นัดเจอที่" : "ส่งที่"}
+              </span>
               <span className="block font-semibold leading-snug">{task.dropoff.label}</span>
               {task.dropoff.privateDetail ? (
                 revealed ? (
@@ -151,7 +217,7 @@ export function Receipt({
                 ) : (
                   <span className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-muted">
                     <EyeOff className="size-4 shrink-0" aria-hidden />
-                    รายละเอียดจุดส่งแสดงหลังผู้ฝากชำระเงิน
+                    รายละเอียดจุดส่งแสดงหลังคนฝากชำระเงิน
                   </span>
                 )
               ) : null}
@@ -169,7 +235,7 @@ export function Receipt({
               <li key={i} className="grid grid-cols-[2.25rem_1fr_auto] items-start gap-2 text-sm">
                 <span className="rounded-md bg-cream px-1 py-0.5 text-center font-semibold tabular-nums text-ink-soft">{it.qty}×</span>
                 <span className="min-w-0">
-                  <span className="block font-medium text-ink">{it.name}</span>
+                  <span className="block font-medium text-ink">{keepThai(it.name)}</span>
                   {it.detail ? <span className="block text-xs text-ink-muted">{it.detail}</span> : null}
                 </span>
                 <span className="text-right font-semibold tabular-nums">{it.price ? baht(it.price * it.qty) : "—"}</span>
@@ -196,21 +262,50 @@ export function Receipt({
         {/* ยอด */}
         <dl className="flex flex-col gap-1.5 text-sm">
           <div className="flex justify-between text-ink-soft">
-            <dt>ค่าของ/ค่าบริการ</dt>
+            <dt>{task.kind === "freelance" ? "ค่าจ้าง" : task.kind === "market" ? "ราคาสินค้า (จ่ายผู้ขาย)" : "ค่าของ/ค่าบริการ"}</dt>
             <dd className="tabular-nums">{baht(task.itemsTotal)}</dd>
           </div>
-          <div className="flex justify-between text-ink-soft">
-            <dt>ค่าหิ้ว</dt>
-            <dd className="tabular-nums">{baht(task.fee)}</dd>
-          </div>
+          {task.kind === "freelance" || shopOrder ? null : (
+            <div className="flex justify-between text-ink-soft">
+              <dt>ค่าหิ้ว</dt>
+              <dd className="tabular-nums">{task.openPrice ? "รอข้อเสนอ" : baht(task.fee)}</dd>
+            </div>
+          )}
           <div className="mt-1 flex items-baseline justify-between">
             <dt className="text-base font-bold">รวมทั้งหมด</dt>
-            <dd className="text-2xl font-bold tabular-nums">{baht(task.total)}</dd>
+            <dd className="text-2xl font-bold tabular-nums">{task.openPrice ? (task.itemsTotal ? `${baht(task.itemsTotal)} + ค่าหิ้ว` : "ตามข้อเสนอ") : baht(task.total)}</dd>
           </div>
         </dl>
         {viewer === "ant" ? (
           <p className="mt-2 rounded-xl bg-grass-100 px-3 py-2 text-sm text-grass-700">
-            คุณจะได้รับ <b>{baht(task.total)}</b> (ค่าของคืน + ค่าหิ้ว) ทันทีที่ผู้ฝากกด “ได้รับของแล้ว”
+            {task.kind === "freelance" ? (
+              task.freelance?.milestones ? (
+                <>
+                  แบ่งโอน {task.freelance.milestones.length} งวด · ได้รับแล้ว{" "}
+                  <b>{baht(task.freelance.milestones.filter((m) => m.status === "released").reduce((s, m) => s + m.amount, 0))}</b> · เหลือ{" "}
+                  <b>{baht(task.freelance.milestones.filter((m) => m.status !== "released").reduce((s, m) => s + m.amount, 0))}</b> (โอนทีละงวดเมื่อผู้จ้างอนุมัติ)
+                </>
+              ) : (
+                <>
+                  คุณจะได้รับ <b>{baht(task.total)}</b> เมื่อผู้จ้างกด “อนุมัติงาน”
+                </>
+              )
+            ) : task.kind === "market" ? (
+              <>
+                คุณได้ค่าหิ้ว <b>{baht(task.fee)}</b> · ราคาสินค้า {baht(task.itemsTotal)} ระบบโอนให้ผู้ขายเอง (ไม่ต้องสำรองจ่าย)
+              </>
+            ) : task.kind === "food" && task.fee === 0 && !task.openPrice ? (
+              <>
+                ยอดขาย <b>{baht(task.total)}</b> เข้ากระเป๋าเมื่อลูกค้ากด “ได้รับของแล้ว”
+              </>
+            ) : task.openPrice && !task.fee ? (
+              <>ค่าหิ้วตามข้อเสนอที่คนฝากเลือก · เสนอราคาแล้วจะรู้ยอดที่ได้{task.itemsTotal ? ` (+ ค่าของคืน ${baht(task.itemsTotal)})` : ""}</>
+            ) : (
+              <>
+                คุณจะได้รับ <b>{baht(task.total)}</b> (ค่าหิ้ว {baht(task.fee)}
+                {task.itemsTotal ? ` + ค่าของคืน ${baht(task.itemsTotal)}` : ""}) เมื่อคนฝากกด “ได้รับของแล้ว”
+              </>
+            )}
           </p>
         ) : null}
 
@@ -239,7 +334,7 @@ function Dashed() {
   return <div aria-hidden className="my-3 border-t-2 border-dashed border-line" />;
 }
 
-export function HandoffPhoto({ caption = "รูปตอนส่งของจากมด" }: { caption?: string }) {
+export function HandoffPhoto({ caption = "รูปตอนส่งของจากคนรับงาน" }: { caption?: string }) {
   return (
     <figure className="flex items-center gap-3 rounded-lg border border-line bg-cream-deep p-3">
       <span className="grid size-16 shrink-0 place-items-center rounded-md border border-line bg-white">
@@ -247,7 +342,7 @@ export function HandoffPhoto({ caption = "รูปตอนส่งของ�
       </span>
       <figcaption className="text-sm text-ink-soft">
         <span className="block font-semibold text-ink">{caption}</span>
-        ภาพจำลอง (เฟส 6 เก็บรูปจริงใน Storage)
+        ภาพจำลอง (ตัวอย่าง)
       </figcaption>
     </figure>
   );

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BriefcaseBusiness,
   ClipboardList,
   House,
+  LayoutDashboard,
+  LogIn,
   MessageCircle,
   PackageCheck,
-  Plus,
-  Radar,
+  Search,
+  Store,
   UserRound,
   Wallet,
   type LucideIcon,
@@ -16,47 +19,72 @@ import {
 import type { Role } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?: "chat" | "notifications"; primary?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?: "chat" | "notifications" | "tasks"; primary?: boolean };
 
 const USER_ITEMS: NavItem[] = [
   { href: "/", label: "หน้าแรก", icon: House },
-  { href: "/tasks", label: "งานของฉัน", icon: ClipboardList },
-  { href: "/request/new", label: "ฝาก", icon: Plus, primary: true },
+  { href: "/tasks", label: "งานของฉัน", icon: ClipboardList, badgeKey: "tasks" },
+  { href: "/finance", label: "การเงิน", icon: Wallet },
   { href: "/chat", label: "แชท", icon: MessageCircle, badgeKey: "chat" },
   { href: "/profile", label: "ฉัน", icon: UserRound },
 ];
 
+/** โหมดรับงาน: หน้าหลักบอกว่าต้องทำอะไรต่อ · งานของฉัน · บริการฟรีแลนซ์ของฉัน · แชท · ฉัน */
 const ANT_ITEMS: NavItem[] = [
-  { href: "/ant", label: "หางาน", icon: Radar },
+  { href: "/ant", label: "หน้าหลัก", icon: LayoutDashboard },
   { href: "/ant/jobs", label: "งานที่รับ", icon: PackageCheck },
+  { href: "/ant/services", label: "บริการของฉัน", icon: BriefcaseBusiness },
   { href: "/chat", label: "แชท", icon: MessageCircle, badgeKey: "chat" },
-  { href: "/ant/wallet", label: "กระเป๋า", icon: Wallet },
   { href: "/profile", label: "ฉัน", icon: UserRound },
+];
+
+/** โหมดร้านค้า: ร้านของฉัน (ออเดอร์/สินค้า/จัดหน้าร้าน) · การเงินร้าน · แชท · ฉัน */
+const SHOP_ITEMS: NavItem[] = [
+  { href: "/shop/manage", label: "ร้านของฉัน", icon: Store },
+  { href: "/finance", label: "การเงิน", icon: Wallet },
+  { href: "/chat", label: "แชท", icon: MessageCircle, badgeKey: "chat" },
+  { href: "/profile", label: "ฉัน", icon: UserRound },
+];
+
+/** ยังไม่เข้าสู่ระบบ */
+const GUEST_ITEMS: NavItem[] = [
+  { href: "/", label: "หน้าแรก", icon: House },
+  { href: "/freelance", label: "ฟรีแลนซ์", icon: Search },
+  { href: "/market", label: "ตลาด", icon: Store },
+  { href: "/login", label: "เข้าสู่ระบบ", icon: LogIn },
 ];
 
 function isActive(pathname: string, href: string) {
-  if (href === "/" || href === "/ant") return pathname === href;
+  if (href === "/" || href === "/ant" || href === "/freelance") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** แถบเมนูล่าง — ผู้ใช้มีปุ่ม "ฝาก" ตรงกลาง (โพสต์งานได้ทุกหน้า ไปฟอร์มฝากงานทันที) */
+/** แถบเมนูล่างมินิมอล — แท็บกลาง "การเงิน" = ค่าใช้จ่าย/รายได้ (D-115) · เริ่มจ้าง/ฝากได้จากหน้าแรก */
 export function BottomNav({
   role,
+  guest = false,
   badges = {},
 }: {
   role: Role;
-  badges?: Partial<Record<"chat" | "notifications", number>>;
+  /** ยังไม่เข้าสู่ระบบ */
+  guest?: boolean;
+  badges?: Partial<Record<"chat" | "notifications" | "tasks", number>>;
 }) {
   const pathname = usePathname();
-  const items = role === "ant" ? ANT_ITEMS : USER_ITEMS;
-  const accent = role === "ant" ? "bg-grass-100" : "bg-orange-100";
+  const items = guest
+    ? GUEST_ITEMS
+    : role === "ant"
+      ? ANT_ITEMS
+      : role === "shop"
+        ? SHOP_ITEMS
+        : USER_ITEMS;
+  const activeColor = role === "ant" ? "text-grass-700" : "text-orange-600";
   return (
-    <>
-      <nav
-        aria-label={role === "ant" ? "เมนูหลักโหมดรับงาน" : "เมนูหลัก"}
+    <nav
+        aria-label={role === "ant" ? "เมนูหลักโหมดรับงาน" : role === "shop" ? "เมนูหลักโหมดร้านค้า" : "เมนูหลัก"}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] rounded-t-[26px] border-t bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(31_42_74/0.25)] backdrop-blur",
-          role === "ant" ? "border-grass-500/40" : "border-line",
+          "fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] rounded-t-[26px] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-18px_rgb(31_42_74/0.28)] backdrop-blur",
+          role === "ant" && "border-t border-grass-500/40",
         )}
       >
         <ul className="flex h-16 items-stretch justify-between px-2">
@@ -64,50 +92,33 @@ export function BottomNav({
             const active = isActive(pathname, item.href);
             const Icon = item.icon;
             const count = item.badgeKey ? (badges[item.badgeKey] ?? 0) : 0;
-            if (item.primary) {
-              return (
-                <li key={item.href} className="flex flex-1 justify-center">
-                  <Link
-                    href={item.href}
-                    aria-label="ฝากงาน — โพสต์ว่าต้องการอะไร"
-                    className="press -mt-5 flex flex-col items-center gap-0.5 outline-none"
-                  >
-                    <span className="grid size-14 place-items-center rounded-full bg-orange-500 text-ink shadow-cta ring-4 ring-white">
-                      <Icon className="size-7" strokeWidth={2.4} aria-hidden />
-                    </span>
-                    <span className="text-[11px] font-semibold leading-tight text-ink">{item.label}</span>
-                  </Link>
-                </li>
-              );
-            }
             return (
               <li key={item.href} className="flex flex-1">
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="group flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl outline-none"
+                  className="group flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl pt-1 outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40"
                 >
-                  <span className={cn("relative grid h-8 w-12 place-items-center rounded-full transition-colors", active && cn(accent, "animate-bob"))}>
+                  {/* แท็บที่เลือก = เม็ดพื้นสีหลังไอคอน + ตัวหนา (คนตาบอดสีแยกได้ ไม่พึ่งสีอย่างเดียว · D-062) */}
+                  <span className={cn("relative grid h-8 w-14 place-items-center rounded-full transition-colors", active && (role === "ant" ? "bg-grass-100" : "bg-orange-100"))}>
                     <Icon
-                      className={cn("size-[22px] transition-colors", active ? "text-ink" : "text-ink-muted group-hover:text-ink")}
-                      strokeWidth={active ? 2.5 : 2}
+                      className={cn("size-6 transition-colors", active ? activeColor : "text-ink-muted group-hover:text-ink")}
+                      strokeWidth={active ? 2.3 : 1.9}
                       aria-hidden
                     />
                     {count > 0 ? (
-                      <span className="absolute -right-0.5 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-white bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+                      <span className="absolute -top-1 right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
                         {count > 9 ? "9+" : count}
                         <span className="sr-only"> รายการใหม่</span>
                       </span>
                     ) : null}
                   </span>
-                  <span className={cn("text-[11px] leading-tight", active ? "font-bold text-ink" : "font-medium text-ink-muted")}>{item.label}</span>
+                  <span className={cn("text-[11px] leading-tight", active ? "font-semibold text-ink" : "text-ink-muted")}>{item.label}</span>
                 </Link>
               </li>
             );
           })}
         </ul>
-      </nav>
-
-    </>
+    </nav>
   );
 }

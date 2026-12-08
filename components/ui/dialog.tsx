@@ -14,7 +14,7 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 -translate-y-1/2 rounded-[26px] border border-line bg-white p-5 text-ink shadow-float outline-none",
+          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 -translate-y-1/2 rounded-[26px] bg-white p-5 text-ink shadow-float outline-none",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,

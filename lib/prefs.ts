@@ -3,12 +3,15 @@
 import { useSyncExternalStore } from "react";
 
 /** การตั้งค่าเฉพาะเครื่อง (ไม่ผ่าน lib/data เพราะไม่ใช่ข้อมูลบริการ) */
+export type Lang = "th" | "en";
 export type Prefs = {
   reduceMotion: boolean;
+  /** ภาษาที่แสดง (D-110) — สคริปต์ใน app/layout.tsx อ่านคีย์นี้ตรง ๆ ก่อนหน้าโหลด */
+  lang: Lang;
 };
 
 const KEY = "modhiw-prefs-v1";
-const DEFAULT_PREFS: Prefs = { reduceMotion: false };
+const DEFAULT_PREFS: Prefs = { reduceMotion: false, lang: "en" };
 
 let current: Prefs = DEFAULT_PREFS;
 let loaded = false;
@@ -20,6 +23,7 @@ function load() {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) current = { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) };
+    if (current.lang !== "th") current = { ...current, lang: "en" };
   } catch {
     current = DEFAULT_PREFS;
   }

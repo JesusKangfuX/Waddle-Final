@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Clock, MapPin, Users } from "lucide-react";
 import { data, useQuery } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
+import { keepThai } from "@/lib/thai";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export function RoundsScreen() {
       subtitle={<ExampleTag label="รอบตัวอย่าง" className="mt-0.5" />}
       intro={
         <>
-          <span className="block font-bold text-ink">ฝากไปกับมดที่กำลังไปร้านอยู่แล้ว</span>
+          <span className="block font-bold text-ink">ฝากไปกับคนรับงานที่กำลังไปร้านอยู่แล้ว</span>
           หารค่าหิ้วกัน ของมาถึงจุดนัดรับพร้อมรอบ
         </>
       }
@@ -43,9 +44,9 @@ export function RoundsScreen() {
           return (
             <Card key={r.id} className="flex flex-col gap-3 p-4">
               <div className="flex items-center gap-3">
-                {store ? <Thumb art={store.category} tone={store.tone} size="md" /> : null}
+                {store ? <Thumb art={store.category} photo={store.photo} tone={store.tone} size="md" /> : null}
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold">{store?.name}</p>
+                  <p className="font-bold">{keepThai(store?.name ?? "")}</p>
                   <p className="flex items-center gap-1 text-sm text-ink-muted">
                     <Clock className="size-4" aria-hidden /> ออก {clock(r.departAt)}
                   </p>
@@ -57,7 +58,7 @@ export function RoundsScreen() {
               <div className="flex items-center gap-2 rounded-lg bg-cream-deep p-3 text-sm">
                 {ant ? <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} size="sm" verified={ant.verified} /> : null}
                 <span className="flex-1 text-ink-soft">
-                  <span className="font-semibold text-ink">{ant?.name}</span> เป็นมดรอบนี้
+                  <span className="font-semibold text-ink">{ant?.name}</span> เป็นคนรับงานรอบนี้
                   <span className="flex items-center gap-1">
                     <MapPin className="size-3.5" aria-hidden /> ส่งที่ {point?.name}
                   </span>
@@ -67,14 +68,14 @@ export function RoundsScreen() {
                   <span className="font-display text-lg font-bold">{baht(r.feeShare)}</span>
                 </span>
               </div>
-              <Button asChild variant="sky" className="w-full">
+              <Button asChild className="w-full">
                 <Link href={`/food/${r.storeId}?round=${r.id}`}>ฝากไปกับรอบนี้</Link>
               </Button>
             </Card>
           );
         })
       ) : (
-        <EmptyState goose="empty" title="ยังไม่มีรอบที่เปิดอยู่" description="สั่งแบบปกติได้เลย มดจะรับงานเร็ว ๆ นี้" />
+        <EmptyState goose="empty" title="ยังไม่มีรอบที่เปิดอยู่" description="สั่งแบบปกติได้เลย คนรับงานจะรับงานเร็ว ๆ นี้" />
       )}
     </FlowPage>
   );

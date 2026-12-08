@@ -26,7 +26,7 @@ export function otherOf(thread: ChatThread, users: UserSummary[] | undefined, me
   return users?.find((u) => u.id === id);
 }
 
-/** โทรได้เฉพาะห้องที่ผูกกับงานซึ่งผู้ฝากชำระเงินแล้ว (กฎเดียวกับการเปิดเผยเบอร์/เลขห้อง) */
+/** โทรได้เฉพาะห้องที่ผูกกับงานซึ่งคนฝากชำระเงินแล้ว (กฎเดียวกับการเปิดเผยเบอร์/เลขห้อง) */
 export function canCall(thread: ChatThread, task: Task | null | undefined) {
   return Boolean(thread.taskId && task && contactRevealed(task.status));
 }

@@ -1,32 +1,99 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
+import { ArtGlyph, ArtTile } from "@/components/ui/task-art";
 import { data, useQuery } from "@/lib/data";
 import { baht, dateTime } from "@/lib/format";
+import { CAMPUS_SERVICES } from "@/lib/campus";
+import { matchesQuery } from "@/lib/search";
+import { useCapabilities } from "@/components/ui/access";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/field";
+import { KeepWords } from "@/components/ui/keep-words";
 import { Section } from "@/components/ui/section";
 import { Thumb } from "@/components/ui/thumb-art";
 import { TopBar } from "@/components/ui/top-bar";
 import { StoreCard } from "@/features/food/store-card";
+import { GigCard } from "@/features/freelance/freelance-bits";
 import { categoryOf } from "@/features/market/listing-meta";
 import { activityCategory } from "@/features/activities/activity-meta";
 
-const SUGGEST = ["ข้าวแกง", "ชาไทย", "หนังสือ", "พัดลม", "ฟุตซอล", "สลัด"];
+const SUGGEST = ["ทำเว็บ", "ถ่ายรูป", "ติวคณิต", "โลโก้", "ปริ้นงาน", "ซักผ้า", "ก๋วยเตี๋ยว", "ชาไทย"];
 
+/** ร้านทั้งหมด + เมนูทุกร้าน (ค้นหาฝั่งเครื่องด้วยคำค้นแบบแยกคำ + คำพ้อง) */
+async function loadCatalog() {
+  // ร้านเก่าที่ไม่อยู่ในโรงอาหารไหน (เหลือไว้ให้ประวัติงานเปิดได้) ไม่ต้องค้นเจอ (D-090)
+  const stores = (await data.listStores("all")).filter((s) => s.canteen || s.ownerId);
+  const menus = await Promise.all(stores.map((s) => data.listMenu(s.id)));
+  return { stores, menu: menus.flat().map((m) => ({ ...m, storeName: stores.find((s) => s.id === m.storeId)?.name ?? "" })) };
+}
+
+/** ทางไปต่อเมื่อหาไม่เจอ: โพสต์หาฟรีแลนซ์ / ฝากซื้อ พร้อมคำที่ค้น */
+function FallbackLink({ href, emoji, title, body }: { href: string; emoji: string; title: string; body: string }) {
+  return (
+    <Link
+      href={href}
+      className="press flex items-center gap-3 rounded-2xl border border-dashed border-orange-500/50 bg-white px-3.5 py-3 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+    >
+      <ArtGlyph emoji={emoji} className="text-[20px]" />
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="block font-semibold text-ink">{title}</span>
+        <span className="block text-xs text-ink-muted">{body}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
+    </Link>
+  );
+}
+
+/** H2 ค้นหาทุกอย่างในที่เดียว: ฟรีแลนซ์ → งานในมอ → ร้านและเมนู → ตลาด → กิจกรรม (ทุกส่วนค้นแบบแยกคำ + คำพ้อง) */
 export function SearchScreen() {
-  const [query, setQuery] = useState("");
+  const initial = useSearchParams().get("q") ?? "";
+  const [query, setQuery] = useState(initial);
   const q = useDeferredValue(query.trim());
-  const { data: results } = useQuery(q ? `search:${q}` : null, () => data.search(q));
-  const total = results ? results.stores.length + results.menuItems.length + results.listings.length + results.activities.length : 0;
+  const { caps, known, guest } = useCapabilities();
+  // งานในมอ = เฉพาะคน มจธ. · ผู้เยี่ยมชมยังเห็นได้ (อาจเป็นคน มจธ. ที่ยังไม่เข้าสู่ระบบ)
+  const outsider = known && !guest && !caps.isKmutt;
+  const kmutt = known && !guest && caps.isKmutt;
+  const { data: gigs } = useQuery(q ? `gigs:all:${q}` : null, () => data.listGigs({ category: "all", query: q }));
+  const { data: catalog } = useQuery(q ? "search:catalog" : null, loadCatalog);
+  const { data: listings } = useQuery(q ? `listings:search:${q}` : null, () => data.listListings({ query: q }));
+  const { data: activities } = useQuery(q ? "activities:all" : null, () => data.listActivities("all"));
+  const { data: users } = useQuery("users", () => data.listUsers());
+  const campus = q && !outsider ? CAMPUS_SERVICES.filter((s) => matchesQuery(`${s.label} ${s.short} ${s.hint}`, q)) : [];
+  const stores = q ? (catalog?.stores ?? []).filter((s) => matchesQuery(`${s.name} ${s.tagline} ${s.location}`, q)) : [];
+  const menuItems = q ? (catalog?.menu ?? []).filter((m) => matchesQuery(`${m.name} ${m.description} ${m.section}`, q)) : [];
+  const acts = q ? (activities ?? []).filter((a) => matchesQuery(`${a.title} ${a.description} ${a.place}`, q)) : [];
+  const loaded = Boolean(gigs && catalog && listings && activities);
+  const total = (gigs?.length ?? 0) + campus.length + stores.length + menuItems.length + (listings?.length ?? 0) + acts.length;
+  const enc = encodeURIComponent(q);
+
+  const fallbacks = q ? (
+    <div className="flex flex-col gap-2">
+      <FallbackLink
+        href={`/freelance/post?q=${enc}`}
+        emoji="📣"
+        title={gigs?.length ? "ไม่เจอคนที่ใช่? โพสต์งาน" : `โพสต์หาฟรีแลนซ์ “${q}”`}
+        body="บอกว่าอยากได้อะไร ให้ฟรีแลนซ์เสนอราคาเข้ามาให้เลือก"
+      />
+      {kmutt ? (
+        <FallbackLink
+          href={`/request/new?category=buy&title=${enc}`}
+          emoji="🛒"
+          title={`ฝากซื้อ “${q}”`}
+          body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · คนรับงานเสนอค่าหิ้วมาให้เลือก"
+        />
+      ) : null}
+    </div>
+  ) : null;
 
   return (
     <>
-      <TopBar title="ค้นหา" />
+      <TopBar title="ค้นหา" backHref="/" />
       <div className="flex flex-col gap-5 px-4 pb-10">
         <label className="relative block">
           <span className="sr-only">คำค้นหา</span>
@@ -36,7 +103,7 @@ export function SearchScreen() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ค้นหาร้าน เมนู ของในตลาด กิจกรรม"
+            placeholder={outsider ? "ค้นหาฟรีแลนซ์ ตลาด กิจกรรม" : "ค้นหางาน ฟรีแลนซ์ ร้านค้า"}
             className="rounded-full pl-12"
           />
         </label>
@@ -50,23 +117,58 @@ export function SearchScreen() {
               ))}
             </div>
           </Section>
-        ) : results && total === 0 ? (
-          <EmptyState goose="searching" title={`ไม่พบ “${q}”`} description="ลองคำที่สั้นลง หรือค้นหาชื่อร้าน" />
-        ) : results ? (
+        ) : loaded && total === 0 ? (
           <>
-            {results.stores.length ? (
+            <EmptyState
+              goose="searching"
+              title={`ไม่พบ “${q}”`}
+              description={<KeepWords text="ลองคำที่สั้นลงหรือคำอื่น เช่น “เว็บ” “ถ่ายรูป” “ปริ้น” — หรือให้คนช่วยตามด้านล่าง" />}
+            />
+            {fallbacks}
+          </>
+        ) : (
+          <>
+            {gigs?.length ? (
+              <Section title={`ฟรีแลนซ์ (${gigs.length})`} action={{ label: "ดูในหน้าฟรีแลนซ์", href: `/freelance/category/all?q=${enc}` }}>
+                <ul className="flex flex-col gap-3">
+                  {gigs.slice(0, 4).map((g) => (
+                    <li key={g.id}>
+                      <GigCard gig={g} owner={users?.find((u) => u.id === g.ownerId)} />
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+            {campus.length ? (
+              <Section title="ฝากงานในมอ">
+                <ul className="flex flex-col gap-2">
+                  {campus.map((s) => (
+                    <li key={s.key}>
+                      <Link href={s.href} className="press flex items-center gap-3 rounded-2xl bg-white p-3 shadow-soft">
+                        <ArtTile emoji={s.emoji} className="size-10 rounded-xl" artClassName="size-7" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-ink">{s.short}</span>
+                          <span className="block text-xs text-ink-muted">{s.hint}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            ) : null}
+            {stores.length ? (
               <Section title="ร้าน">
-                {results.stores.map((s) => (
+                {stores.map((s) => (
                   <StoreCard key={s.id} store={s} />
                 ))}
               </Section>
             ) : null}
-            {results.menuItems.length ? (
+            {menuItems.length ? (
               <Section title="เมนู">
-                {results.menuItems.map((m) => (
+                {menuItems.map((m) => (
                   <Card key={m.id} asChild interactive>
                     <Link href={`/food/${m.storeId}/${m.id}`} className="flex items-center gap-3 p-3">
-                      <Thumb art={m.art} title={m.name} size="sm" />
+                      <Thumb art={m.art} photo={m.photo} size="sm" />
                       <span className="flex-1">
                         <span className="block font-semibold">{m.name}</span>
                         <span className="text-sm text-ink-muted">{m.storeName}</span>
@@ -77,14 +179,14 @@ export function SearchScreen() {
                 ))}
               </Section>
             ) : null}
-            {results.listings.length ? (
+            {listings?.length ? (
               <Section title="ตลาด">
-                {results.listings.map((l) => {
+                {listings.map((l) => {
                   const cat = categoryOf(l.category);
                   return (
                     <Card key={l.id} asChild interactive>
                       <Link href={`/market/${l.id}`} className="flex items-center gap-3 p-3">
-                        <Thumb icon={cat.icon} tone={l.tone} size="sm" />
+                        <Thumb emoji={cat.emoji} tone={l.tone} size="sm" />
                         <span className="flex-1 font-semibold">{l.title}</span>
                         <span className="font-bold">{baht(l.price)}</span>
                       </Link>
@@ -93,14 +195,14 @@ export function SearchScreen() {
                 })}
               </Section>
             ) : null}
-            {results.activities.length ? (
+            {acts.length ? (
               <Section title="กิจกรรม">
-                {results.activities.map((a) => {
+                {acts.map((a) => {
                   const cat = activityCategory(a.category);
                   return (
                     <Card key={a.id} asChild interactive>
                       <Link href={`/activities/${a.id}`} className="flex items-center gap-3 p-3">
-                        <Thumb icon={cat.icon} tone={cat.tone} size="sm" />
+                        <Thumb emoji={cat.emoji} tone={cat.tone} size="sm" />
                         <span className="flex-1">
                           <span className="block font-semibold">{a.title}</span>
                           <span className="text-sm text-ink-muted">{dateTime(a.startAt)}</span>
@@ -111,8 +213,9 @@ export function SearchScreen() {
                 })}
               </Section>
             ) : null}
+            {fallbacks}
           </>
-        ) : null}
+        )}
       </div>
     </>
   );

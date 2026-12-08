@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, ChevronDown, Map as MapIcon, MapPin, ShieldCheck } from "lucide-react";
-import { data, useQuery } from "@/lib/data";
+import { Check, ChevronDown, Map as MapIcon, MapPin, PencilLine, ShieldCheck, Trash2 } from "lucide-react";
+import { data, useMutation, useQuery } from "@/lib/data";
+import { toast } from "@/lib/toast";
+import { Button, IconButton } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
 import { ExampleTag } from "@/components/ui/example-tag";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -27,6 +30,12 @@ export function PickupPointPicker({
 }) {
   const [open, setOpen] = useState(false);
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
+  // กรอกสถานที่นัดรับเอง (D-082) → บันทึกเป็น "จุดของฉัน" แล้วเลือกให้ทันที
+  const [custom, setCustom] = useState(false);
+  const [placeName, setPlaceName] = useState("");
+  const [placeHint, setPlaceHint] = useState("");
+  const add = useMutation(data.addPickupPoint);
+  const remove = useMutation(data.deletePickupPoint);
   const current = points?.find((p) => p.id === value);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -36,7 +45,7 @@ export function PickupPointPicker({
             id={id}
             type="button"
             aria-label={`${label}: ${current?.name ?? "ยังไม่ได้เลือก"} — แตะเพื่อเปลี่ยน`}
-            className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-ink outline-none hover:bg-ink/5 focus-visible:ring-4 focus-visible:ring-orange-500/30"
+            className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-ink outline-none hover:bg-ink/5 focus-visible:ring-4 focus-visible:ring-orange-500/30"
           >
             <MapPin className="size-[18px] shrink-0 fill-orange-100 text-orange-600" strokeWidth={2.4} aria-hidden />
             <span className="truncate">{current?.name ?? "เลือกจุดนัดรับ"}</span>
@@ -47,7 +56,7 @@ export function PickupPointPicker({
             id={id}
             type="button"
             aria-label={`${label}: ${current?.name ?? "ยังไม่ได้เลือก"} — แตะเพื่อเปลี่ยน`}
-            className="press group flex w-full items-center gap-3 rounded-2xl border border-orange-100 bg-orange-50 p-3 text-left outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+            className="press group flex w-full items-center gap-3 rounded-2xl border border-orange-100 bg-white p-3 text-left shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
           >
             <span className="relative grid size-12 shrink-0 place-items-center rounded-full bg-orange-500 text-ink">
               <MapPin className="size-6" strokeWidth={2.4} aria-hidden />
@@ -71,7 +80,7 @@ export function PickupPointPicker({
           <button
             id={id}
             type="button"
-            className="flex min-h-14 w-full items-center gap-3 rounded-md border border-line-strong bg-white px-4 py-2 text-left outline-none focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-orange-500/30"
+            className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-ink/10 bg-white px-4 py-2 text-left outline-none focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-orange-500/30"
           >
             <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-orange-100">
               <MapPin className="size-5 text-ink" aria-hidden />
@@ -95,7 +104,7 @@ export function PickupPointPicker({
           {points?.map((p) => {
             const selected = p.id === value;
             return (
-              <li key={p.id}>
+              <li key={p.id} className={p.ownerId ? "flex items-center gap-1.5" : undefined}>
                 <button
                   type="button"
                   onClick={() => {
@@ -117,10 +126,65 @@ export function PickupPointPicker({
                   </span>
                   {selected ? <Check className="size-5 text-ink" strokeWidth={3} aria-hidden /> : null}
                 </button>
+                {p.ownerId ? (
+                  <IconButton
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`ลบสถานที่ ${p.name}`}
+                    icon={<Trash2 className="text-red-700" />}
+                    onClick={async () => {
+                      if ((await remove.mutate(p.id)).ok) {
+                        if (p.id === value) onChange("pp-lecture");
+                        toast(`ลบ “${p.name}” แล้ว`, "info");
+                      }
+                    }}
+                  />
+                ) : null}
               </li>
             );
           })}
         </ul>
+        {custom ? (
+          <form
+            className="mb-3 flex flex-col gap-3 rounded-2xl bg-cream p-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              // ชีตอยู่ใน portal แต่ event ของ React ยังไหลไปถึงฟอร์มหลัก (เช่น ฟอร์มฝากงาน) → กันไม่ให้ฟอร์มหลักส่งตาม
+              e.stopPropagation();
+              const res = await add.mutate({ name: placeName, hint: placeHint });
+              if (!res.ok) return;
+              onChange(res.value.id);
+              toast(`นัดรับที่ “${res.value.name}” แล้ว`, "success");
+              setPlaceName("");
+              setPlaceHint("");
+              setCustom(false);
+              setOpen(false);
+            }}
+          >
+            <Field label="สถานที่นัดรับ" htmlFor={`${id ?? "pp"}-custom-name`}>
+              <Input id={`${id ?? "pp"}-custom-name`} value={placeName} onChange={(e) => setPlaceName(e.target.value)} maxLength={60} placeholder="เช่น หน้าตึก CB2 ชั้น 1" autoFocus />
+            </Field>
+            <Field label="จุดสังเกต" htmlFor={`${id ?? "pp"}-custom-hint`} optional>
+              <Input id={`${id ?? "pp"}-custom-hint`} value={placeHint} onChange={(e) => setPlaceHint(e.target.value)} maxLength={60} placeholder="เช่น ข้างตู้ ATM / ม้านั่งสีฟ้า" />
+            </Field>
+            <p className="flex items-start gap-1.5 text-xs text-ink-muted">
+              <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-grass-700" aria-hidden />
+              นัดในที่สาธารณะ ไม่ต้องใส่เลขห้องหรือที่อยู่บ้าน · บันทึกไว้เป็น “จุดของฉัน” ใช้ซ้ำได้
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="ghost" onClick={() => setCustom(false)}>
+                ยกเลิก
+              </Button>
+              <Button type="submit" loading={add.pending} disabled={placeName.trim().length < 3}>
+                ใช้สถานที่นี้
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Button type="button" variant="soft" className="mb-2 w-full" onClick={() => setCustom(true)}>
+            <PencilLine aria-hidden /> กรอกสถานที่นัดรับเอง
+          </Button>
+        )}
         <Link
           href="/pickup-points"
           onClick={() => setOpen(false)}

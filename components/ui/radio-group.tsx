@@ -40,7 +40,7 @@ function RadioRow({
   return (
     <label
       htmlFor={id}
-      className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-line-strong bg-white px-4 py-3 has-[[data-state=checked]]:border-orange-500 has-[[data-state=checked]]:bg-orange-50"
+      className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3 has-[[data-state=checked]]:border-orange-500 has-[[data-state=checked]]:bg-orange-50"
     >
       <RadioGroupItem value={value} id={id} />
       <span className="flex-1">

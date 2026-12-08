@@ -17,7 +17,7 @@ export function GooseGallery() {
     <MobileFrame>
       <TopBar title="ห่านน้อย" subtitle="ท่าทาง · ชุด · ร่างวิวัฒนาการ" backHref="/dev/design-system" />
       <main className="flex flex-col gap-6 px-4 pb-10">
-        <label className="flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 font-medium">
+        <label className="flex items-center justify-between rounded-2xl border border-ink/5 bg-white px-4 py-3 font-medium">
           ลดการเคลื่อนไหว
           <Switch checked={reduceMotion} onCheckedChange={(v) => setPrefs({ reduceMotion: v })} />
         </label>
@@ -56,7 +56,7 @@ export function GooseGallery() {
 
         {(["user", "ant"] as const).map((track) => (
           <section key={track} className="flex flex-col gap-2">
-            <h2 className="font-semibold">{track === "user" ? "สายผู้ฝาก" : "สายผู้หิ้ว"}</h2>
+            <h2 className="font-semibold">{track === "user" ? "สายคนฝาก" : "สายผู้หิ้ว"}</h2>
             <div className="grid grid-cols-3 gap-3">
               {STAGES[track].map((s) => (
                 <Card key={s.level} className="flex flex-col items-center gap-1 p-2" data-goose-card={`${track}-${s.level}`}>

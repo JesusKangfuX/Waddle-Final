@@ -7,11 +7,13 @@ import { BellRing, Flag, MapPinned, Phone, ShieldCheck, Siren } from "lucide-rea
 import { data, useMutation, useQuery, type ReportReason, type ReportTarget } from "@/lib/data";
 import { toast } from "@/lib/toast";
 import { Goose } from "@/components/goose/goose";
+import { GateSheet, useCapabilities } from "@/components/ui/access";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ExampleTag } from "@/components/ui/example-tag";
 import { Field, Textarea } from "@/components/ui/field";
 import { FlowPage } from "@/components/ui/flow-page";
+import { revealFirstError } from "@/components/ui/form-feedback";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { Notice } from "@/components/ui/notice";
 import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
@@ -25,16 +27,15 @@ import { TopBar } from "@/components/ui/top-bar";
 const EMERGENCY = [
   { label: "เหตุด่วนเหตุร้าย", number: "191", example: false },
   { label: "เจ็บป่วยฉุกเฉิน", number: "1669", example: false },
-  { label: "รปภ. มหาวิทยาลัย", number: "0-0000-0000", example: true },
 ];
 
 export const RULES = [
-  "ส่งที่จุดนัดรับเป็นค่าเริ่มต้น เบอร์และเลขห้องแสดงหลังมดรับงานเท่านั้น",
-  "มีคนรับงานก่อน ผู้ฝากจึงจ่าย (เงินพักกลาง) · ได้ของแล้วผู้ฝากกด “ได้รับของแล้ว” เงินจึงโอนให้มด",
+  "ส่งที่จุดนัดรับเป็นค่าเริ่มต้น เบอร์และเลขห้องแสดงหลังคนรับงานเท่านั้น",
+  "มีคนรับงานก่อน คนฝากจึงจ่าย (ระบบถือเงินไว้) · ได้ของแล้วคนฝากกด “ได้รับของแล้ว” เงินจึงโอนให้คนรับงาน",
   "ทุกโพสต์และแชทถูกคัดกรองอัตโนมัติ: คำหยาบ เนื้อหาทางเพศ หาคู่/แก้เหงา ขายบริการ",
   "ห้ามซื้อขายหรือฝากส่งสินค้าต้องห้าม",
   "ห้ามรับจ้างทำการบ้าน สอบแทน หรือส่งต่อข้อสอบ (ทุจริตการศึกษา)",
-  "มดห้ามถือของมีค่าในบอร์ด Lost & Found",
+  "คนรับงานห้ามถือของมีค่าในบอร์ดของหาย / เจอของ",
   "ไม่มีใครขอรหัสผ่านบัญชีห้องสมุดหรือบัญชีอื่นของคุณ",
   "ทุกหน้าเงินเป็น DEMO ไม่มีการเก็บเงินจริง",
 ];
@@ -60,7 +61,7 @@ export function SafetyScreen() {
       <Section title="กฎของ Waddle">
         <ol className="flex flex-col gap-2">
           {RULES.map((r, i) => (
-            <li key={r} className="flex gap-3 rounded-2xl border border-line bg-white p-3 text-sm text-ink">
+            <li key={r} className="flex gap-3 rounded-2xl border border-ink/5 bg-white p-3 text-sm text-ink">
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-grass-100 font-bold text-grass-700">{i + 1}</span>
               {r}
             </li>
@@ -81,15 +82,18 @@ export function SafetyScreen() {
   );
 }
 
-/** S3 SOS — หน้าเต็ม สงบ ชัดเจน */
+/** S3 SOS — หน้าเต็ม สงบ ชัดเจน · เปิดได้โดยไม่ต้องเข้าสู่ระบบ (เบอร์ฉุกเฉินโทรได้เลย) — แจ้งทีมต้องมีบัญชี */
 export function SosScreen() {
   const taskId = useSearchParams().get("task");
   const [notified, setNotified] = useState(false);
+  const [gate, setGate] = useState(false);
   const report = useMutation(data.createReport);
+  const { guest } = useCapabilities();
+  const { data: task } = useQuery(taskId && !guest ? `task:${taskId}` : null, () => data.getTask(taskId ?? ""));
 
   return (
     <>
-      <TopBar title="SOS" subtitle={taskId ? `เกี่ยวกับงาน ${taskId}` : undefined} />
+      <TopBar title="SOS" subtitle={taskId ? `เกี่ยวกับงาน ${task?.title ?? ""}`.trim() : undefined} />
       <div className="flex flex-col gap-4 px-4 pb-10">
         <div className="flex items-center gap-3 rounded-xl border border-red-600 bg-red-100 p-4">
           <Goose state="serious" context="safety" size={88} decorative />
@@ -104,7 +108,7 @@ export function SosScreen() {
               <a
                 href={e.example ? undefined : `tel:${e.number}`}
                 aria-disabled={e.example || undefined}
-                className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-white px-4 py-2 shadow-pop-sm"
+                className="flex min-h-16 items-center gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-2 shadow-pop-sm"
               >
                 <span className="grid size-11 place-items-center rounded-full bg-red-600 text-white">
                   <Phone className="size-5" aria-hidden />
@@ -124,6 +128,8 @@ export function SosScreen() {
           disabled={notified}
           loading={report.pending}
           onClick={async () => {
+            // ยังไม่เข้าสู่ระบบ: โทรเบอร์ฉุกเฉินได้ แต่การแจ้งทีมต้องมีบัญชี (ทีมจะติดต่อกลับทางแชท)
+            if (guest) return setGate(true);
             const target: ReportTarget = taskId ? { type: "task", id: taskId } : { type: "user", id: "self" };
             if ((await report.mutate(target, "unsafe", "กด SOS จากแอป")).ok) {
               setNotified(true);
@@ -133,16 +139,18 @@ export function SosScreen() {
         >
           <BellRing aria-hidden /> {notified ? "แจ้งทีมแล้ว" : "แจ้งทีม Waddle"}
         </Button>
+        {guest ? <p className="-mt-2 text-center text-xs text-ink-muted">แจ้งทีมต้องเข้าสู่ระบบก่อน · โทรเบอร์ฉุกเฉินด้านบนได้ทันที</p> : null}
         <Card className="flex items-center gap-3 p-4 text-sm text-ink-soft">
           <MapPinned className="size-6 shrink-0" aria-hidden />
-          แชร์ตำแหน่งสดให้ทีมจะเปิดในเฟส 7 (ต้องได้รับอนุญาตจากคุณทุกครั้ง)
+          แชร์ตำแหน่งสดให้ทีม (เร็ว ๆ นี้) · ต้องได้รับอนุญาตจากคุณทุกครั้ง
         </Card>
         {notified ? (
           <Notice tone="info" title="รับเรื่องแล้ว">
-            ทีมจะติดต่อกลับทางแชทของงานนี้ ถ้าอยู่ในอันตรายให้โทร 191 ทันที
+            ทีมจะติดต่อกลับทางแชท{taskId ? "ของงานนี้" : ""} ถ้าอยู่ในอันตรายให้โทร 191 ทันที
           </Notice>
         ) : null}
       </div>
+      <GateSheet need="request" open={gate} onOpenChange={setGate} />
     </>
   );
 }
@@ -161,8 +169,24 @@ const TARGET_LABEL: Record<ReportTarget["type"], string> = {
   user: "ผู้ใช้",
   listing: "สินค้าในตลาด",
   message: "ข้อความ",
-  lostfound: "ประกาศ Lost & Found",
+  lostfound: "ประกาศของหาย / เจอของ",
 };
+
+/** ชื่อของสิ่งที่ถูกรายงาน (ชื่องาน/ชื่อผู้ใช้/ชื่อสินค้า) แทนรหัสภายใน เช่น t-mwfky4g20k2 */
+function useTargetName(target: ReportTarget | null) {
+  const key = target && target.type !== "message" ? `report-target:${target.type}:${target.id}` : null;
+  const { data: name } = useQuery(key, async () => {
+    if (!target) return null;
+    if (target.type === "task") return (await data.getTask(target.id))?.title ?? null;
+    if (target.type === "user") return (await data.getUser(target.id))?.name ?? null;
+    if (target.type === "listing") return (await data.getListing(target.id))?.title ?? null;
+    if (target.type === "lostfound") return (await data.getLostFound(target.id))?.title ?? null;
+    return null;
+  });
+  if (!target) return "เรื่องทั่วไป";
+  if (target.type === "message") return "ข้อความในแชท";
+  return name ? `${TARGET_LABEL[target.type]} · ${name}` : TARGET_LABEL[target.type];
+}
 
 /** S2 รายงาน */
 export function ReportScreen() {
@@ -170,6 +194,7 @@ export function ReportScreen() {
   const raw = useSearchParams().get("target") ?? "";
   const [type, id] = raw.split(":") as [ReportTarget["type"] | "", string | undefined];
   const target: ReportTarget | null = type && id && type in TARGET_LABEL ? { type, id } : null;
+  const subtitle = useTargetName(target);
   const { data: me } = useQuery("me", () => data.getMe());
   const [reason, setReason] = useState<ReportReason | "">("");
   const [detail, setDetail] = useState("");
@@ -178,7 +203,7 @@ export function ReportScreen() {
 
   const submit = async () => {
     setTried(true);
-    if (!reason || detail.trim().length < 5) return;
+    if (!reason || detail.trim().length < 5) return revealFirstError();
     const t = target ?? { type: "user" as const, id: me?.id ?? "general" };
     if ((await report.mutate(t, reason, detail.trim())).ok) {
       toast("ส่งรายงานแล้ว ขอบคุณที่ช่วยดูแลชุมชน", "success");
@@ -189,7 +214,7 @@ export function ReportScreen() {
   return (
     <FlowPage
       title="รายงาน"
-      subtitle={target ? `${TARGET_LABEL[target.type]} · ${target.id}` : "เรื่องทั่วไป"}
+      subtitle={subtitle}
       goose="serious"
       intro={
         <>
@@ -219,7 +244,7 @@ export function ReportScreen() {
         ) : null}
       </fieldset>
       <Field label="รายละเอียด" htmlFor="report-detail" error={tried && detail.trim().length < 5 ? "อธิบายสั้น ๆ อย่างน้อย 5 ตัวอักษร" : undefined}>
-        <Textarea id="report-detail" value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={500} placeholder="เกิดอะไรขึ้น เมื่อไร" />
+        <Textarea id="report-detail" value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={500} placeholder="เกิดอะไรขึ้น เมื่อไร" aria-invalid={tried && detail.trim().length < 5} />
       </Field>
       <Notice tone="info">
         <span className="flex items-start gap-1.5">

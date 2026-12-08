@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Waddle design tokens — แหล่งความจริง: docs/DESIGN.md
+ * ModHiw design tokens — แหล่งความจริง: docs/DESIGN.md
  * ล้างสีเริ่มต้นของ Tailwind ทั้งหมด เพื่อบังคับให้ใช้เฉพาะ token ของเรา
  */
 @theme {
@@ -17,8 +17,9 @@
   --color-line: rgb(31 42 74 / 0.08);
   --color-line-strong: rgb(31 42 74 / 0.18);
 
-  --color-cream: #faf7f2;
-  --color-cream-deep: #f2ede5;
+  /* พื้นหลังขาวนวลกลาง ๆ แบบ premium minimal (เดิม cream อุ่น) */
+  --color-cream: #f7f7f9;
+  --color-cream-deep: #eeeef2;
   --color-surface: #ffffff;
 
   --color-orange-50: #fff5ea;
@@ -69,17 +70,13 @@
   --shadow-pop-sm: 0 1px 2px rgb(31 42 74 / 0.05), 0 3px 10px -6px rgb(31 42 74 / 0.14);
   --shadow-card: 0 1px 2px rgb(31 42 74 / 0.04), 0 8px 24px -18px rgb(31 42 74 / 0.22);
   --shadow-float: 0 10px 30px -12px rgb(31 42 74 / 0.3);
-  /*
-   * ธีม "Soft Pop" (11 พ.ย. 2026): เงานุ่มทั้งแอป ไม่มีเงาแข็ง/ขอบ ink หนา
-   * token เดิม (sticker/chunky) ยังอยู่เพื่อไม่ให้โค้ดเก่าพัง แต่ชี้ไปที่เงานุ่มแล้ว
-   */
+  /* เงาแข็งแบบสติกเกอร์/ปุ่มนูน (กดแล้วยุบลง) */
+  --shadow-sticker: 0 4px 0 var(--color-ink);
+  --shadow-sticker-sm: 0 3px 0 var(--color-ink);
+  --shadow-chunky: 0 4px 0 rgb(31 42 74 / 0.1);
+  --shadow-chunky-sm: 0 3px 0 rgb(31 42 74 / 0.1);
+  /* เงานุ่มแบบแอปสั่งอาหาร (หน้าแรก) */
   --shadow-soft: 0 12px 28px -16px rgb(31 42 74 / 0.22), 0 2px 6px -2px rgb(31 42 74 / 0.06);
-  --shadow-sticker: var(--shadow-soft);
-  --shadow-sticker-sm: 0 6px 16px -10px rgb(31 42 74 / 0.24), 0 1px 3px rgb(31 42 74 / 0.06);
-  --shadow-chunky: var(--shadow-soft);
-  --shadow-chunky-sm: var(--shadow-sticker-sm);
-  /* ปุ่มหลักสีส้ม: เงาสีส้มจาง ๆ ให้ดูลอยแต่ไม่หนัก */
-  --shadow-cta: 0 10px 22px -10px rgb(226 122 18 / 0.75), 0 2px 4px -1px rgb(166 83 7 / 0.18);
 
   --text-xs: 12px;
   --text-xs--line-height: 1.45;
@@ -157,10 +154,18 @@
   }
 }
 
+/* ฟอนต์: Prompt (ไทย+อังกฤษ) · Mali เฉพาะตัวหนังสือสติกเกอร์ — ไฟล์อยู่ public/fonts ประกาศใน app/fonts.css (ไม่ใช้ next/font/google เพราะโหลดไม่ได้เมื่อเครือข่ายบล็อก Google) */
+:root {
+  --font-prompt: "Prompt", "Noto Sans Thai", "Leelawadee UI", Tahoma;
+  --font-mali: "Mali", "Prompt";
+  /* ตัวอักษรอังกฤษ/ตัวเลข: ฟอนต์เว็บสมัยใหม่ที่เครื่องมีอยู่แล้ว (Inter / Segoe UI / SF / Roboto) — ไม่มีตัวไทย จึงตกมาที่ Prompt เฉพาะภาษาไทย */
+  --font-latin: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial;
+}
+
 @theme inline {
-  --font-sans: var(--font-prompt), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-prompt), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-prompt), sans-serif;
+  --font-sans: var(--font-latin), var(--font-prompt), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-latin), var(--font-prompt), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-latin), var(--font-prompt), sans-serif;
   /* Mali เฉพาะตัวหนังสือสติกเกอร์บนโปสเตอร์/หัวหน้า */
   --font-cute: var(--font-mali), var(--font-prompt), ui-rounded, sans-serif;
 
@@ -217,6 +222,24 @@
     @apply font-sans;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "calt", "kern", "liga";
+  }
+  /* อ่านง่าย: ย่อหน้าไม่ทิ้งคำเดียวไว้บรรทัดท้าย · หัวข้อแบ่งบรรทัดสมดุล */
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* ตัวอักษรอังกฤษ: หัวข้อชิดขึ้นนิด เนื้อหาโปร่งขึ้นนิด */
+  html[lang="en"] body {
+    letter-spacing: 0.003em;
+  }
+  html[lang="en"] :is(h1, h2, h3) {
+    letter-spacing: -0.012em;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -263,14 +286,15 @@
   /* ปุ่ม/การ์ดนูน: กดแล้วยุบลงตามความสูงเงา */
   .press-3d {
     transition:
-      scale 140ms var(--ease-pop),
+      translate 90ms var(--ease-pop),
       box-shadow 90ms var(--ease-pop),
       background-color 160ms var(--ease-pop),
       border-color 160ms var(--ease-pop),
       filter 160ms var(--ease-pop);
   }
   .press-3d:not(:disabled):not([aria-disabled="true"]):active {
-    scale: 0.97;
+    translate: 0 3px;
+    box-shadow: none;
   }
   /* (เดิม: หัวเรื่องอ้วนมีขอบ) — ธีมมินิมอลใช้ตัวหนาธรรมดา */
   .text-outline {
@@ -318,6 +342,11 @@
     scroll-behavior: auto !important;
   }
 }
+/* ภาษาอังกฤษ (D-110): ซ่อนหน้าไว้ระหว่างแปลรอบแรก — สคริปต์ใน app/layout.tsx ตั้ง/ลบค่านี้ */
+html[data-i18n="pending"] body {
+  visibility: hidden;
+}
+
 html[data-reduce-motion="true"] *,
 html[data-reduce-motion="true"] ::before,
 html[data-reduce-motion="true"] ::after {
@@ -333,4 +362,16 @@ html[data-reduce-motion="true"] ::after {
   to {
     transform: translateX(14px);
   }
+}
+
+/* ไอคอนภาพวัตถุโทนเทาอมฟ้าแบบ Fastwork (ArtIcon) — ชี้/กดแล้วเป็นสีจริง */
+.art-muted {
+  filter: grayscale(1) sepia(0.25) hue-rotate(175deg) saturate(1.6) brightness(1.08);
+  opacity: 0.85;
+}
+.group:hover .art-muted,
+.group:active .art-muted,
+.group:focus-visible .art-muted {
+  filter: none;
+  opacity: 1;
 }

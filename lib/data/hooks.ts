@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { data } from "@/lib/data/active";
 import { toast } from "@/lib/toast";
+import { onI18nReady } from "@/lib/i18n/dom";
 
 /**
  * useQuery — ดึงข้อมูลผ่าน data source แล้วดึงใหม่อัตโนมัติเมื่อข้อมูลเปลี่ยน (subscribe)
@@ -32,9 +33,12 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
     };
     load();
     const unsubscribe = data.subscribe(load);
+    // โหมดภาษาอังกฤษ: พจนานุกรมโหลดเสร็จ → ดึงใหม่ (ผลค้นหาด้วยคำอังกฤษ) · D-110
+    const offI18n = onI18nReady(load);
     return () => {
       alive = false;
       unsubscribe();
+      offI18n();
     };
   }, [key]);
 

@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const controlBase =
-  "w-full rounded-md border border-line-strong bg-white px-4 text-base text-ink placeholder:text-ink-muted/80 outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-orange-500/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-cream-deep aria-invalid:border-red-600 aria-invalid:ring-red-600/20";
+  "w-full rounded-2xl border border-ink/10 bg-white px-4 text-base text-ink placeholder:text-ink-muted/80 outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-orange-500/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-cream-deep aria-invalid:border-red-600 aria-invalid:ring-red-600/20";
 
 function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input data-slot="input" className={cn(controlBase, "h-12", className)} {...props} />;

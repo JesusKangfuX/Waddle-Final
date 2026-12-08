@@ -46,7 +46,7 @@ export function FlowPage({
 /** กล่องรวมฟิลด์เป็นส่วน ๆ */
 export function FormSection({ title, children, className }: { title?: string; children: React.ReactNode; className?: string }) {
   return (
-    <fieldset className={cn("flex flex-col gap-4 rounded-2xl border border-line bg-white p-4 shadow-card", className)}>
+    <fieldset className={cn("flex flex-col gap-4 rounded-2xl border border-ink/5 bg-white p-4", className)}>
       {title ? <legend className="float-left mb-1 w-full text-base font-semibold text-ink">{title}</legend> : null}
       {children}
     </fieldset>

@@ -27,14 +27,14 @@ import { Thumb } from "@/components/ui/thumb-art";
 import { TopBar } from "@/components/ui/top-bar";
 import { LF_CATEGORIES, lfCategory } from "@/features/lost-found/lf-meta";
 
-const VALUABLE_RULE = "มดถือของมีค่าไม่ได้ — นัดคืนกันเองที่จุดนัดรับ หรือส่งจุดรับของหายของมหาวิทยาลัย";
+const VALUABLE_RULE = "คนรับงานถือของมีค่าไม่ได้ — นัดคืนกันเองที่จุดนัดรับ หรือส่งจุดรับของหายของมหาวิทยาลัย";
 
 function PostCard({ post }: { post: LostFoundPost }) {
   const cat = lfCategory(post.category);
   return (
     <Card asChild interactive className={post.status === "resolved" ? "opacity-70" : undefined}>
       <Link href={`/lost-found/${post.id}`} className="flex items-start gap-3 p-3">
-        <Thumb icon={cat.icon} tone={post.type === "lost" ? "red" : "grass"} size="md" />
+        <Thumb emoji={cat.emoji} tone={post.type === "lost" ? "red" : "grass"} size="md" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone={post.type === "lost" ? "red" : "grass"} size="sm">
@@ -76,7 +76,7 @@ export function LostFoundBoardScreen() {
   };
   return (
     <FlowPage
-      title="Lost & Found"
+      title="ของหาย / เจอของ"
       subtitle={<ExampleTag label="ประกาศตัวอย่าง" className="mt-0.5" />}
       goose="searching"
       intro={
@@ -183,11 +183,11 @@ export function LostFoundNewScreen() {
         </label>
       </FormSection>
       {isValuable ? (
-        <Notice tone="safety" title="ของมีค่า: มดช่วยส่งไม่ได้">
+        <Notice tone="safety" title="ของมีค่า: คนรับงานช่วยส่งไม่ได้">
           {VALUABLE_RULE}
         </Notice>
       ) : (
-        <Notice tone="info">ของทั่วไปให้มดช่วยส่งคืนได้จากหน้ารายละเอียดประกาศ</Notice>
+        <Notice tone="info">ของทั่วไปให้คนรับงานช่วยส่งคืนได้จากหน้ารายละเอียดประกาศ</Notice>
       )}
     </FlowPage>
   );
@@ -218,7 +218,7 @@ export function LostFoundDetailScreen() {
       />
       <div className="flex flex-col gap-4 px-4 pb-action">
         <div className="relative">
-          <Thumb icon={cat.icon} tone={post.type === "lost" ? "red" : "grass"} className="aspect-[16/10] h-auto w-full rounded-xl p-10" />
+          <Thumb emoji={cat.emoji} tone={post.type === "lost" ? "red" : "grass"} className="aspect-[16/10] h-auto w-full rounded-xl p-10" />
           <ExampleTag className="absolute left-3 top-3" />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -281,7 +281,7 @@ export function LostFoundDetailScreen() {
               {!post.valuable ? (
                 <Button asChild variant="secondary" size="lg" className="flex-1">
                   <Link href={`/parcel?item=${encodeURIComponent(post.title)}`}>
-                    <Truck aria-hidden /> ให้มดส่ง
+                    <Truck aria-hidden /> ให้คนรับงานส่ง
                   </Link>
                 </Button>
               ) : null}

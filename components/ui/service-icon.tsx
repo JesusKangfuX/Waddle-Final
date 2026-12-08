@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ServiceEntry } from "@/lib/services";
-import { TONE_ICON, TONE_SOFT_BG } from "@/lib/services";
+import { TONE_SOFT_BG } from "@/lib/services";
 import { cn } from "@/lib/utils";
 
-/** ปุ่มบริการ: ไอคอนสีในกล่องมนสีพาสเทล (ไม่มีขอบ) + ชื่อใต้ไอคอน · กดแล้วเด้งนิด ๆ */
-export function ServiceIcon({ service, className }: { service: ServiceEntry; className?: string }) {
+/** ปุ่มบริการ: ไอคอนในกล่องมนสีอ่อน + ชื่อใต้ไอคอน */
+const TONE_ICON: Record<string, string> = { orange: "text-orange-700", sky: "text-sky-700", grass: "text-grass-700", sun: "text-sun-700", red: "text-red-700", ink: "text-ink" };
+
+export function ServiceIcon({ service, className, colored = false }: { service: ServiceEntry; className?: string; colored?: boolean }) {
   const Icon = service.icon;
   return (
     <Link
@@ -14,14 +16,14 @@ export function ServiceIcon({ service, className }: { service: ServiceEntry; cla
     >
       <span
         className={cn(
-          "press grid size-14 place-items-center rounded-[20px] transition-transform group-hover:-rotate-3 group-active:scale-95",
+          "press grid size-14 place-items-center rounded-2xl group-active:scale-95",
+          colored ? TONE_ICON[service.tone] : "text-ink",
           TONE_SOFT_BG[service.tone],
-          TONE_ICON[service.tone],
         )}
       >
-        <Icon className="size-6" strokeWidth={2.2} aria-hidden />
+        <Icon className="size-6" strokeWidth={1.9} aria-hidden />
       </span>
-      <span className="text-center text-xs font-medium leading-tight text-ink">{service.short}</span>
+      <span className="text-center text-xs font-medium leading-tight text-ink-soft">{service.short}</span>
     </Link>
   );
 }

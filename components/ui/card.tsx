@@ -10,7 +10,7 @@ type CardProps = React.ComponentProps<"div"> & {
 };
 
 const TONES = {
-  white: "bg-white border-line",
+  white: "bg-white border-ink/5",
   cream: "bg-cream-deep border-transparent",
   orange: "bg-orange-50 border-orange-100",
   sky: "bg-sky-100 border-transparent",
@@ -19,17 +19,17 @@ const TONES = {
   red: "bg-red-100 border-transparent",
 } as const;
 
-/** การ์ด Soft Pop: พื้นขาว ขอบบางมาก เงานุ่ม (กดแล้วยุบเล็กน้อย) */
+/** การ์ดมินิมอล: พื้นขาว มุมมน ขอบจางมาก เงานุ่ม */
 function Card({ className, asChild, interactive, tone = "white", ...props }: CardProps) {
   const Comp = asChild ? Slot.Root : "div";
   return (
     <Comp
       data-slot="card"
       className={cn(
-        "block rounded-2xl border text-ink",
+        "block rounded-[22px] border text-ink",
         TONES[tone],
-        tone === "white" && "shadow-card",
-        interactive && "press outline-none hover:border-line-strong",
+        tone === "white" && "shadow-soft",
+        interactive && "press outline-none",
         className,
       )}
       {...props}

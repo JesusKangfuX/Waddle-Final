@@ -1,105 +1,84 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Armchair,
-  BookCopy,
-  Dumbbell,
-  Gift,
-  Package,
-  PartyPopper,
-  Printer,
-  Search,
-  ShieldCheck,
-  ShoppingBag,
-  ShoppingBasket,
-  Sparkles,
-  Store,
-  Ticket,
-  Truck,
-  Users,
-  UtensilsCrossed,
-  WashingMachine,
-  type LucideIcon,
-} from "lucide-react";
-import type { Tone } from "@/lib/data";
-import { TONE_ICON, TONE_SOFT_BG } from "@/lib/services";
+import { useDeferredValue, useState } from "react";
+import { Search } from "lucide-react";
+import { CAMPUS_SERVICES } from "@/lib/campus";
+import { ArtIcon } from "@/components/ui/art-icon";
+import { Input } from "@/components/ui/field";
 import { TopBar } from "@/components/ui/top-bar";
-import { cn } from "@/lib/utils";
 
-type Item = { label: string; href: string; icon: LucideIcon; tone: Tone };
+type Entry = { href: string; title: string; hint: string; emoji: string };
+type Group = { id: string; title: string; items: Entry[] };
 
-/** บริการทั้งหมด แบ่งเป็นกลุ่ม — หน้าแรกแสดงเฉพาะที่ใช้บ่อย ที่เหลืออยู่ที่นี่ (แบบหน้า "ทั้งหมด" ของ Grab) */
-const GROUPS: { id: string; title: string; hint: string; items: Item[] }[] = [
+/** บริการฝากงานด่วนที่ "ไม่ซ้ำ" กัน — docs/books ใช้ฟอร์มเดียวกับส่งของ/ซื้อของ จึงไม่แยกซ้ำในหน้ารวม และ food อยู่กลุ่มอาหารแล้ว */
+const ERRAND_KEYS = ["parcel", "buy", "print", "deliver", "carry", "queue", "borrow", "laundry", "gift", "library", "other"];
+const errands: Entry[] = ERRAND_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k)).map((s) => ({ href: s.href, title: s.short, hint: s.hint, emoji: s.emoji }));
+
+/** “อื่น ๆ” = ที่รวมบริการทั้งหมดของ Waddle แบ่งตามกลุ่ม (ไม่มีรายการซ้ำ — ทุกช่องพาไปคนละที่) */
+const GROUPS: Group[] = [
   {
-    id: "errand",
-    title: "ฝากงาน",
-    hint: "มีคนรับงานก่อน แล้วค่อยจ่าย",
+    id: "food-market",
+    title: "อาหารและตลาด",
     items: [
-      { label: "ฝากซื้ออาหาร", href: "/food", icon: UtensilsCrossed, tone: "orange" },
-      { label: "รับ-ส่งพัสดุ", href: "/parcel", icon: Package, tone: "sky" },
-      { label: "ฝากซื้อของ", href: "/request/new?category=buy", icon: ShoppingBasket, tone: "sun" },
-      { label: "ฝากส่งของ", href: "/request/new?category=deliver", icon: Truck, tone: "grass" },
-      { label: "ฝากของให้เพื่อน", href: "/gift", icon: Gift, tone: "red" },
-      { label: "ปริ้นงาน", href: "/request/new?category=print", icon: Printer, tone: "sky" },
-      { label: "ช่วยยกของ", href: "/request/new?category=carry", icon: Dumbbell, tone: "grass" },
-      { label: "ต่อคิวแทน", href: "/request/new?category=queue", icon: Ticket, tone: "sun" },
-      { label: "ซักผ้า", href: "/laundry", icon: WashingMachine, tone: "sky" },
-      { label: "จองที่นั่งห้องสมุด", href: "/library", icon: Armchair, tone: "grass" },
-      { label: "อื่น ๆ", href: "/request/new?category=other", icon: Sparkles, tone: "ink" },
+      { href: "/food", title: "สั่งอาหารในมอ", hint: "หอหญิง หอชาย KFC ร้านแบรนด์", emoji: "🍜" },
+      { href: "/market", title: "ตลาดนักศึกษา", hint: "ขนม ของทำมือ ของมือสอง", emoji: "🛍" },
+      { href: "/market/new", title: "ลงขายของ", hint: "ขายของในตลาดนักศึกษา", emoji: "🛒" },
+      { href: "/shop/manage", title: "ร้านของฉัน", hint: "เปิดร้าน จัดเมนู รับออเดอร์", emoji: "🏪" },
+      { href: "/favorites", title: "รายการโปรด", hint: "ร้านและเมนูที่กดใจไว้", emoji: "⭐" },
+    ],
+  },
+  { id: "errands", title: "ฝากงานด่วนในมอ", items: errands },
+  {
+    id: "freelance-activity",
+    title: "ฟรีแลนซ์และกิจกรรม",
+    items: [
+      { href: "/freelance", title: "จ้างฟรีแลนซ์", hint: "ดีไซน์ โค้ด ถ่ายรูป", emoji: "💼" },
+      { href: "/freelance/post", title: "โพสต์หางาน", hint: "บอกงานที่อยากจ้าง รอคนเสนอ", emoji: "📣" },
+      { href: "/activities", title: "หาเพื่อนทำกิจกรรม", hint: "ค่าย แข่งขัน กีฬา อ่านหนังสือ", emoji: "🎉" },
+      { href: "/activities/new", title: "สร้างกิจกรรม", hint: "ชวนเพื่อน เปิดแชทกลุ่มให้อัตโนมัติ", emoji: "🤝" },
     ],
   },
   {
-    id: "trade",
-    title: "ยืม · ซื้อ · ขาย",
-    hint: "ของจากเพื่อนในมอ นัดรับที่จุดนัดรับ",
+    id: "mine",
+    title: "งานและบัญชีของฉัน",
     items: [
-      { label: "ขอยืมของ", href: "/request/new?category=borrow", icon: BookCopy, tone: "red" },
-      { label: "ตลาดนักศึกษา", href: "/market", icon: ShoppingBag, tone: "orange" },
-      { label: "ลงขายของ", href: "/market/new", icon: Store, tone: "sun" },
-    ],
-  },
-  {
-    id: "campus",
-    title: "ในมอ",
-    hint: "เรื่องอื่น ๆ ที่ช่วยกันได้",
-    items: [
-      { label: "สั่งรวมรอบ", href: "/food/rounds", icon: Users, tone: "sky" },
-      { label: "ของหาย / เจอของ", href: "/lost-found", icon: Search, tone: "sun" },
-      { label: "หาเพื่อนทำกิจกรรม", href: "/activities", icon: PartyPopper, tone: "grass" },
-      { label: "ความปลอดภัย", href: "/safety", icon: ShieldCheck, tone: "red" },
+      { href: "/tasks", title: "งานของฉัน", hint: "ติดตามงานที่ฝากและออเดอร์", emoji: "📋" },
+      { href: "/ant/jobs", title: "รายการปัจจุบัน", hint: "งานที่รับไว้และกำลังทำอยู่", emoji: "🛵" },
+      { href: "/finance", title: "การเงิน", hint: "กระเป๋าเงิน เติมเงิน ประวัติ", emoji: "🧾" },
+      { href: "/chat", title: "แชท", hint: "คุยกับร้าน คนรับงาน และกลุ่มกิจกรรม", emoji: "💬" },
     ],
   },
 ];
 
-/** H4 บริการทั้งหมด */
 export function ServicesScreen() {
+  const [query, setQuery] = useState("");
+  const q = useDeferredValue(query).trim().toLowerCase();
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !q || `${i.title} ${i.hint} ${g.title}`.toLowerCase().includes(q)) })).filter((g) => g.items.length > 0);
   return (
     <>
-      <TopBar title="บริการทั้งหมด" backHref="/" />
-      <div className="flex flex-col gap-6 px-4 pb-10 pt-1">
-        {GROUPS.map((g) => (
-          <section key={g.id} aria-labelledby={`sv-${g.id}`} className="flex flex-col gap-3">
-            <div>
-              <h2 id={`sv-${g.id}`} className="text-lg font-semibold text-ink">
-                {g.title}
-              </h2>
-              <p className="text-sm text-ink-muted">{g.hint}</p>
-            </div>
-            <ul className="grid grid-cols-4 gap-x-2 gap-y-4 rounded-[24px] bg-white p-3 shadow-card">
-              {g.items.map((it) => (
-                <li key={it.label}>
-                  <Link href={it.href} className="group flex flex-col items-center gap-1.5 rounded-2xl outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
-                    <span
-                      className={cn(
-                        "press grid size-14 place-items-center rounded-[20px] transition-transform group-hover:-rotate-3 group-active:scale-95",
-                        TONE_SOFT_BG[it.tone],
-                        TONE_ICON[it.tone],
-                      )}
-                    >
-                      <it.icon className="size-6" strokeWidth={2.1} aria-hidden />
+      <TopBar title="บริการทั้งหมด" subtitle="ทุกอย่างที่ทำได้ใน Waddle" backHref="/" />
+      <div className="flex flex-col gap-5 px-4 pb-10">
+        <label className="relative block">
+          <span className="sr-only">ค้นหาบริการ</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink" aria-hidden />
+          <Input id="services-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="หาบริการ เช่น ปริ้นงาน พัสดุ กิจกรรม…" className="rounded-2xl border-ink/5 pl-12 shadow-soft" />
+        </label>
+        {groups.length === 0 ? <p className="py-8 text-center text-ink-muted">ไม่พบบริการที่ค้นหา ลองคำอื่นดู</p> : null}
+        {groups.map((g) => (
+          <section key={g.id} aria-labelledby={`sv-${g.id}`} className="flex flex-col gap-2">
+            <h2 id={`sv-${g.id}`} className="text-lg font-semibold text-ink">
+              {g.title}
+            </h2>
+            <ul className="grid grid-cols-2 gap-3">
+              {g.items.map((s) => (
+                <li key={s.href}>
+                  <Link href={s.href} className="press flex h-full items-center gap-3 rounded-[22px] bg-white p-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+                    <ArtIcon emoji={s.emoji} className="size-10" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold leading-tight text-ink">{s.title}</span>
+                      <span className="line-clamp-2 text-xs text-ink-muted">{s.hint}</span>
                     </span>
-                    <span className="line-clamp-2 text-center text-xs font-medium leading-tight text-ink">{it.label}</span>
                   </Link>
                 </li>
               ))}

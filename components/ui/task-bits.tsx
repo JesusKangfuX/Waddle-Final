@@ -1,7 +1,8 @@
-import { EyeOff, Phone, Star } from "lucide-react";
+import { EyeOff, Phone } from "lucide-react";
+import { StarGlyph } from "@/components/ui/task-art";
 import { cn } from "@/lib/utils";
 
-/** เบอร์/เลขห้อง — ซ่อนจนกว่ามดรับงาน */
+/** เบอร์/เลขห้อง — ซ่อนจนกว่าคนรับงาน */
 export function MaskedContact({
   revealed,
   phone,
@@ -17,7 +18,7 @@ export function MaskedContact({
     return (
       <p className={cn("flex items-center gap-2 text-sm text-ink-muted", className)}>
         <EyeOff className="size-4 shrink-0" aria-hidden />
-        เบอร์และเลขห้องแสดงหลังผู้ฝากชำระเงิน
+        เบอร์และเลขห้องแสดงหลังคนฝากชำระเงิน
       </p>
     );
   }
@@ -37,7 +38,7 @@ export function MaskedContact({
 export function RatingStars({ value, className, size = "sm" }: { value: number; className?: string; size?: "sm" | "md" }) {
   return (
     <span className={cn("inline-flex items-center gap-1 font-semibold text-ink", className)}>
-      <Star className={cn("fill-sun-400 text-sun-700", size === "sm" ? "size-4" : "size-5")} aria-hidden />
+      <StarGlyph className={size === "sm" ? "text-[14px]" : "text-[18px]"} />
       <span>{value.toFixed(1)}</span>
       <span className="sr-only">ดาว จาก 5</span>
     </span>

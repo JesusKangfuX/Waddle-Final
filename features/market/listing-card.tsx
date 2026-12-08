@@ -15,7 +15,7 @@ export function ListingCard({ listing, point, className }: { listing: Listing; p
     <Card asChild interactive className={cn("overflow-hidden", sold && "opacity-70", className)}>
       <Link href={`/market/${listing.id}`} className="flex h-full flex-col">
         <div className="relative">
-          <Thumb icon={cat.icon} tone={listing.tone} className="aspect-[4/3] h-auto w-full rounded-none border-0 border-b border-line p-6" />
+          <Thumb emoji={cat.emoji} tone={listing.tone} className="aspect-[4/3] h-auto w-full rounded-none border-0 border-b border-line p-6" />
           <span className="absolute left-2 top-2 flex gap-1">
             {listing.status === "reserved" ? <Badge tone="sun" size="sm">ติดจอง</Badge> : null}
             {sold ? <Badge tone="ink" size="sm">ขายแล้ว</Badge> : null}

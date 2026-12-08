@@ -7,13 +7,14 @@ import { Fragment } from "react";
 export function KeepWords({ text }: { text: string }) {
   const parts = text.split(" ");
   return (
-    <>
+    // data-i18n-group: ตัวแปลภาษาอังกฤษแปลรวมทั้งข้อความ (D-110)
+    <span data-i18n-group="">
       {parts.map((w, i) => (
         <Fragment key={i}>
           <span className="whitespace-nowrap">{w}</span>
           {i < parts.length - 1 ? " " : null}
         </Fragment>
       ))}
-    </>
+    </span>
   );
 }

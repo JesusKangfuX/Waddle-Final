@@ -27,7 +27,7 @@ export const STAGES: Record<GooseTrack, GooseStage[]> = {
     { level: 2, name: "ห่านน้อย", min: 3, look: {}, blurb: "เริ่มเดินเองได้ ฝากงานคล่องขึ้น" },
     { level: 3, name: "ห่านผ้าคลุมหัว", min: 10, look: { outfit: "scarf" }, blurb: "ขาประจำ มีผ้าคลุมหัวลายหัวใจ" },
     { level: 4, name: "ห่านกันฝน", min: 25, look: { outfit: "rain" }, blurb: "ฝนตกแดดออกก็ฝากได้ไม่หวั่น" },
-    { level: 5, name: "ห่านนักเรียนดีเด่น", min: 50, look: { outfit: "student", sparkle: true }, blurb: "ระดับตำนานของผู้ฝาก วิ้งทั้งตัว" },
+    { level: 5, name: "ห่านนักเรียนดีเด่น", min: 50, look: { outfit: "student", sparkle: true }, blurb: "ระดับตำนานของคนฝาก วิ้งทั้งตัว" },
   ],
   ant: [
     { level: 1, name: "ลูกห่านเพิ่งฟัก", min: 0, look: { baby: true }, blurb: "หัดหิ้วงานแรก ๆ" },

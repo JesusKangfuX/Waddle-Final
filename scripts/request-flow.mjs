@@ -10,6 +10,8 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: "th-TH", isMobile: true, hasTouch: true });
+// ทดสอบนี้เช็กข้อความภาษาไทย → ตรึงภาษาไทยไว้ (ค่าเริ่มต้นของแอปเป็นอังกฤษตั้งแต่ D-111)
+await page.addInitScript(() => { try { const k = "modhiw-prefs-v1"; const p = JSON.parse(localStorage.getItem(k) || "{}"); if (p.lang !== "en" && p.lang !== "th") { p.lang = "th"; localStorage.setItem(k, JSON.stringify(p)); } } catch {} });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
@@ -62,13 +64,13 @@ await page.waitForURL(/\/tasks\//, { timeout: 10000 });
 await wait(900);
 await shot("tracker-paid", true);
 
-// 4) จำลองมดเริ่มงาน → แจ้งส่งของ → ผู้ฝากกด "ได้รับของแล้ว" (ยืนยันในกล่อง) → โอนเงินทันที → ห่านกลายร่าง
-await page.getByRole("button", { name: /จำลอง: มดเริ่มงาน/ }).click();
+// 4) จำลองคนรับงานเริ่มงาน → แจ้งส่งของ → คนฝากกด "ได้รับของแล้ว" (ยืนยันในกล่อง) → โอนเงินทันที → ห่านกลายร่าง
+await page.getByRole("button", { name: /จำลอง: คนรับงานเริ่มงาน/ }).click();
 await wait(700);
-await page.getByRole("button", { name: /จำลอง: มดแจ้งว่าส่งของแล้ว/ }).click();
+await page.getByRole("button", { name: /จำลอง: คนรับงานกดสินค้าถึงแล้ว/ }).click();
 await wait(700);
 await shot("tracker-delivered", true);
-await page.getByRole("button", { name: /ได้รับของแล้ว · โอนเงินให้มด/ }).click();
+await page.getByRole("button", { name: /^ได้รับของแล้ว$/ }).click();
 await wait(500);
 await shot("confirm-received");
 await page.getByRole("button", { name: /ได้รับแล้ว โอนเงิน/ }).click();
@@ -79,7 +81,7 @@ await shot("evolution-done");
 await page.getByRole("button", { name: /เย้/ }).click();
 await wait(500);
 
-// 5) แชทกับมดที่เลือก + หน้าห่านของฉัน
+// 5) แชทกับคนรับงานที่เลือก + หน้าห่านของฉัน
 await page.goto(`${base}/goose`, { waitUntil: "networkidle" });
 await wait(900);
 await shot("goose-page", true);
