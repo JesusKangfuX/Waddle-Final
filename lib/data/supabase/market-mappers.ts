@@ -354,6 +354,7 @@ export type ThreadRow = {
   participant_ids: string[] | null;
   unread: number | null;
   activity_id?: string | null;
+  is_group?: boolean | null;
 };
 export function mapThread(r: ThreadRow, pinnedIds: string[]): ChatThread {
   const t: ChatThread = {
@@ -377,6 +378,8 @@ export function mapThread(r: ThreadRow, pinnedIds: string[]): ChatThread {
     t.activityId = activityId;
     t.group = true;
   }
+  // ห้องออเดอร์ตลาด (ผู้ซื้อ + ผู้ขาย + ไรเดอร์ · D-114)
+  if (r.is_group) t.group = true;
   return t;
 }
 /** ปักหมุดขึ้นก่อน แล้วข้อความล่าสุดก่อน (เหมือน listThreads ใน mock) */

@@ -2,7 +2,7 @@
 // ใช้: node scripts/ant-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-ant)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart, isNoise, slow } from "./flow-start.mjs";
+import { freshStart, isNoise, slow, settleWait } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-ant";
@@ -22,7 +22,7 @@ const shot = async (name, full = false) => {
   await page.screenshot({ path: f, fullPage: full });
   console.log("✓", f);
 };
-const wait = (ms) => page.waitForTimeout(slow(ms));
+const wait = settleWait(page);
 
 await freshStart(page, base, { path: "/ant/board" });
 await wait(900);

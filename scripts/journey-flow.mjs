@@ -4,6 +4,7 @@
 //    + ลูกค้าทักถามบริการ → ส่งใบเสนอราคา → ลูกค้ายอมรับ
 // ใช้: node scripts/journey-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-journey), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
+import { settleWait } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -23,7 +24,7 @@ const shot = async (name, full = true) => {
   n += 1;
   await page.screenshot({ path: `${out}/${String(n).padStart(2, "0")}-${name}.png`, fullPage: full });
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = settleWait(page);
 const check = (ok, label) => {
   checks.push({ ok, label });
   console.log(`${ok ? "✓" : "✗"} ${label}`);

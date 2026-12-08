@@ -32,6 +32,34 @@ export const uid = (mockId) => {
 };
 
 /**
+ * ตัวรอของ flow: โหมด mock = รอตามเวลาเดิม · โหมด supabase = รอตามเวลาเดิม แล้วรอจนคำขอไปเซิร์ฟเวอร์/ฐานจริงจบหมด
+ * (การเขียนวิ่งผ่าน /api/rpc ไปฐานที่สิงคโปร์ แล้วหน้าจอดึงข้อมูลใหม่ — เวลาคงที่ของ mock ไม่พอ)
+ */
+export function settleWait(page) {
+  if (!isSupabase) return (ms) => page.waitForTimeout(ms);
+  const inflight = new Set();
+  const tracked = (r) => /\/api\/rpc\/|\/api\/auth\/|\/rest\/v1\/|\/auth\/v1\/|\/storage\/v1\//.test(r.url());
+  page.on("request", (r) => {
+    if (tracked(r)) inflight.add(r);
+  });
+  const done = (r) => inflight.delete(r);
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  return async (ms) => {
+    await page.waitForTimeout(ms);
+    const until = Date.now() + 20000;
+    let quietSince = 0;
+    while (Date.now() < until) {
+      if (inflight.size === 0) {
+        if (!quietSince) quietSince = Date.now();
+        if (Date.now() - quietSince >= 350) break;
+      } else quietSince = 0;
+      await page.waitForTimeout(100);
+    }
+  };
+}
+
+/**
  * flow ที่ล้มกลางทาง (exception ไม่มีใครจับ) → ถ่ายหน้าจอตอนนั้นไว้ที่ artifacts/fail-<ชื่อสคริปต์>.png
  * พร้อม URL แล้วจบด้วย exit 1 เหมือนเดิม (run-flows.mjs รวบภาพเหล่านี้ไว้ให้ดู)
  */
@@ -56,15 +84,21 @@ function shootOnCrash(page) {
   process.on("unhandledRejection", onCrash);
 }
 
-/** ปุ่มบนหน้า /dev/demo-login ของแต่ละบัญชีตัวอย่าง (kmutt = ฟ้า · ant = ต้น · admin · external = ผู้ใช้ตัวอย่าง x9) */
-const DEMO_BUTTON = { kmutt: /ฟ้า · คน มจธ\./, ant: /ต้น · มด/, admin: /^แอดมิน/, external: /คนนอก/ };
-
 /** ล็อกอินเป็นบัญชีตัวอย่างผ่านหน้า /dev/demo-login (โหมด supabase · ALLOW_DEMO_RPC=true) แล้วรอกลับหน้าแรก */
 export async function loginAs(page, base, persona = "kmutt") {
-  await page.goto(`${base}/dev/demo-login`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: DEMO_BUTTON[persona] }).first().click();
   const home = persona === "ant" ? "/ant" : persona === "admin" ? "/admin" : "/";
-  await page.waitForURL((u) => new URL(u).pathname === home, { timeout: 30000 });
+  for (let attempt = 1; ; attempt++) {
+    await page.goto(`${base}/dev/demo-login`, { waitUntil: "networkidle" });
+    await page.locator(`[data-demo-persona="${persona}"]`).click();
+    try {
+      await page.waitForURL((u) => new URL(u).pathname === home, { timeout: 30000 });
+      break;
+    } catch (e) {
+      // เน็ตสะดุดตอนขอ session (generateLink: fetch failed) → ลองใหม่ได้อีก 2 ครั้ง
+      if (attempt >= 3) throw e;
+      console.log(`… เข้าบัญชีตัวอย่างไม่สำเร็จ ลองใหม่ (${attempt}/3)`);
+    }
+  }
   await page.waitForLoadState("networkidle");
 }
 

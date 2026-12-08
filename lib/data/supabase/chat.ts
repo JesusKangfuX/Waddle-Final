@@ -28,7 +28,7 @@ import {
 
 const sb = () => createClient();
 
-const THREAD_COLS = "id, task_id, listing_id, request_id, title, last_message, last_at, participant_ids, unread";
+const THREAD_COLS = "id, task_id, listing_id, request_id, title, last_message, last_at, participant_ids, unread, activity_id, is_group";
 
 async function myPinnedThreadIds(uid: string): Promise<string[]> {
   const { data } = await sb().from("user_prefs").select("pinned_thread_ids").eq("user_id", uid).maybeSingle();

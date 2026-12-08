@@ -260,6 +260,7 @@ export function mapRequest(row: Row): ServiceRequest {
     acceptedOfferId: str(row.accepted_offer_id),
     taskId: str(row.task_id),
     openedAt: iso(row.opened_at),
+    editedAt: iso(row.edited_at),
   });
 }
 

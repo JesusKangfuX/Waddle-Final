@@ -139,7 +139,7 @@ export const sessionPart: Pick<
     return {
       userId: uid,
       loggedIn: true,
-      role: (p.role === "ant" ? "ant" : "user") as Role,
+      role: (p.role === "ant" || p.role === "shop" ? p.role : "user") as Role,
       antOnline: Boolean(p.ant_online),
       blockedUserIds: [...blocked],
       pinnedThreadIds: ((p.pinned_thread_ids as string[] | null) ?? []).map(String),

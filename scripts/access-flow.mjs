@@ -3,7 +3,7 @@
 // ใช้: node scripts/access-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-access)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart, isNoise, slow } from "./flow-start.mjs";
+import { freshStart, isNoise, slow, settleWait } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-access";
@@ -23,7 +23,7 @@ const shot = async (name, full = false) => {
   await page.screenshot({ path: f, fullPage: full });
   console.log("✓", f);
 };
-const wait = (ms) => page.waitForTimeout(slow(ms));
+const wait = settleWait(page);
 const expectText = async (text, visible = true) => {
   const loc = page.getByText(text).first();
   if (visible) await loc.waitFor({ state: "visible", timeout: 8000 });

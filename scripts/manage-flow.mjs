@@ -5,7 +5,7 @@
 // 4) แจ้งเตือนแยกหมวด · หน้า + งานในมอขึ้นก่อน · โปรไฟล์ ≡ ไปตั้งค่า
 // ใช้: node scripts/manage-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-manage), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
-import { supabaseStart } from "./flow-start.mjs";
+import { supabaseStart, settleWait, uid } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -25,7 +25,7 @@ const shot = async (name) => {
   n += 1;
   await page.screenshot({ path: `${out}/${String(n).padStart(2, "0")}-${name}.png`, fullPage: true });
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = settleWait(page);
 const check = (ok, label) => {
   checks.push({ ok, label });
   console.log(`${ok ? "✓" : "✗"} ${label}`);
@@ -107,7 +107,7 @@ await runner.getByRole("button", { name: "ซ่อนตำแหน่ง" }).
 await wait(300);
 check((await page.getByRole("region", { name: /ตำแหน่งของ ต้น/ }).count()) === 0, "กดซ่อนตำแหน่งได้");
 await runner.getByRole("link", { name: /ต้น/ }).first().click();
-await page.waitForURL(/\/users\/u-ton/, { timeout: 8000 });
+await page.waitForURL(new RegExp(`/users/${uid("u-ton")}`), { timeout: 8000 });
 check(true, "แตะการ์ดผู้รับงาน → ไปหน้าโปรไฟล์");
 await go("/tasks/t-1001");
 await page.getByRole("region", { name: "ผู้รับงานนี้" }).getByRole("button", { name: /แชทกับต้น/ }).click();

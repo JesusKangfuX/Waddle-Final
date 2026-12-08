@@ -51,7 +51,7 @@ export function DemoLogin() {
       <h1 className="text-lg font-semibold">เข้าบัญชีตัวอย่าง (เดโม)</h1>
       <p className="text-sm text-muted-foreground">สำหรับทีมโครงงานเท่านั้น · ข้อมูลเป็นของจริงในฐานข้อมูล Supabase</p>
       {PERSONAS.map((p) => (
-        <Button key={p.key} onClick={() => signIn(p.key)} disabled={busy !== null} className="h-auto flex-col items-start py-3">
+        <Button key={p.key} data-demo-persona={p.key} onClick={() => signIn(p.key)} disabled={busy !== null} className="h-auto flex-col items-start py-3">
           <span>{busy === p.key ? "กำลังเข้า…" : p.label}</span>
           <span className="text-xs font-normal opacity-80">{p.hint}</span>
         </Button>

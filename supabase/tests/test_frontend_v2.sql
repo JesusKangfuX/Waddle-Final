@@ -196,11 +196,31 @@ select pg_temp.ok((select activity_id = 'a-1' and title like 'กลุ่ม ·
 select leave_activity(:FAH, 'a-1');
 select pg_temp.ok(not exists (select 1 from thread_members where thread_id = (select v from ids where k = 'ath') and user_id = :FAH), 'left thread');
 
+/* ---------- ห้องออเดอร์ตลาด (ผู้ซื้อ + ผู้ขาย + ไรเดอร์) ---------- */
+insert into ids values ('mk_listing', (select id from listings where status = 'available' and seller_id not in (:FAH, :TON) limit 1));
+insert into ids values ('mk', create_task(:FAH, 'market', 'ฝากซื้อของในตลาด', '{"label":"ร้านผู้ขาย"}', '{"label":"หอสมุด"}', '[]', 25,
+  null, null, (select v from ids where k = 'mk_listing')));
+select pg_temp.ok((select status = 'reserved' from listings where id = (select v from ids where k = 'mk_listing')), 'listing reserved on post');
+select accept_job(:TON, (select v from ids where k = 'mk'));
+insert into ids values ('room', (select id from chat_threads where task_id = (select v from ids where k = 'mk') and is_group));
+select pg_temp.ok((select v is not null from ids where k = 'room'), 'order room created');
+select pg_temp.ok((select count(*) = 3 from thread_members where thread_id = (select v from ids where k = 'room')), 'buyer + seller + rider in room');
+select pg_temp.ok((select thread_id <> (select v from ids where k = 'room') from tasks where id = (select v from ids where k = 'mk')), 'private task thread kept separately');
+select pg_temp.ok(exists (select 1 from messages where thread_id = (select v from ids where k = 'room') and text like '%(ผู้ซื้อ)%(ผู้ขาย)%(ไรเดอร์)%'), 'room system message');
+select pg_temp.as_user(:FAH);
+select pg_temp.ok((select is_group from thread_view where id = (select v from ids where k = 'room')), 'thread_view.is_group');
+reset role;
+select withdraw_job(:TON, (select v from ids where k = 'mk'), 'busy', null);
+select pg_temp.ok(not exists (select 1 from thread_members where thread_id = (select v from ids where k = 'room') and user_id = :TON), 'rider who left is removed from room');
+select accept_job(:PUN, (select v from ids where k = 'mk'));
+select pg_temp.ok(exists (select 1 from thread_members where thread_id = (select v from ids where k = 'room') and user_id = :PUN), 'new rider joins same room');
+select pg_temp.ok((select count(*) = 1 from chat_threads where task_id = (select v from ids where k = 'mk') and is_group), 'still one room');
+
 /* ---------- แก้ประกาศขอยืม → ข้อเสนอเดิมปิด ---------- */
 insert into ids values ('rq', (select id from service_requests where requester_id = :FAH and status = 'open' limit 1));
 select pg_temp.ok((select v is not null from ids where k = 'rq'), 'seed has an open request of fah');
 select update_request(:FAH, (select v from ids where k = 'rq'), 'ยืมเครื่องคิดเลขหน่อย', 'สอบพรุ่งนี้', 30);
-select pg_temp.ok((select title = 'ยืมเครื่องคิดเลขหน่อย' and budget = 30 from service_requests where id = (select v from ids where k = 'rq')), 'request edited');
+select pg_temp.ok((select title = 'ยืมเครื่องคิดเลขหน่อย' and budget = 30 and edited_at is not null from service_requests where id = (select v from ids where k = 'rq')), 'request edited');
 select pg_temp.ok(not exists (select 1 from offers where request_id = (select v from ids where k = 'rq') and status = 'active'), 'edit closes offers');
 
 /* ---------- โหมดร้านค้า · เติมข้อมูลตัวอย่างร้าน · ทวงลูกค้า ---------- */

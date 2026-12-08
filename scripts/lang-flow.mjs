@@ -3,7 +3,7 @@
 // - ข้อความที่เกิดตอนใช้งาน (toast, ผลค้นหาด้วยคำอังกฤษ) เป็นอังกฤษ · กลับเป็นไทยได้ · ไม่มี error / hydration error
 // ใช้: node scripts/lang-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-lang), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
-import { supabaseStart } from "./flow-start.mjs";
+import { supabaseStart, settleWait } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -21,7 +21,7 @@ const shot = async (name) => {
   n += 1;
   await page.screenshot({ path: `${out}/${String(n).padStart(2, "0")}-${name}.png`, fullPage: true });
 };
-const wait = (ms) => page.waitForTimeout(ms);
+const wait = settleWait(page);
 const check = (ok, label) => {
   checks.push({ ok, label });
   console.log(`${ok ? "✓" : "✗"} ${label}`);
