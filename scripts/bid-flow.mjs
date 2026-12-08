@@ -3,6 +3,7 @@
 // 2) คนฝาก: โพสต์ของฉันเห็นงานในมอที่รอคนรับ → มีคนเสนอค่าหิ้ว → เลือกข้อเสนอ → ชำระเงินในราคาที่เสนอ
 // ใช้: node scripts/bid-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-bid), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -38,6 +39,7 @@ const btn = async (re) => {
 };
 const dialog = () => page.getByRole("alertdialog").or(page.getByRole("dialog"));
 
+await supabaseStart(page, base);
 await go("/");
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle" });

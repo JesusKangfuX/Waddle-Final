@@ -56,16 +56,30 @@ function shootOnCrash(page) {
   process.on("unhandledRejection", onCrash);
 }
 
-/** ปุ่มบนหน้า /login ของแต่ละบัญชีตัวอย่าง (ฝั่ง supabase: kmutt = ฟ้า, external = ผู้ใช้ตัวอย่าง x9) */
-const LOGIN_BUTTON = { kmutt: "เข้าด้วยอีเมล @kmutt.ac.th", external: "Facebook" };
+/** ปุ่มบนหน้า /dev/demo-login ของแต่ละบัญชีตัวอย่าง (kmutt = ฟ้า · ant = ต้น · admin · external = ผู้ใช้ตัวอย่าง x9) */
+const DEMO_BUTTON = { kmutt: /ฟ้า · คน มจธ\./, ant: /ต้น · มด/, admin: /^แอดมิน/, external: /คนนอก/ };
 
-/** ล็อกอินผ่านหน้า /login (ติ๊กยอมรับกฎ → กดปุ่ม) แล้วรอกลับหน้าแรก */
+/** ล็อกอินเป็นบัญชีตัวอย่างผ่านหน้า /dev/demo-login (โหมด supabase · ALLOW_DEMO_RPC=true) แล้วรอกลับหน้าแรก */
 export async function loginAs(page, base, persona = "kmutt") {
-  await page.goto(`${base}/login`, { waitUntil: "networkidle" });
-  await page.locator("#login-ack").click();
-  await page.getByRole("button", { name: LOGIN_BUTTON[persona] }).click();
-  await page.waitForURL(`${base}/`, { timeout: 20000 });
+  await page.goto(`${base}/dev/demo-login`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: DEMO_BUTTON[persona] }).first().click();
+  const home = persona === "ant" ? "/ant" : persona === "admin" ? "/admin" : "/";
+  await page.waitForURL((u) => new URL(u).pathname === home, { timeout: 30000 });
   await page.waitForLoadState("networkidle");
+}
+
+/**
+ * flow ของ frontend (เขียนไว้สำหรับโหมด mock): เรียกก่อน localStorage.clear() ตัวแรกของสคริปต์
+ *   mock      ไม่ทำอะไร (สคริปต์ล้าง localStorage เอง = ข้อมูลตั้งต้น · ฟ้าล็อกอินอยู่)
+ *   supabase  รีเซ็ตข้อมูลเดโมบนฐานจริง → ล้าง cookie → ล็อกอินเป็นฟ้า (เหมือนผู้ใช้ตั้งต้นของ mock)
+ *             localStorage ที่สคริปต์ล้างต่อจากนี้ = ส่วนฟรีแลนซ์/การเงินที่ยังอยู่บน mock ในเบราว์เซอร์
+ */
+export async function supabaseStart(page, base, persona = "kmutt") {
+  shootOnCrash(page);
+  if (!isSupabase) return;
+  await resetDemoData();
+  await page.context().clearCookies();
+  await loginAs(page, base, persona);
 }
 
 /**

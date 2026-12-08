@@ -1,6 +1,7 @@
 // ทดสอบตลาด: ปุ่มแชท + ไรเดอร์ส่ง → ห้องกลุ่ม "ห้องออเดอร์" (ผู้ซื้อ+ผู้ขาย+ไรเดอร์) แยกจากห้องส่วนตัวผู้ซื้อ↔ไรเดอร์ (D-114)
 // ใช้: BASE_URL=http://localhost:3000 NODE_PATH="$PWD/node_modules" node scripts/market-room-flow.mjs
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -14,6 +15,7 @@ const checks = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const wait = (ms) => page.waitForTimeout(ms);
 const check = (ok, label) => { checks.push({ ok, label }); console.log(`${ok ? "✓" : "✗"} ${label}`); };
+await supabaseStart(page, base);
 await page.goto(`${base}/`, { waitUntil: "networkidle" });
 await page.evaluate(() => localStorage.clear());
 await page.goto(`${base}/market/l-1`, { waitUntil: "networkidle" });

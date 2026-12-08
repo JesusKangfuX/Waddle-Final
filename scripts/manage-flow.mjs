@@ -5,6 +5,7 @@
 // 4) แจ้งเตือนแยกหมวด · หน้า + งานในมอขึ้นก่อน · โปรไฟล์ ≡ ไปตั้งค่า
 // ใช้: node scripts/manage-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-manage), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -35,6 +36,7 @@ const go = async (path) => {
   await wait(700);
 };
 
+await supabaseStart(page, base);
 await go("/");
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle" });

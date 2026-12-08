@@ -1,6 +1,7 @@
 // ทดสอบ flow ใหม่ (flow-v2): หน้าแรก 2 แบบ · ฉัน = หน้าบัญชี · จ้างฟรีแลนซ์ (ราคาเริ่มต้น/ขอใบเสนอราคา · D-094) · ส่งงาน/ขอแก้/อนุมัติ
 // ใช้: node scripts/freelance-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-freelance), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -45,6 +46,7 @@ const clickText = async (re) => {
 };
 
 /* ---------- A. คน มจธ.: หน้าแรก / มุมขวาบน / ฉัน ---------- */
+await supabaseStart(page, base);
 await go("/");
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle" });

@@ -1,4 +1,4 @@
-// รัน flow ทดสอบชุดเดิมทั้ง 7 ชุดต่อกัน ไม่หยุดที่ชุดแรกที่ล้ม แล้วสรุปผล
+// รัน flow ทดสอบทั้ง 19 ชุดต่อกัน ไม่หยุดที่ชุดแรกที่ล้ม แล้วสรุปผล
 // ใช้: node scripts/run-flows.mjs [home profile …]   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), FLOW_DATA_SOURCE=supabase|mock
 //     SHOTS_DIR=<โฟลเดอร์> คัดลอกภาพทุกขั้นของชุดที่ล้มไปไว้ที่นั่น (run-e2e.ps1 ใช้ส่งภาพให้ดู)
 // โหมด supabase: แต่ละ flow รีเซ็ตข้อมูลเดโมก่อนเริ่ม (scripts/flow-start.mjs) และรีเซ็ตอีกครั้งตอนจบ ให้ฐานจริงพร้อมโชว์
@@ -13,10 +13,18 @@ const base = process.env.BASE_URL ?? "http://localhost:3001";
 const ALL = ["home", "profile", "runner", "chat", "request", "ant", "access", "freelance", "journey", "account", "bid", "manage", "fixed-price", "quote", "handoff", "lang", "finance", "shop", "market-room"];
 /** โฟลเดอร์ภาพของแต่ละชุด (ค่า OUT เริ่มต้นในสคริปต์) */
 const OUT_DIR = Object.fromEntries(ALL.map((n) => [n, n === "request" ? "flow" : `flow-${n}`]));
+/**
+ * ชุดที่ทดสอบได้เฉพาะโหมด mock: ล็อกอินด้วยอีเมล มจธ. ที่ไม่ใช่บัญชีตัวอย่าง (เช่น newbie.test@…) แล้วได้บัญชีใหม่ทันที
+ * บนฐานจริงต้องรับรหัสทางอีเมลจริง — ทดสอบส่วนนี้ด้วย run-e2e.ps1 -Suite otp แทน
+ */
+const MOCK_ONLY = { account: "ล็อกอินอีเมลใหม่ newbie.test@… ได้บัญชีว่าง", journey: "สมัครด้วยอีเมลใหม่ somchai.k@…" };
 const picked = process.argv.slice(2).filter((n) => ALL.includes(n));
-const flows = picked.length ? picked : ALL;
+const wanted = picked.length ? picked : ALL;
+const skipped = dataSource === "supabase" ? wanted.filter((n) => MOCK_ONLY[n]) : [];
+const flows = wanted.filter((n) => !skipped.includes(n));
 
-console.log(`flow ชุดเดิม · โหมด ${dataSource} · ${base} · ${flows.join(", ")}`);
+console.log(`flow · โหมด ${dataSource} · ${base} · ${flows.join(", ")}`);
+for (const n of skipped) console.log(`(ข้าม ${n}-flow บนฐานจริง: ${MOCK_ONLY[n]} — ทดสอบได้เฉพาะโหมด mock)`);
 
 // 0) ฐานจริง: ลองรีเซ็ตก่อนหนึ่งครั้ง ถ้ายังไม่มีฟังก์ชัน demo_reset จะได้บอกวิธีแก้ทีเดียว ไม่ต้องล้มทั้ง 7 ชุด
 if (dataSource === "supabase") {
@@ -66,7 +74,7 @@ if (dataSource === "supabase") {
   }
 }
 
-console.log("\nสรุป flow ชุดเดิม");
+console.log(`\nสรุป flow (${flows.length} ชุด${skipped.length ? ` · ข้าม ${skipped.join(", ")} บนฐานจริง` : ""})`);
 for (const r of results) console.log(`  ${r.ok ? "✓" : "✗"} ${r.name.padEnd(8)} ${String(r.secs).padStart(4)} วิ${r.shot ? `  ภาพตอนล้ม: artifacts/fail-${r.name}-flow.png` : ""}`);
 const failed = results.filter((r) => !r.ok).length;
 

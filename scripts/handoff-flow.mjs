@@ -3,6 +3,7 @@
 // → เห็นเวลาโอนอัตโนมัติ → DEMO เลยเวลา → ได้เงิน + แจ้งเตือน
 // ใช้: node scripts/handoff-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-handoff), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -39,6 +40,7 @@ const btn = async (re) => {
 const dialog = () => page.getByRole("alertdialog").or(page.getByRole("dialog"));
 const png = { name: "drop.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAHg0C/1Yd9z0AAAAASUVORK5CYII=", "base64") };
 
+await supabaseStart(page, base);
 await go("/");
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle" });

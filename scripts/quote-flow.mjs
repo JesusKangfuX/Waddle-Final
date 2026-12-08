@@ -4,6 +4,7 @@
 // 2) ฟรีแลนซ์: ลูกค้าส่งคำขอมา → ส่งใบเสนอราคาต่ำกว่าราคาเริ่มต้นไม่ได้ · หน้าแก้ไขบริการมีราคาเริ่มต้นแทนแพ็กเกจ
 // ใช้: node scripts/quote-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-quote), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -35,6 +36,7 @@ const go = async (path) => {
 };
 const dialog = () => page.getByRole("alertdialog").or(page.getByRole("dialog"));
 
+await supabaseStart(page, base);
 await go("/");
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle" });

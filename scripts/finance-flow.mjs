@@ -1,6 +1,7 @@
 // ทดสอบแท็บการเงิน (D-115): ลูกค้า/ไรเดอร์/ร้านค้า · ถอนเงิน · Host + ผู้ช่วย
 // ใช้: BASE_URL=http://localhost:3000 NODE_PATH="$PWD/node_modules" node scripts/finance-flow.mjs
 import { chromium } from "@playwright/test";
+import { supabaseStart } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -18,6 +19,7 @@ const check = (ok, label) => { checks.push({ ok, label }); console.log(`${ok ? "
 let n = 0;
 const shot = async (name) => { n += 1; await page.screenshot({ path: `${out}/${String(n).padStart(2, "0")}-${name}.png` }); };
 
+await supabaseStart(page, base);
 await page.goto(`${base}/`, { waitUntil: "networkidle" });
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "networkidle" });
