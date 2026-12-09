@@ -82,10 +82,17 @@ await shot("delivered");
 check((await visible("ระบบโอนเงินให้คุณอัตโนมัติ")) && (await visible("อีก 12 ชม.")), "แจ้งส่งแล้ว: บอกว่าคนฝากไม่ตอบใน 12 ชม. ระบบโอนให้อัตโนมัติ");
 
 // เลยเวลา → โอนอัตโนมัติ
-await btn(/DEMO: เลยเวลา/);
-await wait(800);
+// ข้อความ "โอนเงินอัตโนมัติ" อยู่ใน toast (~2.6 วิ) → จับทันทีหลังกด ไม่รอให้หน้าโหลดข้อมูลใหม่เสร็จก่อน
+// (โหมด supabase การดึงข้อมูลหลังโอน + ฉากห่านกลายร่าง อาจนานเกินอายุ toast)
+await page.getByRole("button", { name: /DEMO: เลยเวลา/ }).first().click();
+const autoToast = await page
+  .getByText("โอนเงินอัตโนมัติ", { exact: false })
+  .first()
+  .waitFor({ state: "attached", timeout: 15000 })
+  .then(() => true, () => false);
+await wait(1500);
 await shot("auto-released");
-check(!(await visible("DEMO: เลยเวลา")) && (await visible("โอนเงินอัตโนมัติ")), "เลยเวลา → ระบบโอนอัตโนมัติ งานจบ");
+check(!(await visible("DEMO: เลยเวลา")) && autoToast, "เลยเวลา → ระบบโอนอัตโนมัติ งานจบ");
 await go("/notifications");
 check(await visible("ได้รับเงินแล้ว (โอนอัตโนมัติ)"), "แจ้งเตือน: ได้รับเงินแล้ว (โอนอัตโนมัติ)");
 
