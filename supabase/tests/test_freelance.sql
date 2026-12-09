@@ -229,5 +229,18 @@ set local role authenticated;
 select pg_temp.fails(format('select deliver_work(%L, %L, %L)', :TON, (select v from ids where k = 'ft'), 'x'), 'permission denied');
 reset role;
 
+/* ---------- 6. รีวิวฟรีแลนซ์ → ขึ้นในหน้าบริการ ---------- */
+insert into ids values ('rcount', (select jsonb_array_length(reviews)::text from gigs where id = 'g-logo'));
+select submit_review(:FAH, (select v from ids where k = 'ft'), 3, 'สวยดี แต่ช้าไปนิด');
+select pg_temp.ok((select jsonb_array_length(reviews) = (select v::int + 1 from ids where k = 'rcount') and reviews->0->>'comment' = 'สวยดี แต่ช้าไปนิด'
+  and reviews->0->>'fromId' = :FAH and (reviews->0->>'rating')::int = 3 from gigs where id = 'g-logo'), 'review shown on gig');
+select pg_temp.ok((select rating = (select round(avg((r->>'rating')::numeric), 1) from jsonb_array_elements(reviews) r) from gigs where id = 'g-logo'), 'gig rating recomputed');
+-- ฟรีแลนซ์รีวิวกลับ ไม่ขึ้นในหน้าบริการ
+select submit_review(:TON, (select v from ids where k = 'ft'), 5, 'ลูกค้าน่ารัก');
+select pg_temp.ok((select reviews->0->>'comment' = 'สวยดี แต่ช้าไปนิด' from gigs where id = 'g-logo'), 'seller review not on gig');
+-- รีวิวงานในมอ ไม่กระทบบริการ
+select submit_review(:FAH, (select v from ids where k = 'camp'), 5, 'ไวมาก');
+select pg_temp.ok((select reviews->0->>'comment' = 'สวยดี แต่ช้าไปนิด' from gigs where id = 'g-logo'), 'campus review not on gig');
+
 select 'freelance: all assertions passed' as result;
 rollback;
