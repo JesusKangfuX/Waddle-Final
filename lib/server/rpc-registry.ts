@@ -73,6 +73,8 @@ export const RPC: Record<string, RpcSpec> = {
     },
   },
   accept_quote: { where: "ยอมรับใบเสนอราคา" },
+  deliver_work: { where: "ส่งงานฟรีแลนซ์", what: "ส่งงาน", texts: (a) => [str(a.p_note), str(a.p_link)], allowContact: true },
+  request_revision: { where: "ขอแก้งาน", what: "ขอแก้", texts: (a) => [str(a.p_note)] },
   decline_quote: { where: "ปฏิเสธใบเสนอราคา", what: "ปฏิเสธใบเสนอราคา", texts: (a) => [str(a.p_reason)] },
   request_quote: {
     where: "คำขอใบเสนอราคา",

@@ -7,6 +7,7 @@
  * ขั้นที่ 2 (migration 20261210001000): createGig, updateGig, setGigStatus — เขียนผ่าน /api/rpc (คัดกรองข้อความที่ server)
  * ขั้นที่ 3 (migration 20261210001100): openGigThread, requestQuote, listQuoteRequests — ห้องสอบถามบริการเป็นห้องแชทจริง (chat_threads.gig_id)
  * ขั้นที่ 4 (migration 20261210001200): listQuotes, sendQuote, acceptQuote, declineQuote — ยอมรับแล้วเป็นงาน kind 'freelance' ในตาราง tasks
+ * ขั้นที่ 5 (migration 20261210001300): deliverWork, requestRevision · อนุมัติทีละงวดอยู่ใน release_task (releaseTask เดิม)
  */
 import type { DataSource } from "@/lib/data/source";
 import type { Gig, GigReview, MilestonePlan, PortfolioItem, Quote, QuoteRequest, QuoteStatus, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
@@ -165,7 +166,9 @@ type FreelanceMethods =
   | "listQuotes"
   | "sendQuote"
   | "acceptQuote"
-  | "declineQuote";
+  | "declineQuote"
+  | "deliverWork"
+  | "requestRevision";
 
 export const freelancePart: Pick<DataSource, FreelanceMethods> = {
   async listGigs(opts = {}) {
@@ -246,5 +249,13 @@ export const freelancePart: Pick<DataSource, FreelanceMethods> = {
 
   async declineQuote(quoteId, reason) {
     await rpc("decline_quote", { p_quote: quoteId, p_reason: reason?.trim() || null });
+  },
+
+  async deliverWork(taskId, input) {
+    await rpc("deliver_work", { p_task: taskId, p_note: input.note, p_link: input.link?.trim() || null });
+  },
+
+  async requestRevision(taskId, note) {
+    await rpc("request_revision", { p_task: taskId, p_note: note });
   },
 };

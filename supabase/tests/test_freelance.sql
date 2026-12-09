@@ -176,5 +176,58 @@ select pg_temp.ok((select freelance->>'gigId' = 'g-photo' from task_view where i
 select pg_temp.fails(format('select accept_quote(%L, %L)', :MAY, (select v from ids where k = 'pq')), 'permission denied');
 reset role;
 
+/* ---------- 5. ส่งงาน · ขอแก้ · อนุมัติทีละงวด ---------- */
+-- งาน ft: 2 งวด ฿240 + ฿560 · จ่ายแล้ว
+select pg_temp.fails(format('select release_task(%L, %L)', :FAH, (select v from ids where k = 'ft')), 'อนุมัติได้หลังฟรีแลนซ์ส่งงานแล้ว');
+select pg_temp.fails(format('select deliver_work(%L, %L, %L)', :FAH, (select v from ids where k = 'ft'), 'x'), 'เฉพาะงานฟรีแลนซ์ที่คุณรับไว้');
+select pg_temp.fails(format('select deliver_work(%L, %L, %L)', :TON, (select v from ids where k = 'ft'), '  '), 'เขียนสรุป');
+select deliver_work(:TON, (select v from ids where k = 'ft'), 'ร่างโลโก้ 2 แบบ', 'https://drive.example.com/logo');
+select pg_temp.ok((select status = 'delivered' and freelance->'milestones'->0->>'status' = 'delivered'
+  and freelance->'deliveries'->0->>'note' = 'งวดที่ 1 “แบบร่าง”: ร่างโลโก้ 2 แบบ' and freelance->'deliveries'->0->>'link' = 'https://drive.example.com/logo'
+  from tasks where id = (select v from ids where k = 'ft')), 'delivered milestone 1');
+select pg_temp.ok((select array_agg(status order by at, id) @> array['paid','in_progress','delivered'] from task_events where task_id = (select v from ids where k = 'ft')), 'timeline paid → in_progress → delivered');
+-- ขอแก้ → กลับไปกำลังทำ งวดกลับเป็น todo
+select pg_temp.fails(format('select request_revision(%L, %L, %L)', :FAH, (select v from ids where k = 'ft'), 'สั้น'), 'อย่างน้อย 5 ตัวอักษร');
+select pg_temp.fails(format('select request_revision(%L, %L, %L)', :TON, (select v from ids where k = 'ft'), 'แก้สีหน่อยครับ'), 'เฉพาะงานที่คุณจ้าง');
+select request_revision(:FAH, (select v from ids where k = 'ft'), 'ขอสีน้ำตาลเข้มขึ้นหน่อย');
+select pg_temp.ok((select status = 'in_progress' and freelance->'milestones'->0->>'status' = 'todo' and jsonb_array_length(freelance->'revisionNotes') = 1
+  from tasks where id = (select v from ids where k = 'ft')), 'revision back to in progress');
+select pg_temp.ok(exists (select 1 from messages where thread_id = (select v from ids where k = 'room') and text = 'ผู้จ้างขอแก้ (ครั้งที่ 1): ขอสีน้ำตาลเข้มขึ้นหน่อย'), 'revision message');
+-- ส่งใหม่ → อนุมัติงวด 1: โอน ฿240 · hold เหลือ ฿560 · กลับไปทำงวด 2
+select deliver_work(:TON, (select v from ids where k = 'ft'), 'แก้สีแล้ว');
+select release_task(:FAH, (select v from ids where k = 'ft'));
+select pg_temp.ok((select status = 'in_progress' and freelance->'milestones'->0->>'status' = 'released' and freelance->'milestones'->1->>'status' = 'todo'
+  from tasks where id = (select v from ids where k = 'ft')), 'milestone 1 released, back to work');
+select pg_temp.ok((select amount = 560 and kind = 'hold' from wallet_entries where task_id = (select v from ids where k = 'ft') and milestone is null), 'hold reduced');
+select pg_temp.ok((select amount = 240 and kind = 'release' from wallet_entries where task_id = (select v from ids where k = 'ft') and milestone = 0), 'milestone 1 paid out');
+select pg_temp.ok(exists (select 1 from notifications where user_id = :TON and title = 'ลูกค้าอนุมัติงวดแล้ว'), 'seller notified of milestone');
+-- งวดสุดท้าย → ปิดงาน โอนที่เหลือ ฿560 · บริการได้ยอดงานเพิ่ม
+insert into ids values ('orders', (select orders_done::text from gigs where id = 'g-logo'));
+select deliver_work(:TON, (select v from ids where k = 'ft'), 'ไฟล์ครบทุกขนาด');
+select pg_temp.ok((select freelance->'deliveries'->2->>'note' like 'งวดที่ 2 “งานเสร็จ”:%' from tasks where id = (select v from ids where k = 'ft')), 'milestone 2 delivery');
+select release_task(:FAH, (select v from ids where k = 'ft'));
+select pg_temp.ok((select status = 'released' and freelance->'milestones'->1->>'status' = 'released' from tasks where id = (select v from ids where k = 'ft')), 'task released');
+select pg_temp.ok((select amount = 560 and kind = 'release' from wallet_entries where task_id = (select v from ids where k = 'ft') and milestone is null), 'final release = remaining');
+select pg_temp.ok((select sum(amount) = 800 from wallet_entries where task_id = (select v from ids where k = 'ft') and kind = 'release'), 'total paid = price');
+select pg_temp.ok((select orders_done = (select v::int + 1 from ids where k = 'orders') and recent_prices[cardinality(recent_prices)] = 800 from gigs where id = 'g-logo'), 'gig stats updated');
+-- งานไม่แบ่งงวด: ส่ง → อนุมัติครั้งเดียวจบ
+select pay_task(:MAY, (select v from ids where k = 'pt'));
+select deliver_work('00000000-0000-4000-8000-000000000021', (select v from ids where k = 'pt'), 'ไฟล์รูป 50 รูป');
+select release_task(:MAY, (select v from ids where k = 'pt'));
+select pg_temp.ok((select status = 'released' from tasks where id = (select v from ids where k = 'pt')), 'single payment released');
+select pg_temp.ok((select amount = 1200 and kind = 'release' from wallet_entries where task_id = (select v from ids where k = 'pt')), 'single payout = price');
+-- งานในมอยังโอนเหมือนเดิม
+insert into ids values ('camp', create_task(:FAH, 'custom', 'ฝากซื้อน้ำ', '{"label":"ร้านน้ำ"}', '{"label":"ตึก 1"}', '[]', 20));
+select accept_job(:TON, (select v from ids where k = 'camp'));
+select pay_task(:FAH, (select v from ids where k = 'camp'));
+select start_job(:TON, (select v from ids where k = 'camp'));
+select release_task(:FAH, (select v from ids where k = 'camp'));
+select pg_temp.ok((select status = 'released' from tasks where id = (select v from ids where k = 'camp')), 'campus task release unchanged');
+select pg_temp.ok((select amount = 20 and kind = 'release' from wallet_entries where task_id = (select v from ids where k = 'camp')), 'campus payout unchanged');
+select set_config('request.jwt.claim.sub', :TON, true);
+set local role authenticated;
+select pg_temp.fails(format('select deliver_work(%L, %L, %L)', :TON, (select v from ids where k = 'ft'), 'x'), 'permission denied');
+reset role;
+
 select 'freelance: all assertions passed' as result;
 rollback;
