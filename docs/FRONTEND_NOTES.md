@@ -57,3 +57,19 @@
 ## 8. เบอร์โทรของอีกฝ่ายในแชท
 - `UserSummary.phone` (จาก `getUser`/`listUsers`) มีค่า **เฉพาะคู่ผู้ฝาก↔มดของงานที่จ่ายแล้ว** (จ่ายแล้ว/กำลังทำ/ส่งแล้ว/ข้อพิพาท) นอกนั้นเป็น `undefined` — ปุ่ม "โทรหา" ในแชทใช้ได้เหมือน mock โดยไม่ต้องแก้หน้าจอ
 - mock เดิมให้เบอร์ทุกคนในรายชื่อผู้ใช้ ฝั่งจริงไม่ให้ (NFR-05) ถ้ามีหน้าจอไหนแสดงเบอร์คนอื่นนอกงานที่จ่ายแล้ว จะขึ้นว่าไม่มีเบอร์
+
+## 9. รวม frontend 7 ธ.ค. กับ backend จริง (9 ธ.ค.)
+ส่วนที่ฝั่ง frontend แก้เอง (ล้มเหมือนกันทั้งโหมด mock และ supabase):
+- `home-flow`, `profile-flow`, `access-flow` ยังหา `#home-student-shops-title` / `#home-popular-title` ที่หายไปตอนรีดีไซน์หน้าแรก (D-114)
+- `freelance-flow` หาแท็บ `เว็บไซต์และแอป` ในหน้า /freelance (โหมดบุคคลทั่วไป) ไม่เจอ
+- `lang-flow`: หน้า /freelance ยังเหลือข้อความไทย "ทำงานให้คุณ" และ aria-label "จุดเด่นของการจ้างผ่าน Waddle"
+- `account-flow`, `journey-flow` ล็อกอินด้วยอีเมล มจธ. ใหม่ (newbie.test@…, somchai.k@…) → บนฐานจริงต้องรับรหัสทางอีเมลจริง จึงรันได้เฉพาะโหมด mock (run-flows ข้ามให้เองในโหมด supabase)
+
+ที่ backend เปลี่ยนในสคริปต์ทดสอบ (มีผลเฉพาะโหมด supabase):
+- ทุก flow ใช้ `settleWait(page)` จาก `scripts/flow-start.mjs` แทน `page.waitForTimeout` — รอจนคำขอไป /api/rpc และ Supabase จบก่อนเช็ก (โหมด mock รอเท่าเดิม)
+- flow ใหม่เรียก `supabaseStart(page, base)` ก่อน `localStorage.clear()` ตัวแรก: รีเซ็ตฐาน + ล็อกอินเป็นฟ้าผ่าน /dev/demo-login (ปุ่มมี `data-demo-persona`)
+- `manage-flow` รอ URL โปรไฟล์ด้วย `uid("u-ton")` (uuid บนฐานจริง) แทน `/users/u-ton`
+
+หน้าล็อกอินอีเมล มจธ. (`features/auth/auth-screens.tsx`): ถ้า `requestLoginCode` คืน "" (ส่งรหัสทางอีเมลจริง) จะไปหน้ากรอกรหัสโดยไม่แสดงรหัส · บัญชีตัวอย่างยังได้รหัสบนจอเหมือนเดิม (ต้อง ALLOW_DEMO_RPC=true)
+
+ปุ่ม "รีเซ็ตข้อมูลเดโม" ในตั้งค่า (โหมด supabase): รีเซ็ตทั้งฐาน (demo_reset) แล้วตั้งโหมด · กดได้เฉพาะบัญชีตัวอย่าง และต้อง ALLOW_DEMO_RPC=true

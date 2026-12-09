@@ -45,16 +45,17 @@ export function settleWait(page) {
   const done = (r) => inflight.delete(r);
   page.on("requestfinished", done);
   page.on("requestfailed", done);
+  // รอทั้ง "เวลาเดิมของ mock" และ "จนคำขอจบ" ซ้อนกัน (ไม่ต่อท้ายกัน) — toast อยู่บนจอแค่ ~2.6 วิ
   return async (ms) => {
-    await page.waitForTimeout(ms);
-    const until = Date.now() + 20000;
+    const start = Date.now();
+    const until = start + Math.max(ms, 20000);
     let quietSince = 0;
     while (Date.now() < until) {
       if (inflight.size === 0) {
         if (!quietSince) quietSince = Date.now();
-        if (Date.now() - quietSince >= 350) break;
+        if (Date.now() - start >= ms && Date.now() - quietSince >= 300) break;
       } else quietSince = 0;
-      await page.waitForTimeout(100);
+      await page.waitForTimeout(50);
     }
   };
 }

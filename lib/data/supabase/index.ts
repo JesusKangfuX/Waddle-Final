@@ -10,8 +10,11 @@
  * v2.ts       ส่วนที่ frontend เพิ่ม 7 ธ.ค. บนฐานจริง (เสนอค่าหิ้ว แก้/ลบงาน ล็อกอินอีเมล โปรด ผู้ช่วยร้าน …)
  * bridge.ts   ส่วนที่ยังใช้ mock ชั่วคราว: ฟรีแลนซ์ + การเงิน (งาน/ห้องแชทฟรีแลนซ์ส่งต่อให้ mock ตาม id)
  */
-import type { DataSource } from "@/lib/data/source";
+import type { DataSource, OutgoingOffer } from "@/lib/data/source";
 import type { AppNotification, ChatThread, Task } from "@/lib/data/types";
+import { taskEmoji } from "@/lib/campus";
+import { currentUserId, sb } from "@/lib/data/supabase/session";
+import { mapTask } from "@/lib/data/supabase/mappers";
 import { sessionPart } from "@/lib/data/supabase/session";
 import { adminPart, requestsPart, tasksPart } from "@/lib/data/supabase/tasks";
 import { chatPart, subscribe as subscribeDb } from "@/lib/data/supabase/chat";
@@ -52,6 +55,23 @@ function byThread<K extends keyof DataSource>(name: K, readOnly = false): DataSo
   }) as unknown as DataSource[K];
 }
 
+/** ข้อเสนอค่าหิ้วที่ฉันส่งไปและยังรอคนฝากตอบ (งานยังเปิดอยู่) */
+async function myCampusBids(): Promise<OutgoingOffer[]> {
+  const uid = await currentUserId();
+  if (!uid) return [];
+  const { data: bids } = await sb().from("task_bids").select("id, task_id, fee, at").eq("ant_id", uid).eq("status", "active");
+  const rows = (bids ?? []) as { id: string; task_id: string; fee: number; at: string }[];
+  if (rows.length === 0) return [];
+  const { data: tasks } = await sb().from("task_view").select("*").in("id", rows.map((b) => b.task_id)).eq("status", "open").is("ant_id", null);
+  const byId = new Map(((tasks ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), mapTask(r)]));
+  return rows.flatMap((b) => {
+    const t = byId.get(b.task_id);
+    return t
+      ? [{ kind: "bid" as const, id: b.id, title: t.title, price: b.fee, days: 0, at: new Date(b.at).toISOString(), href: `/ant/jobs/${t.id}`, jobId: t.id, customerId: t.requesterId, emoji: taskEmoji(t) }]
+      : [];
+  });
+}
+
 export const data: DataSource = {
   ...real,
 
@@ -89,15 +109,31 @@ export const data: DataSource = {
   markThreadRead: byThread("markThreadRead"),
   setThreadPinned: byThread("setThreadPinned"),
 
-  // แจ้งเตือนจากส่วนฟรีแลนซ์/การเงินใน mock (เฉพาะที่ลิงก์ไปหน้าฟรีแลนซ์หรืองานฟรีแลนซ์)
+  // แจ้งเตือน = ฐานจริง + ส่วนฟรีแลนซ์/การเงินใน mock (เฉพาะที่ลิงก์ไปหน้าฟรีแลนซ์/การเงิน หรืองานฟรีแลนซ์)
+  // แชทไม่อยู่ในแจ้งเตือน (มีแท็บแชทของตัวเอง — เหมือน mock)
   async listNotifications() {
     const [db, fl, tasks] = await Promise.all([
       real.listNotifications(),
       (viaMockRead("listNotifications") as Promise<AppNotification[]>).catch(() => [] as AppNotification[]),
       Promise.all([bridgedTasks("mine"), bridgedTasks("jobs")]).then(([a, b]) => new Set([...a, ...b].map((t: Task) => t.id))),
     ]);
-    const mine = fl.filter((n) => /\/(freelance|gigs?|jobs?|finance)\b/.test(n.href ?? "") || [...tasks].some((id) => (n.href ?? "").includes(id)));
-    return [...db, ...mine].sort((a, b) => b.at.localeCompare(a.at));
+    const mine = fl.filter((n) => /^\/(freelance|finance|gigs?)(\/|\?|$)/.test(n.href ?? "") || [...tasks].some((id) => (n.href ?? "").includes(id)));
+    return [...db, ...mine].filter((n) => n.kind !== "chat").sort((a, b) => b.at.localeCompare(a.at));
+  },
+
+  // ข้อเสนอที่ฉันส่ง = ใบเสนอราคา/ข้อเสนอฟรีแลนซ์ (mock) + ข้อเสนอค่าหิ้วงานในมอ (ฐานจริง)
+  async listMyOutgoing() {
+    const [fl, bids] = await Promise.all([
+      (viaMockRead("listMyOutgoing") as Promise<OutgoingOffer[]>).then((l) => l.filter((o) => o.kind !== "bid")).catch(() => [] as OutgoingOffer[]),
+      myCampusBids(),
+    ]);
+    return [...fl, ...bids].sort((a, b) => b.at.localeCompare(a.at));
+  },
+
+  // รีเซ็ตเดโม: ฐานจริงทั้งก้อน + ส่วนฟรีแลนซ์/การเงินใน mock ของเบราว์เซอร์นี้
+  async resetDemo(mode) {
+    await real.resetDemo(mode);
+    await (viaMock("resetDemo") as Promise<void>).catch(() => undefined);
   },
 
   // หน้าจอดึงใหม่เมื่อฐานจริงหรือ mock เปลี่ยน

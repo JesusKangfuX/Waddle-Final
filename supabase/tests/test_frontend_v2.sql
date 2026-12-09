@@ -105,6 +105,7 @@ select pg_temp.ok((select status = 'delivered' and handoff = 'hand' and auto_rel
 select demo_auto_release(:FAH, (select v from ids where k = 't1'));
 select pg_temp.ok((select status = 'released' and auto_released and auto_release_at is null from tasks where id = (select v from ids where k = 't1')), 'auto released');
 select pg_temp.ok(exists (select 1 from wallet_entries where task_id = (select v from ids where k = 't1') and user_id = :TON and kind = 'release'), 'runner paid');
+select pg_temp.ok(exists (select 1 from notifications where user_id = :TON and title = 'ได้รับเงินแล้ว (โอนอัตโนมัติ)'), 'runner notified of auto release');
 
 -- ยืนยันเองก่อนครบเวลา → ล้างตัวจับเวลา
 insert into ids values ('t2', create_task(:FAH, 'custom', 'ช่วยยกของ', '{"label":"ตึก 1"}', '{"label":"ตึก 1"}', '[]', 30));
@@ -242,6 +243,15 @@ select pg_temp.fails(format('select remind_shop_customer(%L, %L)', :FAH, (select
 /* ---------- แชทกลุ่มกิจกรรม: เฉพาะสมาชิก ---------- */
 select pg_temp.ok(activity_chat(:FAH, 'a-1') is null, 'non-member gets no chat');
 select pg_temp.ok(activity_chat(:TON, 'a-1') is not null, 'host gets chat');
+
+/* ---------- ปุ่มรีเซ็ตข้อมูลเดโม (เฉพาะบัญชีตัวอย่าง) ---------- */
+select pg_temp.fails(format('select demo_reset_by(%L, %L)', '11111111-0000-4000-8000-000000000001', 'user'), 'เฉพาะบัญชีตัวอย่าง');
+select demo_reset_by(:FAH, 'shop');
+select pg_temp.ok((select role = 'shop' from user_prefs where user_id = :FAH), 'reset sets mode');
+select pg_temp.ok((select count(*) = 1 from stores where owner_id = :FAH and name = 'คุกกี้บ้านฟ้า'), 'shop mode opens sample shop');
+select pg_temp.ok((select count(*) = 40 from tasks t join stores s on s.id = t.store_id where s.owner_id = :FAH), 'sample shop orders');
+select demo_reset_by(:FAH, null);
+select pg_temp.ok(not exists (select 1 from stores where owner_id = :FAH), 'plain reset = seed again');
 
 /* ---------- เบราว์เซอร์เรียกฟังก์ชันใหม่ตรง ๆ ไม่ได้ ---------- */
 select pg_temp.as_user(:FAH);
