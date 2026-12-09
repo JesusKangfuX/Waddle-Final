@@ -21,6 +21,7 @@ import { chatPart, subscribe as subscribeDb } from "@/lib/data/supabase/chat";
 import { marketPart } from "@/lib/data/supabase/market";
 import { socialPart } from "@/lib/data/supabase/social";
 import { v2Part } from "@/lib/data/supabase/v2";
+import { FREELANCE_DB, freelancePart } from "@/lib/data/supabase/freelance";
 import { bridgePart, bridgedTask, bridgedTasks, bridgedThreads, isBridgedTaskId, isBridgedThreadId, subscribeMock, viaMock, viaMockRead } from "@/lib/data/supabase/bridge";
 
 const real: DataSource = {
@@ -33,6 +34,8 @@ const real: DataSource = {
   ...socialPart,
   ...v2Part,
   ...bridgePart,
+  // ฟรีแลนซ์ที่ย้ายขึ้นฐานจริงแล้ว (NEXT_PUBLIC_FREELANCE_DB=1) ทับของ mock
+  ...(FREELANCE_DB ? freelancePart : {}),
   subscribe: subscribeDb,
 };
 

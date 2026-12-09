@@ -316,6 +316,27 @@ insert(
   db.lostFound.map((p) => [str(p.id), str(p.type), str(p.title), str(p.description), str(p.place), ts(p.at), uid(p.posterId), bool(p.valuable), str(p.category), str(p.status), bool(p.isExample)]),
 );
 
+/* ---------- ฟรีแลนซ์: บริการ (migration 20261210000900) ---------- */
+emit("-- ฟรีแลนซ์: บริการ");
+/** id ผู้ใช้ใน jsonb (รีวิวตัวอย่าง) → uuid ตรง ๆ ให้หน้าจอค้นชื่อผู้รีวิวจากฐานจริงได้ */
+const rawUuid = (id: string) => {
+  const u = USER_UUID[id];
+  if (!u) missingUsers.add(id);
+  return u ?? id;
+};
+insert(
+  "gigs",
+  ["id", "owner_id", "category", "custom_type", "tags", "mode", "area", "title", "summary", "description", "emoji", "tone", "min_price", "days", "includes",
+    "recent_prices", "portfolio", "reviews", "rating", "orders_done", "response_hours", "status", "is_example", "created_at", "updated_at"],
+  db.gigs.map((g) => [
+    str(g.id), uid(g.ownerId), str(g.category), str(g.customType), textArr(g.tags), str(g.mode), str(g.area), str(g.title), str(g.summary), str(g.description),
+    str(g.emoji), str(g.tone), num(g.minPrice), num(g.days), textArr(g.includes),
+    g.recentPrices && g.recentPrices.length ? `array[${g.recentPrices.join(", ")}]::integer[]` : "'{}'::integer[]",
+    jsonExpr(g.portfolio ?? []), jsonExpr((g.reviews ?? []).map((r) => ({ ...r, fromId: rawUuid(r.fromId) }))),
+    num(g.rating), num(g.ordersDone), num(g.responseHours), str(g.status ?? "active"), bool(g.isExample), ts(g.createdAt), ts(g.createdAt),
+  ]),
+);
+
 /* ---------- งาน ---------- */
 emit("-- งาน (thread/request/offer ใส่ทีหลัง เพราะอ้างถึงกันเป็นวง)");
 const taskCols = ["id", "kind", "title", "status", "created_at", "updated_at", "requester_id", "ant_id", "store_id", "listing_id", "round_id", "pickup_label", "pickup_point_id", "dropoff_label", "dropoff_point_id", "items_total", "fee", "handoff_photo", "expires_at", "closed_reason", "note", "eta_min", "laundry", "library", "parcel", "gift",
@@ -575,7 +596,7 @@ if (!AS_FUNCTION) {
     process.exit(1);
   }
   process.stdout.write(`-- Waddle · ฟังก์ชันรีเซ็ตข้อมูลเดโม (สร้างอัตโนมัติ — อย่าแก้ด้วยมือ)
--- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261209000400_demo_reset_v2.sql
+-- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261210000910_demo_reset_v3.sql
 -- เนื้อเดียวกับ supabase/reset-demo.sql: ล้างข้อมูลแอปทุกตารางใน public ยกเว้น profiles/accounts/user_prefs แล้วโหลดข้อมูลตัวอย่างใหม่
 -- เรียกได้เฉพาะ service role (ไม่อยู่ใน lib/server/rpc-registry.ts จึงเรียกผ่าน /api/rpc ไม่ได้)
 --   ใช้: node scripts/demo-reset.mjs  (อ่าน SUPABASE_SERVICE_ROLE_KEY จาก .env.local) หรือ SQL Editor: select public.demo_reset();

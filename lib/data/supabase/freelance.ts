@@ -1,0 +1,98 @@
+/**
+ * ฟรีแลนซ์บนฐานจริง (โหมด supabase) — ย้ายทีละส่วนจาก mock (lib/data/supabase/bridge.ts) ตามชีต "Freelance"
+ *
+ * เปิดใช้ด้วย NEXT_PUBLIC_FREELANCE_DB=1 · ไม่ตั้ง = ฟรีแลนซ์ทั้งหมดยังอยู่บน mock เหมือนเดิม (เว็บจริงไม่พังระหว่างย้าย)
+ *
+ * ขั้นที่ 1 (migration 20261210000900): listGigs, getGig — อ่านตรงจากตาราง gigs (RLS: ทุกคนอ่านได้)
+ */
+import type { DataSource } from "@/lib/data/source";
+import type { Gig, GigReview, PortfolioItem, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
+import { sb, currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
+import { gigSearchText, matchesQuery } from "@/lib/search";
+
+/** ฟรีแลนซ์ใช้ฐานจริงหรือยัง (ตั้งตอน build) */
+export const FREELANCE_DB = process.env.NEXT_PUBLIC_FREELANCE_DB === "1";
+
+type GigRow = {
+  id: string;
+  owner_id: string;
+  category: string;
+  custom_type: string | null;
+  tags: string[] | null;
+  mode: string;
+  area: string | null;
+  title: string;
+  summary: string;
+  description: string;
+  emoji: string;
+  tone: string;
+  min_price: number;
+  days: number;
+  includes: string[] | null;
+  recent_prices: number[] | null;
+  portfolio: PortfolioItem[] | null;
+  reviews: GigReview[] | null;
+  rating: number | string;
+  orders_done: number;
+  response_hours: number;
+  status: string;
+  is_example: boolean;
+  created_at: string;
+};
+
+const GIG_COLS =
+  "id, owner_id, category, custom_type, tags, mode, area, title, summary, description, emoji, tone, min_price, days, includes, recent_prices, portfolio, reviews, rating, orders_done, response_hours, status, is_example, created_at";
+
+export function mapGig(r: GigRow): Gig {
+  const g: Gig = {
+    id: r.id,
+    ownerId: r.owner_id,
+    category: r.category as SkillCategory,
+    mode: r.mode as WorkMode,
+    title: r.title,
+    summary: r.summary,
+    description: r.description,
+    emoji: r.emoji,
+    tone: r.tone as Tone,
+    minPrice: r.min_price,
+    days: r.days,
+    includes: r.includes ?? [],
+    portfolio: r.portfolio ?? [],
+    reviews: r.reviews ?? [],
+    rating: Number(r.rating),
+    ordersDone: r.orders_done,
+    responseHours: r.response_hours,
+    createdAt: r.created_at,
+    status: r.status === "paused" ? "paused" : "active",
+  };
+  if (r.custom_type) g.customType = r.custom_type;
+  if (r.tags?.length) g.tags = r.tags;
+  if (r.area) g.area = r.area;
+  if (r.recent_prices?.length) g.recentPrices = r.recent_prices;
+  if (r.is_example) g.isExample = true;
+  return g;
+}
+
+export const freelancePart: Pick<DataSource, "listGigs" | "getGig"> = {
+  async listGigs(opts = {}) {
+    let q = sb().from("gigs").select(GIG_COLS);
+    if (!opts.includePaused) q = q.eq("status", "active");
+    if (opts.category && opts.category !== "all") q = q.eq("category", opts.category);
+    if (opts.ownerId) q = q.eq("owner_id", opts.ownerId);
+    const uid = await currentUserId();
+    const [{ data, error }, blocked] = await Promise.all([q, myBlockedIds(uid)]);
+    if (error) throw new Error(error.message);
+    const text = opts.query?.trim().toLowerCase();
+    return ((data ?? []) as GigRow[])
+      .map(mapGig)
+      .filter((g) => !blocked.has(g.ownerId))
+      .filter((g) => !text || matchesQuery(gigSearchText(g), text))
+      .sort((a, b) => b.ordersDone * b.rating - a.ordersDone * a.rating);
+  },
+
+  async getGig(id) {
+    const { data, error } = await sb().from("gigs").select(GIG_COLS).eq("id", id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data ? mapGig(data as GigRow) : null;
+  },
+};
