@@ -105,8 +105,10 @@ check(left.length === 0, `เปลี่ยนหน้าในแอป (/cha
 await go("/settings");
 await page.getByRole("button", { name: /Reset demo data/i }).click();
 await page.getByRole("dialog").getByRole("button", { name: /Reset|Start over/i }).last().click();
-await wait(900);
-const toastText = (await page.getByRole("status").innerText().catch(() => "")).trim();
+// รอ toast ขึ้นจริง (บนฐานจริงรีเซ็ตใช้ ~2–3 วิ) · อ่านเฉพาะกล่อง toast — โครงโหลด (skeleton) ก็มี role=status
+const toastBox = page.locator('div[role="status"][aria-live="polite"] > button').first();
+await toastBox.waitFor({ state: "visible", timeout: 20000 }).catch(() => {});
+const toastText = (await toastBox.innerText().catch(() => "")).trim();
 check(toastText.length > 0 && !/[฀-฾เ-๿]/.test(toastText), `toast เป็นอังกฤษ ("${toastText}")`);
 await go("/search?q=noodle");
 const results = await page.getByRole("link").filter({ hasText: /noodle/i }).count();

@@ -69,6 +69,7 @@
 - ทุก flow ใช้ `settleWait(page)` จาก `scripts/flow-start.mjs` แทน `page.waitForTimeout` — รอจนคำขอไป /api/rpc และ Supabase จบก่อนเช็ก (โหมด mock รอเท่าเดิม)
 - flow ใหม่เรียก `supabaseStart(page, base)` ก่อน `localStorage.clear()` ตัวแรก: รีเซ็ตฐาน + ล็อกอินเป็นฟ้าผ่าน /dev/demo-login (ปุ่มมี `data-demo-persona`)
 - `manage-flow` รอ URL โปรไฟล์ด้วย `uid("u-ton")` (uuid บนฐานจริง) แทน `/users/u-ton`
+- `lang-flow` ข้อ toast: รอกล่อง toast ขึ้นจริง (สูงสุด 20 วิ) และอ่านเฉพาะกล่อง toast — เดิมอ่าน `getByRole("status")` ซึ่งชนกับโครงโหลด (skeleton) ที่มี role=status เหมือนกัน
 
 หน้าล็อกอินอีเมล มจธ. (`features/auth/auth-screens.tsx`): ถ้า `requestLoginCode` คืน "" (ส่งรหัสทางอีเมลจริง) จะไปหน้ากรอกรหัสโดยไม่แสดงรหัส · บัญชีตัวอย่างยังได้รหัสบนจอเหมือนเดิม (ต้อง ALLOW_DEMO_RPC=true)
 
