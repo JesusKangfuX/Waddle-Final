@@ -27,6 +27,12 @@ select pg_temp.ok((select owner_id is not null and min_price > 0 and jsonb_array
 select pg_temp.ok((select bool_and(r ? 'fromId' and (r->>'fromId') ~ '^[0-9a-f-]{36}$') from gigs, jsonb_array_elements(reviews) r), 'review authors are uuids');
 select pg_temp.ok((select (portfolio->0->>'photo') like '/freelance/%' from gigs where id = 'g-web-shop'), 'portfolio photo path');
 select pg_temp.ok((select count(*) = 4 from job_posts where status = 'open') and (select count(*) = 2 from proposals where job_id = 'jp-1'), 'seed job posts + proposals');
+-- คนที่ยังไม่ล็อกอินเห็นบอร์ดงาน (โพสต์ที่เปิด) แต่ไม่เห็นข้อเสนอ
+set local role anon;
+select pg_temp.ok((select count(*) = 4 from job_posts), 'anon sees open posts');
+reset role;
+select pg_temp.fails('set local role anon; select count(*) from proposals', 'permission denied');
+reset role;
 
 -- คนที่ยังไม่ล็อกอินดูได้ · เขียนตรงไม่ได้
 set local role anon;
