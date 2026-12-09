@@ -218,6 +218,8 @@ export function mapTask(row: Row): Task {
         ? b.map((x) => compact({ id: String(x.id), antId: String(x.antId), fee: num(x.fee), message: x.message ?? undefined, at: isoReq(x.at), status: x.status }))
         : undefined;
     })(),
+    // ฟรีแลนซ์ (migration 20261210001200): FreelanceMeta เก็บเป็น jsonb ตามรูปเดิม
+    freelance: meta<Task["freelance"]>(row.freelance),
     review: review ? mapReview(review) : undefined,
     dispute: dispute
       ? compact({

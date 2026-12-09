@@ -121,5 +121,60 @@ select pg_temp.ok((select gig_id = 'g-logo' from thread_view where id = (select 
 select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :TON, 'g-photo', '{}'), 'permission denied');
 reset role;
 
+/* ---------- 4. ส่งใบเสนอราคา + ตอบรับ/ปฏิเสธ ---------- */
+-- ต้นส่งใบเสนอราคาในห้องของฟ้า
+select pg_temp.fails(format('select send_quote(%L, %L, %L::jsonb)', :FAH, (select v from ids where k = 'room'), '{"price":900,"days":5}'), 'เฉพาะเจ้าของบริการ');
+select pg_temp.fails(format('select send_quote(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'room'), '{"price":500,"days":5}'), 'ไม่ต่ำกว่าราคาเริ่มต้น');
+select pg_temp.fails(format('select send_quote(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'room'), '{"price":900,"days":90}'), '1–60 วัน');
+select pg_temp.fails(format('select send_quote(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'room'),
+  '{"price":900,"days":5,"milestones":[{"title":"ร่าง","percent":30},{"title":"เสร็จ","percent":60}]}'), '100%');
+insert into ids values ('q1', send_quote(:TON, (select v from ids where k = 'room'), '{"title":"โลโก้ร้านกาแฟ","scope":"ร่าง 3 แบบ","price":900,"days":5,"revisions":2}'::jsonb));
+select pg_temp.ok((select status = 'active' and buyer_id = :FAH and seller_id = :TON and price = 900 from quotes where id = (select v from ids where k = 'q1')), 'quote sent');
+select pg_temp.ok(exists (select 1 from messages where quote_id = (select v from ids where k = 'q1') and text = 'ใบเสนอราคา ฿900 · ส่งใน 5 วัน'), 'quote card in chat');
+select pg_temp.ok(exists (select 1 from notifications where user_id = :FAH and title = 'ได้รับใบเสนอราคา'), 'buyer notified');
+-- ปฏิเสธ → ส่งใบใหม่ (ใบเก่าถูกแทน)
+select pg_temp.fails(format('select decline_quote(%L, %L, %L)', :TON, (select v from ids where k = 'q1'), 'x'), 'เฉพาะใบเสนอราคาที่ส่งถึงคุณ');
+select decline_quote(:FAH, (select v from ids where k = 'q1'), 'แพงไป');
+select pg_temp.ok((select status = 'declined' and decline_reason = 'แพงไป' from quotes where id = (select v from ids where k = 'q1')), 'declined with reason');
+select pg_temp.fails(format('select accept_quote(%L, %L)', :FAH, (select v from ids where k = 'q1')), 'ใช้ไม่ได้แล้ว');
+insert into ids values ('q2', send_quote(:TON, (select v from ids where k = 'room'), '{"title":"โลโก้ร้านกาแฟ","scope":"ร่าง 2 แบบ","price":801,"days":4,"revisions":1,
+  "milestones":[{"title":"แบบร่าง","percent":30},{"title":"งานเสร็จ","percent":70}]}'::jsonb));
+insert into ids values ('q3', send_quote(:TON, (select v from ids where k = 'room'), '{"title":"โลโก้ร้านกาแฟ","scope":"ร่าง 2 แบบ","price":800,"days":4,"revisions":1,
+  "milestones":[{"title":"แบบร่าง","percent":30},{"title":"งานเสร็จ","percent":70}]}'::jsonb));
+select pg_temp.ok((select status = 'superseded' from quotes where id = (select v from ids where k = 'q2')), 'new quote supersedes old');
+-- ยอมรับ → งานฟรีแลนซ์รอชำระในห้องเดิม
+insert into ids values ('ft', accept_quote(:FAH, (select v from ids where k = 'q3')));
+select pg_temp.ok((select kind = 'freelance' and status = 'awaiting_payment' and requester_id = :FAH and ant_id = :TON and total = 800 and fee = 0
+  and thread_id = (select v from ids where k = 'room') and freelance->>'gigId' = 'g-logo' and freelance->>'mode' = 'online'
+  and (freelance->>'revisionsLeft')::int = 1 and freelance->>'brief' like 'สิ่งที่ขอ:%ใช้ที่ไหน: ป้ายหน้าร้าน%ขอบเขตตามใบเสนอราคา: ร่าง 2 แบบ'
+  and freelance->'milestones' = '[{"title":"แบบร่าง","amount":240,"status":"todo"},{"title":"งานเสร็จ","amount":560,"status":"todo"}]'::jsonb
+  from tasks where id = (select v from ids where k = 'ft')), 'freelance task created');
+select pg_temp.ok((select status = 'accepted' and task_id = (select v from ids where k = 'ft') from quotes where id = (select v from ids where k = 'q3')), 'quote accepted');
+select pg_temp.ok((select task_id = (select v from ids where k = 'ft') from chat_threads where id = (select v from ids where k = 'room')), 'room becomes task room');
+select pg_temp.ok((select count(*) = 1 from task_items where task_id = (select v from ids where k = 'ft') and price = 800), 'item at quote price');
+select pg_temp.ok(exists (select 1 from notifications where user_id = :TON and title = 'ลูกค้ายอมรับใบเสนอราคา'), 'seller notified of accept');
+select pg_temp.fails(format('select send_quote(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'room'), '{"price":900,"days":5}'), 'เฉพาะห้องสอบถามบริการ');
+-- ทักบริการเดิมอีกครั้งหลังจ้างแล้ว = ห้องใหม่
+select pg_temp.ok(open_gig_thread(:FAH, 'g-logo') <> (select v from ids where k = 'room'), 'new inquiry room after hire');
+-- จ่ายเงินด้วย pay_task เดิม
+select pay_task(:FAH, (select v from ids where k = 'ft'));
+select pg_temp.ok((select status = 'paid' from tasks where id = (select v from ids where k = 'ft')), 'freelance paid');
+select pg_temp.ok(exists (select 1 from wallet_entries where task_id = (select v from ids where k = 'ft') and user_id = :TON and kind = 'hold' and amount = 800), 'escrow hold');
+-- งานนัดเจอ: ต้องมีวันเวลาและสถานที่ · งานไปอยู่ในโหมด onsite
+insert into ids values ('proom', (select thread_id from quote_requests where buyer_id = :MAY and gig_id = 'g-photo'));
+select pg_temp.fails(format('select send_quote(%L, %L, %L::jsonb)', '00000000-0000-4000-8000-000000000021', (select v from ids where k = 'proom'), '{"price":1200,"days":7}'), 'งานนัดเจอ');
+insert into ids values ('pq', send_quote('00000000-0000-4000-8000-000000000021', (select v from ids where k = 'proom'),
+  jsonb_build_object('title', 'ถ่ายรับปริญญา', 'scope', '2 ชม.', 'price', 1200, 'days', 7, 'meetAt', (now() + interval '3 days')::text, 'meetPlace', 'หน้าตึกอธิการ')));
+insert into ids values ('pt', accept_quote(:MAY, (select v from ids where k = 'pq')));
+select pg_temp.ok((select freelance->>'mode' = 'onsite' and freelance->>'place' = 'หน้าตึกอธิการ' and freelance->>'when' like '%น.' and pickup_label = 'นัดเจอ · หน้าตึกอธิการ'
+  and freelance->'milestones' is null from tasks where id = (select v from ids where k = 'pt')), 'onsite freelance task');
+-- เห็นเฉพาะคู่สัญญา
+select set_config('request.jwt.claim.sub', :MAY, true);
+set local role authenticated;
+select pg_temp.ok((select count(*) = 1 from quotes), 'may sees only her quote');
+select pg_temp.ok((select freelance->>'gigId' = 'g-photo' from task_view where id = (select v from ids where k = 'pt')), 'task_view.freelance');
+select pg_temp.fails(format('select accept_quote(%L, %L)', :MAY, (select v from ids where k = 'pq')), 'permission denied');
+reset role;
+
 select 'freelance: all assertions passed' as result;
 rollback;

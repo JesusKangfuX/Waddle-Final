@@ -64,6 +64,16 @@ export const RPC: Record<string, RpcSpec> = {
   update_gig: { where: "บริการฟรีแลนซ์", what: "บันทึกบริการ", texts: (a) => gigTexts(a.p_input) },
   set_gig_status: { where: "สถานะบริการ" },
   open_gig_thread: { where: "แชท", what: "ส่งข้อความ", texts: (a) => [str(a.p_opener)], allowContact: true },
+  send_quote: {
+    where: "ใบเสนอราคา",
+    what: "ส่งใบเสนอราคา",
+    texts: (a) => {
+      const i = obj(a.p_input);
+      return [str(i.title), str(i.scope), str(i.meetPlace), ...list(i.milestones).map((m) => str(obj(m).title))];
+    },
+  },
+  accept_quote: { where: "ยอมรับใบเสนอราคา" },
+  decline_quote: { where: "ปฏิเสธใบเสนอราคา", what: "ปฏิเสธใบเสนอราคา", texts: (a) => [str(a.p_reason)] },
   request_quote: {
     where: "คำขอใบเสนอราคา",
     what: "ส่งคำขอ",

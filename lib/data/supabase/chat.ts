@@ -93,7 +93,7 @@ export const chatPart: Pick<
   async listMessages(threadId): Promise<ChatMessage[]> {
     const { data, error } = await sb()
       .from("messages")
-      .select("id, thread_id, sender_id, text, at, offer_id, voice_path, voice_duration, quote_request_id")
+      .select("id, thread_id, sender_id, text, at, offer_id, voice_path, voice_duration, quote_request_id, quote_id")
       .eq("thread_id", threadId)
       .order("at", { ascending: true })
       .order("id", { ascending: true });

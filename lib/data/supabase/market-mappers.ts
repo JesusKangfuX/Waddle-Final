@@ -401,12 +401,14 @@ export type MessageRow = {
   voice_path: string | null;
   voice_duration: number | null;
   quote_request_id?: string | null;
+  quote_id?: string | null;
 };
 /** voiceSrc: URL ชั่วคราวของไฟล์เสียง (หาได้จาก signedUrl ใน uploads.ts) */
 export function mapMessage(r: MessageRow, voiceSrc?: string): ChatMessage {
   const m: ChatMessage = { id: r.id, threadId: r.thread_id, senderId: r.sender_id ?? "system", text: r.text, at: toIso(r.at) };
   if (r.offer_id) m.offerId = r.offer_id;
   if (r.quote_request_id) m.quoteRequestId = r.quote_request_id;
+  if (r.quote_id) m.quoteId = r.quote_id;
   if (r.voice_duration) m.voice = voiceSrc ? { durationSec: r.voice_duration, src: voiceSrc } : { durationSec: r.voice_duration };
   return m;
 }

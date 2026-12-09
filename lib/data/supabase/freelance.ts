@@ -6,9 +6,11 @@
  * ขั้นที่ 1 (migration 20261210000900): listGigs, getGig — อ่านตรงจากตาราง gigs (RLS: ทุกคนอ่านได้)
  * ขั้นที่ 2 (migration 20261210001000): createGig, updateGig, setGigStatus — เขียนผ่าน /api/rpc (คัดกรองข้อความที่ server)
  * ขั้นที่ 3 (migration 20261210001100): openGigThread, requestQuote, listQuoteRequests — ห้องสอบถามบริการเป็นห้องแชทจริง (chat_threads.gig_id)
+ * ขั้นที่ 4 (migration 20261210001200): listQuotes, sendQuote, acceptQuote, declineQuote — ยอมรับแล้วเป็นงาน kind 'freelance' ในตาราง tasks
  */
 import type { DataSource } from "@/lib/data/source";
-import type { Gig, GigReview, PortfolioItem, QuoteRequest, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
+import type { Gig, GigReview, MilestonePlan, PortfolioItem, Quote, QuoteRequest, QuoteStatus, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
+import { mapTask, type Row } from "@/lib/data/supabase/mappers";
 import { sb, currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
 import { gigSearchText, matchesQuery } from "@/lib/search";
 import { rpc } from "@/lib/data/supabase/rpc";
@@ -108,7 +110,62 @@ export function mapQuoteRequest(r: QuoteRequestRow): QuoteRequest {
   return q;
 }
 
-type FreelanceMethods = "listGigs" | "getGig" | "createGig" | "updateGig" | "setGigStatus" | "openGigThread" | "requestQuote" | "listQuoteRequests";
+type QuoteRow = {
+  id: string;
+  thread_id: string;
+  gig_id: string | null;
+  seller_id: string;
+  buyer_id: string;
+  title: string;
+  scope: string;
+  price: number;
+  days: number;
+  revisions: number;
+  milestones: MilestonePlan[] | null;
+  meet_at: string | null;
+  meet_place: string | null;
+  status: string;
+  decline_reason: string | null;
+  task_id: string | null;
+  created_at: string;
+};
+
+export function mapQuote(r: QuoteRow): Quote {
+  const q: Quote = {
+    id: r.id,
+    threadId: r.thread_id,
+    sellerId: r.seller_id,
+    buyerId: r.buyer_id,
+    title: r.title,
+    scope: r.scope,
+    price: r.price,
+    days: r.days,
+    revisions: r.revisions,
+    status: r.status as QuoteStatus,
+    createdAt: r.created_at,
+  };
+  if (r.gig_id) q.gigId = r.gig_id;
+  if (r.milestones?.length) q.milestones = r.milestones.map((m) => ({ title: m.title, percent: Number(m.percent) }));
+  if (r.meet_at) q.meetAt = new Date(r.meet_at).toISOString();
+  if (r.meet_place) q.meetPlace = r.meet_place;
+  if (r.decline_reason) q.declineReason = r.decline_reason;
+  if (r.task_id) q.taskId = r.task_id;
+  return q;
+}
+
+type FreelanceMethods =
+  | "listGigs"
+  | "getGig"
+  | "createGig"
+  | "updateGig"
+  | "setGigStatus"
+  | "openGigThread"
+  | "requestQuote"
+  | "listQuoteRequests"
+  | "listQuotes"
+  | "sendQuote"
+  | "acceptQuote"
+  | "declineQuote";
 
 export const freelancePart: Pick<DataSource, FreelanceMethods> = {
   async listGigs(opts = {}) {
@@ -164,5 +221,30 @@ export const freelancePart: Pick<DataSource, FreelanceMethods> = {
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
     return ((data ?? []) as QuoteRequestRow[]).map(mapQuoteRequest);
+  },
+
+  async listQuotes(threadId) {
+    const { data, error } = await sb()
+      .from("quotes")
+      .select("id, thread_id, gig_id, seller_id, buyer_id, title, scope, price, days, revisions, milestones, meet_at, meet_place, status, decline_reason, task_id, created_at")
+      .eq("thread_id", threadId)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as QuoteRow[]).map(mapQuote);
+  },
+
+  async sendQuote(threadId, input) {
+    return rpc<string>("send_quote", { p_thread: threadId, p_input: input });
+  },
+
+  async acceptQuote(quoteId) {
+    const taskId = await rpc<string>("accept_quote", { p_quote: quoteId });
+    const { data, error } = await sb().from("task_view").select("*").eq("id", taskId).maybeSingle();
+    if (error || !data) throw new Error("ยอมรับแล้ว แต่โหลดงานไม่สำเร็จ ลองรีเฟรช");
+    return mapTask(data as Row);
+  },
+
+  async declineQuote(quoteId, reason) {
+    await rpc("decline_quote", { p_quote: quoteId, p_reason: reason?.trim() || null });
   },
 };
