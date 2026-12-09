@@ -15,6 +15,7 @@ import type { ChatThread, Task } from "@/lib/data/types";
 import { USER_UUID } from "@/lib/data/supabase/seed-ids";
 import { currentUserId, sb } from "@/lib/data/supabase/session";
 import { emitChange } from "@/lib/data/supabase/bus";
+import { FREELANCE_DB } from "@/lib/data/supabase/freelance-flag";
 
 const FAH_EMAIL = "fah.example@mail.kmutt.ac.th";
 const KMUTT = /@mail\.kmutt\.ac\.th$/i;
@@ -125,7 +126,8 @@ export async function bridgedThreads(): Promise<ChatThread[]> {
       bridgedTasks("jobs"),
     ]);
     const taskIds = new Set([...mine, ...jobs].map((t) => t.id));
-    return list.filter((th) => Boolean(th.gigId) || Boolean(th.taskId && taskIds.has(th.taskId)));
+    // ฟรีแลนซ์บนฐานจริง: ห้องสอบถามบริการอยู่ในฐานแล้ว เหลือเฉพาะห้องของงานฟรีแลนซ์ใน mock
+    return list.filter((th) => (!FREELANCE_DB && Boolean(th.gigId)) || Boolean(th.taskId && taskIds.has(th.taskId)));
   } catch {
     return [];
   }

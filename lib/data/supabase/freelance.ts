@@ -5,15 +5,15 @@
  *
  * ขั้นที่ 1 (migration 20261210000900): listGigs, getGig — อ่านตรงจากตาราง gigs (RLS: ทุกคนอ่านได้)
  * ขั้นที่ 2 (migration 20261210001000): createGig, updateGig, setGigStatus — เขียนผ่าน /api/rpc (คัดกรองข้อความที่ server)
+ * ขั้นที่ 3 (migration 20261210001100): openGigThread, requestQuote, listQuoteRequests — ห้องสอบถามบริการเป็นห้องแชทจริง (chat_threads.gig_id)
  */
 import type { DataSource } from "@/lib/data/source";
-import type { Gig, GigReview, PortfolioItem, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
+import type { Gig, GigReview, PortfolioItem, QuoteRequest, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
 import { sb, currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
 import { gigSearchText, matchesQuery } from "@/lib/search";
 import { rpc } from "@/lib/data/supabase/rpc";
 
-/** ฟรีแลนซ์ใช้ฐานจริงหรือยัง (ตั้งตอน build) */
-export const FREELANCE_DB = process.env.NEXT_PUBLIC_FREELANCE_DB === "1";
+export { FREELANCE_DB } from "@/lib/data/supabase/freelance-flag";
 
 type GigRow = {
   id: string;
@@ -75,7 +75,42 @@ export function mapGig(r: GigRow): Gig {
   return g;
 }
 
-export const freelancePart: Pick<DataSource, "listGigs" | "getGig" | "createGig" | "updateGig" | "setGigStatus"> = {
+type QuoteRequestRow = {
+  id: string;
+  thread_id: string;
+  gig_id: string;
+  buyer_id: string;
+  seller_id: string;
+  answers: { q: string; a: string }[] | null;
+  detail: string;
+  due_days: number;
+  budget: number | null;
+  mode: string;
+  place: string | null;
+  created_at: string;
+};
+
+export function mapQuoteRequest(r: QuoteRequestRow): QuoteRequest {
+  const q: QuoteRequest = {
+    id: r.id,
+    threadId: r.thread_id,
+    gigId: r.gig_id,
+    buyerId: r.buyer_id,
+    sellerId: r.seller_id,
+    detail: r.detail,
+    dueDays: r.due_days,
+    mode: r.mode === "onsite" ? "onsite" : "online",
+    createdAt: r.created_at,
+  };
+  if (r.answers?.length) q.answers = r.answers;
+  if (r.budget) q.budget = r.budget;
+  if (r.place) q.place = r.place;
+  return q;
+}
+
+type FreelanceMethods = "listGigs" | "getGig" | "createGig" | "updateGig" | "setGigStatus" | "openGigThread" | "requestQuote" | "listQuoteRequests";
+
+export const freelancePart: Pick<DataSource, FreelanceMethods> = {
   async listGigs(opts = {}) {
     let q = sb().from("gigs").select(GIG_COLS);
     if (!opts.includePaused) q = q.eq("status", "active");
@@ -111,5 +146,23 @@ export const freelancePart: Pick<DataSource, "listGigs" | "getGig" | "createGig"
 
   async setGigStatus(id, status) {
     await rpc("set_gig_status", { p_id: id, p_status: status });
+  },
+
+  async openGigThread(gigId, opener) {
+    return rpc<string>("open_gig_thread", { p_gig: gigId, p_opener: opener?.trim() || null });
+  },
+
+  async requestQuote(gigId, input) {
+    return rpc<string>("request_quote", { p_gig: gigId, p_input: input });
+  },
+
+  async listQuoteRequests(threadId) {
+    const { data, error } = await sb()
+      .from("quote_requests")
+      .select("id, thread_id, gig_id, buyer_id, seller_id, answers, detail, due_days, budget, mode, place, created_at")
+      .eq("thread_id", threadId)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as QuoteRequestRow[]).map(mapQuoteRequest);
   },
 };

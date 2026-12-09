@@ -28,7 +28,7 @@ import {
 
 const sb = () => createClient();
 
-const THREAD_COLS = "id, task_id, listing_id, request_id, title, last_message, last_at, participant_ids, unread, activity_id, is_group";
+const THREAD_COLS = "id, task_id, listing_id, request_id, title, last_message, last_at, participant_ids, unread, activity_id, is_group, gig_id";
 
 async function myPinnedThreadIds(uid: string): Promise<string[]> {
   const { data } = await sb().from("user_prefs").select("pinned_thread_ids").eq("user_id", uid).maybeSingle();
@@ -93,7 +93,7 @@ export const chatPart: Pick<
   async listMessages(threadId): Promise<ChatMessage[]> {
     const { data, error } = await sb()
       .from("messages")
-      .select("id, thread_id, sender_id, text, at, offer_id, voice_path, voice_duration")
+      .select("id, thread_id, sender_id, text, at, offer_id, voice_path, voice_duration, quote_request_id")
       .eq("thread_id", threadId)
       .order("at", { ascending: true })
       .order("id", { ascending: true });

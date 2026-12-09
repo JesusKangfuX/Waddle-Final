@@ -63,6 +63,15 @@ export const RPC: Record<string, RpcSpec> = {
   create_gig: { where: "บริการฟรีแลนซ์", what: "บันทึกบริการ", texts: (a) => gigTexts(a.p_input) },
   update_gig: { where: "บริการฟรีแลนซ์", what: "บันทึกบริการ", texts: (a) => gigTexts(a.p_input) },
   set_gig_status: { where: "สถานะบริการ" },
+  open_gig_thread: { where: "แชท", what: "ส่งข้อความ", texts: (a) => [str(a.p_opener)], allowContact: true },
+  request_quote: {
+    where: "คำขอใบเสนอราคา",
+    what: "ส่งคำขอ",
+    texts: (a) => {
+      const i = obj(a.p_input);
+      return [str(i.detail), str(i.place), ...list(i.answers).map((x) => str(obj(x).a))];
+    },
+  },
 
   /* ---------- วงจรงาน (D-019 ถึง D-022) ---------- */
   create_task: {

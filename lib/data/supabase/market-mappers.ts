@@ -355,6 +355,7 @@ export type ThreadRow = {
   unread: number | null;
   activity_id?: string | null;
   is_group?: boolean | null;
+  gig_id?: string | null;
 };
 export function mapThread(r: ThreadRow, pinnedIds: string[]): ChatThread {
   const t: ChatThread = {
@@ -380,6 +381,9 @@ export function mapThread(r: ThreadRow, pinnedIds: string[]): ChatThread {
   }
   // ห้องออเดอร์ตลาด (ผู้ซื้อ + ผู้ขาย + ไรเดอร์ · D-114)
   if (r.is_group) t.group = true;
+  // ห้องสอบถามบริการฟรีแลนซ์ (migration 20261210001100)
+  const gigId = opt(r.gig_id);
+  if (gigId) t.gigId = gigId;
   return t;
 }
 /** ปักหมุดขึ้นก่อน แล้วข้อความล่าสุดก่อน (เหมือน listThreads ใน mock) */
@@ -396,11 +400,13 @@ export type MessageRow = {
   offer_id: string | null;
   voice_path: string | null;
   voice_duration: number | null;
+  quote_request_id?: string | null;
 };
 /** voiceSrc: URL ชั่วคราวของไฟล์เสียง (หาได้จาก signedUrl ใน uploads.ts) */
 export function mapMessage(r: MessageRow, voiceSrc?: string): ChatMessage {
   const m: ChatMessage = { id: r.id, threadId: r.thread_id, senderId: r.sender_id ?? "system", text: r.text, at: toIso(r.at) };
   if (r.offer_id) m.offerId = r.offer_id;
+  if (r.quote_request_id) m.quoteRequestId = r.quote_request_id;
   if (r.voice_duration) m.voice = voiceSrc ? { durationSec: r.voice_duration, src: voiceSrc } : { durationSec: r.voice_duration };
   return m;
 }
