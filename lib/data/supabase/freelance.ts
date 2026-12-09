@@ -8,6 +8,7 @@
  * ขั้นที่ 3 (migration 20261210001100): openGigThread, requestQuote, listQuoteRequests — ห้องสอบถามบริการเป็นห้องแชทจริง (chat_threads.gig_id)
  * ขั้นที่ 4 (migration 20261210001200): listQuotes, sendQuote, acceptQuote, declineQuote — ยอมรับแล้วเป็นงาน kind 'freelance' ในตาราง tasks
  * ขั้นที่ 5 (migration 20261210001300): deliverWork, requestRevision · อนุมัติทีละงวดอยู่ใน release_task (releaseTask เดิม)
+ * ขั้นที่ 8 (migration 20261210001600): ปุ่ม DEMO — demoCustomerInquiry, demoSellerQuote, demoBuyerAcceptQuote, demoClientAcceptProposal
  * ขั้นที่ 7 (migration 20261210001500): โพสต์หาฟรีแลนซ์ + ข้อเสนอ — createJobPost … acceptProposal · freelanceOutgoing() ให้ listMyOutgoing
  */
 import type { DataSource } from "@/lib/data/source";
@@ -182,7 +183,11 @@ type FreelanceMethods =
   | "sendProposal"
   | "withdrawProposal"
   | "listProposals"
-  | "acceptProposal";
+  | "acceptProposal"
+  | "demoCustomerInquiry"
+  | "demoSellerQuote"
+  | "demoBuyerAcceptQuote"
+  | "demoClientAcceptProposal";
 
 type JobPostRow = {
   id: string;
@@ -461,4 +466,10 @@ export const freelancePart: Pick<DataSource, FreelanceMethods> = {
     const taskId = await rpc<string>("accept_proposal", { p_id: proposalId });
     return fetchTask(taskId);
   },
+
+  /* DEMO: กดแทนบัญชีตัวอย่างเท่านั้น (ฝั่ง DB ตรวจซ้ำ) */
+  demoCustomerInquiry: (gigId) => rpc<string>("demo_customer_inquiry", { p_gig: gigId }),
+  demoSellerQuote: (threadId) => rpc<string>("demo_seller_quote", { p_thread: threadId }),
+  demoBuyerAcceptQuote: (quoteId) => rpc<string>("demo_buyer_accept_quote", { p_quote: quoteId }),
+  demoClientAcceptProposal: (proposalId) => rpc<string>("demo_client_accept_proposal", { p_id: proposalId }),
 };

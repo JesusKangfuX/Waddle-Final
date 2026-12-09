@@ -312,5 +312,34 @@ set local role authenticated;
 select pg_temp.fails(format('select create_job_post(%L, %L::jsonb)', :MAY, '{}'), 'permission denied');
 reset role;
 
+/* ---------- 8. ปุ่ม DEMO ฝั่งฟรีแลนซ์ (migration 20261210001600) ---------- */
+-- ลูกค้าตัวอย่าง (คุณเจน) ทักบริการสไลด์ของฟ้า + ขอใบเสนอราคา
+insert into ids values ('dth', demo_customer_inquiry(:FAH, 'g-slide'));
+select pg_temp.ok((select buyer_id = '00000000-0000-4000-8000-000000000022' and seller_id = :FAH and budget = 500 and due_days = 6 and mode = 'online'
+  from quote_requests where thread_id = (select v from ids where k = 'dth')), 'demo inquiry request');
+select pg_temp.ok(demo_customer_inquiry(:FAH, 'g-slide') = (select v from ids where k = 'dth'), 'demo inquiry reuses room');
+select pg_temp.fails(format('select demo_customer_inquiry(%L, %L)', :FAH, 'g-logo'), 'บริการของคุณ');
+-- ลูกค้าตัวอย่างยอมรับใบเสนอราคาของฟ้า → งานจ่ายแล้ว
+insert into ids values ('dq', send_quote(:FAH, (select v from ids where k = 'dth'), '{"price":600,"days":5}'::jsonb));
+insert into ids values ('dt', demo_buyer_accept_quote(:FAH, (select v from ids where k = 'dq')));
+select pg_temp.ok((select kind = 'freelance' and status = 'paid' and requester_id = '00000000-0000-4000-8000-000000000022' and ant_id = :FAH and total = 600
+  from tasks where id = (select v from ids where k = 'dt')), 'demo buyer accepted + paid');
+select pg_temp.fails(format('select demo_buyer_accept_quote(%L, %L)', :FAH, (select v from ids where k = 'dq')), 'ใช้ไม่ได้แล้ว');
+-- ฟรีแลนซ์ตัวอย่างส่งใบเสนอราคาให้เมย์ (งานนัดเจอ) · ปฏิเสธว่าแพง → ใบใหม่ถูกลง
+insert into ids values ('dth2', request_quote(:MAY, 'g-photo', '{"detail":"ถ่ายรูปรับปริญญา 2 ชั่วโมง","dueDays":5,"budget":1000,"mode":"onsite","place":"หน้าตึก"}'::jsonb));
+insert into ids values ('dq2', demo_seller_quote(:MAY, (select v from ids where k = 'dth2')));
+select pg_temp.ok((select price = 1100 and days = 5 and meet_place = 'หน้าตึก' and meet_at > now() and buyer_id = :MAY and status = 'active'
+  from quotes where id = (select v from ids where k = 'dq2')), 'demo seller quote');
+select decline_quote(:MAY, (select v from ids where k = 'dq2'), 'แพงไป ขอลดหน่อย');
+insert into ids values ('dq3', demo_seller_quote(:MAY, (select v from ids where k = 'dth2')));
+select pg_temp.ok((select price = 950 and status = 'active' from quotes where id = (select v from ids where k = 'dq3')), 'demo seller lowers after decline');
+select pg_temp.fails(format('select demo_seller_quote(%L, %L)', :FAH, (select v from ids where k = 'dth')), 'ไม่ใช่ห้องสอบถามบริการ');
+-- ผู้จ้างตัวอย่าง (เมย์) เลือกข้อเสนอของฟ้า → งานจ่ายแล้ว
+insert into ids values ('djp', create_job_post(:MAY, '{"category":"writing","title":"แปลบทคัดย่อเป็นอังกฤษ","detail":"บทคัดย่อ 1 หน้า ส่งภายในสัปดาห์","mode":"online","dueDays":5}'::jsonb));
+insert into ids values ('dpp', send_proposal(:FAH, (select v from ids where k = 'djp'), '{"price":400,"days":3,"message":"แปลงานวิชาการบ่อย ส่งไวครับ","scope":["แปล 1 หน้า"]}'::jsonb));
+insert into ids values ('dt2', demo_client_accept_proposal(:FAH, (select v from ids where k = 'dpp')));
+select pg_temp.ok((select status = 'paid' and requester_id = :MAY and ant_id = :FAH and total = 400 from tasks where id = (select v from ids where k = 'dt2')), 'demo client accepted + paid');
+select pg_temp.fails(format('select demo_client_accept_proposal(%L, %L)', :TON, (select v from ids where k = 'dpp')), 'ใช้ไม่ได้แล้ว');
+
 select 'freelance: all assertions passed' as result;
 rollback;

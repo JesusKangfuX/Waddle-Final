@@ -189,6 +189,10 @@ export const RPC: Record<string, RpcSpec> = {
   demo_task_bid: { where: "DEMO: มีคนเสนอค่าหิ้ว", demo: true },
   demo_accept_my_bid: { where: "DEMO: คนฝากเลือกข้อเสนอ", demo: true },
   demo_auto_release: { where: "DEMO: โอนอัตโนมัติ", demo: true },
+  demo_customer_inquiry: { where: "DEMO: ลูกค้าทักถามบริการ", demo: true },
+  demo_seller_quote: { where: "DEMO: ฟรีแลนซ์ส่งใบเสนอราคา", demo: true },
+  demo_buyer_accept_quote: { where: "DEMO: ลูกค้ายอมรับใบเสนอราคา", demo: true },
+  demo_client_accept_proposal: { where: "DEMO: ผู้จ้างเลือกข้อเสนอ", demo: true },
   // จุดนัดรับของฉัน (D-082)
   add_pickup_point: { where: "สถานที่นัดรับ", what: "เพิ่มสถานที่", texts: (a) => [str(a.p_name), str(a.p_hint)] },
   delete_pickup_point: { where: "ลบสถานที่นัดรับ" },
