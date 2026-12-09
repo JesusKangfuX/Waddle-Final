@@ -169,7 +169,8 @@ export const chatPart: Pick<
 /* ================================================================== */
 
 /** ตารางที่อยู่ใน publication supabase_realtime (docs/BACKEND.md ข้อ 6) — RLS กรองว่าแต่ละคนได้แถวไหน */
-const REALTIME_TABLES = ["messages", "chat_threads", "tasks", "notifications", "offers"] as const;
+// ฟรีแลนซ์ (migration 20261210001900): บอร์ดงาน ข้อเสนอ บริการ ใบเสนอราคา อัปเดตเองไม่ต้องรีเฟรช
+const REALTIME_TABLES = ["messages", "chat_threads", "tasks", "notifications", "offers", "job_posts", "proposals", "gigs", "quotes", "quote_requests"] as const;
 const DEBOUNCE_MS = 150;
 /** หน่วงการปิดช่อง Realtime เล็กน้อย กันเปิด/ปิดถี่ ๆ ตอนเปลี่ยนหน้า (และ StrictMode) */
 const IDLE_CLOSE_MS = 1000;
