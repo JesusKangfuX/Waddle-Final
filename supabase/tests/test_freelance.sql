@@ -242,5 +242,75 @@ select pg_temp.ok((select reviews->0->>'comment' = 'สวยดี แต่ช
 select submit_review(:FAH, (select v from ids where k = 'camp'), 5, 'ไวมาก');
 select pg_temp.ok((select reviews->0->>'comment' = 'สวยดี แต่ช้าไปนิด' from gigs where id = 'g-logo'), 'campus review not on gig');
 
+/* ---------- 7. โพสต์หาฟรีแลนซ์ · บอร์ดงาน · ข้อเสนอ · เลือกฟรีแลนซ์ ---------- */
+select pg_temp.fails(format('select create_job_post(%L, %L::jsonb)', :MAY, '{"category":"design","title":"โลโก้","detail":"รายละเอียดยาวพอ","mode":"online","dueDays":5}'), 'อย่างน้อย 6 ตัวอักษร');
+select pg_temp.fails(format('select create_job_post(%L, %L::jsonb)', :MAY, '{"category":"design","title":"ออกแบบโลโก้ชมรม","detail":"สั้น","mode":"online","dueDays":5}'), 'อย่างน้อย 2 ข้อ');
+select pg_temp.fails(format('select create_job_post(%L, %L::jsonb)', :MAY, '{"category":"photo","title":"ถ่ายรูปงานชมรม","detail":"ถ่ายรูปงานกีฬาสี","mode":"onsite","dueDays":5}'), 'บอกสถานที่');
+select pg_temp.fails(format('select create_job_post(%L, %L::jsonb)', :MAY, '{"category":"design","title":"ออกแบบโลโก้ชมรม","detail":"รายละเอียดยาวพอ","mode":"online","dueDays":5,"fixedPrice":50}'), '฿100–100,000');
+insert into ids values ('jp', create_job_post(:MAY, '{"category":"design","title":"ออกแบบโลโก้ชมรมดนตรี","detail":"อยากได้โลโก้มินิมอล","mode":"online","dueDays":7,"budgetRange":"1k3k",
+  "answers":[{"q":"ใช้ที่ไหน","a":"เสื้อชมรม"},{"q":"สี","a":""}]}'::jsonb));
+select pg_temp.ok((select status = 'open' and budget_range = '1k3k' and fixed_price is null and jsonb_array_length(answers) = 1 and expires_at > now() + interval '6 days'
+  from job_posts where id = (select v from ids where k = 'jp')), 'job post created');
+-- ราคาเดียว → budget = unsure
+insert into ids values ('jp2', create_job_post(:MAY, '{"category":"design","title":"ทำสติกเกอร์ไลน์ชมรม","detail":"8 ลาย ธีมดนตรี","mode":"online","dueDays":10,"budgetRange":"3k10k","fixedPrice":1500}'::jsonb));
+select pg_temp.ok((select budget_range = 'unsure' and fixed_price = 1500 from job_posts where id = (select v from ids where k = 'jp2')), 'fixed price post');
+-- ฟรีแลนซ์ส่งข้อเสนอ
+select pg_temp.fails(format('select send_proposal(%L, %L, %L::jsonb)', :MAY, (select v from ids where k = 'jp'), '{"price":900,"days":5,"message":"สนใจครับ ทำได้เลย","scope":["x"]}'), 'โพสต์ของตัวเอง');
+select pg_temp.fails(format('select send_proposal(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'jp'), '{"price":900,"days":5,"message":"สั้น","scope":["x"]}'), 'อย่างน้อย 10 ตัวอักษร');
+select pg_temp.fails(format('select send_proposal(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'jp'), '{"price":900,"days":5,"message":"สนใจครับ ทำได้เลย","scope":[" "]}'), 'อย่างน้อย 1 ข้อ');
+select pg_temp.fails(format('select send_proposal(%L, %L, %L::jsonb)', :TON, (select v from ids where k = 'jp'), '{"quick":true,"days":5,"message":"สนใจครับ ทำได้เลย","scope":["x"]}'), 'เสนอราคาเอง');
+insert into ids values ('pp1', send_proposal(:TON, (select v from ids where k = 'jp'), '{"price":1200,"days":5,"revisions":2,"message":"สนใจครับ ดูผลงานในโปรไฟล์ได้","scope":["โลโก้ 3 แบบ","ไฟล์ AI"],"gigId":"g-logo",
+  "milestones":[{"title":"แบบร่าง","percent":30},{"title":"งานเสร็จ","percent":70}]}'::jsonb));
+insert into ids values ('pp1b', send_proposal(:TON, (select v from ids where k = 'jp'), '{"price":1000,"days":5,"revisions":2,"message":"ปรับราคาให้ครับ ส่งไวกว่าเดิม","scope":["โลโก้ 3 แบบ"],"gigId":"g-logo",
+  "milestones":[{"title":"แบบร่าง","percent":30},{"title":"งานเสร็จ","percent":70}]}'::jsonb));
+select pg_temp.ok((select status = 'closed' from proposals where id = (select v from ids where k = 'pp1')), 'new proposal replaces old');
+select pg_temp.ok(exists (select 1 from notifications where user_id = :MAY and title = 'มีข้อเสนอใหม่'), 'poster notified');
+insert into ids values ('pp2', send_proposal('00000000-0000-4000-8000-000000000007', (select v from ids where k = 'jp'), '{"price":800,"days":6,"message":"วาดลายเส้นมือให้ได้ค่ะ","scope":["โลโก้ 2 แบบ"]}'::jsonb));
+insert into ids values ('ppq', send_proposal(:TON, (select v from ids where k = 'jp2'), '{"quick":true,"price":1,"days":10,"message":"ขอรับงานนี้ตามราคาที่ตั้ง","scope":["ทำงานตามรายละเอียดในโพสต์"]}'::jsonb));
+select pg_temp.ok((select price = 1500 and quick from proposals where id = (select v from ids where k = 'ppq')), 'quick proposal uses post price');
+-- ถอนข้อเสนอ
+select withdraw_proposal(:TON, (select v from ids where k = 'ppq'));
+select pg_temp.fails(format('select withdraw_proposal(%L, %L)', :TON, (select v from ids where k = 'ppq')), 'ปิดไปแล้ว');
+-- RLS: บอร์ดงานเห็นโพสต์ที่เปิด · ข้อเสนอเห็นเฉพาะเจ้าของโพสต์/ผู้เสนอ
+select set_config('request.jwt.claim.sub', :FAH, true);
+set local role authenticated;
+select pg_temp.ok((select count(*) = 2 from job_posts where requester_id = :MAY), 'board shows open posts');
+select pg_temp.ok((select count(*) = 0 from proposals where job_id = (select v from ids where k = 'jp')), 'others cannot see proposals');
+reset role;
+select set_config('request.jwt.claim.sub', :MAY, true);
+set local role authenticated;
+select pg_temp.ok((select count(*) = 4 from proposals where job_id in ((select v from ids where k = 'jp'), (select v from ids where k = 'jp2'))), 'poster sees all proposals');
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000007', true);
+set local role authenticated;
+select pg_temp.ok((select count(*) = 1 from proposals), 'freelancer sees own proposal only');
+reset role;
+-- แก้โพสต์ → ข้อเสนอเดิมปิด
+select update_job_post(:MAY, (select v from ids where k = 'jp2'), '{"category":"design","title":"ทำสติกเกอร์ไลน์ชมรมดนตรี","detail":"16 ลาย ธีมดนตรี","mode":"online","dueDays":12,"fixedPrice":2500}'::jsonb);
+select pg_temp.ok((select fixed_price = 2500 and edited_at is not null from job_posts where id = (select v from ids where k = 'jp2')), 'post edited');
+-- เลือกข้อเสนอ → งานฟรีแลนซ์ + ห้องแชทของงาน · ข้อเสนออื่นปิด · โพสต์จ้างแล้ว
+select pg_temp.fails(format('select accept_proposal(%L, %L)', :TON, (select v from ids where k = 'pp1b')), 'เฉพาะข้อเสนอในโพสต์ของคุณ');
+insert into ids values ('jt', accept_proposal(:MAY, (select v from ids where k = 'pp1b')));
+select pg_temp.ok((select kind = 'freelance' and status = 'awaiting_payment' and requester_id = :MAY and ant_id = :TON and total = 1000
+  and freelance->>'gigId' = 'g-logo' and freelance->>'brief' like 'ใช้ที่ไหน: เสื้อชมรม%อยากได้โลโก้มินิมอล'
+  and freelance->'milestones' = '[{"title":"แบบร่าง","amount":300,"status":"todo"},{"title":"งานเสร็จ","amount":700,"status":"todo"}]'::jsonb
+  from tasks where id = (select v from ids where k = 'jt')), 'hire from proposal');
+select pg_temp.ok((select th.task_id = t.id and (select count(*) from thread_members m where m.thread_id = th.id) = 2
+  from tasks t join chat_threads th on th.id = t.thread_id where t.id = (select v from ids where k = 'jt')), 'task room created');
+select pg_temp.ok((select status = 'hired' and task_id = (select v from ids where k = 'jt') from job_posts where id = (select v from ids where k = 'jp')), 'post hired');
+select pg_temp.ok((select status = 'closed' from proposals where id = (select v from ids where k = 'pp2')), 'other proposals closed');
+select pg_temp.fails(format('select delete_job_post(%L, %L)', :MAY, (select v from ids where k = 'jp')), 'จ้างแล้ว ลบไม่ได้');
+select pg_temp.fails(format('select update_job_post(%L, %L, %L::jsonb)', :MAY, (select v from ids where k = 'jp'), '{}'), 'แก้ไขไม่ได้');
+-- ปิด / ลบ โพสต์ที่ยังไม่จ้าง
+select close_job_post(:MAY, (select v from ids where k = 'jp2'));
+select pg_temp.ok((select status = 'closed' from job_posts where id = (select v from ids where k = 'jp2')), 'post closed');
+select pg_temp.fails(format('select close_job_post(%L, %L)', :FAH, (select v from ids where k = 'jp2')), 'ปิดได้เฉพาะโพสต์ของคุณ');
+select delete_job_post(:MAY, (select v from ids where k = 'jp2'));
+select pg_temp.ok(not exists (select 1 from job_posts where id = (select v from ids where k = 'jp2')), 'post deleted');
+select set_config('request.jwt.claim.sub', :MAY, true);
+set local role authenticated;
+select pg_temp.fails(format('select create_job_post(%L, %L::jsonb)', :MAY, '{}'), 'permission denied');
+reset role;
+
 select 'freelance: all assertions passed' as result;
 rollback;

@@ -21,7 +21,7 @@ import { chatPart, subscribe as subscribeDb } from "@/lib/data/supabase/chat";
 import { marketPart } from "@/lib/data/supabase/market";
 import { socialPart } from "@/lib/data/supabase/social";
 import { v2Part } from "@/lib/data/supabase/v2";
-import { FREELANCE_DB, freelancePart } from "@/lib/data/supabase/freelance";
+import { FREELANCE_DB, freelanceOutgoing, freelancePart } from "@/lib/data/supabase/freelance";
 import { bridgePart, bridgedTask, bridgedTasks, bridgedThreads, isBridgedTaskId, isBridgedThreadId, subscribeMock, viaMock, viaMockRead } from "@/lib/data/supabase/bridge";
 
 const real: DataSource = {
@@ -124,10 +124,12 @@ export const data: DataSource = {
     return [...db, ...mine].filter((n) => n.kind !== "chat").sort((a, b) => b.at.localeCompare(a.at));
   },
 
-  // ข้อเสนอที่ฉันส่ง = ใบเสนอราคา/ข้อเสนอฟรีแลนซ์ (mock) + ข้อเสนอค่าหิ้วงานในมอ (ฐานจริง)
+  // ข้อเสนอที่ฉันส่ง = ใบเสนอราคา/ข้อเสนอฟรีแลนซ์ (mock หรือฐานจริงเมื่อเปิด NEXT_PUBLIC_FREELANCE_DB) + ข้อเสนอค่าหิ้วงานในมอ (ฐานจริง)
   async listMyOutgoing() {
     const [fl, bids] = await Promise.all([
-      (viaMockRead("listMyOutgoing") as Promise<OutgoingOffer[]>).then((l) => l.filter((o) => o.kind !== "bid")).catch(() => [] as OutgoingOffer[]),
+      FREELANCE_DB
+        ? freelanceOutgoing()
+        : (viaMockRead("listMyOutgoing") as Promise<OutgoingOffer[]>).then((l) => l.filter((o) => o.kind !== "bid")).catch(() => [] as OutgoingOffer[]),
       myCampusBids(),
     ]);
     return [...fl, ...bids].sort((a, b) => b.at.localeCompare(a.at));

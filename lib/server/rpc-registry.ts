@@ -58,6 +58,12 @@ const gigTexts = (v: unknown) => {
   ];
 };
 
+/** ข้อความของโพสต์หาฟรีแลนซ์ใน p_input (NewJobPostInput) */
+const jobPostTexts = (v: unknown) => {
+  const j = obj(v);
+  return [str(j.title), str(j.customType), str(j.detail), str(j.place), str(j.references), ...list(j.answers).map((x) => str(obj(x).a))];
+};
+
 export const RPC: Record<string, RpcSpec> = {
   /* ---------- ฟรีแลนซ์: บริการของฉัน (migration 20261210001000) ---------- */
   create_gig: { where: "บริการฟรีแลนซ์", what: "บันทึกบริการ", texts: (a) => gigTexts(a.p_input) },
@@ -73,6 +79,20 @@ export const RPC: Record<string, RpcSpec> = {
     },
   },
   accept_quote: { where: "ยอมรับใบเสนอราคา" },
+  create_job_post: { where: "โพสต์หาฟรีแลนซ์", what: "โพสต์งาน", texts: (a) => jobPostTexts(a.p_input), allowContact: true },
+  update_job_post: { where: "โพสต์หาฟรีแลนซ์", what: "บันทึกการแก้ไข", texts: (a) => jobPostTexts(a.p_input), allowContact: true },
+  close_job_post: { where: "ปิดโพสต์หาฟรีแลนซ์" },
+  delete_job_post: { where: "ลบโพสต์หาฟรีแลนซ์" },
+  send_proposal: {
+    where: "ข้อเสนองานฟรีแลนซ์",
+    what: "ส่งข้อเสนอ",
+    texts: (a) => {
+      const i = obj(a.p_input);
+      return [str(i.message), ...list(i.scope).map(str), ...list(i.milestones).map((m) => str(obj(m).title))];
+    },
+  },
+  withdraw_proposal: { where: "ถอนข้อเสนอ" },
+  accept_proposal: { where: "เลือกข้อเสนอ" },
   deliver_work: { where: "ส่งงานฟรีแลนซ์", what: "ส่งงาน", texts: (a) => [str(a.p_note), str(a.p_link)], allowContact: true },
   request_revision: { where: "ขอแก้งาน", what: "ขอแก้", texts: (a) => [str(a.p_note)] },
   decline_quote: { where: "ปฏิเสธใบเสนอราคา", what: "ปฏิเสธใบเสนอราคา", texts: (a) => [str(a.p_reason)] },
