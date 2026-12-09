@@ -224,6 +224,32 @@ select update_request(:FAH, (select v from ids where k = 'rq'), 'ยืมเค
 select pg_temp.ok((select title = 'ยืมเครื่องคิดเลขหน่อย' and budget = 30 and edited_at is not null from service_requests where id = (select v from ids where k = 'rq')), 'request edited');
 select pg_temp.ok(not exists (select 1 from offers where request_id = (select v from ids where k = 'rq') and status = 'active'), 'edit closes offers');
 
+/* ---------- ยกเลิกแล้วฝากซ้ำ (repost งานที่ยกเลิกเอง) ---------- */
+insert into ids values ('rp', create_task(:FAH, 'custom', 'หาคนช่วยถ่ายรูป', '{"label":"ตึก 1"}', '{"label":"ตึก 1"}', '[]', 40));
+select bid_job(:TON, (select v from ids where k = 'rp'), 35);
+select pg_temp.fails(format('select repost_task(%L, %L)', :FAH, (select v from ids where k = 'rp')), 'ฝากซ้ำได้เฉพาะงานที่หมดเวลาหรือยกเลิกแล้ว');
+select cancel_task(:FAH, (select v from ids where k = 'rp'));
+select pg_temp.ok(not exists (select 1 from task_bids where task_id = (select v from ids where k = 'rp') and status = 'active'), 'cancel closes bids');
+select repost_task(:FAH, (select v from ids where k = 'rp'));
+select pg_temp.ok((select status = 'open' and ant_id is null and closed_reason is null and expires_at > now() + interval '25 minutes'
+  from tasks where id = (select v from ids where k = 'rp')), 'cancelled task reposted');
+select pg_temp.fails(format('select repost_task(%L, %L)', :TON, (select v from ids where k = 'rp')), 'เฉพาะงานของคุณ');
+-- งานนัดเวลาที่ใกล้ถึงแล้ว ฝากซ้ำไม่ได้
+select cancel_task(:FAH, (select v from ids where k = 'rp'));
+update tasks set gift = jsonb_build_object('deliverAt', now() + interval '10 minutes') where id = (select v from ids where k = 'rp');
+select pg_temp.fails(format('select repost_task(%L, %L)', :FAH, (select v from ids where k = 'rp')), 'วันเวลาที่นัดไว้ผ่านไปแล้ว');
+-- ของในตลาด: ยกเลิกคืนของ · ฝากซ้ำจองใหม่ · ของถูกจองไปแล้วฝากซ้ำไม่ได้
+insert into ids values ('rp_listing', (select id from listings where status = 'available' and seller_id not in (:FAH, :TON) limit 1));
+insert into ids values ('rpm', create_task(:FAH, 'market', 'ฝากซื้อของตลาดอีกชิ้น', '{"label":"ร้านผู้ขาย"}', '{"label":"หอสมุด"}', '[]', 25,
+  null, null, (select v from ids where k = 'rp_listing')));
+select cancel_task(:FAH, (select v from ids where k = 'rpm'));
+select pg_temp.ok((select status = 'available' from listings where id = (select v from ids where k = 'rp_listing')), 'cancel releases listing');
+select repost_task(:FAH, (select v from ids where k = 'rpm'));
+select pg_temp.ok((select status = 'reserved' from listings where id = (select v from ids where k = 'rp_listing')), 'repost reserves listing');
+select cancel_task(:FAH, (select v from ids where k = 'rpm'));
+update listings set status = 'sold' where id = (select v from ids where k = 'rp_listing');
+select pg_temp.fails(format('select repost_task(%L, %L)', :FAH, (select v from ids where k = 'rpm')), 'สินค้านี้ติดจองหรือขายไปแล้ว');
+
 /* ---------- โหมดร้านค้า · เติมข้อมูลตัวอย่างร้าน · ทวงลูกค้า ---------- */
 \set PLOY '''00000000-0000-4000-8000-000000000005'''
 select set_role(:PLOY, 'shop');

@@ -14,10 +14,14 @@ export const isSupabase = dataSource === "supabase";
 export const slow = (ms) => (isSupabase ? Math.round(ms * 2.5) : ms);
 
 /**
- * ข้อความ error ในคอนโซลที่ไม่นับเป็นความผิดพลาด: โหมด supabase โพสต์ที่ถูกคัดกรองได้ 422 จากเซิร์ฟเวอร์ (ตั้งใจ)
- * แล้ว Chrome พิมพ์ "Failed to load resource … 422" เอง — หน้าแอปแสดงเหตุผลให้ผู้ใช้แล้ว
+ * ข้อความ error ในคอนโซลที่ไม่นับเป็นความผิดพลาด (โหมด supabase เท่านั้น) — Chrome พิมพ์ "Failed to load resource …" เอง
+ * แม้หน้าแอปจัดการแล้ว:
+ *   422 = โพสต์ถูกคัดกรอง (หน้าแอปแสดงเหตุผลให้ผู้ใช้แล้ว)
+ *   403 จาก /auth/v1/verify = flow ตั้งใจกรอกรหัสยืนยันผิด (หน้าแอปบอกว่ารหัสไม่ถูกต้อง)
+ * url = m.location().url ของข้อความคอนโซล (ไฟล์/คำขอที่ล้ม)
  */
-export const isNoise = (text) => isSupabase && /status of 422/.test(text);
+export const isNoise = (text, url = "") =>
+  isSupabase && (/status of 422/.test(text) || (/status of 403/.test(text) && /\/auth\/v1\/verify/.test(url)));
 
 /** id ผู้ใช้ใน mock → uuid ในฐานจริง (ตรงกับหัวไฟล์ supabase/seed.sql) */
 const USER_UUID = {

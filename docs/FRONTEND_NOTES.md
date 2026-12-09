@@ -66,6 +66,10 @@ flow ที่ล้มเหมือนกันทั้งโหมด mock 
 - `freelance-flow`: /freelance ไม่มีแท็บแล้ว → กดการ์ดหมวด `a[href="/freelance/category/web"]` · โหมด supabase ยืนยันบัตรของคนนอก x9 บนฐานด้วย `approveIdCard()` (`scripts/supabase-demo.mjs`) แทนการแก้ localStorage
 - `lang-flow`: เพิ่มคำแปลใน `lib/i18n/en.json` — "ทำงานให้คุณ" → "to work for you", "จุดเด่นของการจ้างผ่าน Waddle" → "Why hire through Waddle"
 
+ฝากซ้ำ (migration 20261210000800): `repost_task` รับงานที่ยกเลิกเองด้วย (เดิมเฉพาะหมดเวลา) · เช็กเวลานัดเหลือ ≥30 นาที · ของตลาดต้องยังว่างแล้วจองใหม่ · `cancel_task` คืนของตลาดที่ติดจองและปิดข้อเสนอค่าหิ้วที่ค้าง — ตรงกับ mock
+
+คอนโซลใน flow (โหมด supabase): 403 จาก `/auth/v1/verify` ตอนตั้งใจกรอกรหัสผิดไม่นับเป็น error (`isNoise` ใน `scripts/flow-start.mjs`) · error "Failed to load resource" แสดง URL ต่อท้ายแล้ว
+
 สะพาน mock (`lib/data/supabase/bridge.ts`): ตอนตั้งบัญชี mock ให้ตรงผู้ใช้ Supabase จะคัดสถานะบัตรนักศึกษา/บัตรประชาชนจากตาราง accounts มาใส่ด้วย (`mirrorAccountStatus` ใน `lib/data/mock/index.ts`) — เดิมคนนอกที่ยืนยันบัตรแล้ว หรือนักศึกษาที่บัตรผ่านแล้วแต่ล็อกอินด้วยรหัสอีเมล ถูก mock กันสิทธิ์จ้าง/เปิดบริการฟรีแลนซ์
 - `account-flow`, `journey-flow` ล็อกอินด้วยอีเมล มจธ. ใหม่ (newbie.test@…, somchai.k@…) → บนฐานจริงต้องรับรหัสทางอีเมลจริง จึงรันได้เฉพาะโหมด mock (run-flows ข้ามให้เองในโหมด supabase)
 

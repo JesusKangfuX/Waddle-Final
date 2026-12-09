@@ -15,7 +15,7 @@ await page.addInitScript(() => { try { const k = "modhiw-prefs-v1"; const p = JS
 const errors = [];
 const checks = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
+page.on("console", (m) => m.type() === "error" && !isNoise(m.text(), m.location().url) && errors.push(/Failed to load resource/.test(m.text()) ? `${m.text()} · ${m.location().url}` : m.text()));
 let n = 0;
 const shot = async (name, full = false) => {
   n += 1;
