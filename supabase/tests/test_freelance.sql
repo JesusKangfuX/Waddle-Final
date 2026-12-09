@@ -341,6 +341,15 @@ insert into ids values ('dpp', send_proposal(:FAH, (select v from ids where k = 
 insert into ids values ('dt2', demo_client_accept_proposal(:FAH, (select v from ids where k = 'dpp')));
 select pg_temp.ok((select status = 'paid' and requester_id = :MAY and ant_id = :FAH and total = 400 from tasks where id = (select v from ids where k = 'dt2')), 'demo client accepted + paid');
 select pg_temp.fails(format('select demo_client_accept_proposal(%L, %L)', :TON, (select v from ids where k = 'dpp')), 'ใช้ไม่ได้แล้ว');
+-- ปุ่มจำลองขั้นต่อไปกับงานฟรีแลนซ์: เริ่ม → ส่งงานผ่าน deliver_work → ฟรีแลนซ์จำลองผู้จ้างอนุมัติ
+select demo_simulate_next(:MAY, (select v from ids where k = 'dt2'));
+select pg_temp.ok((select status = 'in_progress' from tasks where id = (select v from ids where k = 'dt2')), 'sim: started');
+select demo_simulate_next(:FAH, (select v from ids where k = 'dt2'));
+select pg_temp.ok((select status = 'in_progress' from tasks where id = (select v from ids where k = 'dt2')), 'sim: freelancer side waits while in progress');
+select demo_simulate_next(:MAY, (select v from ids where k = 'dt2'));
+select pg_temp.ok((select status = 'delivered' and jsonb_array_length(freelance->'deliveries') = 1 from tasks where id = (select v from ids where k = 'dt2')), 'sim: delivered via deliver_work');
+select demo_simulate_next(:FAH, (select v from ids where k = 'dt2'));
+select pg_temp.ok((select status = 'released' from tasks where id = (select v from ids where k = 'dt2')), 'sim: approved');
 
 select 'freelance: all assertions passed' as result;
 rollback;
