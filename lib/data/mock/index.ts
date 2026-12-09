@@ -11,7 +11,7 @@ import { MAX_PINNED, MAX_VOICE_SEC, voiceLength } from "@/lib/chat";
 import { stageFor } from "@/components/goose/evolution";
 import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags, SKILL_EMOJI, toMilestones } from "@/lib/skills";
 import { taskEmoji } from "@/lib/campus";
-import type { MilestonePlan } from "@/lib/data/types";
+import type { Account, MilestonePlan } from "@/lib/data/types";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
 import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS } from "@/lib/market";
@@ -1169,6 +1169,20 @@ function bumpCount(track: "user" | "ant", by = 1) {
   const a = stageFor(track, before).stage.level;
   const b = stageFor(track, after).stage.level;
   if (b > a) d.session.evolution = { track, fromLevel: a, toLevel: b };
+}
+
+/**
+ * [สะพาน Supabase] คัดสถานะการยืนยันตัวตนจากฐานจริงมาใส่บัญชี mock ที่ใช้อยู่
+ * (ส่วนฟรีแลนซ์/การเงินยังทำงานบน mock · ไม่งั้นคนที่ยืนยันแล้วบนฐานจริงจะถูก mock กันสิทธิ์)
+ */
+export function mirrorAccountStatus(s: { emailVerified?: boolean; studentCard?: Account["studentCard"]; idCard?: Account["idCard"] }) {
+  const d = load();
+  const a = d.me.account;
+  const next = { ...a, ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) } as Account;
+  if (next.emailVerified === a.emailVerified && next.studentCard === a.studentCard && next.idCard === a.idCard) return;
+  d.me.account = next;
+  d.me.verified = capabilitiesOf(d.me).level === "verified";
+  commit();
 }
 
 export const data: DataSource = {

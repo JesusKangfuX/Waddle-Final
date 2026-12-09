@@ -39,9 +39,11 @@ await shot("home-top");
 check((await page.locator("#home-campus").count()) > 0 && (await page.locator("#home-freelance").count()) > 0, "หน้าแรกมี ฝากงานด่วนในมอ และ จ้างฟรีแลนซ์");
 check((await page.locator("#home-food").count()) === 1 && (await page.locator("#home-activities").count()) === 1 && (await page.locator("#home-other").count()) === 1, "หน้าแรกมีบริการหลัก 6 อย่าง (Food · หาเพื่อนกิจกรรม · ตลาด · ฝากงานในมอ · ฟรีแลนซ์ · อื่น ๆ)");
 await page.goto(`${base}/campus`, { waitUntil: "networkidle" });
-check((await page.getByRole("link", { name: /ซื้ออาหาร/ }).count()) > 0 && (await page.getByRole("link", { name: /ปริ้นงาน/ }).count()) > 0, "หน้าฝากงานในมอ: งานในมอกดแล้วไปหน้าของเรื่องนั้นเลย");
+// รีดีไซน์ D-114: ซื้ออาหารย้ายไปบริการ Food · หน้าฝากงานในมอเหลืองานหิ้ว/ส่ง/ปริ้น ที่กดแล้วเข้าฟอร์มของเรื่องนั้นเลย
+check((await page.getByRole("link", { name: /รับ-ส่งพัสดุ/ }).count()) > 0 && (await page.getByRole("link", { name: /ปริ้นงาน/ }).count()) > 0, "หน้าฝากงานในมอ: งานในมอกดแล้วไปหน้าของเรื่องนั้นเลย");
 await page.goto(`${base}/freelance`, { waitUntil: "networkidle" });
-check((await page.getByRole("tab", { name: "เว็บไซต์และแอป" }).count()) > 0 && (await page.getByRole("tab", { name: /ทุกหมวด|อื่น ๆ/ }).count()) === 0, "หน้าจ้างฟรีแลนซ์: หมวดแบบ Fastwork ไม่มีปุ่มทุกหมวด/อื่น ๆ");
+// หน้าจ้างฟรีแลนซ์ = ศูนย์รวมหมวด (การ์ดหมวดลิงก์ไปหน้าหมวด) + บริการยอดนิยม
+check((await page.locator('a[href="/freelance/category/web"]').count()) > 0 && (await page.locator("#hub-popular").count()) > 0, "หน้าจ้างฟรีแลนซ์: หมวดแบบ Fastwork กดเข้าหน้าหมวด + บริการยอดนิยม");
 await page.goto(`${base}/`, { waitUntil: "networkidle" });
 await wait(800);
 check(!(await visible("ขายดีตอนนี้")) && (await page.locator("#home-market a").count()) === 1, "ตลาดนักศึกษาเหลือทางเข้าเดียว ไม่รกหน้าแรก");
@@ -52,37 +54,16 @@ await page.locator("#home-market a").click();
 await page.waitForURL(/\/market/, { timeout: 8000 });
 await wait(800);
 await shot("market-all", true);
-check(await visible("ทุกหมวด") && await visible("หนังสือ"), "หน้าตลาดดูได้ทุกหมวด");
-check((await page.locator("#home-student-shops-title").count()) > 0, "แถวร้านของนักศึกษาอยู่หน้าตลาด");
+const marketCats = page.getByRole("radiogroup", { name: "หมวดสินค้า" });
+check((await marketCats.getByRole("radio", { name: "ทั้งหมด" }).count()) > 0 && (await marketCats.getByRole("radio", { name: "หนังสือ" }).count()) > 0, "หน้าตลาดดูได้ทุกหมวด");
+// ร้านของนักศึกษา (ร้านในแอป) ขายปนอยู่ในรายการสินค้าเดียวกับตลาด (D-114)
+check((await page.locator('a[href^="/food/st-ploy-cookie/"]').count()) > 0, "สินค้าร้านของนักศึกษาอยู่หน้าตลาด");
 
-// 2b) โปสเตอร์ + ขายดีตอนนี้ (ย้ายจากหน้าแรกมาอยู่บนหน้าตลาด — พฤติกรรมเดิมตาม D-040..D-042)
+// 2b) โปสเตอร์ + สินค้ายอดนิยม (เรียงตามขายดีได้)
 await page.evaluate(() => window.scrollTo(0, 0));
-const popular = page.locator("#home-popular-title").locator("xpath=ancestor::section[1]");
 check((await page.locator("[aria-roledescription='สไลด์']").count()) >= 2, "หน้าตลาดมีโปสเตอร์เลื่อนดูได้");
-check((await popular.locator("a[href]").count()) >= 4, "หน้าตลาดมีขายดีตอนนี้");
-// 1b) Popular Now เลื่อนเองทุกช่วง และกดหยุดได้
-await popular.evaluate((el) => el.scrollIntoView({ block: "center" }));
-await wait(300);
-// เอาเมาส์ออกจากแถบ (ชี้ค้าง = หยุดเลื่อนชั่วคราว ซึ่งถูกต้อง)
-await page.mouse.move(195, 835);
-const currentDot = async () => popular.locator("button[aria-current='true']").getAttribute("aria-label");
-const dot0 = await currentDot();
-// เลื่อนเองทุก 30 วิ: วัดเวลาจนจุดเปลี่ยน
-const tPop = Date.now();
-let dot1 = dot0;
-while (dot1 === dot0 && Date.now() - tPop < 32_000) {
-  await wait(250);
-  dot1 = await currentDot();
-}
-const popSec = (Date.now() - tPop) / 1000;
-check(dot0 === "ไปอันดับ 1" && dot1 === "ไปอันดับ 2" && popSec > 20, `ขายดีตอนนี้เริ่มที่ #1 แล้วเลื่อนเองไป #2 ทุก ~30 วิ (${dot0} → ${dot1} หลัง ${popSec.toFixed(1)} วิ)`);
-await shot("popular-autoplay");
-await page.getByRole("button", { name: "หยุดเลื่อนอัตโนมัติ" }).click();
-await page.mouse.move(195, 835);
-const dot2 = await currentDot();
-await wait(4300);
-check((await currentDot()) === dot2, "กดหยุดแล้วไม่เลื่อนเอง");
-await page.getByRole("button", { name: "เล่นเลื่อนอัตโนมัติ" }).click();
+const marketList = page.locator("section[aria-labelledby='market-list-title']");
+check((await page.getByRole("radiogroup", { name: "มุมมองสินค้า" }).getByRole("radio", { name: "ขายดีที่สุด" }).count()) > 0 && (await marketList.locator("a[href]").count()) >= 4, "หน้าตลาดมีสินค้ายอดนิยม เรียงตามขายดีได้");
 await page.evaluate(() => window.scrollTo(0, 0));
 await wait(300);
 
@@ -107,7 +88,7 @@ const nextDot = async (from, maxMs) => {
   }
   return { d: from, ms: maxMs };
 };
-const step1 = await nextDot("ไปโปสเตอร์ที่ 3", 20_000);
+const step1 = await nextDot("ไปโปสเตอร์ที่ 3", 25_000); // เผื่อเวลา dev server ช้า
 check(step1.d === "ไปโปสเตอร์ที่ 1", `สุดแผ่นสุดท้ายแล้ววนกลับแผ่นแรก (${step1.d})`);
 const step2 = await nextDot("ไปโปสเตอร์ที่ 1", 12_000);
 check(step2.d === "ไปโปสเตอร์ที่ 2" && step2.ms > 8_000, `เลื่อนไปทางขวาเองทุก ~10 วิ (${step2.d} หลัง ${(step2.ms / 1000).toFixed(1)} วิ)`);

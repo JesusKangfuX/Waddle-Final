@@ -46,3 +46,13 @@ export async function resetDemoData() {
   }
   throw new Error(`รีเซ็ตข้อมูลเดโมไม่สำเร็จ: ${error.message}`);
 }
+
+/** [ทดสอบ] ให้บัญชีคนนอกผ่านการยืนยันบัตรประชาชนบนฐานจริง (แทนการแก้ localStorage ของโหมด mock) */
+export async function approveIdCard(userId) {
+  const a = admin();
+  if (!a) throw new Error("ต้องใส่ NEXT_PUBLIC_SUPABASE_URL และ SUPABASE_SERVICE_ROLE_KEY ใน .env.local ก่อน");
+  const acc = await a.from("accounts").update({ id_card: "approved" }).eq("user_id", userId);
+  if (acc.error) throw new Error(`ยืนยันบัตรไม่สำเร็จ: ${acc.error.message}`);
+  const prof = await a.from("profiles").update({ verified: true }).eq("id", userId);
+  if (prof.error) throw new Error(`ยืนยันบัตรไม่สำเร็จ: ${prof.error.message}`);
+}

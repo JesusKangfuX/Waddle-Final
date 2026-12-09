@@ -117,8 +117,7 @@ await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).clic
 await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
 await page.waitForURL(`${base}/`, { timeout: 10000 });
 await page.goto(`${base}/market`, { waitUntil: "networkidle" });
-await expectText("คุกกี้บ้านฟ้า");
-await page.locator("#home-student-shops-title").scrollIntoViewIfNeeded();
+await expectText("คุกกี้บ้านฟ้า"); // สินค้าร้านของนักศึกษาอยู่ในรายการสินค้าหน้าตลาด (D-114)
 await wait(400);
 await shot("home-student-shops");
 await page.goto(`${base}/food/st-ploy-cookie`, { waitUntil: "networkidle" });

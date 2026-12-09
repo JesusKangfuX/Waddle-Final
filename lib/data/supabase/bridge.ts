@@ -9,7 +9,7 @@
  * - mock ใช้ "u-me" แทนผู้ใช้ปัจจุบัน และ u-ton… แทนผู้ใช้ตัวอย่าง → แปลงเป็น uuid ของฐานจริง (seed-ids.ts) ทั้งขาออกและขาเข้า
  * - งาน/ห้องแชทของ mock ที่ไม่ใช่ส่วนฟรีแลนซ์ (ข้อมูลตัวอย่างซ้ำกับฐานจริง) ไม่ถูกนำมาแสดง
  */
-import { data as mock } from "@/lib/data/mock";
+import { data as mock, mirrorAccountStatus } from "@/lib/data/mock";
 import type { DataSource } from "@/lib/data/source";
 import type { ChatThread, Task } from "@/lib/data/types";
 import { USER_UUID } from "@/lib/data/supabase/seed-ids";
@@ -60,6 +60,9 @@ async function syncMockAccount(): Promise<void> {
       const code = await mock.requestLoginCode(email);
       await mock.confirmLoginCode(email, code);
     } else await mock.demoSignInAs("external", "google");
+    // สถานะบัตรจริงจากฐาน → บัญชี mock (ไม่งั้นคนที่ยืนยันแล้วจ้าง/เปิดบริการฟรีแลนซ์ไม่ได้)
+    const { data: acc } = await sb().from("accounts").select("student_card, id_card").eq("user_id", uid).maybeSingle();
+    if (acc) mirrorAccountStatus({ studentCard: acc.student_card ?? undefined, idCard: acc.id_card ?? undefined });
     syncedFor = uid;
   })().finally(() => {
     syncing = null;

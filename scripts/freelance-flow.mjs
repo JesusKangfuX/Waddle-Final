@@ -1,7 +1,8 @@
 // ทดสอบ flow ใหม่ (flow-v2): หน้าแรก 2 แบบ · ฉัน = หน้าบัญชี · จ้างฟรีแลนซ์ (ราคาเริ่มต้น/ขอใบเสนอราคา · D-094) · ส่งงาน/ขอแก้/อนุมัติ
 // ใช้: node scripts/freelance-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-freelance), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
-import { supabaseStart, settleWait } from "./flow-start.mjs";
+import { isSupabase, settleWait, supabaseStart, uid } from "./flow-start.mjs";
+import { approveIdCard } from "./supabase-demo.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -114,8 +115,8 @@ check((await page.getByRole("link", { name: "การเงิน" }).count()) 
 check(!(await visible("ได้รับของ/ตรวจงาน 2")), "บุคคลทั่วไปไม่เห็นงานในมอของบัญชี มจธ.");
 await go("/freelance");
 await wait(800);
-await page.getByRole("tab", { name: "เว็บไซต์และแอป" }).first().click();
-await page.getByRole("link", { name: "ดูทั้งหมด ในเว็บไซต์และแอป" }).first().click();
+// หน้าจ้างฟรีแลนซ์เป็นศูนย์รวมหมวด: การ์ดหมวดกดเข้าหน้าหมวดเลย
+await page.locator('a[href="/freelance/category/web"]').first().click();
 await page.waitForURL(/\/freelance\/category\/web/);
 await wait(800);
 await page.getByRole("link", { name: /ทำเว็บไซต์ร้านค้า/ }).click();
@@ -124,14 +125,19 @@ await wait(800);
 await clickText(/ขอใบเสนอราคา/);
 check(await visible("ยืนยันตัวตน"), "ยังไม่ยืนยันบัตร → กดขอใบเสนอราคา → ชวนยืนยันตัวตน");
 await page.keyboard.press("Escape");
-await page.evaluate(() => {
-  // แต่ละบัญชีเก็บข้อมูลแยกกัน (D-050): แก้ข้อมูลของบัญชีที่ใช้อยู่
-  const acct = localStorage.getItem("modhiw-demo:account");
-  const key = acct ? `modhiw-demo:${acct}` : "modhiw-demo";
-  const raw = JSON.parse(localStorage.getItem(key));
-  raw.me.account.idCard = "approved";
-  localStorage.setItem(key, JSON.stringify(raw));
-});
+if (isSupabase) {
+  // ฐานจริง: ให้บัญชีคนนอกตัวอย่าง (x9) ผ่านการยืนยันบัตรด้วย service role
+  await approveIdCard(uid("u-x9"));
+} else {
+  await page.evaluate(() => {
+    // แต่ละบัญชีเก็บข้อมูลแยกกัน (D-050): แก้ข้อมูลของบัญชีที่ใช้อยู่
+    const acct = localStorage.getItem("modhiw-demo:account");
+    const key = acct ? `modhiw-demo:${acct}` : "modhiw-demo";
+    const raw = JSON.parse(localStorage.getItem(key));
+    raw.me.account.idCard = "approved";
+    localStorage.setItem(key, JSON.stringify(raw));
+  });
+}
 await page.reload({ waitUntil: "networkidle" });
 await wait(900);
 await clickText(/ขอใบเสนอราคา/);

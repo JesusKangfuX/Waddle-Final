@@ -59,10 +59,14 @@
 - mock เดิมให้เบอร์ทุกคนในรายชื่อผู้ใช้ ฝั่งจริงไม่ให้ (NFR-05) ถ้ามีหน้าจอไหนแสดงเบอร์คนอื่นนอกงานที่จ่ายแล้ว จะขึ้นว่าไม่มีเบอร์
 
 ## 9. รวม frontend 7 ธ.ค. กับ backend จริง (9 ธ.ค.)
-ส่วนที่ฝั่ง frontend แก้เอง (ล้มเหมือนกันทั้งโหมด mock และ supabase):
-- `home-flow`, `profile-flow`, `access-flow` ยังหา `#home-student-shops-title` / `#home-popular-title` ที่หายไปตอนรีดีไซน์หน้าแรก (D-114)
-- `freelance-flow` หาแท็บ `เว็บไซต์และแอป` ในหน้า /freelance (โหมดบุคคลทั่วไป) ไม่เจอ
-- `lang-flow`: หน้า /freelance ยังเหลือข้อความไทย "ทำงานให้คุณ" และ aria-label "จุดเด่นของการจ้างผ่าน Waddle"
+flow ที่ล้มเหมือนกันทั้งโหมด mock และ supabase (สคริปต์ตามหน้าจอใหม่ไม่ทัน) — backend แก้ให้แล้ว 9 ธ.ค. · ทีม frontend ตรวจทานได้:
+- `home-flow`: /campus เช็กลิงก์ "รับ-ส่งพัสดุ"/"ปริ้นงาน" · /freelance เช็ก `a[href="/freelance/category/web"]` + `#hub-popular` · หน้าตลาดเช็กหมวด (radiogroup "หมวดสินค้า"), ร้านนักศึกษา, โปสเตอร์ และมุมมอง "ขายดีที่สุด" แทน `#home-student-shops-title` / `#home-popular-title` ที่หายไปตอนรีดีไซน์ (D-114) · ข้อโปสเตอร์วนกลับรอได้ 25 วิ (dev server ช้าบางครั้ง)
+- `profile-flow`: เข้าหน้าร้านพลอยจาก /market/l-16 → "ดูหน้าร้าน" · เลือกธีมผ่านปุ่ม "เปลี่ยนพื้นหลังแบนเนอร์" → "ธีมองุ่น" → "เสร็จแล้ว"
+- `access-flow`: เลิกเลื่อนหา `#home-student-shops-title` (ยังเช็ก "คุกกี้บ้านฟ้า" ในหน้าตลาด)
+- `freelance-flow`: /freelance ไม่มีแท็บแล้ว → กดการ์ดหมวด `a[href="/freelance/category/web"]` · โหมด supabase ยืนยันบัตรของคนนอก x9 บนฐานด้วย `approveIdCard()` (`scripts/supabase-demo.mjs`) แทนการแก้ localStorage
+- `lang-flow`: เพิ่มคำแปลใน `lib/i18n/en.json` — "ทำงานให้คุณ" → "to work for you", "จุดเด่นของการจ้างผ่าน Waddle" → "Why hire through Waddle"
+
+สะพาน mock (`lib/data/supabase/bridge.ts`): ตอนตั้งบัญชี mock ให้ตรงผู้ใช้ Supabase จะคัดสถานะบัตรนักศึกษา/บัตรประชาชนจากตาราง accounts มาใส่ด้วย (`mirrorAccountStatus` ใน `lib/data/mock/index.ts`) — เดิมคนนอกที่ยืนยันบัตรแล้ว หรือนักศึกษาที่บัตรผ่านแล้วแต่ล็อกอินด้วยรหัสอีเมล ถูก mock กันสิทธิ์จ้าง/เปิดบริการฟรีแลนซ์
 - `account-flow`, `journey-flow` ล็อกอินด้วยอีเมล มจธ. ใหม่ (newbie.test@…, somchai.k@…) → บนฐานจริงต้องรับรหัสทางอีเมลจริง จึงรันได้เฉพาะโหมด mock (run-flows ข้ามให้เองในโหมด supabase)
 
 ที่ backend เปลี่ยนในสคริปต์ทดสอบ (มีผลเฉพาะโหมด supabase):

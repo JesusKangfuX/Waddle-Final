@@ -36,19 +36,16 @@ const png = { name: "banner.png", mimeType: "image/png", buffer: Buffer.from("iV
 await freshStart(page, base);
 await wait(800);
 
-// 1) หน้าตลาด → วงกลมร้าน → หน้าโปรไฟล์ร้าน (แถวร้านย้ายจากหน้าแรกมาอยู่หน้าตลาด)
+// 1) หน้าตลาด → สินค้าของร้าน → "ดูหน้าร้าน" → หน้าโปรไฟล์ร้าน (รีดีไซน์ D-114: แถวร้านนักศึกษาบนหน้าตลาดถูกรวมเข้ารายการสินค้า)
 await page.goto(`${base}/market`, { waitUntil: "networkidle" });
 await wait(800);
-await page.locator("#home-student-shops-title").scrollIntoViewIfNeeded();
-await wait(300);
 await shot("home-sellers");
-const sellerRow = page.locator("#home-student-shops-title").locator("xpath=ancestor::section[1]");
-check(
-  (await sellerRow.getByRole("link", { name: /คุกกี้บ้านพลอย/ }).locator("svg rect").count()) > 0 &&
-    (await sellerRow.getByRole("link", { name: /คุกกี้บ้านพลอย/ }).getByText("พ", { exact: true }).count()) === 0,
-  "แถวร้านของนักศึกษาแสดงรูปโปรไฟล์ของผู้ขาย (ไม่ใช่รูปสินค้า)",
-);
-await page.locator("#home-student-shops-title").locator("xpath=ancestor::section[1]").getByRole("link", { name: /คุกกี้บ้านพลอย/ }).click();
+const ployItem = page.locator('a[href="/market/l-16"]').first();
+check((await ployItem.count()) > 0 && (await ployItem.textContent())?.includes("พลอย") === true, "สินค้าในตลาดบอกว่าเป็นร้านของใคร");
+await ployItem.click();
+await page.waitForURL(/\/market\/l-16/, { timeout: 8000 });
+await wait(600);
+await page.getByRole("link", { name: /ดูหน้าร้าน/ }).first().click();
 await page.waitForURL(new RegExp(`/users/${uid("u-ploy")}`), { timeout: 8000 });
 await wait(900);
 await shot("storefront-ploy", true);
@@ -120,7 +117,12 @@ check(
 // 6) จัดหน้าร้านของฉัน: ธีม รูปแบนเนอร์ ข้อความ แนะนำตัว สินค้าแนะนำ
 await page.goto(`${base}/profile/storefront`, { waitUntil: "networkidle" });
 await wait(800);
+// ธีมและรูปแบนเนอร์อยู่ในแผง "เปลี่ยนพื้นหลังแบนเนอร์"
+await page.getByRole("button", { name: "เปลี่ยนพื้นหลังแบนเนอร์" }).click();
+await wait(400);
 await page.getByRole("radio", { name: /ธีมองุ่น/ }).click();
+await page.getByRole("button", { name: "เสร็จแล้ว" }).click();
+await wait(300);
 await page.locator("#sf-headline").fill("ของน่ารักจากฟ้า");
 await page.locator("#sf-bio").fill("ติดแล็บบ่อย แต่ตอบแชทไว นัดรับใต้ตึกเรียนรวม");
 await page.getByRole("checkbox", { name: /กล่องเก็บของพับได้/ }).click();
@@ -134,9 +136,13 @@ await wait(500);
 await page.getByRole("button", { name: "ใช้รูปนี้" }).click();
 await wait(400);
 check((await page.locator("img[src^='data:image/jpeg']").count()) > 0, "อัปโหลดรูปโปรไฟล์ของตัวเองแล้วเห็นตัวอย่างทันที");
+await page.getByRole("button", { name: "เปลี่ยนพื้นหลังแบนเนอร์" }).click();
+await wait(400);
 await page.locator("#sf-upload").setInputFiles(png);
 await wait(600);
 check((await page.locator("img[src^='data:image/jpeg']").count()) > 0, "อัปโหลดรูปแบนเนอร์แล้วเห็นตัวอย่างทันที");
+if (await page.getByRole("button", { name: "เสร็จแล้ว" }).isVisible().catch(() => false)) await page.getByRole("button", { name: "เสร็จแล้ว" }).click();
+await wait(300);
 await page.getByRole("button", { name: "บันทึกโปรไฟล์" }).click();
 await page.waitForURL(new RegExp(`/users/${uid("u-me")}$`), { timeout: 8000 });
 await wait(800);
@@ -149,13 +155,10 @@ check((await page.locator("#sec-l-6").inputValue()) === "ของใช้ใ�
 await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);
 
-// 6b) รูปโปรไฟล์ที่อัปโหลดขึ้นแถวร้านบนหน้าตลาด และมุมขวาบนของหน้าแรก
-await page.goto(`${base}/`, { waitUntil: "networkidle" });
+// 6b) รูปโปรไฟล์ที่อัปโหลดแสดงบนหน้าร้านของฉันที่คนอื่นเห็น (แถวร้านบนหน้าตลาดถูกรวมเข้ารายการสินค้าตั้งแต่ D-114)
+await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(800);
-await page.goto(`${base}/market`, { waitUntil: "networkidle" });
-await wait(800);
-await sellerRow.scrollIntoViewIfNeeded();
-check((await sellerRow.getByRole("link", { name: /ฟ้า/ }).locator("img[src^='data:image/jpeg'], img[src*='/storage/v1/object/public/avatars/']").count()) > 0, "รูปโปรไฟล์ที่ตั้งเองแสดงบนแถวร้านในหน้าตลาด"); // ฐานจริงเก็บเป็น URL ของ Storage
+check((await page.locator("img[src^='data:image/jpeg'], img[src*='/storage/v1/object/public/avatars/']").count()) > 0, "รูปโปรไฟล์ที่ตั้งเองแสดงบนหน้าร้านของฉัน"); // ฐานจริงเก็บเป็น URL ของ Storage
 await shot("home-sellers-with-photo");
 await page.goto(`${base}/users/${uid("u-me")}`, { waitUntil: "networkidle" });
 await wait(600);
