@@ -99,6 +99,8 @@ const isBridgedTask = (t: Task | null | undefined): t is Task => Boolean(t && t.
 
 /** งานฟรีแลนซ์ทั้งหมดของฉันใน mock (แปลง id แล้ว) */
 export async function bridgedTasks(which: "mine" | "jobs"): Promise<Task[]> {
+  // ฟรีแลนซ์บนฐานจริง: งานฟรีแลนซ์ทั้งหมดอยู่ในฐาน ไม่ปนกับงานตัวอย่างใน mock
+  if (FREELANCE_DB) return [];
   try {
     const list = (await call(which === "mine" ? "listMyTasks" : "listMyJobs", [], false)) as Task[];
     return list.filter(isBridgedTask);
@@ -109,6 +111,7 @@ export async function bridgedTasks(which: "mine" | "jobs"): Promise<Task[]> {
 
 /** งานใน mock ตาม id — คืนเฉพาะงานฟรีแลนซ์ */
 export async function bridgedTask(id: string): Promise<Task | null> {
+  if (FREELANCE_DB) return null;
   try {
     const t = (await call("getTask", [id], false)) as Task | null;
     return isBridgedTask(t) ? t : null;
@@ -119,6 +122,7 @@ export async function bridgedTask(id: string): Promise<Task | null> {
 
 /** ห้องแชทฟรีแลนซ์ใน mock: ห้องสอบถามบริการ (gigId) หรือห้องของงานฟรีแลนซ์ */
 export async function bridgedThreads(): Promise<ChatThread[]> {
+  if (FREELANCE_DB) return [];
   try {
     const [list, mine, jobs] = await Promise.all([
       call("listThreads", [], false) as Promise<ChatThread[]>,
@@ -126,8 +130,7 @@ export async function bridgedThreads(): Promise<ChatThread[]> {
       bridgedTasks("jobs"),
     ]);
     const taskIds = new Set([...mine, ...jobs].map((t) => t.id));
-    // ฟรีแลนซ์บนฐานจริง: ห้องสอบถามบริการอยู่ในฐานแล้ว เหลือเฉพาะห้องของงานฟรีแลนซ์ใน mock
-    return list.filter((th) => (!FREELANCE_DB && Boolean(th.gigId)) || Boolean(th.taskId && taskIds.has(th.taskId)));
+    return list.filter((th) => Boolean(th.gigId) || Boolean(th.taskId && taskIds.has(th.taskId)));
   } catch {
     return [];
   }

@@ -337,6 +337,26 @@ insert(
   ]),
 );
 
+/* ---------- ฟรีแลนซ์: โพสต์หาฟรีแลนซ์ + ข้อเสนอ (migration 20261210001500) ---------- */
+emit("-- ฟรีแลนซ์: โพสต์หาฟรีแลนซ์ + ข้อเสนอ");
+insert(
+  "job_posts",
+  ["id", "requester_id", "category", "custom_type", "mode", "place", "meet_at", "title", "detail", "references_text", "answers", "budget_range", "fixed_price",
+    "due_days", "status", "created_at", "edited_at", "expires_at"],
+  db.jobPosts.map((j) => [
+    str(j.id), uid(j.requesterId), str(j.category), str(j.customType), str(j.mode), str(j.place), ts(j.meetAt), str(j.title), str(j.detail), str(j.references),
+    jsonLit(j.answers), str(j.budgetRange), num(j.fixedPrice), num(j.dueDays), str(j.status), ts(j.createdAt), ts(j.editedAt), ts(j.expiresAt),
+  ]),
+);
+insert(
+  "proposals",
+  ["id", "job_id", "freelancer_id", "price", "days", "scope", "revisions", "milestones", "message", "gig_id", "quick", "status", "created_at"],
+  db.proposals.map((p) => [
+    str(p.id), str(p.jobId), uid(p.freelancerId), num(p.price), num(p.days), textArr(p.scope), num(p.revisions), jsonLit(p.milestones), str(p.message),
+    str(p.gigId), bool(p.quick), str(p.status), ts(p.createdAt),
+  ]),
+);
+
 /* ---------- งาน ---------- */
 emit("-- งาน (thread/request/offer ใส่ทีหลัง เพราะอ้างถึงกันเป็นวง)");
 const taskCols = ["id", "kind", "title", "status", "created_at", "updated_at", "requester_id", "ant_id", "store_id", "listing_id", "round_id", "pickup_label", "pickup_point_id", "dropoff_label", "dropoff_point_id", "items_total", "fee", "handoff_photo", "expires_at", "closed_reason", "note", "eta_min", "laundry", "library", "parcel", "gift",
@@ -596,7 +616,7 @@ if (!AS_FUNCTION) {
     process.exit(1);
   }
   process.stdout.write(`-- Waddle · ฟังก์ชันรีเซ็ตข้อมูลเดโม (สร้างอัตโนมัติ — อย่าแก้ด้วยมือ)
--- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261210000910_demo_reset_v3.sql
+-- สร้างใหม่: TZ=Asia/Bangkok npx tsx supabase/seed/generate-seed.ts --function > supabase/migrations/20261210001700_demo_reset_v4.sql
 -- เนื้อเดียวกับ supabase/reset-demo.sql: ล้างข้อมูลแอปทุกตารางใน public ยกเว้น profiles/accounts/user_prefs แล้วโหลดข้อมูลตัวอย่างใหม่
 -- เรียกได้เฉพาะ service role (ไม่อยู่ใน lib/server/rpc-registry.ts จึงเรียกผ่าน /api/rpc ไม่ได้)
 --   ใช้: node scripts/demo-reset.mjs  (อ่าน SUPABASE_SERVICE_ROLE_KEY จาก .env.local) หรือ SQL Editor: select public.demo_reset();

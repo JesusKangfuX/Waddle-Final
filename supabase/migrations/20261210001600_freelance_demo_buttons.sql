@@ -4,7 +4,9 @@
 -- ไม่มีทางกดแทนผู้ใช้จริงคนอื่น
 
 create or replace function public._is_demo_user(p uuid)
-returns boolean language sql immutable as $$ select p::text like '00000000-0000-4000-8000-%' $$;
+returns boolean language sql immutable set search_path = public as $$ select p::text like '00000000-0000-4000-8000-%' $$;
+revoke execute on function public._is_demo_user(uuid) from public, anon, authenticated;
+grant execute on function public._is_demo_user(uuid) to service_role;
 
 -- ลูกค้าตัวอย่างทักบริการของฉัน + ขอใบเสนอราคา → คืน id ห้องแชท
 create or replace function public.demo_customer_inquiry(p_actor uuid, p_gig text)

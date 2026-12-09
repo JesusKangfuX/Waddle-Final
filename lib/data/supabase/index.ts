@@ -120,7 +120,9 @@ export const data: DataSource = {
       (viaMockRead("listNotifications") as Promise<AppNotification[]>).catch(() => [] as AppNotification[]),
       Promise.all([bridgedTasks("mine"), bridgedTasks("jobs")]).then(([a, b]) => new Set([...a, ...b].map((t: Task) => t.id))),
     ]);
-    const mine = fl.filter((n) => /^\/(freelance|finance|gigs?)(\/|\?|$)/.test(n.href ?? "") || [...tasks].some((id) => (n.href ?? "").includes(id)));
+    // เปิด NEXT_PUBLIC_FREELANCE_DB: แจ้งเตือนฟรีแลนซ์มาจากฐานจริงแล้ว → เหลือจาก mock เฉพาะการเงิน
+    const fromMock = FREELANCE_DB ? /^\/finance(\/|\?|$)/ : /^\/(freelance|finance|gigs?)(\/|\?|$)/;
+    const mine = fl.filter((n) => fromMock.test(n.href ?? "") || [...tasks].some((id) => (n.href ?? "").includes(id)));
     return [...db, ...mine].filter((n) => n.kind !== "chat").sort((a, b) => b.at.localeCompare(a.at));
   },
 

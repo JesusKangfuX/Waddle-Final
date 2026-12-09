@@ -26,6 +26,7 @@ select pg_temp.ok((select count(*) >= 18 from gigs), 'seed gigs loaded');
 select pg_temp.ok((select owner_id is not null and min_price > 0 and jsonb_array_length(portfolio) > 0 from gigs where id = 'g-web-shop'), 'g-web-shop complete');
 select pg_temp.ok((select bool_and(r ? 'fromId' and (r->>'fromId') ~ '^[0-9a-f-]{36}$') from gigs, jsonb_array_elements(reviews) r), 'review authors are uuids');
 select pg_temp.ok((select (portfolio->0->>'photo') like '/freelance/%' from gigs where id = 'g-web-shop'), 'portfolio photo path');
+select pg_temp.ok((select count(*) = 4 from job_posts where status = 'open') and (select count(*) = 2 from proposals where job_id = 'jp-1'), 'seed job posts + proposals');
 
 -- คนที่ยังไม่ล็อกอินดูได้ · เขียนตรงไม่ได้
 set local role anon;
