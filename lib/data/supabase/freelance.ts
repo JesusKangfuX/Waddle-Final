@@ -4,11 +4,13 @@
  * เปิดใช้ด้วย NEXT_PUBLIC_FREELANCE_DB=1 · ไม่ตั้ง = ฟรีแลนซ์ทั้งหมดยังอยู่บน mock เหมือนเดิม (เว็บจริงไม่พังระหว่างย้าย)
  *
  * ขั้นที่ 1 (migration 20261210000900): listGigs, getGig — อ่านตรงจากตาราง gigs (RLS: ทุกคนอ่านได้)
+ * ขั้นที่ 2 (migration 20261210001000): createGig, updateGig, setGigStatus — เขียนผ่าน /api/rpc (คัดกรองข้อความที่ server)
  */
 import type { DataSource } from "@/lib/data/source";
 import type { Gig, GigReview, PortfolioItem, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
 import { sb, currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
 import { gigSearchText, matchesQuery } from "@/lib/search";
+import { rpc } from "@/lib/data/supabase/rpc";
 
 /** ฟรีแลนซ์ใช้ฐานจริงหรือยัง (ตั้งตอน build) */
 export const FREELANCE_DB = process.env.NEXT_PUBLIC_FREELANCE_DB === "1";
@@ -73,7 +75,7 @@ export function mapGig(r: GigRow): Gig {
   return g;
 }
 
-export const freelancePart: Pick<DataSource, "listGigs" | "getGig"> = {
+export const freelancePart: Pick<DataSource, "listGigs" | "getGig" | "createGig" | "updateGig" | "setGigStatus"> = {
   async listGigs(opts = {}) {
     let q = sb().from("gigs").select(GIG_COLS);
     if (!opts.includePaused) q = q.eq("status", "active");
@@ -94,5 +96,20 @@ export const freelancePart: Pick<DataSource, "listGigs" | "getGig"> = {
     const { data, error } = await sb().from("gigs").select(GIG_COLS).eq("id", id).maybeSingle();
     if (error) throw new Error(error.message);
     return data ? mapGig(data as GigRow) : null;
+  },
+
+  async createGig(input) {
+    const id = await rpc<string>("create_gig", { p_input: input });
+    const g = await freelancePart.getGig(id);
+    if (!g) throw new Error("เปิดบริการแล้ว แต่โหลดบริการไม่สำเร็จ ลองรีเฟรช");
+    return g;
+  },
+
+  async updateGig(id, input) {
+    await rpc("update_gig", { p_id: id, p_input: input });
+  },
+
+  async setGigStatus(id, status) {
+    await rpc("set_gig_status", { p_id: id, p_status: status });
   },
 };

@@ -43,7 +43,27 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 /** ชื่อ/รายละเอียดของรายการใน p_items: [{ name, qty, price, detail }] */
 const itemTexts = (v: unknown) => list(v).flatMap((it) => [str(obj(it).name), str(obj(it).detail)]);
 
+/** ข้อความของบริการฟรีแลนซ์ใน p_input (NewGigInput) ที่ลูกค้าจะเห็น */
+const gigTexts = (v: unknown) => {
+  const g = obj(v);
+  return [
+    str(g.title),
+    str(g.customType),
+    ...list(g.tags).map(str),
+    str(g.summary),
+    str(g.description),
+    str(g.area),
+    ...list(g.includes).map(str),
+    ...list(g.portfolio).flatMap((p) => [str(obj(p).title), str(obj(p).caption)]),
+  ];
+};
+
 export const RPC: Record<string, RpcSpec> = {
+  /* ---------- ฟรีแลนซ์: บริการของฉัน (migration 20261210001000) ---------- */
+  create_gig: { where: "บริการฟรีแลนซ์", what: "บันทึกบริการ", texts: (a) => gigTexts(a.p_input) },
+  update_gig: { where: "บริการฟรีแลนซ์", what: "บันทึกบริการ", texts: (a) => gigTexts(a.p_input) },
+  set_gig_status: { where: "สถานะบริการ" },
+
   /* ---------- วงจรงาน (D-019 ถึง D-022) ---------- */
   create_task: {
     where: "ฝากงานบริการ",
