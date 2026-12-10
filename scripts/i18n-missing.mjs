@@ -19,7 +19,7 @@ const SKIP_DIRS = new Set(["node_modules", ".next"]);
 const SKIP_FILES = [/^app[\\/]dev[\\/]/];
 // arrays that are word lists for matching, never rendered
 const SKIP_ARRAY_PROPS = { "lib/moderation.ts": ["thai", "latin", "except"], };
-const SKIP_DECLS = { "lib/search.ts": ["SYNONYMS", "DICTIONARY"], "lib/thai.ts": ["WORDS"], "lib/moderation.ts": ["BANK", "LINE_ID"] };
+const SKIP_DECLS = { "lib/search.ts": ["SYNONYMS", "DICTIONARY", "SPELLING"], "lib/thai.ts": ["WORDS"], "lib/moderation.ts": ["BANK", "LINE_ID"] };
 
 function walk(dir, acc) {
   for (const name of readdirSync(dir)) {

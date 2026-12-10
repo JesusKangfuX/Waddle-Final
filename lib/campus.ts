@@ -9,7 +9,7 @@ import { SKILL_EMOJI } from "@/lib/skills";
 export type CampusService = { key: string; label: string; short: string; hint: string; icon: LucideIcon; tone: Tone; href: string; /** ภาพวัตถุ 3D แบบเมนูฟรีแลนซ์ (ArtIcon) */ emoji: string };
 
 export const CAMPUS_SERVICES: CampusService[] = [
-  { key: "food", label: "ฝากซื้ออาหาร", short: "ซื้ออาหาร", hint: "สั่งร้านในมอ ส่งถึงจุดนัดรับ", icon: UtensilsCrossed, tone: "orange", href: "/food", emoji: "🍜" },
+  { key: "food", label: "สั่งอาหาร", short: "สั่งอาหาร", hint: "สั่งร้านในมอ ส่งถึงจุดนัดรับ", icon: UtensilsCrossed, tone: "orange", href: "/food", emoji: "🍜" },
   { key: "parcel", label: "รับ-ส่งพัสดุ", short: "รับ-ส่งพัสดุ", hint: "รับจากป้อม ส่งถึงหอ/ตึกเรียน", icon: Package, tone: "sky", href: "/parcel", emoji: "📦" },
   { key: "buy", label: "ฝากซื้อของ", short: "ซื้อของ", hint: "ของใช้ เครื่องเขียน ขนม", icon: ShoppingBasket, tone: "orange", href: "/request/new?category=buy", emoji: "🛒" },
   { key: "print", label: "ฝากปริ้นงาน", short: "ปริ้นงาน", hint: "ปริ้น ถ่ายเอกสาร เย็บเล่ม", icon: Printer, tone: "sky", href: "/request/new?category=print", emoji: "🖨️" },

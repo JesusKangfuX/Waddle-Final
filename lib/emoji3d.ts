@@ -20,6 +20,7 @@ const FILES: Record<string, string> = {
   "🎸": "1f3b8",
   "🎹": "1f3b9",
   "🏆": "1f3c6",
+  "🏃": "1f3c3",
   "🏋": "1f3cb",
   "🏐": "1f3d0",
   "🏪": "1f3ea",

@@ -200,7 +200,7 @@ export function TrackerScreen() {
           <section aria-labelledby="runner-title" className="flex flex-col gap-3 rounded-[22px] bg-white p-4 shadow-soft">
             <div className="flex items-center justify-between">
               <h2 id="runner-title" className="text-sm font-semibold text-ink-muted">
-                {freelance ? "ฟรีแลนซ์ที่จ้าง" : "ผู้รับงานนี้"}
+                {freelance ? "ฟรีแลนซ์ที่จ้าง" : "คนรับงานนี้"}
               </h2>
               <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", RUNNER_STEP_TONE[task.status] ?? "bg-cream-deep text-ink-soft")}>{meta.label}</span>
             </div>

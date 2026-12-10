@@ -3264,7 +3264,7 @@ export const data: DataSource = {
     const d = load();
     const q = query.trim().toLowerCase();
     if (!q) return ok({ stores: [], menuItems: [], listings: [], activities: [] });
-    const has = (...s: string[]) => s.some((x) => x.toLowerCase().includes(q));
+    const has = (...s: (string | undefined)[]) => matchesQuery(s.filter(Boolean).join(" "), q);
     return ok({
       stores: d.stores.filter((s) => has(s.name, s.tagline, s.location)),
       menuItems: d.menu

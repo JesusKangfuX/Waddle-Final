@@ -203,7 +203,7 @@ export function AdminDisputeScreen() {
           </Card>
           <Card className="flex flex-col gap-3 p-4">
             {[
-              { role: "ผู้ฝาก", u: requester },
+              { role: "คนฝาก", u: requester },
               { role: "คนรับงาน", u: ant },
             ].map(({ role, u }) =>
               u ? (
@@ -238,12 +238,12 @@ export function AdminDisputeScreen() {
       <div className="mt-4 flex flex-col gap-3">
         {resolved ? (
           <Notice tone="info" title="ตัดสินแล้ว">
-            {task.dispute.resolution === "refund_user" ? "คืนเงินผู้ฝาก (DEMO)" : "โอนเงินให้คนรับงาน (DEMO)"} · {task.dispute.resolvedAt ? dateTime(task.dispute.resolvedAt) : ""}
+            {task.dispute.resolution === "refund_user" ? "คืนเงินคนฝาก (DEMO)" : "โอนเงินให้คนรับงาน (DEMO)"} · {task.dispute.resolvedAt ? dateTime(task.dispute.resolvedAt) : ""}
           </Notice>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <Button variant="secondary" onClick={() => setDecision("refund_user")}>
-              คืนเงินผู้ฝาก
+              คืนเงินคนฝาก
             </Button>
             <Button onClick={() => setDecision("release_ant")}>โอนเงินให้คนรับงาน</Button>
           </div>
@@ -253,13 +253,13 @@ export function AdminDisputeScreen() {
         open={decision !== null}
         onOpenChange={(v) => !v && setDecision(null)}
         tone={decision === "release_ant" ? "primary" : "danger"}
-        title={decision === "release_ant" ? "ตัดสินให้โอนเงินให้คนรับงาน?" : "ตัดสินให้คืนเงินผู้ฝาก?"}
+        title={decision === "release_ant" ? "ตัดสินให้โอนเงินให้คนรับงาน?" : "ตัดสินให้คืนเงินคนฝาก?"}
         description={`ยอด ${baht(task.total)} · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`}
-        confirmLabel={decision === "release_ant" ? "โอนให้คนรับงาน" : "คืนเงินผู้ฝาก"}
+        confirmLabel={decision === "release_ant" ? "โอนให้คนรับงาน" : "คืนเงินคนฝาก"}
         cancelLabel="ยังไม่ตัดสิน"
         onConfirm={async () => {
           if (!decision) return;
-          if ((await resolve.mutate(task.id, decision)).ok) toast(decision === "release_ant" ? "โอนเงินให้คนรับงานแล้ว (DEMO)" : "คืนเงินผู้ฝากแล้ว (DEMO)", "success");
+          if ((await resolve.mutate(task.id, decision)).ok) toast(decision === "release_ant" ? "โอนเงินให้คนรับงานแล้ว (DEMO)" : "คืนเงินคนฝากแล้ว (DEMO)", "success");
         }}
       />
     </>

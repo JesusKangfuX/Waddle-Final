@@ -94,7 +94,7 @@ select pg_temp.ok((select status = 'awaiting_payment' and ant_id = :A and thread
 select pg_temp.ok((select count(*) = 2 from thread_members m join tasks t on t.thread_id = m.thread_id
   where t.id = (select v from ids where k = 't1')), 'thread has both members');
 select pg_temp.fails(format('select accept_job(%L, %L)', :B, (select v from ids where k = 't1')), 'มีคนรับไปแล้ว');
-select pg_temp.fails(format('select start_job(%L, %L)', :A, (select v from ids where k = 't1')), 'รอผู้ฝากชำระเงินก่อน');
+select pg_temp.fails(format('select start_job(%L, %L)', :A, (select v from ids where k = 't1')), 'รอคนฝากชำระเงินก่อน');
 
 -- RLS: มดยังไม่เห็นเบอร์/เลขห้องก่อนผู้ฝากจ่าย
 select pg_temp.as_user(:A);
@@ -165,7 +165,7 @@ insert into ids values ('t3', create_task(:R, 'custom', 'ต่อคิวแ�
 select accept_job(:A, (select v from ids where k = 't3'));
 select pay_task(:R, (select v from ids where k = 't3'));
 select start_job(:A, (select v from ids where k = 't3'));
-select pg_temp.fails(format('select cancel_task(%L, %L)', :R, (select v from ids where k = 't3')), 'มดเริ่มงานแล้ว');
+select pg_temp.fails(format('select cancel_task(%L, %L)', :R, (select v from ids where k = 't3')), 'คนรับงานเริ่มงานแล้ว');
 
 -- ข้อพิพาท → แอดมินตัดสินคืนเงิน
 select open_dispute(:R, (select v from ids where k = 't3'), 'not_received', 'ไม่ได้ของ');

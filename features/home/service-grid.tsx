@@ -7,7 +7,7 @@ export type HomeService = { key: string; title: string; sub: string; tag?: strin
 
 /** บริการหลัก 6 อย่างของ Waddle (D-114) — Food · ร้านค้า · ตลาดนักศึกษา · ฝากงานในมอ · จ้างฟรีแลนซ์ · อื่น ๆ */
 export const HOME_SERVICES: HomeService[] = [
-  { key: "food", title: "Food", sub: "สั่งอาหารในมอ", emoji: "🍜", href: "/food", tone: "orange" },
+  { key: "food", title: "อาหาร", sub: "สั่งอาหารในมอ", emoji: "🍜", href: "/food", tone: "orange" },
   { key: "activities", title: "หาเพื่อนทำกิจกรรม", sub: "ค่าย แข่งขัน กีฬา", emoji: "🏆", href: "/activities", tone: "sun" },
   { key: "market", title: "ตลาดนักศึกษา", sub: "ขนม ของมือสอง", emoji: "🛍", href: "/market", tone: "pink" },
   { key: "campus", title: "ฝากงานด่วน", sub: "ซื้อของ ส่งของ ปริ้นงาน", emoji: "🛵", href: "/campus", tone: "sky" },

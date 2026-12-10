@@ -29,12 +29,16 @@ const AREA_PLACE: Record<string, string> = {
 };
 const TONES: Tone[] = ["orange", "red", "sun", "grass", "sky"];
 
-const DRINK = /น้ำ|ชา|กาแฟ|ปั่น|นม|โยเกิร์ต|Coffee|Soda|Signature|เครื่องดื่ม|Boost|อโวคาโด/i;
+// "น้ำ"/"นม" ในชื่ออาหาร (น้ำตก น้ำปลา น้ำมันหอย น้ำพริก ขนมจีน …) ไม่ใช่เครื่องดื่ม — เคยทำให้ก๋วยเตี๋ยวน้ำตกได้ภาพชานม
+const DRINK = /น้ำ(?!ตก|พริก|ซุป|ใส|ข้น|แกง|ปลา|มัน|จิ้ม|ราด|ผึ้ง|ยา|เงี้ยว|เต้าหู้|ซอส|สลัด)|ชา(?!บู)|กาแฟ|ปั่น|นม(?!ปัง|จีน|ครก|เบื้อง|ต้ม|ชั้น)|โยเกิร์ต|Coffee|Soda|Signature|เครื่องดื่ม|Boost|อโวคาโด/i;
+const FOOD = /ข้าว|ขนมจีน|ก๋วยเตี๋ยว|ทอด|แกง|ผัด|ต้ม|ยำ|ไข่เจียว|กะเพรา|หมู|ไก่|เนื้อ|ปลา|กุ้ง/;
 const NOODLE = /ก๋วยเตี๋ยว|เส้น|บะหมี่|เกาเหลา|เกี๊ยว|มาม่า|ราดหน้า|ผัดซีอิ๊ว|สปาเก็ตตี้|พาสต้า|ต้มยำ/;
 const SNACK = /ทานเล่น|กินเล่น|ลูกชิ้น/;
 
-function artOf(text: string, image: string): StoreCategory {
-  if (image === "tea") return "drink";
+function artOf(raw: string, image: string): StoreCategory {
+  const text = raw.replace(/แหนม/g, ""); // "แหนม" มีคำว่า "นม"
+  // รูปต้นทาง "tea" ติดมากับอาหารบางเมนูด้วย → เชื่อเฉพาะเมนูที่ไม่ใช่อาหารชัด ๆ
+  if (image === "tea" && !(FOOD.test(text) && !DRINK.test(text))) return "drink";
   if (image === "noodle") return "noodle";
   if (/ของหวาน/.test(text)) return "dessert";
   if (SNACK.test(text)) return "snack";

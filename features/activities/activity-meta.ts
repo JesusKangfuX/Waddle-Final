@@ -5,7 +5,7 @@ export const ACTIVITY_CATEGORIES: { key: ActivityCategory; label: string; icon: 
   { key: "camp", label: "ค่าย", icon: Tent, tone: "grass", emoji: "⛺" },
   { key: "competition", label: "แข่งขัน", icon: Trophy, tone: "sun", emoji: "🏆" },
   { key: "sport", label: "กีฬา", icon: Volleyball, tone: "orange", emoji: "🏐" },
-  { key: "exercise", label: "ออกกำลังกาย", icon: Dumbbell, tone: "red", emoji: "🏋️" },
+  { key: "exercise", label: "ออกกำลังกาย", icon: Dumbbell, tone: "red", emoji: "🏃" },
   { key: "study_buddy", label: "บัดดี้อ่านหนังสือ", icon: BookOpenText, tone: "sky", emoji: "📖" },
 ];
 

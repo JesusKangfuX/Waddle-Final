@@ -194,4 +194,10 @@ select pg_temp.fails($$update menu_items set price = 5$$, 'permission denied');
 select pg_temp.ok((select count(*) = 1 and bool_and(user_id = '44444444-0000-4000-8000-000000000001') from carts), 'own cart only');
 select pg_temp.as_db();
 
+-- ตะกร้าเก็บรูปจริงของเมนู + เมนูอาหารที่มีคำว่า "น้ำ" ไม่ถูกจัดเป็นเครื่องดื่ม (migration 2200)
+select pg_temp.ok((select art = 'noodle' from menu_items where name = 'ก๋วยเตี๋ยวหมูน้ำตก' limit 1), 'น้ำตก noodle is not a drink');
+select cart_clear(:R);
+select cart_add(:R, s.id, m.id, '[]', 1, '') from menu_items m join stores s on s.id = m.store_id
+where m.photo is not null and m.option_groups = '[]'::jsonb and s.is_open and not m.sold_out and coalesce(m.stock, 1) > 0 limit 1;
+select pg_temp.ok((select (lines->0->>'photo') is not null from carts where user_id = :R), 'cart line keeps photo');
 select 'cart, shops, market: all assertions passed' as result;

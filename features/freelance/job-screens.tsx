@@ -784,7 +784,7 @@ function ProposalBox({
           </>
         ) : (
           <>
-            <p className="text-sm text-ink-muted">ผู้รับงานต้องยืนยันบัตรนักศึกษา เพื่อความปลอดภัยของผู้จ้าง</p>
+            <p className="text-sm text-ink-muted">ฟรีแลนซ์ต้องยืนยันบัตรนักศึกษา เพื่อความปลอดภัยของผู้จ้าง</p>
             <Button variant="secondary" onClick={() => setGate(true)}>
               {guest ? "เข้าสู่ระบบ" : "ดูวิธียืนยันตัวตน"}
             </Button>

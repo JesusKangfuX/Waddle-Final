@@ -333,7 +333,7 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
           <TabsList>
             {hasGigs || (isMe && tabParam === "services") ? <TabsTrigger value="services">บริการ{gigs ? ` (${gigs.length})` : ""}</TabsTrigger> : null}
             {showItems ? <TabsTrigger value="items">สินค้า{items ? ` (${items.length})` : ""}</TabsTrigger> : null}
-            <TabsTrigger value="reviews">รีวิว{reviews ? ` (${reviews.length})` : ""}</TabsTrigger>
+            <TabsTrigger value="reviews">รีวิว{sf || reviews ? ` (${Math.max(sf?.reviewCount ?? 0, reviews?.length ?? 0)})` : ""}</TabsTrigger>
             <TabsTrigger value="about">ข้อมูล</TabsTrigger>
           </TabsList>
 
@@ -443,6 +443,12 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
                 )}
               </div>
             </div>
+            {reviews && sf && sf.reviewCount > reviews.length ? (
+              // คะแนนรวมนับทุกครั้งที่ให้ดาว · รายการด้านล่างคือรีวิวที่มีข้อความ (ตัวเลขสองที่จึงไม่เท่ากัน)
+              <p className="px-1 text-xs text-ink-muted">
+                {`ให้ดาวทั้งหมด ${sf.reviewCount} ครั้ง · แสดงรีวิวที่เขียนข้อความไว้ ${reviews.length} รายการ`}
+              </p>
+            ) : null}
             {!reviews ? (
               <ListSkeleton rows={2} />
             ) : reviews.length ? (

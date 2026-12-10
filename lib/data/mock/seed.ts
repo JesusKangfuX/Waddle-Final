@@ -353,7 +353,7 @@ export function createSeed(now: number = Date.now()): DB {
   const activities: Activity[] = [
     { id: "a-1", hostId: "u-ton", title: "ค่ายอาสาสร้างฝายชะลอน้ำ", category: "camp", startAt: day(9, 7), place: "จ.ราชบุรี (เดินทางรถมหาวิทยาลัย)", capacity: 30, participantIds: ["u-ploy", "u-nut", "u-bank"], description: "ค่ายอาสา 2 วัน 1 คืน ฝึกทำฝาย ปลูกป่า มีพี่เลี้ยงดูแล ไม่มีค่าใช้จ่าย", isExample: true },
     { id: "a-2", hostId: "u-nut", title: "หาเพื่อนร่วมทีม Hackathon", category: "competition", startAt: day(14, 9), place: "ออนไลน์ + ห้องประชุมอาคารเรียนรวม", capacity: 4, participantIds: ["u-nut", ME_ID], description: "ขาด designer 1 คน และ backend 1 คน หัวข้อเมืองอัจฉริยะ", isExample: true },
-    { id: "a-3", hostId: "u-bank", title: "ฟุตซอลเย็นวันพุธ", category: "sport", startAt: day(2, 17, 30), place: "สนามฟุตซอลในร่ม", capacity: 10, participantIds: ["u-bank", "u-ton", "u-nut", "u-ploy", "u-may", "u-admin", "u-x1", "u-x2", "u-x3", "u-x4"], description: "เล่นชิล ๆ ทุกระดับ ใส่รองเท้าพื้นยาง", isExample: true },
+    { id: "a-3", hostId: "u-bank", title: "ฟุตซอลหลังเลิกเรียน", category: "sport", startAt: day(2, 17, 30), place: "สนามฟุตซอลในร่ม", capacity: 10, participantIds: ["u-bank", "u-ton", "u-nut", "u-ploy", "u-may", "u-admin", "u-x1", "u-x2", "u-x3", "u-x4"], description: "เล่นชิล ๆ ทุกระดับ ใส่รองเท้าพื้นยาง", isExample: true },
     { id: "a-4", hostId: "u-ploy", title: "วิ่งรอบมหาลัยตอนเช้า", category: "exercise", startAt: day(1, 6, 30), place: "หน้าโรงยิม", capacity: 15, participantIds: ["u-ploy"], description: "วิ่งเบา ๆ 3 กม. แล้วไปกินข้าวเช้าด้วยกัน", isExample: true },
     { id: "a-5", hostId: "u-may", title: "บัดดี้อ่านหนังสือสอบไฟนอล", category: "study_buddy", startAt: day(3, 18), place: "หอสมุด ชั้น 3 โซนกลุ่ม", capacity: 6, participantIds: ["u-may", "u-ton"], description: "ต่างคนต่างอ่าน ช่วยกันตั้งใจ ไม่ลอกการบ้าน ไม่แชร์ข้อสอบ", isExample: true },
   ];
@@ -515,7 +515,7 @@ export function createSeed(now: number = Date.now()): DB {
       { userId: "u-pun", theme: "orange", headline: "ชาไทยขวด ชงสดทุกเช้า", pinnedIds: ["l-9", "l-10"], followerIds: [], baseFollowers: 61 },
       { userId: "u-june", theme: "grape", headline: "สมุดทำมือ & สติกเกอร์", pinnedIds: ["l-11", "l-12"], followerIds: [], baseFollowers: 22, sections: { "l-11": "สมุดทำมือ", "l-12": "สติกเกอร์วิศวะ" } },
       { userId: "u-ton", theme: "sky", headline: "ข้าวกล่องสั่งล่วงหน้า + รับหิ้วของ", pinnedIds: ["l-13"], followerIds: [], baseFollowers: 210 },
-      { userId: ME_ID, theme: "mint", headline: "ร้านเล็ก ๆ ของฟ้า", pinnedIds: [], followerIds: ["u-ton", "u-ploy", "u-nut"], baseFollowers: 0 },
+      { userId: ME_ID, theme: "mint", headline: "รับทำสไลด์และอินโฟกราฟิก", pinnedIds: [], followerIds: ["u-ton", "u-ploy", "u-nut"], baseFollowers: 0 },
     ],
     gigs: online.gigs,
     quotes: online.quotes,

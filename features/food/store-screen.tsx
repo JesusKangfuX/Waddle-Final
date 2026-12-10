@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Bike, Clock, DoorOpen, MapPin, Plus, Store as StoreIcon, TriangleAlert, Users } from "lucide-react";
 import { data, useQuery } from "@/lib/data";
-import { baht } from "@/lib/format";
+import { baht, clock } from "@/lib/format";
 import { TONE_SOFT_BG } from "@/lib/services";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,12 +18,18 @@ import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
 import { isPickupShop, shopPickupName } from "@/features/food/store-card";
 import { cn } from "@/lib/utils";
+import { useNow } from "@/lib/use-now";
 
 export function StoreScreen() {
   const { storeId } = useParams<{ storeId: string }>();
   const roundId = useSearchParams().get("round");
   const { data: store, loading } = useQuery(`store:${storeId}`, () => data.getStore(storeId));
   const { data: menu } = useQuery(`menu:${storeId}`, () => data.listMenu(storeId));
+  const { data: rounds } = useQuery(roundId ? "rounds" : null, () => data.listRounds());
+  // สั่งรวมรอบ: ค่าหิ้วเป็นของรอบ (หารกันแล้ว) ไม่ใช่ค่าหิ้วแนะนำของร้าน
+  const round = roundId ? rounds?.find((r) => r.id === roundId) : undefined;
+  const now = useNow(30_000);
+  const roundLeft = Boolean(round && now && Date.parse(round.departAt) <= now);
 
   if (loading && !store) return <PageSkeleton />;
   if (!store)
@@ -97,7 +103,7 @@ export function StoreScreen() {
               </span>
             ) : (
               <span className="inline-flex items-center gap-1">
-                <Bike className="size-4" aria-hidden /> ค่าหิ้วแนะนำ {baht(store.fee)}
+                <Bike className="size-4" aria-hidden /> {round && !roundLeft ? `ค่าหิ้วรอบนี้ ${baht(round.feeShare)}` : `ค่าหิ้วแนะนำ ${baht(store.fee)}`}
               </span>
             )}
             <span className="inline-flex items-center gap-1">
@@ -127,7 +133,11 @@ export function StoreScreen() {
         {roundId ? (
           <div className="flex items-center gap-2 rounded-lg border border-line bg-sky-100 p-3 text-sm font-semibold text-ink">
             <Users className="size-5 shrink-0" aria-hidden />
-            กำลังสั่งรวมรอบ — เมนูที่เลือกจะไปกับคนรับงานรอบนี้
+            {roundLeft
+              ? "รอบนี้ออกไปแล้ว — เมนูที่เลือกจะเป็นออเดอร์ปกติ"
+              : round
+                ? `กำลังสั่งรวมรอบ ออก ${clock(round.departAt)} · ค่าหิ้ว ${baht(round.feeShare)} · เมนูที่เลือกจะไปกับคนรับงานรอบนี้`
+                : "กำลังสั่งรวมรอบ — เมนูที่เลือกจะไปกับคนรับงานรอบนี้"}
           </div>
         ) : null}
         {best.length ? (

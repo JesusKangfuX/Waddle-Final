@@ -69,7 +69,7 @@ function OptionGroup({
               {on ? single ? <span className="size-2.5 rounded-full bg-ink" /> : <Check className="size-4" strokeWidth={3.5} /> : null}
             </span>
             <span className="flex-1 font-medium text-ink">{o.name}</span>
-            <span className="text-sm text-ink-muted">{o.price ? `+${baht(o.price)}` : "ฟรี"}</span>
+            <span className="text-sm text-ink-muted">{o.price ? `+${baht(o.price)}` : group.required ? "ราคาปกติ" : "ไม่คิดเพิ่ม"}</span>
           </button>
         );
       })}
@@ -82,8 +82,26 @@ function OptionGroup({
   );
 }
 
-/** ปุ่มลัดสั่งพิเศษ — กดแล้วเติมลงในช่องรายละเอียด (กดซ้ำ = เอาออก) */
-const SPECIAL_REQUESTS = ["ไม่ใส่ผัก", "เผ็ดน้อย", "ไม่เผ็ด", "เพิ่มไข่", "แยกน้ำ", "ไม่ใส่ต้นหอม"];
+/**
+ * ปุ่มลัดสั่งพิเศษ — กดแล้วเติมลงในช่องรายละเอียด (กดซ้ำ = เอาออก) · ชุดปุ่มตามประเภทเมนู
+ * ไม่มีปุ่มที่ร้านต้องคิดเงินเพิ่ม (เช่น เพิ่มไข่) — ของที่มีราคาเพิ่มต้องเป็นตัวเลือกของเมนู ราคาจะได้ถูก
+ */
+const SPECIAL_REQUESTS = {
+  food: ["ไม่ใส่ผัก", "เผ็ดน้อย", "ไม่เผ็ด", "แยกน้ำ", "ไม่ใส่ต้นหอม", "ขอช้อนส้อม"],
+  drink: ["หวานน้อย", "ไม่หวาน", "น้ำแข็งน้อย", "ไม่ใส่น้ำแข็ง", "แยกน้ำแข็ง"],
+  snack: ["แยกถุง", "ไม่ต้องใส่ช้อน"],
+} as const;
+type RequestKind = keyof typeof SPECIAL_REQUESTS;
+
+// ชื่อเมนูที่เป็นเครื่องดื่มแน่ ๆ (กันเมนูอาหารที่ข้อมูลภาพวาดผิดเป็น drink เช่น ก๋วยเตี๋ยวน้ำตก)
+const DRINK_WORD = /ชา(?!บู)|กาแฟ|โกโก้|นม(?!ปัง)|ปั่น|โซดา|น้ำ(?!ตก|พริก|ซุป|ใส|ข้น|แกง|ปลา|มัน|จิ้ม|ราด)|ลาเต้|มัทฉะ|เอสเปรสโซ|อเมริกาโน|คาปูชิโน|มอคค่า|แฟรปป|สมูท|latte|tea|coffee|frapp|soda|juice/i;
+
+/** เมนูนี้เป็นเครื่องดื่ม/ของว่าง/อาหาร — ใช้เลือกชุดปุ่มสั่งพิเศษ */
+function requestKind(item: { name: string; art: string }, storeCategory?: string): RequestKind {
+  if (item.art === "drink" && (storeCategory === "drink" || DRINK_WORD.test(item.name))) return "drink";
+  if (item.art === "dessert" || item.art === "snack") return "snack";
+  return "food";
+}
 
 export function ItemScreen() {
   const router = useRouter();
@@ -192,7 +210,7 @@ export function ItemScreen() {
         ) : (
           <Field label="รายละเอียดเพิ่มเติม / สั่งพิเศษ" htmlFor="item-note" optional hint="บอกร้านได้เลย ร้านจะเห็นพร้อมออเดอร์">
             <div role="group" aria-label="ตัวเลือกสั่งพิเศษ" className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-1">
-              {SPECIAL_REQUESTS.map((r) => {
+              {SPECIAL_REQUESTS[requestKind(item, store?.category)].map((r) => {
                 const on = note.split(" · ").includes(r);
                 return (
                   <Chip key={r} selected={on} className="h-9 px-3.5" onClick={() => setNote((cur) => {
@@ -205,7 +223,14 @@ export function ItemScreen() {
                 );
               })}
             </div>
-            <Textarea id="item-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="เช่น ไม่ใส่ผัก แยกน้ำ ไข่ดาวไม่สุก" />
+            <Textarea
+              id="item-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={120}
+              placeholder={{ food: "เช่น ไม่ใส่ผัก แยกน้ำ", drink: "เช่น หวานน้อย น้ำแข็งน้อย", snack: "เช่น แยกถุงให้ 2 ถุง" }[requestKind(item, store?.category)]}
+            />
+            <p className="mt-1.5 text-xs text-ink-muted">ของที่ร้านคิดเงินเพิ่ม (เช่น เพิ่มไข่ดาว) เลือกได้จากตัวเลือกด้านบนเท่านั้น · ราคาจะได้ตรงกับที่จ่าย</p>
           </Field>
         )}
       </div>

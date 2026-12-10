@@ -103,7 +103,7 @@ select pg_temp.ok((select task_id = (select v from ids where k = 'task1') from c
 select pg_temp.ok((select status = 'matched' and accepted_offer_id = (select v from ids where k = 'offA')
   and task_id = (select v from ids where k = 'task1') from service_requests where id = (select v from ids where k = 'rq1')), 'request matched');
 select pg_temp.ok((select status = 'closed' from offers where ant_id = :B and request_id = (select v from ids where k = 'rq1')), 'other offers closed');
-select pg_temp.ok(exists (select 1 from messages where thread_id = (select v from ids where k = 'thB') and text like 'ผู้ฝากเลือกข้อเสนออื่นแล้ว%'), 'closed offer gets system message');
+select pg_temp.ok(exists (select 1 from messages where thread_id = (select v from ids where k = 'thB') and text like 'คนฝากเลือกข้อเสนออื่นแล้ว%'), 'closed offer gets system message');
 select pg_temp.fails(format('select accept_offer(%L, %L)', :R, (select v from ids where k = 'offA')), 'ใช้ไม่ได้แล้ว');
 select pg_temp.fails(format('select cancel_request(%L, %L)', :R, (select v from ids where k = 'rq1')), 'ยังไม่ได้เลือกข้อเสนอ');
 

@@ -14,6 +14,7 @@ import type { DataSource } from "@/lib/data/source";
 import type { Activity, Cart, CartLine, Listing, MarketItem, MarketQuery, MenuItem, PickupPoint, SearchResults, Store, Task } from "@/lib/data/types";
 import { createClient } from "@/lib/supabase/client";
 import { rpc } from "@/lib/data/supabase/rpc";
+import { matchesQuery } from "@/lib/search";
 import { mapTask, type Row } from "@/lib/data/supabase/mappers";
 import { currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
 import { buildMarketItems, type MarketSource } from "@/lib/data/supabase/market-items";
@@ -317,7 +318,8 @@ export const marketPart: Pick<
   async search(query): Promise<SearchResults> {
     const q = query.trim().toLowerCase();
     if (!q) return { stores: [], menuItems: [], listings: [], activities: [] };
-    const has = (...s: (string | undefined)[]) => s.some((x) => (x ?? "").toLowerCase().includes(q));
+    // แยกคำ + คำพ้อง + คำที่สะกดผิดบ่อย (lib/search.ts) — "กระเพรา" เจอ "กะเพรา"
+    const has = (...s: (string | undefined)[]) => matchesQuery(s.filter(Boolean).join(" "), q);
     const uid = await currentUserId();
     const [storesRes, menuRes, listingsRes, activities, blocked] = await Promise.all([
       sb().from("stores").select("*"),

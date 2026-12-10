@@ -803,8 +803,9 @@ export function GigScreen() {
               <History className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
               {history ? (
                 <span>
-                  งานที่รับจริงล่าสุด{" "}
-                  <b className="text-ink">{history.min === history.max ? baht(history.min) : `${baht(history.min)}–${history.max.toLocaleString("th-TH")}`}</b> ({history.count} งาน)
+                  ราคาจริง {history.count} งานล่าสุด{" "}
+                  <b className="text-ink">{history.min === history.max ? baht(history.min) : `${baht(history.min)}–${history.max.toLocaleString("th-TH")}`}</b>
+                  {gig.ordersDone > history.count ? ` · จากที่จ้างทั้งหมด ${gig.ordersDone} ครั้ง` : ""}
                 </span>
               ) : gig.portfolio.some((p) => p.price) ? (
                 <span>ยังไม่มีประวัติงานในแอป · ดูราคาจริงของผลงานตัวอย่างในภาพด้านบน</span>

@@ -24,7 +24,7 @@ export type ServiceEntry = {
 
 /** ไอคอนบริการบนหน้าแรก (ลำดับ = ลำดับแสดงผล) */
 export const SERVICES: ServiceEntry[] = [
-  { key: "food", label: "ฝากซื้ออาหาร", short: "อาหาร", href: "/food", icon: UtensilsCrossed, tone: "orange" },
+  { key: "food", label: "สั่งอาหาร", short: "อาหาร", href: "/food", icon: UtensilsCrossed, tone: "orange" },
   { key: "parcel", label: "ส่งพัสดุ", short: "พัสดุ", href: "/parcel", icon: Package, tone: "sky" },
   { key: "gift", label: "ฝากของให้เพื่อน", short: "ฝากของ", href: "/gift", icon: Gift, tone: "red" },
   { key: "laundry", label: "ซักผ้า", short: "ซักผ้า", href: "/laundry", icon: WashingMachine, tone: "sky" },
@@ -38,7 +38,7 @@ export const SERVICES: ServiceEntry[] = [
 export const ERRAND_SERVICES = SERVICES.filter((s) => ["food", "parcel", "gift", "laundry", "library"].includes(s.key));
 
 export const KIND_LABEL: Record<ServiceKind, string> = {
-  food: "ฝากซื้ออาหาร",
+  food: "สั่งอาหาร",
   parcel: "ส่งพัสดุ",
   gift: "ฝากของให้เพื่อน",
   laundry: "ซักผ้า",

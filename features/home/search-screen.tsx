@@ -72,14 +72,18 @@ export function SearchScreen() {
   const total = (gigs?.length ?? 0) + campus.length + stores.length + menuItems.length + (listings?.length ?? 0) + acts.length;
   const enc = encodeURIComponent(q);
 
+  // ค้นของกิน (เจอเมนู/ร้าน แต่ไม่เจอบริการฟรีแลนซ์) → ไม่ชวนโพสต์หาฟรีแลนซ์ เช่น ค้น "กะเพรา"
+  const foodOnly = !gigs?.length && (menuItems.length > 0 || stores.length > 0);
   const fallbacks = q ? (
     <div className="flex flex-col gap-2">
-      <FallbackLink
-        href={`/freelance/post?q=${enc}`}
-        emoji="📣"
-        title={gigs?.length ? "ไม่เจอคนที่ใช่? โพสต์งาน" : `โพสต์หาฟรีแลนซ์ “${q}”`}
-        body="บอกว่าอยากได้อะไร ให้ฟรีแลนซ์เสนอราคาเข้ามาให้เลือก"
-      />
+      {foodOnly ? null : (
+        <FallbackLink
+          href={`/freelance/post?q=${enc}`}
+          emoji="📣"
+          title={gigs?.length ? "ไม่เจอคนที่ใช่? โพสต์งาน" : `โพสต์หาฟรีแลนซ์ “${q}”`}
+          body="บอกว่าอยากได้อะไร ให้ฟรีแลนซ์เสนอราคาเข้ามาให้เลือก"
+        />
+      )}
       {kmutt ? (
         <FallbackLink
           href={`/request/new?category=buy&title=${enc}`}
