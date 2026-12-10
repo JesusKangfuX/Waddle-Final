@@ -3,20 +3,17 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Check, ChevronRight, Clock3, Mail, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronRight, Clock3, Mail, X } from "lucide-react";
 import { data, useMutation, useQuery, type Account } from "@/lib/data";
-import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, loginMethodLabel, type Capabilities, type Capability } from "@/lib/identity";
-import { isPassportValid, normalizePassport, type IdDocType } from "@/lib/auth-rules";
+import { capabilitiesOf, KMUTT_EMAIL, loginMethodLabel, type Capabilities, type Capability } from "@/lib/identity";
 import { toast } from "@/lib/toast";
 import { safeNext } from "@/components/ui/access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input } from "@/components/ui/field";
 import { revealFirstError } from "@/components/ui/form-feedback";
 import { StickyAction } from "@/components/ui/mobile-frame";
-import { Notice } from "@/components/ui/notice";
 import { PhotoInput } from "@/components/ui/photo-input";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
@@ -26,7 +23,7 @@ const isCapability = (v: string | null): v is Capability => v === "request" || v
 const allows = (c: Capabilities, need: Capability) => (need === "run" ? c.canRun : need === "sell" ? c.canSell : c.canRequest);
 
 /**
- * V1 ยืนยันตัวตน — คนใน มจธ.: อีเมล + บัตรนักศึกษา · คนนอก: อีเมล/Google + บัตรประชาชนหรือพาสปอร์ต (D-122)
+ * V1 ยืนยันตัวตน — คนใน มจธ.: อีเมล + บัตรนักศึกษา · คนนอก: แค่บัญชีอีเมล/Google ไม่ต้องส่งเอกสาร (D-123)
  * ?next= หน้าที่ผู้ใช้ค้างไว้ · ?need= สิทธิ์ที่หน้านั้นต้องใช้ → ยืนยันพอแล้วโชว์ "กลับไปทำต่อ"
  */
 export function VerifyScreen() {
@@ -44,7 +41,7 @@ export function VerifyScreen() {
   return (
     <>
       {/* ย้อนกลับ = กลับไปหน้าที่ค้างไว้ (ไม่ใช่หน้าที่ปิดตาย) */}
-      <TopBar title="ยืนยันตัวตน" subtitle={me ? caps.badge : undefined} backHref={next ?? "/profile"} />
+      <TopBar title={current === "kmutt" ? "ยืนยันตัวตน" : "บัญชีของฉัน"} subtitle={me ? caps.badge : undefined} backHref={next ?? "/profile"} />
       <div className={cn("flex flex-col gap-5 px-4 pt-1", ready ? "pb-action" : "pb-10")}>
         <Card className="p-4">
           <p className="text-sm font-semibold">ตอนนี้บัญชีนี้ทำอะไรได้บ้าง</p>
@@ -55,13 +52,13 @@ export function VerifyScreen() {
           </ul>
         </Card>
 
-        <p className="-mb-2 text-sm font-semibold text-ink-muted">{current === "kmutt" ? "นักศึกษา / บุคลากร มจธ. ยืนยัน 2 ขั้น" : "บุคคลทั่วไป ยืนยัน 2 ขั้น"}</p>
+        <p className="-mb-2 text-sm font-semibold text-ink-muted">{current === "kmutt" ? "นักศึกษา / บุคลากร มจธ. ยืนยัน 2 ขั้น" : "บุคคลทั่วไป"}</p>
 
         {current === "kmutt" ? <KmuttSteps account={me.account} /> : <ExternalSteps account={me.account} />}
 
-        <p className="text-center text-xs text-ink-muted">
-          DEMO: ไม่มีการส่งอีเมล/SMS จริง รหัสจะแสดงบนจอ · ห้ามใช้บัตรจริงตอนทดสอบ
-        </p>
+        {current === "kmutt" ? (
+          <p className="text-center text-xs text-ink-muted">DEMO: ไม่มีการส่งอีเมล/SMS จริง รหัสจะแสดงบนจอ · ห้ามใช้บัตรจริงตอนทดสอบ</p>
+        ) : null}
       </div>
       {ready && next ? (
         <StickyAction>
@@ -245,43 +242,8 @@ function KmuttSteps({ account }: { account: Account }) {
   );
 }
 
-const DOC: Record<IdDocType, { tab: string; number: string; photo: string }> = {
-  thai_id: { tab: "บัตรประชาชนไทย", number: "เลขบัตรประชาชน 13 หลัก", photo: "รูปบัตรประชาชน (ด้านหน้า)" },
-  passport: { tab: "พาสปอร์ต", number: "เลขพาสปอร์ต", photo: "รูปหน้าพาสปอร์ตที่มีรูปถ่าย" },
-};
-
-/** บุคคลทั่วไป: บัญชีที่ใช้เข้าสู่ระบบ + ยืนยันด้วยบัตรประชาชนหรือพาสปอร์ต (D-122) */
+/** บุคคลทั่วไป: ไม่ต้องยืนยันเอกสาร (D-123) — แสดงแค่บัญชีที่ใช้เข้าสู่ระบบ */
 function ExternalSteps({ account }: { account: Account }) {
-  const [docType, setDocType] = useState<IdDocType>("thai_id");
-  const [idNo, setIdNo] = useState("");
-  const [country, setCountry] = useState("");
-  const [card, setCard] = useState("");
-  const [selfie, setSelfie] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [tried, setTried] = useState(false);
-  const submit = useMutation(data.submitIdCard);
-  const approved = account.idCard === "approved";
-  const passport = docType === "passport";
-  const doc = DOC[docType];
-  const numberOk = passport ? isPassportValid(idNo) : isThaiIdValid(idNo);
-  // ตรวจทุกช่องพร้อมกัน แสดงตัวแดงครบทุกช่องจากบนลงล่าง (ไม่ใช่ทีละ toast)
-  const errors = tried
-    ? {
-        idNo: !numberOk
-          ? idNo
-            ? passport
-              ? "เลขพาสปอร์ตต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 6–9 ตัว"
-              : "เลขบัตรประชาชนไม่ถูกต้อง ตรวจอีกครั้ง"
-            : `ใส่${doc.number}`
-          : undefined,
-        country: passport && !country.trim() ? "ระบุประเทศที่ออกพาสปอร์ต" : undefined,
-        card: !card ? `แนบ${doc.photo}` : undefined,
-        selfie: !selfie ? "แนบรูปถ่ายตัวเองคู่กับเอกสาร" : undefined,
-        consent: !consent ? "ติ๊กยินยอมก่อนยืนยันตัวตน" : undefined,
-      }
-    : {};
-  const valid = numberOk && (!passport || Boolean(country.trim())) && Boolean(card) && Boolean(selfie) && consent;
-
   return (
     <div className="flex flex-col gap-3">
       <Step n={1} title="บัญชีที่ใช้เข้าสู่ระบบ" state="done">
@@ -293,98 +255,7 @@ function ExternalSteps({ account }: { account: Account }) {
           </span>
           <Check className="size-4 shrink-0 text-grass-700" aria-hidden />
         </p>
-        {approved ? null : <p className="text-sm text-ink-muted">ขั้นนี้อย่างเดียวยังดูได้อย่างเดียว · ยืนยันเอกสารในขั้นที่ 2 เพื่อทักแชทและจ้างงาน</p>}
-      </Step>
-
-      <Step n={2} title="บัตรประชาชน หรือพาสปอร์ต" state={approved ? "done" : account.idCard === "pending" ? "pending" : "todo"}>
-        {approved ? (
-          <p className="text-sm text-ink-soft">ทักแชทและจ้างฟรีแลนซ์ได้แล้ว · รับงานและเปิดร้านได้เฉพาะคน มจธ.</p>
-        ) : account.idCard === "pending" ? (
-          <PendingBox what="เอกสารยืนยันตัวตน" />
-        ) : (
-          <>
-            <p className="text-sm text-ink-muted">เลขเอกสาร + รูปเอกสาร + เซลฟี่คู่เอกสาร + ยินยอม PDPA · ระบบตรวจอัตโนมัติ ข้อมูลถูกต้องผ่านทันที</p>
-            <div role="radiogroup" aria-label="ชนิดเอกสาร" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream-deep p-1">
-              {(Object.keys(DOC) as IdDocType[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={docType === k}
-                  onClick={() => {
-                    setDocType(k);
-                    setIdNo("");
-                    setTried(false);
-                  }}
-                  className={cn(
-                    "press rounded-xl px-2 py-2 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-                    docType === k ? "bg-white text-ink shadow-soft" : "text-ink-muted",
-                  )}
-                >
-                  {DOC[k].tab}
-                </button>
-              ))}
-            </div>
-            <Notice tone="info" title="ข้อมูลส่วนบุคคล">
-              ใช้ตรวจว่าเป็นบุคคลจริงเท่านั้น หลังตรวจเสร็จระบบลบรูปเอกสารและรูปถ่าย เก็บไว้เพียงผลการยืนยันและเลข 4 ตัวท้าย
-            </Notice>
-            {passport ? (
-              <>
-                <Field label={doc.number} htmlFor="idno" error={errors.idNo} hint="ตัวอักษรอังกฤษหรือตัวเลข 6–9 ตัว เช่น AA1234567">
-                  <Input
-                    id="idno"
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={12}
-                    value={idNo}
-                    onChange={(e) => setIdNo(normalizePassport(e.target.value))}
-                    aria-invalid={Boolean(errors.idNo)}
-                  />
-                </Field>
-                <Field label="ประเทศที่ออกพาสปอร์ต" htmlFor="id-country" error={errors.country}>
-                  <Input
-                    id="id-country"
-                    autoComplete="country-name"
-                    maxLength={40}
-                    placeholder="เช่น Japan, Myanmar, France"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    aria-invalid={Boolean(errors.country)}
-                  />
-                </Field>
-              </>
-            ) : (
-              <Field label={doc.number} htmlFor="idno" error={errors.idNo} hint="DEMO: ใช้เลขตัวอย่าง 1234567890121">
-                <Input id="idno" inputMode="numeric" maxLength={13} value={idNo} onChange={(e) => setIdNo(e.target.value.replace(/\D/g, ""))} aria-invalid={Boolean(errors.idNo)} />
-              </Field>
-            )}
-            <PhotoInput id="id-card" label={doc.photo} value={card} onChange={setCard} error={errors.card} />
-            <PhotoInput id="selfie" label="รูปถ่ายตัวเองคู่กับเอกสาร" value={selfie} onChange={setSelfie} error={errors.selfie} />
-            <div className="flex flex-col gap-1">
-              <label htmlFor="pdpa" className="flex items-start gap-3 text-sm text-ink-soft">
-                <Checkbox id="pdpa" checked={consent} onCheckedChange={(v) => setConsent(v === true)} aria-invalid={Boolean(errors.consent) || undefined} className="mt-0.5" />
-                <span>ยินยอมให้ตรวจข้อมูลเอกสารและเทียบใบหน้า เพื่อยืนยันตัวตนตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล</span>
-              </label>
-              {errors.consent ? (
-                <p role="alert" className="pl-9 text-sm font-medium text-red-700">
-                  {errors.consent}
-                </p>
-              ) : null}
-            </div>
-            <Button
-              loading={submit.pending}
-              onClick={async () => {
-                setTried(true);
-                if (!valid) return revealFirstError();
-                if ((await submit.mutate(idNo, card, selfie, consent, docType, passport ? country.trim() : undefined)).ok) toast("ยืนยันตัวตนสำเร็จ", "success");
-              }}
-            >
-              <ShieldCheck aria-hidden />
-              ยืนยันตัวตน
-            </Button>
-          </>
-        )}
+        <p className="text-sm text-ink-soft">บุคคลทั่วไปไม่ต้องส่งเอกสาร ทักแชทและจ้างฟรีแลนซ์ได้เลย · รับงานและเปิดร้านได้เฉพาะคน มจธ.</p>
       </Step>
     </div>
   );

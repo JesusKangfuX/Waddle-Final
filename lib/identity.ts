@@ -2,7 +2,7 @@
  * สิทธิ์การใช้งานตามการยืนยันตัวตน
  *
  * คนใน มจธ.  : ยืนยันอีเมล มจธ. → ฝากงาน/สั่งของได้ · + บัตรนักศึกษาผ่าน → รับงาน (คนรับงาน) และเปิดร้านได้
- * คนนอก      : สมัครด้วยอีเมล + รหัสผ่าน หรือ Google → ดูได้อย่างเดียว · + บัตรประชาชน/พาสปอร์ตผ่าน → ฝากงาน/สั่งของได้ (D-122)
+ * คนนอก      : สมัครด้วยอีเมล + รหัสผ่าน หรือ Google → จ้างฟรีแลนซ์/ทักแชทได้ทันที ไม่ต้องยืนยันเอกสาร (D-123)
  *              คนนอกรับงานและเปิดร้านไม่ได้
  */
 import type { Account, Me } from "@/lib/data/types";
@@ -51,18 +51,8 @@ export function capabilitiesOf(me: Pick<Me, "account"> | undefined | null): Capa
       };
     return { level: "view", isKmutt: true, canRequest: false, canRun: false, canSell: false, badge: "ยังไม่ยืนยันอีเมล", next: "ยืนยันอีเมล มจธ. เพื่อเริ่มใช้งาน" };
   }
-  if (a.idCard === "approved")
-    return { level: "verified", isKmutt: false, canRequest: true, canRun: false, canSell: false, badge: "บุคคลทั่วไป · ยืนยันแล้ว" };
-  return {
-    level: "view",
-    isKmutt: false,
-    canRequest: false,
-    canRun: false,
-    canSell: false,
-    badge: a.idCard === "pending" ? "เอกสารยืนยันตัวตนรอตรวจ" : "ดูได้อย่างเดียว",
-    next: a.idCard === "pending" ? undefined : "ยืนยันบัตรประชาชนหรือพาสปอร์ตเพื่อทักแชทและจ้างฟรีแลนซ์",
-    pending: a.idCard === "pending",
-  };
+  // บุคคลทั่วไป: สมัคร/เข้าสู่ระบบแล้วจ้างฟรีแลนซ์และทักแชทได้ทันที ไม่ต้องยืนยันเอกสาร (D-123) · รับงาน/เปิดร้านไม่ได้
+  return { level: "basic", isKmutt: false, canRequest: true, canRun: false, canSell: false, badge: "บุคคลทั่วไป" };
 }
 
 /** ส่งบัตรนักศึกษาให้ผ่าน (รอตรวจ = ส่งแล้ว ไม่ต้องทำอะไรเพิ่ม) */
@@ -82,9 +72,7 @@ export const CAPABILITY_TEXT: Record<Capability, { title: string; body: (c: Capa
     body: (c) =>
       c.isKmutt
         ? "ยืนยันอีเมล มจธ. ก่อน แล้วจ้างฟรีแลนซ์และฝากงานได้ทันที"
-        : c.pending
-          ? "ระบบกำลังตรวจเอกสารยืนยันตัวตน ผ่านแล้วทักแชทและจ้างฟรีแลนซ์ได้ทันที ระหว่างนี้ดูบริการและผลงานได้ตามปกติ"
-          : "บุคคลทั่วไปยืนยันบัตรประชาชนหรือพาสปอร์ต + เซลฟี่คู่เอกสารก่อนทักแชทหรือจ้าง (กันมิจฉาชีพ) ระบบตรวจอัตโนมัติ ผ่านทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ",
+        : "เข้าสู่ระบบหรือสมัครสมาชิกก่อน (อีเมล หรือ Google) แล้วทักแชทและจ้างฟรีแลนซ์ได้ทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ",
   },
   run: {
     title: "รับงานได้เฉพาะคน มจธ.",
@@ -102,7 +90,7 @@ export function capabilityTitle(need: Capability, c: Capabilities): string {
   if (need === "request") {
     if (c.isKmutt) return "ยืนยันอีเมล มจธ. ก่อนจ้างหรือฝากงาน";
     if (c.level === "guest") return CAPABILITY_TEXT.request.title;
-    return c.pending ? "เอกสารยืนยันตัวตนรอตรวจ" : "ยืนยันตัวตนก่อนจ้างฟรีแลนซ์";
+    return "เข้าสู่ระบบก่อนจ้างฟรีแลนซ์";
   }
   if (!c.isKmutt) return CAPABILITY_TEXT[need].title;
   if (c.pending) return "บัตรนักศึกษารอตรวจ";

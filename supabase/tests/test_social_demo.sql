@@ -42,6 +42,9 @@ update accounts set student_card = 'approved'
 \set S2 '''55555555-0000-4000-8000-000000000002'''
 \set S3 '''55555555-0000-4000-8000-000000000003'''
 \set X '''55555555-0000-4000-8000-000000000004'''
+-- D-123: คนนอกจ้างได้ทันที → ด่าน "ยืนยันตัวตนก่อน" ทดสอบด้วยคน มจธ. ที่ยังไม่ยืนยันอีเมล
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('55555555-0000-4000-8000-000000000099', 'unverified.55@mail.kmutt.ac.th', null, '{"name":"ยังไม่ยืนยัน"}');
+\set U '''55555555-0000-4000-8000-000000000099'''
 \set TON '''00000000-0000-4000-8000-000000000002'''
 \set MAY '''00000000-0000-4000-8000-000000000003'''
 
@@ -68,7 +71,7 @@ select pg_temp.fails(format('select update_storefront(%L, %L, p_sections => %L::
   (select jsonb_object_agg(id, 'หมวด ' || row_number) from (select id, row_number() over (order by id) from listings where seller_id = :S1
    union all select 'm-s1a', 99) x)::text), 'สูงสุด 8 หมวด');
 select pg_temp.fails(format('select update_storefront(%L, %L, p_banner_image => %L)', :S1, 'pink', :S2 || '/banner.jpg'), 'แบนเนอร์');
-select pg_temp.fails(format('select update_storefront(%L, %L)', :X, 'pink'), 'ยืนยันตัวตนก่อนฝากงาน');
+select pg_temp.fails(format('select update_storefront(%L, %L)', :U, 'pink'), 'ยืนยันตัวตนก่อนฝากงาน');
 
 -- บันทึกจริง: ปักหมุดของคนอื่นถูกตัดทิ้ง · ซ้ำถูกรวม · หมวดของคนอื่นถูกตัด · bio ไปอยู่ใน profiles
 select update_storefront(:S1, 'mint', :S1 || '/banner.jpg', '  ร้าน   สมุดทำมือ  ', '{l-s11,l-s2a,l-s11,m-s1a}', 'ทำสมุดเอง', '{"l-s11":" สมุด ","l-s2a":"แอบใส่"}');
@@ -115,7 +118,7 @@ select pg_temp.ok((select avatar is null from profiles where id = :S1), 'avatar 
 
 /* ---------- รีวิวโปรไฟล์ ---------- */
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :S1, :S1, 'ดีมากเลย'), 'รีวิวตัวเองไม่ได้');
-select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :X, :S1, 'ดีมากเลย'), 'ยืนยันตัวตนก่อนฝากงาน');
+select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :U, :S1, 'ดีมากเลย'), 'ยืนยันตัวตนก่อนฝากงาน');
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 6, %L)', :S2, :S1, 'ดีมากเลย'), 'เลือกดาว');
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :S2, :S1, 'ดี'), 'อย่างน้อย 4');
 select submit_profile_review(:S2, :S1, 4, 'อร่อยดีครับ', '{ของดีตรงปก,อร่อย}');
@@ -140,7 +143,7 @@ insert into ids values ('lf', create_lost_found(:S1, 'lost', 'กุญแจห
 select pg_temp.fails(format('select resolve_lost_found(%L, %L)', :S2, (select v from ids where k = 'lf')), 'เฉพาะโพสต์ของคุณ');
 select resolve_lost_found(:S1, (select v from ids where k = 'lf'));
 select pg_temp.ok((select status = 'resolved' from lost_found where id = (select v from ids where k = 'lf')), 'resolved by poster');
-select pg_temp.fails(format('select create_lost_found(%L, %L, %L, %L, %L)', :X, 'lost', 'บัตร', '', ''), 'ยืนยันตัวตนก่อนฝากงาน');
+select pg_temp.fails(format('select create_lost_found(%L, %L, %L, %L, %L)', :U, 'lost', 'บัตร', '', ''), 'ยืนยันตัวตนก่อนฝากงาน');
 
 /* ---------- ห่าน ---------- */
 select bump_goose(:S1, 'user', 3);

@@ -55,10 +55,12 @@ select pg_temp.ok((select type from accounts where user_id = :O) = 'external', '
 select pg_temp.ok((select type from accounts where user_id = :A) = 'kmutt', 'kmutt.ac.th (no subdomain) = kmutt');
 select pg_temp.ok(can_request(:R) and not can_run(:R), 'R can request, cannot run');
 select pg_temp.ok(can_run(:A) and can_sell(:A), 'A can run and sell');
-select pg_temp.ok(not can_request(:O) and not can_run(:O), 'outsider is view-only');
+select pg_temp.ok(can_request(:O) and not can_run(:O), 'outsider can hire without ID (D-123), never run');
 
 -- สิทธิ์ฝากงาน
-select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000004', 'custom', 'ซื้อปากกา',
+-- D-123: คนนอกจ้างได้ทันที → ทดสอบด่านด้วยคน มจธ. ที่ยังไม่ยืนยันอีเมล
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('11111111-0000-4000-8000-000000000099', 'unverified.11111111@mail.kmutt.ac.th', null, '{"name":"ยังไม่ยืนยัน"}');
+select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000099', 'custom', 'ซื้อปากกา',
   '{"label":"หน้าหอสมุด","pointId":null}', '{"label":"หน้าหอสมุด"}', '[]', 30)$$, 'ยืนยันตัวตนก่อนฝากงาน');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
   '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าหิ้วขั้นต่ำ ฿10');

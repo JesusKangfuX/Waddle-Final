@@ -63,8 +63,7 @@ const kmuttLogin = async (email) => {
 const googleLogin = async () => {
   await go("/login");
   await page.getByRole("radio", { name: /บุคคลทั่วไป/ }).click();
-  await page.locator("#login-ack-ext").click();
-  await btn(/ดำเนินการต่อด้วย Google/);
+  await btn(/ดำเนินการต่อด้วย Google/); // ไม่ต้องติ๊กกล่อง (D-123)
   await page.waitForURL(/\/onboarding/, { timeout: 8000 });
   await wait(700);
 };
@@ -89,29 +88,22 @@ check((await visible("Newbie")) && !(await visible("ร้านเล็ก ๆ
 await go("/ant/wallet");
 check(!(await visible("ชาเย็นมดแดง")), "นักศึกษาใหม่: ไม่มีรายการเงินของบัญชีอื่น");
 
-/* ---------- 2) บุคคลทั่วไป: ยืนยันแล้วเข้าใหม่ยังยืนยันอยู่ ---------- */
+/* ---------- 2) บุคคลทั่วไป (Google): จ้างได้ทันที ไม่มีหน้ายืนยันเอกสาร (D-123) ---------- */
 await logout();
 await googleLogin();
-check(await visible("ยังไม่ทำ"), "บุคคลทั่วไปใหม่: ยังไม่ได้ยืนยันบัตร");
-await page.getByRole("link", { name: /ยืนยันบัตรประชาชน/ }).first().click();
-await wait(800);
-await page.locator("#idno").fill("1234567890121");
-await page.locator("#id-card").setInputFiles(png);
-await page.locator("#selfie").setInputFiles(png);
-await page.locator("#pdpa").click();
-await btn(/ยืนยันตัวตน/); // ระบบตรวจอัตโนมัติ ผ่านทันที (D-091)
-check(await visible("ทักแชทและจ้างฟรีแลนซ์ได้แล้ว"), "บุคคลทั่วไป: ยืนยันบัตรแล้วจ้างได้");
+check(!(await visible("ยังไม่ทำ")) && !(await visible("บัตรประชาชน")), "บุคคลทั่วไปใหม่: ไม่มีขั้นยืนยันเอกสาร");
+await go("/verify");
+check(!(await page.locator("#idno").count()) && (await visible("ไม่ต้องส่งเอกสาร")), "หน้าบัญชีบุคคลทั่วไป: ไม่มีฟอร์มบัตรประชาชน/พาสปอร์ต");
 await logout();
 await googleLogin();
 await shot("outsider-relogin");
-check(!(await visible("ยังไม่ทำ")), "บุคคลทั่วไป: ออกแล้วเข้าใหม่ การยืนยันตัวตนยังอยู่");
 await go("/parcel");
 await shot("outsider-campus-gate");
 check(await visible("เฉพาะคน มจธ."), "บุคคลทั่วไป: เปิดฟอร์มงานในมอ → บอกว่าใช้ได้เฉพาะคน มจธ.");
 await go("/tasks");
 check((await taskLinks()) === 0, "บุคคลทั่วไป: ไม่เห็นงานของบัญชี มจธ.");
 
-/* ---------- 2b) บุคคลทั่วไป: สมัครด้วยอีเมล + รหัสผ่าน → ยืนยันด้วยพาสปอร์ต (D-122) ---------- */
+/* ---------- 2b) บุคคลทั่วไป: สมัครด้วยอีเมล + รหัสผ่าน → จ้างได้ทันที (D-122/D-123) ---------- */
 await logout();
 await go("/login");
 await page.getByRole("radio", { name: /บุคคลทั่วไป/ }).click();
@@ -130,21 +122,7 @@ await shot("signup-outsider");
 await btn(/^สมัครสมาชิก$/);
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
-check((await visible("อีเมล + รหัสผ่าน")) && (await visible("ยังไม่ทำ")), "สมัครแล้ว: ตั้งค่าบัญชีบอกช่องทางเข้าสู่ระบบ + ยังไม่ยืนยันเอกสาร");
-await page.getByRole("link", { name: /ยืนยันบัตรประชาชน/ }).first().click();
-await wait(800);
-await page.getByRole("radio", { name: /พาสปอร์ต/ }).click();
-await page.locator("#idno").fill("tz12");
-await page.locator("#id-card").setInputFiles(png);
-await page.locator("#selfie").setInputFiles(png);
-await page.locator("#pdpa").click();
-await btn(/ยืนยันตัวตน/);
-check((await visible("เลขพาสปอร์ตต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 6–9 ตัว")) && (await visible("ระบุประเทศที่ออกพาสปอร์ต")), "พาสปอร์ต: เลขสั้น + ไม่ใส่ประเทศ → แจ้งทั้งสองช่อง");
-await page.locator("#idno").fill("tz1234567");
-await page.locator("#id-country").fill("Japan");
-await shot("verify-passport");
-await btn(/ยืนยันตัวตน/);
-check(await visible("ทักแชทและจ้างฟรีแลนซ์ได้แล้ว"), "บุคคลทั่วไป: ยืนยันด้วยพาสปอร์ตแล้วจ้างได้");
+check((await visible("อีเมล + รหัสผ่าน")) && !(await visible("ยังไม่ทำ")), "สมัครแล้ว: เห็นช่องทางเข้าสู่ระบบ ไม่มีขั้นยืนยันเอกสาร");
 await logout();
 await go("/login");
 await page.getByRole("radio", { name: /บุคคลทั่วไป/ }).click();
@@ -155,7 +133,7 @@ await page.locator("#login-ack-ext").click();
 await btn(/^เข้าสู่ระบบ$/);
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
-check(!(await visible("ยังไม่ทำ")) && (await visible("Ken Tanaka")), "เข้าสู่ระบบด้วยรหัสผ่านอีกครั้ง: บัญชีเดิม ยืนยันแล้ว");
+check(await visible("Ken Tanaka"), "เข้าสู่ระบบด้วยรหัสผ่านอีกครั้ง: บัญชีเดิม");
 
 /* ---------- 3) กลับบัญชีตัวอย่าง: ข้อมูลเดิมยังอยู่ ---------- */
 await logout();

@@ -1,5 +1,5 @@
 // ลองใช้งานแบบผู้ใช้จริง 2 เส้นทาง (ถ่ายภาพทุกขั้น)
-// 1) ผู้เยี่ยมชม → ดูฟรีแลนซ์ → ขอราคาไม่ได้ต้องเข้าสู่ระบบ → บุคคลทั่วไป → ยืนยันบัตรประชาชน → ขอใบเสนอราคา → อนุมัติ
+// 1) ผู้เยี่ยมชม → ดูฟรีแลนซ์ → ขอราคาไม่ได้ต้องเข้าสู่ระบบ → บุคคลทั่วไป (Google ไม่ต้องส่งเอกสาร) → ขอใบเสนอราคา → อนุมัติ
 // 2) นักศึกษาใหม่ → โพสต์หาฟรีแลนซ์ → เลือกข้อเสนอ → อยากรับงาน → ยืนยันบัตรนักศึกษา → เปิดบริการ → ส่งข้อเสนอให้ลูกค้า → ส่งงาน → ได้เงิน
 //    + ลูกค้าทักถามบริการ → ส่งใบเสนอราคา → ลูกค้ายอมรับ
 // ใช้: node scripts/journey-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-journey), CHANNEL (chrome)
@@ -90,21 +90,14 @@ await go("/login");
 await page.getByRole("radio", { name: /บุคคลทั่วไป/ }).click();
 await wait(300);
 await shot("login-outsider");
-check(await visible("บัตรประชาชน 13 หลัก") && (await visible("รับงานไม่ได้")), "หน้าเข้าสู่ระบบบอกว่าบุคคลทั่วไปต้องยืนยันด้วยอะไร");
-await page.locator("#login-ack-ext").click();
-await btn(/ดำเนินการต่อด้วย Google/);
+check((await visible("ไม่ต้องส่งเอกสาร")) && (await visible("รับงานไม่ได้")), "หน้าเข้าสู่ระบบบอกว่าบุคคลทั่วไปจ้างได้ทันที รับงานไม่ได้");
+check(!(await visible("บัตรประชาชน")) && !(await visible("พาสปอร์ต")), "หน้าเข้าสู่ระบบบุคคลทั่วไปไม่มีเรื่องบัตรประชาชน/พาสปอร์ต");
+await btn(/ดำเนินการต่อด้วย Google/); // ไม่ต้องติ๊กกล่องหรือกรอกอะไร (D-123)
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
 await shot("onboarding-outsider");
-check(await visible("บัตรประชาชนหรือพาสปอร์ต + เซลฟี่") && (await visible("ยังไม่ทำ")), "ตั้งค่าบัญชี: บอกว่ายังต้องยืนยันบัตรประชาชนหรือพาสปอร์ต");
-await link(/ยืนยันบัตรประชาชน/);
-await page.locator("#idno").fill("1234567890121");
-await page.locator("#id-card").setInputFiles(png);
-await page.locator("#selfie").setInputFiles(png);
-await page.locator("#pdpa").click();
-await btn(/ยืนยันตัวตน/); // ระบบตรวจอัตโนมัติ ผ่านทันที (D-091)
-await shot("verify-outsider");
-check(await visible("ทักแชทและจ้างฟรีแลนซ์ได้แล้ว"), "บุคคลทั่วไปยืนยันบัตรแล้ว → จ้างได้");
+check(!(await visible("ยังไม่ทำ")) && !(await visible("บัตรประชาชน")), "ตั้งค่าบัญชีบุคคลทั่วไป: ไม่มีขั้นยืนยันเอกสาร");
+check(await visible("ทักแชทและจ้างฟรีแลนซ์"), "บุคคลทั่วไปจ้างได้ทันทีหลังเข้าสู่ระบบ");
 await go("/freelance/g-web-shop");
 await shot("outsider-gig", false);
 await btn(/ขอใบเสนอราคา/);

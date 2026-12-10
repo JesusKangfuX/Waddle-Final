@@ -57,7 +57,8 @@ select pg_temp.ok((select name = 'พีหนึ่ง' from profiles where id 
 select pg_temp.ok((select type = 'external' and linked_google from accounts where user_id = :G1), 'google outsider linked');
 select pg_temp.ok((select name = 'Gee One' from profiles where id = :G1), 'google full_name used');
 select pg_temp.ok((select type = 'kmutt' and email_verified from accounts where user_id = :GK), 'kmutt email via google = kmutt verified');
-select pg_temp.ok(not can_request(:P1) and not can_request(:G1), 'outsiders cannot request before document');
+select pg_temp.ok(can_request(:P1) and can_request(:G1) and not can_run(:P1) and not can_run(:G1), 'outsiders hire right after signup, never run (D-123)');
+select pg_temp.ok(not (select verified from profiles where id = :P1), 'no verified badge without document');
 
 select pg_temp.ok(pg_temp.upload(:P1, 'id-docs', '66666666-0000-4000-8000-000000000001/pp.jpg'), 'p1 passport photo');
 select pg_temp.ok(pg_temp.upload(:P1, 'id-docs', '66666666-0000-4000-8000-000000000001/selfie.jpg'), 'p1 selfie');
@@ -95,5 +96,8 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'public.submit_id_
   and not has_function_privilege('anon', 'public.submit_id_card(uuid,text,text,text,boolean,text,text)', 'execute')
   and has_function_privilege('service_role', 'public.submit_id_card(uuid,text,text,text,boolean,text,text)', 'execute'), 'submit_id_card service_role only');
 select pg_temp.ok((select count(*) = 1 from pg_proc where proname = 'submit_id_card'), 'single submit_id_card signature');
+
+-- เก็บกวาดไฟล์ทดสอบ (ไฟล์ทดสอบอื่นนับไฟล์ใน id-docs)
+delete from storage.objects where name like '66666666-%';
 
 select 'outsider auth: all assertions passed' as result;

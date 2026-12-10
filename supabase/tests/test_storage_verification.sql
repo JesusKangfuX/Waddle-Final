@@ -170,13 +170,13 @@ update accounts set id_card = 'pending' where user_id = :E2;
 insert into res values ('d2', demo_approve_verification(:E1));
 select pg_temp.ok((select not (v->>'changed')::boolean and v->'docPaths' = '[]'::jsonb from res where k = 'd2'), 'demo approve with nothing pending = no-op');
 select pg_temp.ok((select status = 'pending' from verification_requests where id = (select v from ids where k = 'vr3')), 'demo did not touch other user');
-select pg_temp.ok(not can_request(:E2), 'E2 still pending');
+select pg_temp.ok(can_request(:E2) and not can_run(:E2), 'E2 outsider can request regardless of document (D-123)');
 select pg_temp.fails(format('select review_verification(%L, %L, false)', :AD, (select v from ids where k = 'vr3')), 'ระบุเหตุผล');
 
 -- แอดมินปฏิเสธพร้อมเหตุผล
 insert into res values ('r3', review_verification(:AD, (select v from ids where k = 'vr3'), false, 'รูปบัตรไม่ชัด'));
 select pg_temp.ok((select jsonb_array_length(v->'docPaths') = 2 from res where k = 'r3'), 'reject returns docPaths');
-select pg_temp.ok((select id_card = 'rejected' from accounts where user_id = :E2) and not can_request(:E2), 'rejected outsider stays view-only');
+select pg_temp.ok((select id_card = 'rejected' from accounts where user_id = :E2) and can_request(:E2) and not (select verified from profiles where id = :E2), 'rejected document: still can request, no verified badge (D-123)');
 select pg_temp.ok((select reason = 'รูปบัตรไม่ชัด' and doc_paths = '{}' from verification_requests where id = (select v from ids where k = 'vr3')), 'reason kept, paths cleared');
 select pg_temp.ok(exists (select 1 from notifications where user_id = :E2 and title = 'เอกสารยืนยันตัวตนไม่ผ่าน' and body like 'รูปบัตรไม่ชัด%'), 'rejected user notified');
 

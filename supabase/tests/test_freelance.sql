@@ -116,7 +116,7 @@ select pg_temp.ok((select mode = 'onsite' and place = 'หน้าตึกอ�
 select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :FAH, 'g-logo', '{"detail":"สั้น","dueDays":3}'), 'อย่างน้อย 10 ตัวอักษร');
 select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :FAH, 'g-logo', '{"detail":"รายละเอียดยาวพอแล้ว","dueDays":90}'), '1–60 วัน');
 select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :FAH, 'g-logo', '{"detail":"รายละเอียดยาวพอแล้ว","dueDays":3,"budget":0}'), '฿1–100,000');
-select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :X9, 'g-logo', '{"detail":"รายละเอียดยาวพอแล้ว","dueDays":3}'), '');
+select pg_temp.ok(can_request(:X9) and not can_run(:X9), 'outsider x9 may request quotes without ID (D-123)');
 -- เห็นเฉพาะคู่สนทนา
 select set_config('request.jwt.claim.sub', :MAY, true);
 set local role authenticated;

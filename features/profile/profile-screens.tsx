@@ -176,7 +176,7 @@ export function SettingsScreen() {
         ) : null}
 
         <MenuCard title="บัญชีและความปลอดภัย">
-          <MenuRow href="/verify" icon={ShieldCheck} label="ยืนยันตัวตน" hint={known ? caps.badge : undefined} />
+          <MenuRow href="/verify" icon={ShieldCheck} label={caps.isKmutt ? "ยืนยันตัวตน" : "บัญชีที่ใช้เข้าสู่ระบบ"} hint={known ? caps.badge : undefined} />
           <MenuRow href="/safety" icon={ShieldCheck} label="ศูนย์ความปลอดภัย" hint="SOS · กฎ · รายงาน" />
           <MenuRow href="/settings/blocked" icon={Ban} label="ผู้ใช้ที่บล็อก" />
         </MenuCard>

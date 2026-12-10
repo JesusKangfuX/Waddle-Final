@@ -106,11 +106,9 @@ const REQUIREMENTS: Record<Who, { need: string; unlocks: string; later?: boolean
     { need: "รหัสนักศึกษา 11 หลัก + รูปบัตรนักศึกษา (ระบบตรวจอัตโนมัติ ผ่านทันที)", unlocks: "รับงาน เปิดบริการฟรีแลนซ์ เปิดร้าน", later: true },
   ],
   external: [
-    { need: "สมัครด้วยอีเมล + รหัสผ่าน หรือบัญชี Google", unlocks: "ใช้ได้ทันที: ดูบริการ ผลงาน และรีวิว" },
     {
-      need: "บัตรประชาชน 13 หลัก หรือพาสปอร์ต + เซลฟี่คู่เอกสาร + ยินยอม PDPA (ระบบตรวจอัตโนมัติ ผ่านทันที)",
-      unlocks: "ทักแชทและจ้างฟรีแลนซ์ (รับงานไม่ได้ — สำหรับนักศึกษา มจธ. เท่านั้น)",
-      later: true,
+      need: "สมัครด้วยอีเมล + รหัสผ่าน หรือบัญชี Google",
+      unlocks: "ใช้ได้ทันที: ทักแชทและจ้างฟรีแลนซ์ ไม่ต้องส่งเอกสาร (รับงานไม่ได้ — สำหรับนักศึกษา มจธ. เท่านั้น)",
     },
   ],
 };
@@ -166,7 +164,7 @@ export function LoginScreen() {
 
       <section aria-labelledby="req-title" className="mt-4 rounded-[22px] bg-white p-4 shadow-soft">
         <h2 id="req-title" className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <ShieldCheck className="size-4 text-grass-700" aria-hidden /> ต้องยืนยันตัวตนด้วยอะไรบ้าง
+          <ShieldCheck className="size-4 text-grass-700" aria-hidden /> {who === "kmutt" ? "ต้องยืนยันตัวตนด้วยอะไรบ้าง" : "สมัครอย่างไร"}
         </h2>
         <ol className="mt-2 flex flex-col gap-2.5">
           {REQUIREMENTS[who].map((r, i) => (
@@ -244,11 +242,9 @@ function ExternalLogin() {
     else setError(res.error);
   };
 
+  // Google ไม่ต้องกรอกช่องใดหรือติ๊กกล่อง — กดแล้วไปหน้า Google เลย (การกดถือว่ายอมรับกฎ ตามข้อความใต้ปุ่ม)
   const withGoogle = async () => {
-    if (!ack) {
-      setTried(true);
-      return;
-    }
+    setTried(false);
     setError(null);
     const next = onboardingHref();
     const res = await google.mutate(next);
@@ -280,9 +276,17 @@ function ExternalLogin() {
         ))}
       </div>
 
-      <Button variant="secondary" size="lg" loading={google.pending} disabled={busy && !google.pending} onClick={withGoogle}>
-        <GoogleMark /> ดำเนินการต่อด้วย Google
-      </Button>
+      <div className="flex flex-col gap-1.5">
+        <Button variant="secondary" size="lg" loading={google.pending} disabled={busy && !google.pending} onClick={withGoogle}>
+          <GoogleMark /> ดำเนินการต่อด้วย Google
+        </Button>
+        <p className="text-center text-xs text-ink-muted">
+          การดำเนินการต่อถือว่ายอมรับ{" "}
+          <Link href="/safety" className="font-semibold text-orange-700 underline underline-offset-2">
+            กฎความปลอดภัย
+          </Link>
+        </p>
+      </div>
 
       <div className="flex items-center gap-3 text-xs text-ink-muted">
         <span className="h-px flex-1 bg-line" aria-hidden /> หรือใช้อีเมล <span className="h-px flex-1 bg-line" aria-hidden />
@@ -376,7 +380,6 @@ function ExternalLogin() {
         >
           {signup ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}
         </button>
-        {" · "}หลังเข้าสู่ระบบยืนยันตัวตนด้วยบัตรประชาชนหรือพาสปอร์ตเพื่อจ้างงาน
       </p>
       <button
         type="button"
@@ -386,7 +389,7 @@ function ExternalLogin() {
         }}
         className="w-fit text-xs font-semibold text-ink-muted underline underline-offset-2"
       >
-        DEMO: เข้าเป็นบุคคลทั่วไปตัวอย่าง (ยังไม่ยืนยันตัวตน)
+        DEMO: เข้าเป็นบุคคลทั่วไปตัวอย่าง
       </button>
     </div>
   );
@@ -564,12 +567,6 @@ export function OnboardingScreen() {
           state: "done",
           need: true,
         },
-        {
-          label: "บัตรประชาชนหรือพาสปอร์ต + เซลฟี่",
-          detail: "จำเป็นก่อนทักแชทหรือจ้างฟรีแลนซ์ (กันมิจฉาชีพ) · ระบบตรวจอัตโนมัติ ผ่านทันที",
-          state: a.idCard === "approved" ? "done" : a.idCard === "pending" ? "pending" : "todo",
-          need: false,
-        },
       ];
   const can = [
     { ok: true, label: "ดูบริการฟรีแลนซ์ ผลงาน รีวิว และตลาด" },
@@ -593,7 +590,7 @@ export function OnboardingScreen() {
         </div>
 
         <Card className="flex flex-col gap-3 p-4">
-          <h2 className="font-semibold">การยืนยันตัวตน</h2>
+          <h2 className="font-semibold">{kmutt ? "การยืนยันตัวตน" : "บัญชีที่ใช้เข้าสู่ระบบ"}</h2>
           <ol className="flex flex-col gap-3">
             {steps.map((s, i) => (
               <li key={s.label} className="flex items-start gap-3">
