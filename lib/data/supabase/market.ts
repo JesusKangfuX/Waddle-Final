@@ -182,7 +182,8 @@ export const marketPart: Pick<
     return data ? mapMenuItem(data as MenuItemRow) : null;
   },
   async listRounds() {
-    const { data, error } = await sb().from("order_rounds").select("*").order("depart_at", { ascending: true });
+    // เฉพาะรอบที่ยังไม่ออก (เหมือน mock) — เดิมรอบเมื่อคืนยังขึ้น "กำลังจะออก" และกดเข้าไปสั่งได้
+    const { data, error } = await sb().from("order_rounds").select("*").gt("depart_at", new Date().toISOString()).order("depart_at", { ascending: true });
     if (error) fail("รอบสั่งรวม");
     return ((data ?? []) as OrderRoundRow[]).map(mapRound);
   },

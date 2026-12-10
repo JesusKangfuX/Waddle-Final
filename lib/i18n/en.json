@@ -6049,7 +6049,14 @@
     "จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)": "Paid tasks can't be cancelled directly · if the runner hasn't shown up or isn't replying, tap “Change runner” for an instant full refund and the task goes back on the board (you can cancel after that)",
     "ระบบถือเงินไว้ให้ก่อน รอฟรีแลนซ์เริ่มงาน": "We hold the payment for now · waiting for the freelancer to start",
     "งานที่กำลังทำอยู่": "Jobs in progress",
-    "ยังไม่มีงานที่กำลังทำ": "No jobs in progress yet"
+    "ยังไม่มีงานที่กำลังทำ": "No jobs in progress yet",
+    "ข้อมูลนี้ใช้ร่วมกันทุกคน จึงล็อกไว้ไม่ให้ผู้ชมกดล้างกลางเดโม": "Everyone shares this data, so it's locked to stop viewers from wiping it mid-demo",
+    "จำลองคนฝากยอมรับ (เดโม)": "Simulate requester accepting (demo)",
+    "ปิดปุ่มรีเซ็ตบนเว็บนี้อยู่ — ทีมรีเซ็ตได้จาก Supabase (select demo_reset();)": "Reset is turned off on this site — the team can reset from Supabase (select demo_reset();)",
+    "รหัสที่ตั้งไว้ใน Vercel": "The code set in Vercel",
+    "รหัสรีเซ็ตของทีม": "Team reset code",
+    "รหัสรีเซ็ตไม่ถูกต้อง": "Wrong reset code",
+    "สารก่อภูมิแพ้:": "Allergens:"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -6777,6 +6784,7 @@
     "{0} งานกำลังดำเนินการ · ฝากงานและจ้างฟรีแลนซ์": "{0} active tasks · errands and freelance hires",
     "ยังขาด {0} อย่าง: {1}": "{0} things still missing: {1}",
     "จ่ายจากกระเป๋า Waddle · {0}": "Pay from Waddle wallet · {0}",
-    "ชำระแบบจำลอง (DEMO) · {0}": "Simulated payment (DEMO) · {0}"
+    "ชำระแบบจำลอง (DEMO) · {0}": "Simulated payment (DEMO) · {0}",
+    "เหลือ {0} ชิ้น": "{0} left"
   }
 }

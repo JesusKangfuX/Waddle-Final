@@ -7,6 +7,11 @@ import { data, useMutation, useQuery, type Role } from "@/lib/data";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/field";
+import { dataSourceMode } from "@/lib/supabase/env";
+
+/** ฐานจริง: ทุกคนเข้าบัญชีตัวอย่างได้ → ต้องใส่รหัสรีเซ็ตของทีม (DEMO_RESET_KEY ใน Vercel) · mock รีเซ็ตแค่ในเครื่องตัวเอง ไม่ต้องใช้รหัส */
+const NEEDS_KEY = dataSourceMode() === "supabase";
 
 const MODE_HOME: Record<Role, string> = { user: "/", ant: "/ant", shop: "/shop/manage" };
 const MODE_HINT: Record<Role, string> = {
@@ -22,6 +27,7 @@ export function ResetDemoButton({ className }: { className?: string }) {
   const { data: session } = useQuery("session", () => data.getSession());
   const reset = useMutation(data.resetDemo);
   const [open, setOpen] = useState(false);
+  const [key, setKey] = useState("");
   const mode: Role = pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : pathname === "/" ? "user" : (session?.role ?? "user");
 
   return (
@@ -33,6 +39,13 @@ export function ResetDemoButton({ className }: { className?: string }) {
         <DialogContent>
           <DialogTitle>เริ่มข้อมูลเดโมใหม่?</DialogTitle>
           <DialogDescription>{MODE_HINT[mode]}</DialogDescription>
+          {NEEDS_KEY ? (
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-sm font-semibold">รหัสรีเซ็ตของทีม</span>
+              <Input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="รหัสที่ตั้งไว้ใน Vercel" />
+              <span className="mt-1 block text-xs text-ink-muted">ข้อมูลนี้ใช้ร่วมกันทุกคน จึงล็อกไว้ไม่ให้ผู้ชมกดล้างกลางเดโม</span>
+            </label>
+          ) : null}
           <div className="mt-5 grid grid-cols-2 gap-3">
             <DialogClose asChild>
               <Button variant="secondary">ยกเลิก</Button>
@@ -40,10 +53,12 @@ export function ResetDemoButton({ className }: { className?: string }) {
             <Button
               variant="danger"
               loading={reset.pending}
+              disabled={NEEDS_KEY && !key.trim()}
               onClick={async () => {
-                const res = await reset.mutate(mode);
-                setOpen(false);
+                const res = await reset.mutate(mode, key.trim());
                 if (res.ok) {
+                  setOpen(false);
+                  setKey("");
                   toast("เริ่มข้อมูลเดโมใหม่แล้ว", "success");
                   router.push(MODE_HOME[mode]);
                   router.refresh();

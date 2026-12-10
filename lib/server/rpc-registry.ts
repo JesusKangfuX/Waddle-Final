@@ -25,6 +25,11 @@ export type RpcSpec = {
   budget?: (args: RpcArgs) => number | undefined;
   /** ฟังก์ชัน DEMO: gateway ตอบ 404 เว้นแต่ตั้ง ALLOW_DEMO_RPC=true */
   demo?: true;
+  /**
+   * ต้องส่งรหัส p_reset_key ตรงกับ env DEMO_RESET_KEY (ฝั่งเซิร์ฟเวอร์) · ไม่ตั้ง env = ปิดทุกคน
+   * เหตุผล: ทุกคนเข้าบัญชีตัวอย่างได้ด้วย Autofill → ล็อกตามบัญชีไม่ช่วย ผู้ชมกดล้างข้อมูลกลางเดโมได้
+   */
+  resetKey?: true;
   /** ทำต่อหลังฟังก์ชันสำเร็จ (เช่น ลบไฟล์) · ล้มได้โดยไม่ทำให้คำขอล้ม */
   after?: (data: unknown) => Promise<void>;
 };
@@ -217,7 +222,7 @@ export const RPC: Record<string, RpcSpec> = {
   set_my_name: { where: "ชื่อที่แสดง", what: "บันทึกชื่อ", texts: (a) => [str(a.p_name)] },
   set_my_username: { where: "ชื่อผู้ใช้", what: "บันทึกชื่อผู้ใช้", texts: (a) => [str(a.p_username)] },
   activity_chat: { where: "แชทกลุ่มกิจกรรม" },
-  demo_reset_by: { where: "DEMO: รีเซ็ตข้อมูลเดโม", demo: true },
+  demo_reset_by: { where: "DEMO: รีเซ็ตข้อมูลเดโม", demo: true, resetKey: true },
 };
 
 /** หา spec แบบไม่หลงไปเจอ key ของ prototype (เช่น "constructor") */

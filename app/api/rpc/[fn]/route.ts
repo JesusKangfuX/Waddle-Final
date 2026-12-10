@@ -38,6 +38,16 @@ function sameOrigin(request: NextRequest) {
   }
 }
 
+/** เทียบรหัสแบบใช้เวลาเท่ากัน (กันเดารหัสจากเวลาตอบ) */
+function sameSecret(a: string, b: string) {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
 async function readArgs(request: NextRequest): Promise<{ ok: true; args: RpcArgs } | { ok: false; status: number; error: string }> {
   const type = request.headers.get("content-type") ?? "";
   if (!type.toLowerCase().startsWith("application/json")) return { ok: false, status: 415, error: "ต้องส่งข้อมูลเป็น JSON" };
@@ -87,6 +97,14 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ fn: st
   const body = await readArgs(request);
   if (!body.ok) return reply(body.status, { error: body.error });
   const { args } = body;
+
+  if (spec.resetKey) {
+    const expected = process.env.DEMO_RESET_KEY;
+    const given = typeof args.p_reset_key === "string" ? args.p_reset_key : "";
+    delete args.p_reset_key; // ฟังก์ชันในฐานไม่มีพารามิเตอร์นี้
+    if (!expected) return reply(403, { error: "ปิดปุ่มรีเซ็ตบนเว็บนี้อยู่ — ทีมรีเซ็ตได้จาก Supabase (select demo_reset();)" });
+    if (!sameSecret(given, expected)) return reply(403, { error: "รหัสรีเซ็ตไม่ถูกต้อง" });
+  }
 
   const admin = createAdminClient();
 

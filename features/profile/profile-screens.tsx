@@ -146,7 +146,7 @@ export function SettingsScreen() {
   const { data: tasks } = useQuery("my-tasks", () => data.listMyTasks());
   const { data: shop } = useQuery("my-shop", () => data.getMyShop());
   const { data: gigs } = useQuery(me ? `gigs:owner:${me.id}` : null, () => data.listGigs({ ownerId: me?.id }));
-  const { caps } = useCapabilities();
+  const { caps, known } = useCapabilities();
   const runnerMode = useRunnerMode();
   const activeTasks = tasks?.filter((t) => !["released", "cancelled", "expired"].includes(t.status)).length ?? 0;
   // ลิงก์ของทีมพัฒนา: เห็นเฉพาะตอนรันในเครื่อง (ไม่โผล่บนเว็บจริง/ตอนนำเสนอ)
@@ -168,7 +168,8 @@ export function SettingsScreen() {
             </Link>
           </Card>
         ) : null}
-        {!caps.canRequest ? <VerificationCard /> : null}
+        {/* ระหว่างโหลด caps เป็นแบบ guest → เคยกะพริบ "ยังไม่ได้เข้าสู่ระบบ" ทั้งที่ล็อกอินอยู่ */}
+        {known && !caps.canRequest ? <VerificationCard /> : null}
         {caps.isKmutt ? (
           <section className="flex flex-col gap-2">
             <h2 className="px-1 text-sm font-semibold text-ink-muted">โหมดใช้งาน</h2>

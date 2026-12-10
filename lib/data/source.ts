@@ -214,7 +214,7 @@ export interface DataSource {
   blockUser(userId: string): Promise<void>;
   unblockUser(userId: string): Promise<void>;
   /** เริ่มข้อมูลเดโมใหม่ · ระบุ mode เพื่ออยู่โหมดเดิม (shop = เปิดร้านตัวอย่างพร้อมออเดอร์ให้เลย) */
-  resetDemo(mode?: Role): Promise<void>;
+  resetDemo(mode?: Role, resetKey?: string): Promise<void>;
 
   // places
   listPickupPoints(): Promise<PickupPoint[]>;

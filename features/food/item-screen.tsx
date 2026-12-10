@@ -2,7 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 import { data, useMutation, useQuery, type CartLineOption, type MenuOptionGroup } from "@/lib/data";
 import { baht } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -193,6 +193,20 @@ export function ItemScreen() {
         <div>
           <p className="text-ink-soft">{item.description}</p>
           <p className="mt-1 font-display text-2xl font-bold">{item.custom ? "ตามงบที่เลือก" : baht(item.price)}</p>
+          {/* ร้านกรอกไว้ตอนเปิดร้าน/ลงเมนู แต่เดิมไม่ขึ้นในหน้าสินค้า → คนแพ้อาหารต้องรู้ก่อนกดสั่ง */}
+          {item.soldOut || item.stock !== undefined ? (
+            <p className={cn("mt-1 text-sm font-semibold", item.soldOut ? "text-red-700" : "text-ink-soft")}>
+              {item.soldOut ? "หมดแล้ว" : `เหลือ ${item.stock} ชิ้น`}
+            </p>
+          ) : null}
+          {item.allergens ?? store?.allergens ? (
+            <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
+              <span>
+                <b>สารก่อภูมิแพ้:</b> อาจมีส่วนผสมของ {item.allergens ?? store?.allergens}
+              </span>
+            </p>
+          ) : null}
         </div>
         {item.optionGroups.map((g) => (
           <OptionGroup

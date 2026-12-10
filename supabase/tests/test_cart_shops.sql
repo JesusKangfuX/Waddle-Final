@@ -130,6 +130,11 @@ select cart_add(:TON, 'mh-female-dorm-05', 'mh-female-dorm-05-m1', '[]', 1, '');
 select cart_set_round(:TON, 'r-1');
 select pg_temp.fails(format('select checkout_cart(%L, null)', :TON), 'คุณเป็นคนหิ้วรอบนี้เอง');
 select cart_clear(:TON);
+-- รอบที่ออกไปแล้วเลือกไม่ได้
+update order_rounds set depart_at = now() - interval '1 minute' where id = 'r-1';
+select cart_add(:R, 'mh-female-dorm-05', 'mh-female-dorm-05-m1', '[]', 1, '');
+select pg_temp.fails(format('select cart_set_round(%L, %L)', :R, 'r-1'), 'รอบนี้ออกไปแล้ว');
+select cart_clear(:R);
 
 /* ---------- จบงาน → นับยอดขาย ---------- */
 select pay_task(:R, (select v from ids where k = 'shop'));

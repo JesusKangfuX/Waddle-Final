@@ -230,9 +230,9 @@ export const sessionPart: Pick<
   async unblockUser(userId) {
     await rpc("unblock_user", { p_user: userId });
   },
-  /** ปุ่มรีเซ็ตข้อมูลเดโม: รีเซ็ตทั้งฐาน (demo_reset) แล้วตั้งโหมด · ได้เฉพาะบัญชีตัวอย่าง + ALLOW_DEMO_RPC=true */
-  async resetDemo(mode) {
-    await rpc("demo_reset_by", { p_mode: mode ?? null });
+  /** ปุ่มรีเซ็ตข้อมูลเดโม: รีเซ็ตทั้งฐาน (demo_reset) แล้วตั้งโหมด · ได้เฉพาะบัญชีตัวอย่าง + ALLOW_DEMO_RPC=true + รหัส DEMO_RESET_KEY */
+  async resetDemo(mode, resetKey) {
+    await rpc("demo_reset_by", { p_mode: mode ?? null, p_reset_key: resetKey ?? "" });
     resetUserCache();
   },
 
