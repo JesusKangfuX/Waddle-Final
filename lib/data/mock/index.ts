@@ -19,6 +19,8 @@ import { AVATAR_PRESETS } from "@/components/ui/avatar";
 import { gigSearchText, matchesQuery } from "@/lib/search";
 import { storeGroup, GROUP_LABEL } from "@/lib/store-group";
 import { createSeed, DB_VERSION, ME_ID, type DB } from "@/lib/data/mock/seed";
+import { findVoucher, listVouchers as listVouchersOf, quoteVoucher, toVoucher } from "@/lib/data/mock/vouchers";
+import type { VoucherDef } from "@/lib/data/types";
 
 const STORAGE_KEY = "modhiw-demo";
 /** เดโม: แต่ละอีเมล มจธ. มีข้อมูลของตัวเอง · ไม่มีค่า = บัญชีตัวอย่าง "ฟ้า" (D-050) */
@@ -109,6 +111,8 @@ function freshAccountSeed(account: string): DB {
   d.wallet = [];
   d.credit = 0;
   d.creditLog = [];
+  d.voucherClaims = [];
+  d.voucherUses = [];
   d.payouts = [];
   d.favoriteStoreIds = [];
   d.favoriteItemIds = [];
@@ -586,10 +590,23 @@ function releaseFunds(t: Task) {
 /** คืนเงินที่ระบบถือไว้ (DEMO) */
 function refundHolds(t: Task) {
   const d = load();
+  const released = d.wallet.some((w) => w.taskId === t.id && w.kind === "release");
   d.wallet.forEach((w) => {
     if (w.taskId === t.id && w.kind === "hold") w.kind = "refund";
   });
-  if (t.requesterId === ME_ID) notify("คืนเงินแล้ว (DEMO)", `฿${t.total} จาก "${t.title}" คืนเข้ากระเป๋าของคุณ`, `/tasks/${t.id}`);
+  const v = t.voucher;
+  // คืนเฉพาะที่จ่ายจริง · คืนเต็มก้อน → คืนสิทธิ์คูปอง (D-120)
+  const back = Math.max(t.total - (v?.discount ?? 0), 0);
+  let returned = false;
+  if (v && !released) {
+    d.voucherUses.forEach((u) => {
+      if (u.taskId === t.id && u.status === "used") u.status = "returned";
+    });
+    t.voucher = undefined;
+    returned = true;
+  }
+  if (t.requesterId === ME_ID)
+    notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" คืนเข้ากระเป๋าของคุณ${returned && v ? ` · คืนคูปอง ${v.code} ให้ใช้ใหม่ได้` : ""}`, `/tasks/${t.id}`);
 }
 
 /**
@@ -1470,14 +1487,28 @@ export const data: DataSource = {
     commit();
     return clone(t);
   },
-  async payTask(id, method) {
+  async payTask(id, method, voucherCode) {
+    const d = load();
     const t = task(id);
     if (t.status !== "awaiting_payment" || !t.antId) throw new Error("ชำระได้หลังมีคนรับงานแล้วเท่านั้น");
+    let off = 0;
+    let v: VoucherDef | undefined;
+    if (voucherCode?.trim()) {
+      v = findVoucher(d.vouchers, voucherCode);
+      const q = quoteVoucher(v, d.voucherUses, t);
+      if (q.reason) throw new Error(q.reason);
+      off = q.discount;
+    }
+    const pay = t.total - off;
     if (method === "credit") {
-      const d = load();
-      if (d.credit < t.total) throw new Error("เงินในกระเป๋า Waddle ไม่พอ — เติมเงินที่หน้าแรก");
-      d.credit -= t.total;
-      d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” (DEMO)`, amount: -t.total, at: nowIso() });
+      if (d.credit < pay) throw new Error("เงินในกระเป๋า Waddle ไม่พอ — เติมเงินที่หน้าแรก");
+      d.credit -= pay;
+      if (pay > 0) d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” (DEMO)${v ? ` · คูปอง ${v.code} ลด ฿${off}` : ""}`, amount: -pay, at: nowIso() });
+    }
+    if (v) {
+      if (!d.voucherClaims.some((c) => c.voucherId === v.id)) d.voucherClaims.push({ voucherId: v.id, claimedAt: nowIso() });
+      d.voucherUses.push({ id: uid("vr"), voucherId: v.id, taskId: t.id, discount: off, status: "used", at: nowIso() });
+      t.voucher = { id: v.id, code: v.code, title: v.title, discount: off };
     }
     markPaid(t);
     commit();
@@ -1822,6 +1853,35 @@ export const data: DataSource = {
   },
   listWallet: () => ok(load().wallet),
   getCredit: () => ok(load().credit),
+  async listVouchers(taskId) {
+    const d = load();
+    let t: Task | undefined;
+    if (taskId) {
+      t = d.tasks.find((x) => x.id === taskId);
+      if (!t || t.requesterId !== ME_ID) throw new Error("ไม่พบรายการที่ต้องชำระ");
+    }
+    return clone(listVouchersOf(d.vouchers, d.voucherClaims, d.voucherUses, t));
+  },
+  async claimVoucher(code) {
+    const d = load();
+    const v = findVoucher(d.vouchers, code);
+    if (v.endsAt && Date.parse(v.endsAt) <= Date.now()) throw new Error("คูปองนี้หมดอายุแล้ว");
+    if (!d.voucherClaims.some((c) => c.voucherId === v.id)) {
+      d.voucherClaims.push({ voucherId: v.id, claimedAt: nowIso() });
+      commit();
+    }
+    return clone(toVoucher(v, d.voucherClaims, d.voucherUses));
+  },
+  async quoteVoucher(taskId, code) {
+    const d = load();
+    const t = d.tasks.find((x) => x.id === taskId);
+    if (!t || t.requesterId !== ME_ID) throw new Error("ไม่พบรายการที่ต้องชำระ");
+    if (t.status !== "awaiting_payment") throw new Error("ใช้คูปองได้ตอนชำระเงินเท่านั้น");
+    const v = findVoucher(d.vouchers, code);
+    const q = quoteVoucher(v, d.voucherUses, t);
+    if (q.reason) throw new Error(q.reason);
+    return { voucherId: v.id, code: v.code, title: v.title, discount: q.discount, total: t.total, payable: t.total - q.discount };
+  },
   listCreditLog: () => ok(load().creditLog),
   async topUp(amount, bank) {
     const d = load();

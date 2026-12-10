@@ -1501,6 +1501,18 @@ insert into public.wallet_entries (id, user_id, task_id, label, amount, kind, at
 insert into public.credit_entries (id, user_id, label, amount, bank, at) values
   ('cr-seed', '00000000-0000-4000-8000-000000000001'::uuid, 'เติมเงินครั้งแรก (ตัวอย่าง)', 250, 'K PLUS', (now() + interval '-172800 seconds'));
 
+insert into public.vouchers (id, code, title, description, discount_type, amount, max_discount, min_spend, kinds, listed, starts_at, ends_at, total_limit, per_user_limit) values
+  ('vc-welcome', 'WELCOME20', 'ลด ฿20 ทุกบริการ', 'สำหรับเพื่อนใหม่ใน Waddle · ยอดขั้นต่ำ ฿50', 'fixed', 20, null, 50, null, true, (now() + interval '-604800 seconds'), (now() + interval '2592000 seconds'), null, 1),
+  ('vc-food15', 'FOOD15', 'สั่งอาหารลด 15%', 'ลดสูงสุด ฿30 · ใช้กับสั่งอาหารเท่านั้น', 'percent', 15, 30, 0, array['food']::text[], true, (now() + interval '-86400 seconds'), (now() + interval '604800 seconds'), 200, 3),
+  ('vc-freelance', 'HIRE100', 'จ้างฟรีแลนซ์ลด ฿100', 'ยอดจ้างขั้นต่ำ ฿1,000', 'fixed', 100, null, 1000, array['freelance']::text[], true, (now() + interval '-86400 seconds'), (now() + interval '2592000 seconds'), null, 1),
+  ('vc-exam', 'EXAMWEEK', 'ช่วงสอบ ลด 10%', 'ฝากซื้อของ ปริ้นงาน จองที่นั่งห้องสมุด · ลดสูงสุด ฿25', 'percent', 10, 25, 0, array['custom', 'library', 'parcel']::text[], true, (now() + interval '432000 seconds'), (now() + interval '1641600 seconds'), null, 2),
+  ('vc-kmutt', 'KMUTT50', 'โค้ดลับ มจธ. ลด ฿50', 'กรอกโค้ดเพื่อเก็บ · ยอดขั้นต่ำ ฿150', 'fixed', 50, null, 150, null, false, (now() + interval '-86400 seconds'), (now() + interval '1209600 seconds'), 50, 1),
+  ('vc-loy', 'LOYKRATHONG', 'ลอยกระทง ลด ฿15', 'หมดอายุแล้ว (ตัวอย่างคูปองที่ใช้ไม่ได้)', 'fixed', 15, null, 0, null, true, (now() + interval '-3456000 seconds'), (now() + interval '-864000 seconds'), null, 1);
+
+insert into public.user_vouchers (user_id, voucher_id, claimed_at) values
+  ('00000000-0000-4000-8000-000000000001'::uuid, 'vc-welcome', (now() + interval '-172800 seconds')),
+  ('00000000-0000-4000-8000-000000000001'::uuid, 'vc-loy', (now() + interval '-2592000 seconds'));
+
 -- ประกาศขอยืม ห้องแชท ข้อเสนอ ข้อความ
 insert into public.service_requests (id, requester_id, category, title, detail, place_label, place_point_id, urgency, created_at, opened_at, expires_at, budget, status, moderation, task_id) values
   ('rq-1', '00000000-0000-4000-8000-000000000001'::uuid, 'borrow', 'ขอยืมเครื่องคิดเลข fx-991 ใช้สอบบ่ายนี้', 'สอบ 13:00 ที่อาคารเรียนรวม คืนให้ทันทีหลังสอบ (ประมาณ 16:00) มีค่าน้ำใจให้', 'ใต้อาคารเรียนรวม', 'pp-lecture', 'today', (now() + interval '-1500 seconds'), (now() + interval '-1500 seconds'), (now() + interval '18000 seconds'), 40, 'open', '{"level":"ok","reasons":[],"matched":[],"categories":[]}'::jsonb, null),

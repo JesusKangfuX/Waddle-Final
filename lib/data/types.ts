@@ -370,7 +370,11 @@ export type Task = {
   freelance?: FreelanceMeta;
   review?: Review;
   dispute?: Dispute;
+  /** คูปองที่ใช้ตอนชำระ (D-120) · คนฝากจ่าย total − discount · คนรับงานยังได้เต็ม total (Waddle ออกส่วนลด) */
+  voucher?: TaskVoucher;
 };
+
+export type TaskVoucher = { id: string; code: string; title?: string; discount: number };
 
 /* ---------------- จ้างฟรีแลนซ์ (เลือกคนตามฝีมือ · ทำออนไลน์หรือนัดเจอ) ---------------- */
 
@@ -793,6 +797,57 @@ export type Report = {
   at: string;
   status: "open" | "reviewing" | "closed";
 };
+
+/* ---------------- คูปองส่วนลด (D-120) ---------------- */
+
+/**
+ * สถานะคูปองของผู้ใช้
+ * ready = เก็บแล้ว ใช้ได้ · claimable = ยังไม่เก็บ กดเก็บได้ · upcoming = ยังไม่ถึงวันเริ่ม
+ * used = ใช้ครบสิทธิ์แล้ว · sold_out = คนใช้ครบจำนวนแล้ว · expired = หมดอายุ/ปิดใช้
+ */
+export type VoucherState = "ready" | "claimable" | "upcoming" | "used" | "sold_out" | "expired";
+
+/** ข้อมูลตั้งต้นของคูปอง (ตาราง vouchers) */
+export type VoucherDef = {
+  id: string;
+  /** ตัวพิมพ์ใหญ่ A–Z 0–9 _ - ยาว 3–24 */
+  code: string;
+  title: string;
+  description?: string;
+  /** fixed = ลดเป็นบาท · percent = ลดเป็น % ของยอดรวม (มีเพดาน maxDiscount ได้) */
+  discountType: "fixed" | "percent";
+  amount: number;
+  maxDiscount?: number;
+  /** ยอดรวมขั้นต่ำ (ค่าของ + ค่าหิ้ว/ค่าจ้าง) */
+  minSpend: number;
+  /** ไม่มี = ใช้ได้ทุกบริการ */
+  kinds?: ServiceKind[];
+  /** true = แสดงในรายการให้กดเก็บ · false = ต้องกรอกโค้ด */
+  listed: boolean;
+  startsAt: string;
+  endsAt?: string;
+  /** จำนวนครั้งที่ใช้ได้ทั้งหมด (ทุกคนรวมกัน) */
+  totalLimit?: number;
+  /** ใช้ได้กี่ครั้งต่อคน */
+  perUserLimit: number;
+};
+
+/** คูปองที่หน้าจอใช้ (listVouchers / claimVoucher) */
+export type Voucher = Omit<VoucherDef, "listed" | "totalLimit"> & {
+  claimed: boolean;
+  /** ฉันใช้ไปแล้วกี่ครั้ง */
+  usedCount: number;
+  /** เหลือให้ทุกคนใช้อีกกี่ครั้ง (มีเมื่อคูปองจำกัดจำนวน) */
+  remaining?: number;
+  state: VoucherState;
+  /** มีเมื่อเรียก listVouchers(taskId): ส่วนลดของงานนั้น · ใช้ได้ไหม · ถ้าไม่ได้เพราะอะไร */
+  discount?: number;
+  usable?: boolean;
+  reason?: string;
+};
+
+/** ผลคำนวณส่วนลดก่อนกดจ่าย (quoteVoucher) */
+export type VoucherQuote = { voucherId: string; code: string; title: string; discount: number; total: number; payable: number };
 
 /** รายการเงินในกระเป๋า Waddle ของผู้ซื้อ (เติมเงิน/จ่าย · D-114) */
 export type CreditEntry = { id: string; label: string; amount: number; at: string; bank?: string };

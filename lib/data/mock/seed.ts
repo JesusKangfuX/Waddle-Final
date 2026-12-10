@@ -35,9 +35,11 @@ import type { CreditEntry, Payout,
   TaskStatus,
   UserSummary,
   WalletEntry,
+  VoucherDef,
 } from "@/lib/data/types";
 import { createFreelanceSeed } from "@/lib/data/mock/seed-freelance";
 import { createCanteenSeed } from "@/lib/data/mock/seed-canteen";
+import { createVoucherSeed, type VoucherClaim, type VoucherUse } from "@/lib/data/mock/vouchers";
 
 export type DB = {
   version: number;
@@ -77,9 +79,13 @@ export type DB = {
   payouts: Payout[];
   favoriteStoreIds: string[];
   favoriteItemIds: string[];
+  /** คูปองส่วนลด (D-120): แค็ตตาล็อก + ใบที่ฉันเก็บ + ประวัติใช้ */
+  vouchers: VoucherDef[];
+  voucherClaims: VoucherClaim[];
+  voucherUses: VoucherUse[];
 };
 
-export const DB_VERSION = 55;
+export const DB_VERSION = 56;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -479,6 +485,7 @@ export function createSeed(now: number = Date.now()): DB {
   ];
 
   const online = createFreelanceSeed(now);
+  const promo = createVoucherSeed(now);
 
   return {
     version: DB_VERSION,
@@ -495,6 +502,9 @@ export function createSeed(now: number = Date.now()): DB {
     favoriteStoreIds: [],
     favoriteItemIds: [],
     payouts: [],
+    vouchers: promo.vouchers,
+    voucherClaims: promo.claims,
+    voucherUses: [],
     tasks: [...online.tasks, ...tasks],
     listings,
     activities,

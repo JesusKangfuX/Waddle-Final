@@ -115,9 +115,10 @@ export const tasksPart: Pick<
     return mustTask(id);
   },
 
-  async payTask(id, method) {
+  async payTask(id, method, voucherCode) {
     // ไม่ระบุ = จำลอง (DEMO) · credit = ตัดจากกระเป๋า Waddle (ฐานตรวจยอดและคืนเงินให้เองถ้างานถูกยกเลิก)
-    await rpc("pay_task", { p_task: id, p_method: method ?? "demo" });
+    // voucherCode = คูปอง (D-120) ฐานตรวจสิทธิ์และคิดส่วนลดเอง
+    await rpc("pay_task", { p_task: id, p_method: method ?? "demo", ...(voucherCode?.trim() ? { p_voucher: voucherCode.trim() } : {}) });
   },
   async cancelTask(id) {
     await rpc("cancel_task", { p_task: id });

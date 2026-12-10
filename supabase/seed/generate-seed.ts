@@ -449,6 +449,21 @@ insert(
   db.payouts.map((p) => [str(p.id), uid(ME_ID), str(p.scope), num(p.amount), str(p.bank), str(p.storeId), ts(p.at)]),
 );
 
+/* ---------- คูปองส่วนลด (migration 20261210002500 · D-119) ---------- */
+insert(
+  "vouchers",
+  ["id", "code", "title", "description", "discount_type", "amount", "max_discount", "min_spend", "kinds", "listed", "starts_at", "ends_at", "total_limit", "per_user_limit"],
+  db.vouchers.map((v) => [
+    str(v.id), str(v.code), str(v.title), str(v.description), str(v.discountType), num(v.amount), num(v.maxDiscount), num(v.minSpend),
+    v.kinds ? textArr(v.kinds) : "null", bool(v.listed), ts(v.startsAt), ts(v.endsAt), num(v.totalLimit), num(v.perUserLimit),
+  ]),
+);
+insert(
+  "user_vouchers",
+  ["user_id", "voucher_id", "claimed_at"],
+  db.voucherClaims.map((c) => [uid(ME_ID), str(c.voucherId), ts(c.claimedAt)]),
+);
+
 /* ---------- ประกาศขอยืม แชท ข้อเสนอ ข้อความ ---------- */
 emit("-- ประกาศขอยืม ห้องแชท ข้อเสนอ ข้อความ");
 insert(

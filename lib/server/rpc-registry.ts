@@ -127,6 +127,10 @@ export const RPC: Record<string, RpcSpec> = {
   accept_job: { where: "รับงาน" },
   pay_task: { where: "ชำระเงิน" },
   top_up: { where: "เติมเงินกระเป๋า" },
+  // คูปองส่วนลด (migration 20261210002500 · D-120)
+  list_vouchers: { where: "คูปองของฉัน" },
+  claim_voucher: { where: "เก็บคูปอง" },
+  quote_voucher: { where: "ใช้คูปอง" },
   withdraw_earnings: { where: "ถอนรายได้" },
   start_job: { where: "เริ่มงาน" },
   deliver_job: { where: "แจ้งส่งของ" },

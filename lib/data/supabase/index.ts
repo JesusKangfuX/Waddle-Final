@@ -23,6 +23,7 @@ import { socialPart } from "@/lib/data/supabase/social";
 import { v2Part } from "@/lib/data/supabase/v2";
 import { FREELANCE_DB, freelanceOutgoing, freelancePart } from "@/lib/data/supabase/freelance";
 import { financePart } from "@/lib/data/supabase/finance";
+import { voucherPart } from "@/lib/data/supabase/vouchers";
 import { bridgePart, bridgedTask, bridgedTasks, bridgedThreads, isBridgedTaskId, isBridgedThreadId, subscribeMock, viaMock, viaMockRead } from "@/lib/data/supabase/bridge";
 
 const real: DataSource = {
@@ -39,6 +40,8 @@ const real: DataSource = {
   ...(FREELANCE_DB ? freelancePart : {}),
   // กระเป๋า Waddle + ถอนรายได้ ย้ายขึ้นฐานจริงพร้อมฟรีแลนซ์ (migration 20261210002100)
   ...(FREELANCE_DB ? financePart : {}),
+  // คูปองส่วนลด (migration 20261210002500)
+  ...voucherPart,
   subscribe: subscribeDb,
 };
 

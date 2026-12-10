@@ -1,4 +1,6 @@
 import type {
+  Voucher,
+  VoucherQuote,
   Activity,
   ActivityCategory,
   AdminStats,
@@ -244,7 +246,8 @@ export interface DataSource {
   createTask(input: NewTaskInput): Promise<Task>;
   /** คนฝากจ่าย — ทำได้หลังมีคนรับงานแล้วเท่านั้น (ระบบถือเงินไว้) */
   /** method = credit → ตัดจากกระเป๋า Waddle (ต้องมียอดพอ) · demo = จำลอง ไม่ตัดเงิน */
-  payTask(id: string, method?: "credit" | "demo"): Promise<void>;
+  /** voucherCode = โค้ดคูปอง (D-120) → จ่าย total − ส่วนลด · ใช้ไม่ได้ = error พร้อมเหตุผล ไม่ตัดเงิน */
+  payTask(id: string, method?: "credit" | "demo", voucherCode?: string): Promise<void>;
   cancelTask(id: string): Promise<void>;
   /** แก้ไขงานของฉันที่ยังไม่มีคนรับ (สถานะ open): หมายเหตุ ค่าหิ้ว จุดส่ง */
   updateTask(id: string, input: { note: string; fee: number; dropoffPointId?: string }): Promise<void>;
@@ -295,6 +298,15 @@ export interface DataSource {
   getCredit(): Promise<number>;
   listCreditLog(): Promise<CreditEntry[]>;
   topUp(amount: number, bank: string): Promise<number>;
+  /**
+   * คูปองส่วนลด (D-120): ใบที่ฉันเก็บไว้ + ใบที่กดเก็บได้ เรียงใบที่ใช้ได้ก่อน
+   * ส่ง taskId (งานที่รอจ่าย) → ได้ discount/usable/reason ของงานนั้น และซ่อนใบที่หมดอายุ/ใช้ครบแล้ว
+   */
+  listVouchers(taskId?: string): Promise<Voucher[]>;
+  /** เก็บคูปองด้วยโค้ด (ปุ่ม "เก็บ" ส่ง code ของใบนั้นมา) · เก็บซ้ำได้ไม่ error */
+  claimVoucher(code: string): Promise<Voucher>;
+  /** คำนวณส่วนลดก่อนกดจ่าย · ใช้ไม่ได้ → error พร้อมเหตุผลภาษาไทย */
+  quoteVoucher(taskId: string, code: string): Promise<VoucherQuote>;
   /** ประวัติถอนเงิน (ไรเดอร์ + ร้านที่ฉันเป็น Host) */
   listPayouts(): Promise<Payout[]>;
   /** ถอนเงินรายได้: scope "shop" ได้เฉพาะ Host เท่านั้น (D-115) */
