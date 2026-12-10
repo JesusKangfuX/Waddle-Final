@@ -187,7 +187,7 @@ export const RPC: Record<string, RpcSpec> = {
 
   /* ---------- ยืนยันตัวตน (migration 700 · FR-26, FR-27, FR-30) — ไม่คัดกรอง ไม่มีข้อความที่คนอื่นเห็น ---------- */
   submit_student_card: { where: "ส่งบัตรนักศึกษา", after: removeVerifiedDocs },
-  submit_id_card: { where: "ส่งบัตรประชาชน", after: removeVerifiedDocs },
+  submit_id_card: { where: "ส่งเอกสารยืนยันตัวตน", after: removeVerifiedDocs },
   review_verification: { where: "ตรวจเอกสาร (แอดมิน)", after: removeVerifiedDocs },
   demo_approve_verification: { where: "DEMO: อนุมัติเอกสาร", demo: true, after: removeVerifiedDocs },
 

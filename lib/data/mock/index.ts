@@ -28,6 +28,7 @@ import { stageFor } from "@/components/goose/evolution";
 import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags, PORTFOLIO_MAX, SKILL_EMOJI, toMilestones } from "@/lib/skills";
 import { taskEmoji } from "@/lib/campus";
 import type { Account, MilestonePlan } from "@/lib/data/types";
+import { isPassportValid, passwordProblem } from "@/lib/auth-rules";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
 import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS } from "@/lib/market";
@@ -182,6 +183,22 @@ function freshAccountSeed(account: string): DB {
   };
   d.users = d.users.map((u) => (u.id === ME_ID ? { ...u, ...profile } : u));
   return d;
+}
+
+/** เดโม (ไม่มีฐานจริง): บุคคลทั่วไปที่สมัครด้วยอีเมล + รหัสผ่าน — แต่ละอีเมลเป็นบัญชีของตัวเอง (D-122) */
+function signInExternalEmail(email: string, name?: string) {
+  switchAccount(`external:email:${email}`);
+  const d = load();
+  d.session.loggedIn = true;
+  d.session.role = "user";
+  d.me.email = email;
+  d.me.account = { ...d.me.account, type: "external", email, linked: { google: false, facebook: false } };
+  if (name) {
+    d.me.name = name;
+    const u = d.users.find((x) => x.id === ME_ID);
+    if (u) u.name = name;
+  }
+  commit();
 }
 
 /** ออเดอร์ร้านนักศึกษาแบบรับเอง: เจ้าของร้านเป็นคนรับงานเอง (ไม่ใช่งานหิ้ว) */
@@ -2400,13 +2417,16 @@ export const data: DataSource = {
     load().me.account.linked[provider] = true;
     commit();
   },
-  async submitIdCard(idNumber, cardPhoto, selfie, consent) {
+  async submitIdCard(idNumber, cardPhoto, selfie, consent, docType = "thai_id", country) {
     const a = load().me.account;
-    if (!consent) throw new Error("ต้องยินยอมให้ตรวจข้อมูลบัตรก่อน");
-    if (!isThaiIdValid(idNumber)) throw new Error("เลขบัตรประชาชนไม่ถูกต้อง");
-    if (!cardPhoto || !selfie) throw new Error("แนบรูปบัตรและรูปถ่ายคู่บัตร");
-    if (!a.linked.phone) throw new Error("ยืนยันเบอร์โทรด้วยรหัส OTP ก่อน");
-    // ระบบหลังบ้านตรวจอัตโนมัติ (เลขบัตรถูกหลัก · เบอร์ยืนยัน OTP แล้ว · รูปบัตร + เซลฟี่) → ผ่านทันที (D-091)
+    if (a.type === "kmutt") throw new Error("บัญชี มจธ. ยืนยันตัวตนด้วยบัตรนักศึกษา");
+    if (!consent) throw new Error("ต้องยินยอมให้ตรวจข้อมูลเอกสารก่อน");
+    if (docType === "passport") {
+      if (!isPassportValid(idNumber)) throw new Error("เลขพาสปอร์ตต้องเป็นตัวอักษรหรือตัวเลข 6–9 ตัว");
+      if (!country?.trim()) throw new Error("ระบุประเทศที่ออกพาสปอร์ต");
+    } else if (!isThaiIdValid(idNumber)) throw new Error("เลขบัตรประชาชนไม่ถูกต้อง");
+    if (!cardPhoto || !selfie) throw new Error("แนบรูปเอกสารและรูปถ่ายคู่เอกสาร");
+    // ระบบหลังบ้านตรวจอัตโนมัติ (เลขเอกสารถูกรูปแบบ · รูปเอกสาร + เซลฟี่) → ผ่านทันที (D-091 · D-122 ไม่บังคับเบอร์โทร)
     a.idCard = "approved";
     approveIdentity();
     commit();
@@ -2460,6 +2480,26 @@ export const data: DataSource = {
       if (u) Object.assign(u, { name: d.me.name, faculty: d.me.faculty, year: d.me.year, verified: true });
     }
     commit();
+  },
+  async signUpWithPassword(email, password, name) {
+    const e = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new Error("อีเมลไม่ถูกต้อง");
+    if (KMUTT_EMAIL.test(e)) throw new Error("อีเมล มจธ. ให้เลือก “นักศึกษา / บุคลากร มจธ.” แล้วเข้าด้วยรหัส 6 หลัก");
+    const n = name.trim();
+    if (!n || n.length > 40) throw new Error("ใส่ชื่อที่ใช้แสดง (ไม่เกิน 40 ตัวอักษร)");
+    const problem = passwordProblem(password);
+    if (problem) throw new Error(problem);
+    signInExternalEmail(e, n);
+  },
+  async signInWithPassword(email, password) {
+    const e = email.trim().toLowerCase();
+    if (!e || !password) throw new Error("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    signInExternalEmail(e);
+  },
+  async signInWithGoogle() {
+    // เดโม (ไม่มีฐานจริง): เข้าเป็นบุคคลทั่วไปที่ผูก Google
+    await data.demoSignInAs("external", "google");
+    return false;
   },
   async demoSignInAs(persona, via = "google") {
     // บัญชีตัวอย่าง มจธ. = ข้อมูลชุดตัวอย่าง · บุคคลทั่วไปแต่ละช่องทาง = บัญชีของตัวเอง เข้าใหม่ได้ข้อมูลเดิม (D-050)

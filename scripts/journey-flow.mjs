@@ -92,21 +92,16 @@ await wait(300);
 await shot("login-outsider");
 check(await visible("บัตรประชาชน 13 หลัก") && (await visible("รับงานไม่ได้")), "หน้าเข้าสู่ระบบบอกว่าบุคคลทั่วไปต้องยืนยันด้วยอะไร");
 await page.locator("#login-ack-ext").click();
-await btn(/Google/);
+await btn(/ดำเนินการต่อด้วย Google/);
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
 await shot("onboarding-outsider");
-check(await visible("บัตรประชาชน + เซลฟี่") && (await visible("ยังไม่ทำ")), "ตั้งค่าบัญชี: บอกว่ายังต้องยืนยันบัตรประชาชน");
+check(await visible("บัตรประชาชนหรือพาสปอร์ต + เซลฟี่") && (await visible("ยังไม่ทำ")), "ตั้งค่าบัญชี: บอกว่ายังต้องยืนยันบัตรประชาชนหรือพาสปอร์ต");
 await link(/ยืนยันบัตรประชาชน/);
 await page.locator("#idno").fill("1234567890121");
 await page.locator("#id-card").setInputFiles(png);
 await page.locator("#selfie").setInputFiles(png);
 await page.locator("#pdpa").click();
-// คนนอกต้องยืนยันเบอร์โทร (OTP) ด้วย
-await page.locator("#verify-phone").fill("0812345678");
-await btn(/^ขอรหัส$/);
-await btn(/กรอกให้/);
-await btn(/ยืนยันรหัส/);
 await btn(/ยืนยันตัวตน/); // ระบบตรวจอัตโนมัติ ผ่านทันที (D-091)
 await shot("verify-outsider");
 check(await visible("ทักแชทและจ้างฟรีแลนซ์ได้แล้ว"), "บุคคลทั่วไปยืนยันบัตรแล้ว → จ้างได้");

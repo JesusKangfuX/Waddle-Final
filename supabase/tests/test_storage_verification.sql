@@ -148,7 +148,7 @@ select pg_temp.fails(format('select submit_id_card(%L, %L, %L, %L, false)', :E1,
 select pg_temp.fails(format('select submit_id_card(%L, %L, %L, %L, true)', :E1, '1101700230706',
   '33333333-0000-4000-8000-000000000004/card.jpg', '33333333-0000-4000-8000-000000000004/selfie.jpg'), 'เลขบัตรประชาชนไม่ถูกต้อง');
 select pg_temp.fails(format('select submit_id_card(%L, %L, %L, %L, true)', :E1, '1101700230708',
-  '33333333-0000-4000-8000-000000000004/card.jpg', ''), 'แนบรูปบัตรและรูปถ่ายคู่บัตร');
+  '33333333-0000-4000-8000-000000000004/card.jpg', ''), 'แนบรูปเอกสารและรูปถ่ายคู่เอกสาร');
 select pg_temp.fails(format('select submit_id_card(%L, %L, %L, %L, true)', :K1, '1101700230708',
   '33333333-0000-4000-8000-000000000001/card.jpg', '33333333-0000-4000-8000-000000000001/card.jpg'), 'บัญชี มจธ.');
 insert into res values ('i1', submit_id_card(:E1, '1-1017-00230-70-8',

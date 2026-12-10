@@ -2,7 +2,7 @@
  * สิทธิ์การใช้งานตามการยืนยันตัวตน
  *
  * คนใน มจธ.  : ยืนยันอีเมล มจธ. → ฝากงาน/สั่งของได้ · + บัตรนักศึกษาผ่าน → รับงาน (คนรับงาน) และเปิดร้านได้
- * คนนอก      : เข้าระบบด้วย Google/Facebook/เบอร์โทร → ดูได้อย่างเดียว · + บัตรประชาชนผ่าน → ฝากงาน/สั่งของได้
+ * คนนอก      : สมัครด้วยอีเมล + รหัสผ่าน หรือ Google → ดูได้อย่างเดียว · + บัตรประชาชน/พาสปอร์ตผ่าน → ฝากงาน/สั่งของได้ (D-122)
  *              คนนอกรับงานและเปิดร้านไม่ได้
  */
 import type { Account, Me } from "@/lib/data/types";
@@ -59,8 +59,8 @@ export function capabilitiesOf(me: Pick<Me, "account"> | undefined | null): Capa
     canRequest: false,
     canRun: false,
     canSell: false,
-    badge: a.idCard === "pending" ? "บัตรประชาชนรอตรวจ" : "ดูได้อย่างเดียว",
-    next: a.idCard === "pending" ? undefined : "ยืนยันบัตรประชาชนเพื่อทักแชทและจ้างฟรีแลนซ์",
+    badge: a.idCard === "pending" ? "เอกสารยืนยันตัวตนรอตรวจ" : "ดูได้อย่างเดียว",
+    next: a.idCard === "pending" ? undefined : "ยืนยันบัตรประชาชนหรือพาสปอร์ตเพื่อทักแชทและจ้างฟรีแลนซ์",
     pending: a.idCard === "pending",
   };
 }
@@ -83,8 +83,8 @@ export const CAPABILITY_TEXT: Record<Capability, { title: string; body: (c: Capa
       c.isKmutt
         ? "ยืนยันอีเมล มจธ. ก่อน แล้วจ้างฟรีแลนซ์และฝากงานได้ทันที"
         : c.pending
-          ? "ระบบกำลังตรวจบัตรประชาชน ผ่านแล้วทักแชทและจ้างฟรีแลนซ์ได้ทันที ระหว่างนี้ดูบริการและผลงานได้ตามปกติ"
-          : "บุคคลทั่วไปยืนยันเบอร์โทร (OTP) + บัตรประชาชน + เซลฟี่คู่บัตรก่อนทักแชทหรือจ้าง (กันมิจฉาชีพ) ระบบตรวจอัตโนมัติ ผ่านทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ",
+          ? "ระบบกำลังตรวจเอกสารยืนยันตัวตน ผ่านแล้วทักแชทและจ้างฟรีแลนซ์ได้ทันที ระหว่างนี้ดูบริการและผลงานได้ตามปกติ"
+          : "บุคคลทั่วไปยืนยันบัตรประชาชนหรือพาสปอร์ต + เซลฟี่คู่เอกสารก่อนทักแชทหรือจ้าง (กันมิจฉาชีพ) ระบบตรวจอัตโนมัติ ผ่านทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ",
   },
   run: {
     title: "รับงานได้เฉพาะคน มจธ.",
@@ -102,7 +102,7 @@ export function capabilityTitle(need: Capability, c: Capabilities): string {
   if (need === "request") {
     if (c.isKmutt) return "ยืนยันอีเมล มจธ. ก่อนจ้างหรือฝากงาน";
     if (c.level === "guest") return CAPABILITY_TEXT.request.title;
-    return c.pending ? "บัตรประชาชนรอตรวจ" : "ยืนยันตัวตนก่อนจ้างฟรีแลนซ์";
+    return c.pending ? "เอกสารยืนยันตัวตนรอตรวจ" : "ยืนยันตัวตนก่อนจ้างฟรีแลนซ์";
   }
   if (!c.isKmutt) return CAPABILITY_TEXT[need].title;
   if (c.pending) return "บัตรนักศึกษารอตรวจ";
@@ -116,4 +116,12 @@ export function isThaiIdValid(id: string) {
   let sum = 0;
   for (let i = 0; i < 12; i++) sum += Number(d.charAt(i)) * (13 - i);
   return (11 - (sum % 11)) % 10 === Number(d.charAt(12));
+}
+
+/** บุคคลทั่วไปเข้าสู่ระบบด้วยอะไร (D-122) */
+export function loginMethodLabel(a: Account) {
+  if (a.linked.google) return "บัญชี Google";
+  if (a.linked.facebook) return "บัญชี Facebook";
+  if (a.email) return "อีเมล + รหัสผ่าน";
+  return a.linked.phone ? "เบอร์โทรศัพท์" : "บัญชีผู้ใช้";
 }

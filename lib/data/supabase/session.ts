@@ -7,6 +7,7 @@ import type { DataSource } from "@/lib/data/source";
 import type { Me, Review, Role, Session, UserSummary } from "@/lib/data/types";
 import { createClient } from "@/lib/supabase/client";
 import { KMUTT_EMAIL } from "@/lib/identity";
+import { isPassportValid, normalizePassport, passwordProblem } from "@/lib/auth-rules";
 import { emitChange } from "@/lib/data/supabase/bus";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { mapAccount, mapReview, mapUser, type Row } from "@/lib/data/supabase/mappers";
@@ -114,6 +115,17 @@ async function afterAuthChange() {
   emitChange();
 }
 
+/** เข้าสู่ระบบด้วยอีเมล + รหัสผ่าน (บุคคลทั่วไป · D-122) */
+async function passwordSignIn(email: string, password: string) {
+  const { error } = await sb().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  if (error) {
+    if (error.status === 429 || /rate limit|too many/i.test(error.message)) throw new Error("ลองบ่อยเกินไป รอสักครู่แล้วลองใหม่");
+    if (/invalid login|invalid credentials|email not confirmed/i.test(error.message)) throw new Error("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    throw new Error("เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง");
+  }
+  await afterAuthChange();
+}
+
 async function loadSession(uid: string | null): Promise<Session> {
   if (!uid) {
     return { userId: "", loggedIn: false, role: "user", antOnline: false, blockedUserIds: [], pinnedThreadIds: [], nicknames: {}, evolution: null };
@@ -175,6 +187,9 @@ export const sessionPart: Pick<
   | "confirmPhoneOtp"
   | "linkSocial"
   | "submitIdCard"
+  | "signUpWithPassword"
+  | "signInWithPassword"
+  | "signInWithGoogle"
   | "demoApproveVerification"
   | "demoSignInAs"
   | "bumpGoose"
@@ -328,20 +343,61 @@ export const sessionPart: Pick<
     if (error) throw authError(error, "เชื่อมบัญชีไม่สำเร็จ ลองอีกครั้ง");
   },
 
-  async submitIdCard(idNumber, cardPhoto, selfie, consent) {
-    if (!consent) throw new Error("ต้องยินยอมให้ตรวจข้อมูลบัตรก่อน");
-    if (!cardPhoto || !selfie) throw new Error("แนบรูปบัตรและรูปถ่ายคู่บัตร");
+  async submitIdCard(idNumber, cardPhoto, selfie, consent, docType = "thai_id", country) {
+    if (!consent) throw new Error("ต้องยินยอมให้ตรวจข้อมูลเอกสารก่อน");
+    if (!cardPhoto || !selfie) throw new Error("แนบรูปเอกสารและรูปถ่ายคู่เอกสาร");
+    const passport = docType === "passport";
+    if (passport && !isPassportValid(idNumber)) throw new Error("เลขพาสปอร์ตต้องเป็นตัวอักษรหรือตัวเลข 6–9 ตัว");
+    if (passport && !country?.trim()) throw new Error("ระบุประเทศที่ออกพาสปอร์ต");
     const uid = await requireUserId();
     const [cardPath, selfiePath] = await Promise.all([
       uploadDataUrl("id-docs", `${uid}/`, cardPhoto),
       uploadDataUrl("id-docs", `${uid}/`, selfie),
     ]);
     await rpc("submit_id_card", {
-      p_id_number: idNumber.replace(/\D/g, ""),
+      p_id_number: passport ? normalizePassport(idNumber) : idNumber.replace(/\D/g, ""),
       p_card_path: cardPath,
       p_selfie_path: selfiePath,
       p_consent: consent,
+      p_doc_type: docType,
+      ...(passport ? { p_country: country?.trim() } : {}),
     });
+  },
+
+  async signUpWithPassword(email, password, name) {
+    const problem = passwordProblem(password);
+    if (problem) throw new Error(problem);
+    let res: Response;
+    try {
+      res = await fetch("/api/auth/signup", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password, name: name.trim() }),
+      });
+    } catch {
+      throw new Error("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
+    }
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(body.error ?? "สมัครไม่สำเร็จ ลองอีกครั้ง");
+    await passwordSignIn(email, password);
+  },
+
+  async signInWithPassword(email, password) {
+    await passwordSignIn(email, password);
+  },
+
+  async signInWithGoogle(next = "/onboarding") {
+    const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/onboarding";
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safe)}`;
+    const { error } = await sb().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
+    if (error) {
+      if (/provider.*(not enabled|disabled)|unsupported provider/i.test(error.message)) {
+        throw new Error("ยังไม่ได้เปิดเข้าสู่ระบบด้วย Google ในระบบนี้ ใช้อีเมล + รหัสผ่านแทนก่อน");
+      }
+      throw new Error("เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองอีกครั้ง");
+    }
+    return true;
   },
 
   async demoApproveVerification() {

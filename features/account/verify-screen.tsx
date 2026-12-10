@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Check, ChevronRight, CircleDashed, Clock3, Mail, Phone, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronRight, Clock3, Mail, ShieldCheck, X } from "lucide-react";
 import { data, useMutation, useQuery, type Account } from "@/lib/data";
-import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, type Capabilities, type Capability } from "@/lib/identity";
+import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, loginMethodLabel, type Capabilities, type Capability } from "@/lib/identity";
+import { isPassportValid, normalizePassport, type IdDocType } from "@/lib/auth-rules";
 import { toast } from "@/lib/toast";
 import { safeNext } from "@/components/ui/access";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +26,7 @@ const isCapability = (v: string | null): v is Capability => v === "request" || v
 const allows = (c: Capabilities, need: Capability) => (need === "run" ? c.canRun : need === "sell" ? c.canSell : c.canRequest);
 
 /**
- * V1 ยืนยันตัวตน — คนใน มจธ.: อีเมล + บัตรนักศึกษา · คนนอก: Google/Facebook/เบอร์โทร + (เบอร์โทร OTP + บัตรประชาชน) (DEMO)
+ * V1 ยืนยันตัวตน — คนใน มจธ.: อีเมล + บัตรนักศึกษา · คนนอก: อีเมล/Google + บัตรประชาชนหรือพาสปอร์ต (D-122)
  * ?next= หน้าที่ผู้ใช้ค้างไว้ · ?need= สิทธิ์ที่หน้านั้นต้องใช้ → ยืนยันพอแล้วโชว์ "กลับไปทำต่อ"
  */
 export function VerifyScreen() {
@@ -244,118 +245,126 @@ function KmuttSteps({ account }: { account: Account }) {
   );
 }
 
-/** ยืนยันเบอร์โทรด้วยรหัส OTP (บุคคลทั่วไปที่เข้าระบบด้วย Google/Facebook ยังไม่มีเบอร์) */
-function PhoneOtp({ error }: { error?: string }) {
-  const [phone, setPhone] = useState("");
-  const [demoCode, setDemoCode] = useState<string | null>(null);
-  const startPhone = useMutation(data.startPhoneOtp);
-  const confirmPhone = useMutation(data.confirmPhoneOtp);
-  if (demoCode)
-    return (
-      <div className="flex flex-col gap-2 rounded-xl bg-cream px-3 py-3">
-        <p className="text-sm text-ink-soft">
-          ส่งรหัสไปที่ <span className="font-semibold text-ink">{phone}</span> แล้ว{" "}
-          <button type="button" className="font-semibold text-orange-700" onClick={() => setDemoCode(null)}>
-            เปลี่ยนเบอร์
-          </button>
-        </p>
-        <OtpBox
-          demoCode={demoCode}
-          pending={confirmPhone.pending}
-          onConfirm={async (c) => {
-            if ((await confirmPhone.mutate(c)).ok) toast("ยืนยันเบอร์โทรแล้ว", "success");
-          }}
-        />
-      </div>
-    );
-  return (
-    <Field label="เบอร์โทรศัพท์" htmlFor="verify-phone" error={error} hint="รับรหัส OTP ทาง SMS · ทีมใช้ติดต่อเมื่อมีปัญหาเท่านั้น ฟรีแลนซ์ไม่เห็นเบอร์นี้">
-      <div className="flex gap-2">
-        <Input
-          id="verify-phone"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="08x-xxx-xxxx"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          aria-invalid={Boolean(error)}
-        />
-        <Button
-          variant="secondary"
-          className="shrink-0"
-          loading={startPhone.pending}
-          onClick={async () => {
-            const res = await startPhone.mutate(phone);
-            if (res.ok) setDemoCode(res.value);
-          }}
-        >
-          ขอรหัส
-        </Button>
-      </div>
-    </Field>
-  );
-}
+const DOC: Record<IdDocType, { tab: string; number: string; photo: string }> = {
+  thai_id: { tab: "บัตรประชาชนไทย", number: "เลขบัตรประชาชน 13 หลัก", photo: "รูปบัตรประชาชน (ด้านหน้า)" },
+  passport: { tab: "พาสปอร์ต", number: "เลขพาสปอร์ต", photo: "รูปหน้าพาสปอร์ตที่มีรูปถ่าย" },
+};
 
+/** บุคคลทั่วไป: บัญชีที่ใช้เข้าสู่ระบบ + ยืนยันด้วยบัตรประชาชนหรือพาสปอร์ต (D-122) */
 function ExternalSteps({ account }: { account: Account }) {
+  const [docType, setDocType] = useState<IdDocType>("thai_id");
   const [idNo, setIdNo] = useState("");
+  const [country, setCountry] = useState("");
   const [card, setCard] = useState("");
   const [selfie, setSelfie] = useState("");
   const [consent, setConsent] = useState(false);
   const [tried, setTried] = useState(false);
-  const link = useMutation(data.linkSocial);
   const submit = useMutation(data.submitIdCard);
-  const linked = account.linked.google || account.linked.facebook || Boolean(account.linked.phone);
   const approved = account.idCard === "approved";
+  const passport = docType === "passport";
+  const doc = DOC[docType];
+  const numberOk = passport ? isPassportValid(idNo) : isThaiIdValid(idNo);
   // ตรวจทุกช่องพร้อมกัน แสดงตัวแดงครบทุกช่องจากบนลงล่าง (ไม่ใช่ทีละ toast)
   const errors = tried
     ? {
-        linked: !linked ? "เชื่อมบัญชีในขั้นที่ 1 ก่อน" : undefined,
-        phone: !account.linked.phone ? "ยืนยันเบอร์โทรด้วยรหัส OTP ก่อน" : undefined,
-        idNo: !isThaiIdValid(idNo) ? (idNo ? "เลขบัตรประชาชนไม่ถูกต้อง ตรวจอีกครั้ง" : "ใส่เลขบัตรประชาชน 13 หลัก") : undefined,
-        card: !card ? "แนบรูปบัตรประชาชน (ด้านหน้า)" : undefined,
-        selfie: !selfie ? "แนบรูปถ่ายตัวเองคู่กับบัตร" : undefined,
+        idNo: !numberOk
+          ? idNo
+            ? passport
+              ? "เลขพาสปอร์ตต้องเป็นตัวอักษรอังกฤษหรือตัวเลข 6–9 ตัว"
+              : "เลขบัตรประชาชนไม่ถูกต้อง ตรวจอีกครั้ง"
+            : `ใส่${doc.number}`
+          : undefined,
+        country: passport && !country.trim() ? "ระบุประเทศที่ออกพาสปอร์ต" : undefined,
+        card: !card ? `แนบ${doc.photo}` : undefined,
+        selfie: !selfie ? "แนบรูปถ่ายตัวเองคู่กับเอกสาร" : undefined,
         consent: !consent ? "ติ๊กยินยอมก่อนยืนยันตัวตน" : undefined,
       }
     : {};
-  const valid = linked && Boolean(account.linked.phone) && isThaiIdValid(idNo) && Boolean(card) && Boolean(selfie) && consent;
+  const valid = numberOk && (!passport || Boolean(country.trim())) && Boolean(card) && Boolean(selfie) && consent;
 
   return (
     <div className="flex flex-col gap-3">
-      <Step n={1} title="เชื่อมบัญชี" state={linked ? "done" : "todo"}>
-        <p className="text-sm text-ink-muted">ใช้เข้าสู่ระบบครั้งต่อไป{approved ? "" : " · ขั้นนี้อย่างเดียวยังดูได้อย่างเดียว"}</p>
-        <div className="flex flex-col gap-2">
-          <SocialRow label="Google" done={account.linked.google} onClick={() => link.mutate("google")} />
-          <SocialRow label="Facebook" done={account.linked.facebook} onClick={() => link.mutate("facebook")} />
-          {account.linked.phone ? <PhoneDone phone={account.linked.phone} /> : null}
-        </div>
-        {errors.linked ? (
-          <p role="alert" className="text-sm font-medium text-red-700">
-            {errors.linked}
-          </p>
-        ) : null}
+      <Step n={1} title="บัญชีที่ใช้เข้าสู่ระบบ" state="done">
+        <p className="flex items-center gap-2 rounded-xl border border-grass-500 bg-grass-100 px-3 py-2.5 text-sm">
+          {account.linked.google ? <span className="grid size-5 place-items-center text-xs font-bold">G</span> : <Mail className="size-4" aria-hidden />}
+          <span className="min-w-0 flex-1 truncate">
+            {loginMethodLabel(account)}
+            {account.email ? ` · ${account.email}` : ""}
+          </span>
+          <Check className="size-4 shrink-0 text-grass-700" aria-hidden />
+        </p>
+        {approved ? null : <p className="text-sm text-ink-muted">ขั้นนี้อย่างเดียวยังดูได้อย่างเดียว · ยืนยันเอกสารในขั้นที่ 2 เพื่อทักแชทและจ้างงาน</p>}
       </Step>
 
-      <Step n={2} title="ยืนยันเบอร์โทร + บัตรประชาชน" state={approved ? "done" : account.idCard === "pending" ? "pending" : "todo"}>
+      <Step n={2} title="บัตรประชาชน หรือพาสปอร์ต" state={approved ? "done" : account.idCard === "pending" ? "pending" : "todo"}>
         {approved ? (
           <p className="text-sm text-ink-soft">ทักแชทและจ้างฟรีแลนซ์ได้แล้ว · รับงานและเปิดร้านได้เฉพาะคน มจธ.</p>
         ) : account.idCard === "pending" ? (
-          <PendingBox what="บัตรประชาชน" />
+          <PendingBox what="เอกสารยืนยันตัวตน" />
         ) : (
           <>
-            <p className="text-sm text-ink-muted">เบอร์โทร (OTP) + บัตรประชาชน 13 หลัก + เซลฟี่คู่บัตร + ยินยอม PDPA · ระบบตรวจอัตโนมัติ ข้อมูลถูกต้องผ่านทันที</p>
-            {account.linked.phone ? <PhoneDone phone={account.linked.phone} /> : <PhoneOtp error={errors.phone} />}
+            <p className="text-sm text-ink-muted">เลขเอกสาร + รูปเอกสาร + เซลฟี่คู่เอกสาร + ยินยอม PDPA · ระบบตรวจอัตโนมัติ ข้อมูลถูกต้องผ่านทันที</p>
+            <div role="radiogroup" aria-label="ชนิดเอกสาร" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream-deep p-1">
+              {(Object.keys(DOC) as IdDocType[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={docType === k}
+                  onClick={() => {
+                    setDocType(k);
+                    setIdNo("");
+                    setTried(false);
+                  }}
+                  className={cn(
+                    "press rounded-xl px-2 py-2 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                    docType === k ? "bg-white text-ink shadow-soft" : "text-ink-muted",
+                  )}
+                >
+                  {DOC[k].tab}
+                </button>
+              ))}
+            </div>
             <Notice tone="info" title="ข้อมูลส่วนบุคคล">
-              ใช้ตรวจว่าเป็นบุคคลจริงเท่านั้น หลังตรวจเสร็จระบบลบรูปบัตรและรูปถ่าย เก็บไว้เพียงผลการยืนยัน
+              ใช้ตรวจว่าเป็นบุคคลจริงเท่านั้น หลังตรวจเสร็จระบบลบรูปเอกสารและรูปถ่าย เก็บไว้เพียงผลการยืนยันและเลข 4 ตัวท้าย
             </Notice>
-            <Field label="เลขบัตรประชาชน 13 หลัก" htmlFor="idno" error={errors.idNo} hint="DEMO: ใช้เลขตัวอย่าง 1234567890121">
-              <Input id="idno" inputMode="numeric" maxLength={13} value={idNo} onChange={(e) => setIdNo(e.target.value.replace(/\D/g, ""))} aria-invalid={Boolean(errors.idNo)} />
-            </Field>
-            <PhotoInput id="id-card" label="รูปบัตรประชาชน (ด้านหน้า)" value={card} onChange={setCard} error={errors.card} />
-            <PhotoInput id="selfie" label="รูปถ่ายตัวเองคู่กับบัตร" value={selfie} onChange={setSelfie} error={errors.selfie} />
+            {passport ? (
+              <>
+                <Field label={doc.number} htmlFor="idno" error={errors.idNo} hint="ตัวอักษรอังกฤษหรือตัวเลข 6–9 ตัว เช่น AA1234567">
+                  <Input
+                    id="idno"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={12}
+                    value={idNo}
+                    onChange={(e) => setIdNo(normalizePassport(e.target.value))}
+                    aria-invalid={Boolean(errors.idNo)}
+                  />
+                </Field>
+                <Field label="ประเทศที่ออกพาสปอร์ต" htmlFor="id-country" error={errors.country}>
+                  <Input
+                    id="id-country"
+                    autoComplete="country-name"
+                    maxLength={40}
+                    placeholder="เช่น Japan, Myanmar, France"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    aria-invalid={Boolean(errors.country)}
+                  />
+                </Field>
+              </>
+            ) : (
+              <Field label={doc.number} htmlFor="idno" error={errors.idNo} hint="DEMO: ใช้เลขตัวอย่าง 1234567890121">
+                <Input id="idno" inputMode="numeric" maxLength={13} value={idNo} onChange={(e) => setIdNo(e.target.value.replace(/\D/g, ""))} aria-invalid={Boolean(errors.idNo)} />
+              </Field>
+            )}
+            <PhotoInput id="id-card" label={doc.photo} value={card} onChange={setCard} error={errors.card} />
+            <PhotoInput id="selfie" label="รูปถ่ายตัวเองคู่กับเอกสาร" value={selfie} onChange={setSelfie} error={errors.selfie} />
             <div className="flex flex-col gap-1">
               <label htmlFor="pdpa" className="flex items-start gap-3 text-sm text-ink-soft">
                 <Checkbox id="pdpa" checked={consent} onCheckedChange={(v) => setConsent(v === true)} aria-invalid={Boolean(errors.consent) || undefined} className="mt-0.5" />
-                <span>ยินยอมให้ตรวจข้อมูลบัตรและเทียบใบหน้า เพื่อยืนยันตัวตนตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล</span>
+                <span>ยินยอมให้ตรวจข้อมูลเอกสารและเทียบใบหน้า เพื่อยืนยันตัวตนตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล</span>
               </label>
               {errors.consent ? (
                 <p role="alert" className="pl-9 text-sm font-medium text-red-700">
@@ -368,7 +377,7 @@ function ExternalSteps({ account }: { account: Account }) {
               onClick={async () => {
                 setTried(true);
                 if (!valid) return revealFirstError();
-                if ((await submit.mutate(idNo, card, selfie, consent)).ok) toast("ยืนยันตัวตนสำเร็จ", "success");
+                if ((await submit.mutate(idNo, card, selfie, consent, docType, passport ? country.trim() : undefined)).ok) toast("ยืนยันตัวตนสำเร็จ", "success");
               }}
             >
               <ShieldCheck aria-hidden />
@@ -378,30 +387,5 @@ function ExternalSteps({ account }: { account: Account }) {
         )}
       </Step>
     </div>
-  );
-}
-
-function PhoneDone({ phone }: { phone: string }) {
-  return (
-    <p className="flex items-center gap-2 rounded-xl border border-grass-500 bg-grass-100 px-3 py-2.5 text-sm">
-      <Phone className="size-4" aria-hidden /> เบอร์ {phone} ยืนยันแล้ว <Check className="ml-auto size-4 text-grass-700" aria-hidden />
-    </p>
-  );
-}
-
-function SocialRow({ label, done, onClick }: { label: string; done: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={done ? undefined : onClick}
-      className={cn(
-        "press flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-medium",
-        done ? "border-grass-500 bg-grass-100" : "border-line-strong bg-white",
-      )}
-    >
-      <span className="grid size-7 place-items-center rounded-full bg-cream-deep text-xs font-bold">{label.charAt(0)}</span>
-      <span className="flex-1">{done ? `เชื่อม ${label} แล้ว` : `ดำเนินการต่อด้วย ${label}`}</span>
-      {done ? <Check className="size-4 text-grass-700" aria-hidden /> : <CircleDashed className="size-4 text-ink-muted" aria-hidden />}
-    </button>
   );
 }

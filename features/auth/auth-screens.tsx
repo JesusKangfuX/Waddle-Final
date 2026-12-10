@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { Check, ChevronRight, Clock3, Eye, GraduationCap, Mail, Phone, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, ChevronRight, Clock3, Eye, EyeOff, GraduationCap, Mail, ShieldCheck } from "lucide-react";
 import { ArtTile } from "@/components/ui/task-art";
 import { data, useMutation, useQuery } from "@/lib/data";
-import { capabilitiesOf, KMUTT_STUDENT_EMAIL } from "@/lib/identity";
+import { capabilitiesOf, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, loginMethodLabel } from "@/lib/identity";
+import { PASSWORD_RULE, passwordProblem } from "@/lib/auth-rules";
 import { safeNext } from "@/components/ui/access";
+import { toast } from "@/lib/toast";
 import { WaddleLogo } from "@/components/ui/logo";
 import { OutsiderNote } from "@/components/ui/outsider-note";
 import { Goose } from "@/components/goose/goose";
@@ -104,9 +106,9 @@ const REQUIREMENTS: Record<Who, { need: string; unlocks: string; later?: boolean
     { need: "รหัสนักศึกษา 11 หลัก + รูปบัตรนักศึกษา (ระบบตรวจอัตโนมัติ ผ่านทันที)", unlocks: "รับงาน เปิดบริการฟรีแลนซ์ เปิดร้าน", later: true },
   ],
   external: [
-    { need: "บัญชี Google / Facebook หรือเบอร์โทรศัพท์", unlocks: "ใช้ได้ทันที: ดูบริการ ผลงาน และรีวิว" },
+    { need: "สมัครด้วยอีเมล + รหัสผ่าน หรือบัญชี Google", unlocks: "ใช้ได้ทันที: ดูบริการ ผลงาน และรีวิว" },
     {
-      need: "เบอร์โทร (รหัส OTP) + บัตรประชาชน 13 หลัก + เซลฟี่คู่บัตร + ยินยอม PDPA (ระบบตรวจอัตโนมัติ ผ่านทันที)",
+      need: "บัตรประชาชน 13 หลัก หรือพาสปอร์ต + เซลฟี่คู่เอกสาร + ยินยอม PDPA (ระบบตรวจอัตโนมัติ ผ่านทันที)",
       unlocks: "ทักแชทและจ้างฟรีแลนซ์ (รับงานไม่ได้ — สำหรับนักศึกษา มจธ. เท่านั้น)",
       later: true,
     },
@@ -116,11 +118,16 @@ const REQUIREMENTS: Record<Who, { need: string; unlocks: string; later?: boolean
 /**
  * W2 เข้าสู่ระบบ / สมัคร — เลือกก่อนว่าเป็นใคร แล้วบอกให้ชัดว่าต้องยืนยันด้วยอะไร
  * นักศึกษา/บุคลากร มจธ.: อีเมลมหาวิทยาลัย → รหัส 6 หลัก (เดโมแสดงรหัสบนจอ)
- * บุคคลทั่วไป: Google / Facebook / เบอร์โทร (DEMO)
+ * บุคคลทั่วไป: อีเมล + รหัสผ่าน หรือ Google (D-122)
  * เสร็จแล้วไปหน้าตั้งค่าบัญชี (/onboarding)
  */
 export function LoginScreen() {
   const [who, setWho] = useState<Who>("kmutt");
+  // ผลจาก Google ที่ไม่สำเร็จ (/auth/callback ส่งกลับมาเป็น ?error=) → แจ้งเป็น toast
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (code) toast(code === "oauth_denied" ? "ยกเลิกการเข้าสู่ระบบด้วย Google" : "เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองอีกครั้ง", "error");
+  }, []);
   return (
     <div className="flex min-h-dvh flex-col px-5 pb-8 pt-8">
       <div className="flex items-end justify-between">
@@ -190,54 +197,215 @@ export function LoginScreen() {
   );
 }
 
-/** บุคคลทั่วไป: เข้าระบบด้วยบัญชีโซเชียล/เบอร์โทร (DEMO) */
+type ExtMode = "signin" | "signup";
+
+/** บุคคลทั่วไป: สมัคร/เข้าสู่ระบบด้วยอีเมล + รหัสผ่าน หรือ Google (D-122) */
 function ExternalLogin() {
   const router = useRouter();
-  const signIn = useMutation(data.demoSignInAs);
+  const [mode, setMode] = useState<ExtMode>("signup");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [ack, setAck] = useState(false);
+  const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const go = async (via: "google" | "facebook" | "phone") => {
-    if (!ack) return setError(ACK_ERROR);
+  const signUp = useMutation(data.signUpWithPassword);
+  const signIn = useMutation(data.signInWithPassword);
+  const google = useMutation(data.signInWithGoogle);
+  const demo = useMutation(data.demoSignInAs);
+  const signup = mode === "signup";
+  const busy = signUp.pending || signIn.pending || google.pending || demo.pending;
+
+  const errors = tried
+    ? {
+        name: signup && !name.trim() ? "ใส่ชื่อที่ใช้แสดง" : undefined,
+        email: !EXT_EMAIL.test(email.trim()) ? (email ? "อีเมลไม่ถูกต้อง" : "ใส่อีเมล") : signup && KMUTT_EMAIL.test(email.trim()) ? KMUTT_SIGNUP : undefined,
+        password: !password ? "ใส่รหัสผ่าน" : signup ? (passwordProblem(password) ?? undefined) : undefined,
+        ack: !ack ? ACK_ERROR : undefined,
+      }
+    : {};
+  const invalid = Object.values(errors).some(Boolean);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
     setError(null);
-    if ((await signIn.mutate("external", via)).ok) router.replace(onboardingHref());
+    const bad =
+      (signup && !name.trim()) ||
+      !EXT_EMAIL.test(email.trim()) ||
+      (signup && KMUTT_EMAIL.test(email.trim())) ||
+      !password ||
+      (signup && passwordProblem(password)) ||
+      !ack;
+    if (bad) return;
+    const res = signup ? await signUp.mutate(email, password, name) : await signIn.mutate(email, password);
+    if (res.ok) router.replace(onboardingHref());
+    else setError(res.error);
   };
+
+  const withGoogle = async () => {
+    if (!ack) {
+      setTried(true);
+      return;
+    }
+    setError(null);
+    const next = onboardingHref();
+    const res = await google.mutate(next);
+    if (!res.ok) setError(res.error);
+    else if (!res.value) router.replace(next); // เดโม: เข้าเสร็จในหน้าเดิม (ของจริงเบราว์เซอร์กำลังไปหน้า Google)
+  };
+
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-[26px] bg-white p-5 shadow-soft">
-      {/* ติ๊กยอมรับกฎก่อน แล้วค่อยเลือกช่องทาง (ปุ่มอยู่ใต้ช่องติ๊ก ไม่ต้องเลื่อนหา) */}
-      <label htmlFor="login-ack-ext" className="flex items-start gap-3 text-sm text-ink-soft">
-        <Checkbox
-          id="login-ack-ext"
-          checked={ack}
-          onCheckedChange={(v) => {
-            setAck(v === true);
-            if (v === true) setError(null);
+    <div className="mt-4 flex flex-col gap-4 rounded-[26px] bg-white p-5 shadow-soft">
+      <div role="tablist" aria-label="สมัครหรือเข้าสู่ระบบ" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream-deep p-1">
+        {(["signup", "signin"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => {
+              setMode(m);
+              setTried(false);
+              setError(null);
+            }}
+            className={cn(
+              "press rounded-xl py-2 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+              mode === m ? "bg-white text-ink shadow-soft" : "text-ink-muted",
+            )}
+          >
+            {m === "signup" ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}
+          </button>
+        ))}
+      </div>
+
+      <Button variant="secondary" size="lg" loading={google.pending} disabled={busy && !google.pending} onClick={withGoogle}>
+        <GoogleMark /> ดำเนินการต่อด้วย Google
+      </Button>
+
+      <div className="flex items-center gap-3 text-xs text-ink-muted">
+        <span className="h-px flex-1 bg-line" aria-hidden /> หรือใช้อีเมล <span className="h-px flex-1 bg-line" aria-hidden />
+      </div>
+
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {signup ? (
+          <Field label="ชื่อที่ใช้แสดง" htmlFor="ext-name" error={errors.name}>
+            <Input id="ext-name" autoComplete="name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={Boolean(errors.name)} />
+          </Field>
+        ) : null}
+        <Field label="อีเมล" htmlFor="ext-email" error={errors.email}>
+          <Input
+            id="ext-email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="name@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(errors.email)}
+          />
+        </Field>
+        <Field label="รหัสผ่าน" htmlFor="ext-password" error={errors.password} hint={signup ? PASSWORD_RULE : undefined}>
+          <div className="relative">
+            <Input
+              id="ext-password"
+              type={show ? "text" : "password"}
+              autoComplete={signup ? "new-password" : "current-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={Boolean(errors.password)}
+              className="pr-12"
+            />
+            <button
+              type="button"
+              onClick={() => setShow((v) => !v)}
+              aria-label={show ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+              aria-pressed={show}
+              className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-xl text-ink-muted outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+            >
+              {show ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
+            </button>
+          </div>
+        </Field>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="login-ack-ext" className="flex items-start gap-3 text-sm text-ink-soft">
+            <Checkbox
+              id="login-ack-ext"
+              checked={ack}
+              onCheckedChange={(v) => setAck(v === true)}
+              aria-invalid={Boolean(errors.ack) || undefined}
+              className="mt-0.5"
+            />
+            <span>ฉันยอมรับกฎความปลอดภัย และจะไม่จ้างทำการบ้าน รายงาน หรือโปรเจกต์ส่งอาจารย์</span>
+          </label>
+          <Link href="/safety" className="ml-9 w-fit text-sm font-semibold text-orange-700 underline underline-offset-2">
+            อ่านกฎทั้งหมด
+          </Link>
+          {errors.ack ? (
+            <p role="alert" className="pl-9 text-sm font-medium text-red-700">
+              {errors.ack}
+            </p>
+          ) : null}
+        </div>
+
+        {error && !invalid ? (
+          <p role="alert" className="text-sm font-medium text-red-700">
+            {error}
+          </p>
+        ) : null}
+
+        <Button type="submit" size="lg" className="w-full" loading={signUp.pending || signIn.pending} disabled={busy && !(signUp.pending || signIn.pending)}>
+          <Mail aria-hidden /> {signup ? "สมัครสมาชิก" : "เข้าสู่ระบบ"}
+        </Button>
+      </form>
+
+      <p className="text-xs text-ink-muted">
+        {signup ? "มีบัญชีแล้ว? " : "ยังไม่มีบัญชี? "}
+        <button
+          type="button"
+          className="font-semibold text-orange-700 underline underline-offset-2"
+          onClick={() => {
+            setMode(signup ? "signin" : "signup");
+            setTried(false);
+            setError(null);
           }}
-          aria-invalid={Boolean(error) || undefined}
-          className="mt-0.5"
-        />
-        <span>ฉันยอมรับกฎความปลอดภัย และจะไม่จ้างทำการบ้าน รายงาน หรือโปรเจกต์ส่งอาจารย์</span>
-      </label>
-      <Link href="/safety" className="-mt-2 ml-9 w-fit text-sm font-semibold text-orange-700 underline underline-offset-2">
-        อ่านกฎทั้งหมด
-      </Link>
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-red-700">
-          {error}
-        </p>
-      ) : null}
-      <Button variant="secondary" size="lg" loading={signIn.pending} onClick={() => go("google")}>
-        <span aria-hidden className="text-lg font-bold text-sky-700">G</span> ดำเนินการต่อด้วย Google
-      </Button>
-      <Button variant="secondary" size="lg" loading={signIn.pending} onClick={() => go("facebook")}>
-        <span aria-hidden className="text-lg font-bold text-sky-700">f</span> ดำเนินการต่อด้วย Facebook
-      </Button>
-      <Button variant="secondary" size="lg" loading={signIn.pending} onClick={() => go("phone")}>
-        <Phone aria-hidden /> ใช้เบอร์โทรศัพท์
-      </Button>
-      <p className="text-xs text-ink-muted">DEMO: ยังไม่เชื่อมบัญชีจริง กดแล้วเข้าเป็นผู้ใช้ตัวอย่าง “บี”</p>
+        >
+          {signup ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}
+        </button>
+        {" · "}หลังเข้าสู่ระบบยืนยันตัวตนด้วยบัตรประชาชนหรือพาสปอร์ตเพื่อจ้างงาน
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          if ((await demo.mutate("external", "google")).ok) router.replace(onboardingHref());
+        }}
+        className="w-fit text-xs font-semibold text-ink-muted underline underline-offset-2"
+      >
+        DEMO: เข้าเป็นบุคคลทั่วไปตัวอย่าง (ยังไม่ยืนยันตัวตน)
+      </button>
     </div>
   );
 }
+
+/** โลโก้ G ของ Google (สี่สีตามแนวทางปุ่ม Sign in with Google) */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="size-5" aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+const EXT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const KMUTT_SIGNUP = "อีเมล มจธ. ให้เลือก “นักศึกษา / บุคลากร มจธ.” ด้านบน";
 
 const EMAIL_ERROR = "ใช้อีเมลมหาวิทยาลัยที่ลงท้ายด้วย @mail.kmutt.ac.th";
 const ACK_ERROR = "ยอมรับกฎก่อนเข้าสู่ระบบ";
@@ -391,14 +559,14 @@ export function OnboardingScreen() {
       ]
     : [
         {
-          label: a.linked.google ? "บัญชี Google" : a.linked.facebook ? "บัญชี Facebook" : "เบอร์โทรศัพท์",
-          detail: "ใช้เข้าสู่ระบบครั้งต่อไป",
+          label: loginMethodLabel(a),
+          detail: a.email && !a.linked.google ? `${a.email} · ใช้เข้าสู่ระบบครั้งต่อไป` : "ใช้เข้าสู่ระบบครั้งต่อไป",
           state: "done",
           need: true,
         },
         {
-          label: "บัตรประชาชน + เซลฟี่",
-          detail: `${a.linked.phone ? "" : "พร้อมยืนยันเบอร์โทร (OTP) · "}จำเป็นก่อนทักแชทหรือจ้างฟรีแลนซ์ (กันมิจฉาชีพ) · ระบบตรวจอัตโนมัติ ผ่านทันที`,
+          label: "บัตรประชาชนหรือพาสปอร์ต + เซลฟี่",
+          detail: "จำเป็นก่อนทักแชทหรือจ้างฟรีแลนซ์ (กันมิจฉาชีพ) · ระบบตรวจอัตโนมัติ ผ่านทันที",
           state: a.idCard === "approved" ? "done" : a.idCard === "pending" ? "pending" : "todo",
           need: false,
         },

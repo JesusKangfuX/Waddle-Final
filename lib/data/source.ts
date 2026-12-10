@@ -380,7 +380,13 @@ export interface DataSource {
   startPhoneOtp(phone: string): Promise<string>;
   confirmPhoneOtp(code: string): Promise<void>;
   linkSocial(provider: "google" | "facebook"): Promise<void>;
-  submitIdCard(idNumber: string, cardPhoto: string, selfie: string, consent: boolean): Promise<void>;
+  /** บุคคลทั่วไป: บัตรประชาชนไทย (13 หลัก) หรือพาสปอร์ต (6–9 ตัว + ประเทศที่ออก) · D-122 */
+  submitIdCard(idNumber: string, cardPhoto: string, selfie: string, consent: boolean, docType?: "thai_id" | "passport", country?: string): Promise<void>;
+  /** บุคคลทั่วไป: สมัครด้วยอีเมล + รหัสผ่าน แล้วเข้าสู่ระบบให้เลย (D-122) */
+  signUpWithPassword(email: string, password: string, name: string): Promise<void>;
+  signInWithPassword(email: string, password: string): Promise<void>;
+  /** เข้าสู่ระบบ/สมัครด้วย Google — true = เบราว์เซอร์กำลังเด้งไปหน้า Google (กลับมาที่ next) · false = เข้าเสร็จแล้วในหน้าเดิม (เดโม) */
+  signInWithGoogle(next?: string): Promise<boolean>;
   /** DEMO: อนุมัติเอกสารที่รอตรวจแทนแอดมิน */
   demoApproveVerification(): Promise<void>;
   /** DEMO: เข้าใช้เป็นนักศึกษา มจธ. (ยืนยันแล้ว) หรือคนนอก (ยังไม่ยืนยัน) */
