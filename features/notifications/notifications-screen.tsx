@@ -12,6 +12,21 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 import { cn } from "@/lib/utils";
 
+/**
+ * ไอคอนตามเหตุการณ์ (เดิมงานทุกอย่างเป็น 📋 เหมือนกันหมด ดูไม่ออกว่าเรื่องอะไร) · ไม่ตรงคำไหน = ไอคอนของหมวด
+ * ใช้ได้เฉพาะอีโมจิที่มีภาพ 3D ใน lib/emoji3d.ts
+ */
+const EVENT_EMOJI: [RegExp, string][] = [
+  [/จ่าย|ชำระ|โอน|เงิน|คืนเงิน/, "🧾"],
+  [/เสนอ|ใบเสนอราคา|ข้อเสนอ/, "🏷"],
+  [/ส่งของ|ส่งงาน|ถึงแล้ว|ได้รับของ/, "📦"],
+  [/เริ่มงาน|กำลังไป|รับงาน/, "🛵"],
+  [/รีวิว|ดาว/, "⭐"],
+  [/ยกเลิก|ถอนตัว|หมดเวลา|ข้อพิพาท|ปัญหา/, "🛡"],
+  [/ยืนยันตัวตน|บัตร/, "🪪"],
+];
+const iconOf = (n: { kind: NotificationKind; title: string }) => EVENT_EMOJI.find(([re]) => re.test(n.title))?.[1] ?? ICONS[n.kind].emoji;
+
 const ICONS: Record<NotificationKind, { emoji: string; bg: string }> = {
   task: { emoji: "📋", bg: "bg-orange-100" },
   chat: { emoji: "💬", bg: "bg-sky-100" },
@@ -92,7 +107,7 @@ export function NotificationsScreen() {
                       n.read ? "border-line bg-white" : "border-ink/30 bg-orange-50",
                     )}
                   >
-                    <ArtTile emoji={meta.emoji} className={cn("rounded-full border border-line", meta.bg)} />
+                    <ArtTile emoji={iconOf(n)} className={cn("rounded-full border border-line", meta.bg)} />
                     <span className="min-w-0 flex-1">
                       <span className={cn("block text-ink", n.read ? "font-semibold" : "font-bold")}>{n.title}</span>
                       <span className="block text-sm text-ink-soft">{n.body}</span>

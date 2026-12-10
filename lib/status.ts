@@ -36,7 +36,7 @@ export const TASK_STATUS_META: Record<
 /** ข้อความสถานะของงานจ้างฟรีแลนซ์ (ไม่มีขั้นรอคนรับ · ส่งงานแทนส่งของ · อนุมัติแทนได้รับของ) */
 export const FREELANCE_STATUS_META: Partial<Record<TaskStatus, { label: string; description: string }>> = {
   awaiting_payment: { label: "รอจ่ายเงิน", description: "ตกลงจ้างแล้ว จ่ายเงินแล้วฟรีแลนซ์จะเริ่มงาน" },
-  paid: { label: "รอเริ่มงาน", description: "จ่ายแล้ว ระบบถือเงินไว้ให้ก่อน ฟรีแลนซ์เริ่มงานได้เลย" },
+  paid: { label: "จ่ายแล้ว", description: "ระบบถือเงินไว้ให้ก่อน รอฟรีแลนซ์เริ่มงาน" },
   in_progress: { label: "กำลังทำ", description: "ฟรีแลนซ์กำลังทำ ส่งงานแล้วจะมีแจ้งเตือน" },
   delivered: { label: "รอตรวจ", description: "ดูงานแล้วกด “อนุมัติงาน” หรือ “ขอแก้”" },
   released: { label: "เสร็จแล้ว", description: "อนุมัติงานแล้ว ระบบโอนเงินให้ฟรีแลนซ์แล้ว" },

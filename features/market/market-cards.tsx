@@ -107,9 +107,10 @@ export function ProductCard({ item, seller, highlightNew = true }: { item: Marke
         <span className="mt-auto flex items-center justify-between pt-2">
           <span className="text-lg font-bold text-ink">{baht(item.price)}</span>
           {item.soldCount ? (
-            <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
+            // เดิมเป็นไฟ + ตัวเลขเฉย ๆ ผู้ใช้ไม่รู้ว่าคืออะไร → เขียนบอกว่าขายไปแล้วกี่ชิ้น
+            <span aria-hidden className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
               <FireIcon />
-              {item.soldCount}
+              ขายแล้ว {item.soldCount}
             </span>
           ) : null}
         </span>

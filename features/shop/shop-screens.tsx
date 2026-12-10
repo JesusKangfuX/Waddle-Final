@@ -91,7 +91,14 @@ export function ShopNewScreen() {
         </Field>
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold">ขายอะไร</legend>
-          <div className="flex flex-wrap gap-2">
+          {/* ร้านในแอปคือร้านอาหาร/ขนม (ผูกกับระบบสั่งอาหาร) · ของอย่างอื่นมีที่ลงขายอยู่แล้ว → บอกทางแทนให้งง */}
+          <p className="mb-2 text-sm text-ink-muted">
+            ร้านในแอปเป็นร้านอาหาร เครื่องดื่ม และขนม · ขายเสื้อผ้า หนังสือ ของมือสอง หรืองานฝีมือ{" "}
+            <Link href="/market/new" className="font-semibold text-orange-700 hover:underline">
+              ลงในตลาด
+            </Link>
+          </p>
+          <div role="radiogroup" aria-label="ขายอะไร" className="flex flex-wrap gap-2">
             {SHOP_CATEGORIES.map((c) => (
               <Chip key={c.key} role="radio" selected={category === c.key} onClick={() => setCategory(c.key)}>
                 {c.label}

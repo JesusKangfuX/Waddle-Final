@@ -42,10 +42,17 @@ function RadioRow({
       htmlFor={id}
       className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3 has-[[data-state=checked]]:border-orange-500 has-[[data-state=checked]]:bg-orange-50"
     >
-      <RadioGroupItem value={value} id={id} />
+      {/* ผูกชื่อ/คำอธิบายกับปุ่มตรง ๆ — เครื่องอ่านหน้าจอเคยอ่านเป็น "ปุ่มเลือก" เปล่า ๆ */}
+      <RadioGroupItem value={value} id={id} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-desc` : undefined} />
       <span className="flex-1">
-        <span className="block text-base font-semibold text-ink">{title}</span>
-        {description ? <span className="block text-sm text-ink-muted">{description}</span> : null}
+        <span id={`${id}-title`} className="block text-base font-semibold text-ink">
+          {title}
+        </span>
+        {description ? (
+          <span id={`${id}-desc`} className="block text-sm text-ink-muted">
+            {description}
+          </span>
+        ) : null}
       </span>
       {trailing}
     </label>

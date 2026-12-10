@@ -6032,7 +6032,22 @@
     "รอบนี้ออกไปแล้ว — เมนูที่เลือกจะเป็นออเดอร์ปกติ": "This round has already left — items you pick will be a regular order",
     "ราคาจริง": "Prices of the",
     "งานล่าสุด": "most recent jobs",
-    "ฟรีแลนซ์ต้องยืนยันบัตรนักศึกษา เพื่อความปลอดภัยของผู้จ้าง": "Freelancers must verify their student card to keep clients safe"
+    "ฟรีแลนซ์ต้องยืนยันบัตรนักศึกษา เพื่อความปลอดภัยของผู้จ้าง": "Freelancers must verify their student card to keep clients safe",
+    "งานที่กำลังดำเนินการ": "Active tasks",
+    "เดี๋ยวมีงานเข้ามา เราจะแจ้งเตือน · เปิดหน้านี้ค้างไว้ไม่ต้องรีเฟรช": "We'll notify you when a new job comes in · keep this page open, no need to refresh",
+    "ระหว่างรอ ดูประกาศจ้างงานฟรีแลนซ์": "While you wait, browse freelance job posts",
+    "ส่งถึงภายใน": "Delivered within",
+    "เช่น ของหนัก ขอเพิ่มนิดนึง": "e.g. heavy items, asking a little extra",
+    "+ ค่าหิ้วจากข้อเสนอที่คุณเลือก · ยังไม่ตัดเงินจนกว่าคุณจะกดเลือก": "+ the delivery fee from the offer you pick · nothing is charged until you pick one",
+    "ยอดจริง = ค่าอาหาร": "Final total = food",
+    "จำนวนหน้า": "Number of pages",
+    "ค่าหิ้ว/ราคา": "Fee/price",
+    "งบค่าของ": "Item budget",
+    "ติ๊กยืนยันกฎท้ายฟอร์ม": "Tick the rules checkbox at the end of the form",
+    "ร้านในแอปเป็นร้านอาหาร เครื่องดื่ม และขนม · ขายเสื้อผ้า หนังสือ ของมือสอง หรืองานฝีมือ": "Shops in the app are for food, drinks and snacks · selling clothes, books, second-hand items or crafts?",
+    "ลงในตลาด": "List them in the Market",
+    "จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)": "Paid tasks can't be cancelled directly · if the runner hasn't shown up or isn't replying, tap “Change runner” for an instant full refund and the task goes back on the board (you can cancel after that)",
+    "ระบบถือเงินไว้ให้ก่อน รอฟรีแลนซ์เริ่มงาน": "We hold the payment for now · waiting for the freelancer to start"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -6746,6 +6761,20 @@
     "ค่าหิ้วแนะนำ {0}": "Suggested runner fee {0}",
     "กำลังสั่งรวมรอบ ออก {0} · ค่าหิ้ว {1} · เมนูที่เลือกจะไปกับคนรับงานรอบนี้": "Group round leaving {0} · runner fee {1} · your items go with this round's runner",
     "· จากที่จ้างทั้งหมด {0} ครั้ง": "· out of {0} [[0|hire|hires]] in total",
-    "ให้ดาวทั้งหมด {0} ครั้ง · แสดงรีวิวที่เขียนข้อความไว้ {1} รายการ": "{0} star [[0|rating|ratings]] in total · showing the {1} with written reviews"
+    "ให้ดาวทั้งหมด {0} ครั้ง · แสดงรีวิวที่เขียนข้อความไว้ {1} รายการ": "{0} star [[0|rating|ratings]] in total · showing the {1} with written reviews",
+    "ยังกรอกไม่ครบ {0} ช่อง — ดูช่องที่ขึ้นตัวแดง เลื่อนดูถึงท้ายฟอร์ม": "{0} fields still need filling — look for the ones marked in red, down to the end of the form",
+    "ถึงใน ~{0} นาที · {1}": "Arrives in ~{0} min · {1}",
+    "ถึงใน ~{0} นาที ·": "Arrives in ~{0} min ·",
+    "~{0} นาที": "~{0} min",
+    "สั่งเลย · รอคนเสนอค่าหิ้ว · ประมาณ {0}": "Order now · wait for fee offers · about {0}",
+    "รอข้อเสนอ · ทั่วไป ~{0}": "Awaiting offers · usually ~{0}",
+    "ประมาณ {0}": "About {0}",
+    "ยอดจริง = ค่าอาหาร {0} + ค่าหิ้วจากข้อเสนอที่คุณเลือก · ยังไม่ตัดเงินจนกว่าคุณจะกดเลือก": "Final total = food {0} + the delivery fee from the offer you pick · nothing is charged until you pick one",
+    "ถึง {0}": "Until {0}",
+    "เปิด {0}": "Opens {0}",
+    "{0} งานกำลังดำเนินการ · ฝากงานและจ้างฟรีแลนซ์": "{0} active tasks · errands and freelance hires",
+    "ยังขาด {0} อย่าง: {1}": "{0} things still missing: {1}",
+    "จ่ายจากกระเป๋า Waddle · {0}": "Pay from Waddle wallet · {0}",
+    "ชำระแบบจำลอง (DEMO) · {0}": "Simulated payment (DEMO) · {0}"
   }
 }

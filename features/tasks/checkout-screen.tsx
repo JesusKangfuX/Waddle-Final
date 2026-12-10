@@ -10,7 +10,6 @@ import { taskKindLabel } from "@/lib/services";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DemoBanner } from "@/components/ui/demo-banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FlowPage } from "@/components/ui/flow-page";
 import { StickyAction } from "@/components/ui/mobile-frame";
@@ -84,12 +83,11 @@ export function CheckoutScreen() {
       action={
         <StickyAction>
           <Button size="lg" className="w-full" onClick={submit} loading={pay.pending}>
-            ชำระเงิน (DEMO) · {baht(task.total)}
+            {method === "credit" ? `จ่ายจากกระเป๋า Waddle · ${baht(task.total)}` : `ชำระแบบจำลอง (DEMO) · ${baht(task.total)}`}
           </Button>
         </StickyAction>
       }
     >
-      <DemoBanner />
       {ant ? (
         <Card className="flex items-center gap-3 p-4">
           <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} verified={ant.verified} size="sm" />

@@ -15,6 +15,13 @@ export const isPickupShop = (store: Pick<Store, "ownerId" | "delivery">) => Bool
 /** ชื่อจุดรับของร้านนักศึกษา (location = "ร้านนักศึกษา · รับที่<จุด>") */
 export const shopPickupName = (store: Pick<Store, "location">) => store.location.split("รับที่")[1]?.trim() || "จุดนัดรับของร้าน";
 
+/** "08:00–17:00 น." → เปิดอยู่: "ถึง 17:00" · ปิดอยู่: "เปิด 08:00" (ร้านในมอส่วนใหญ่เวลาเตรียมเท่ากัน เวลาเปิด-ปิดช่วยแยกร้านได้มากกว่า) */
+export function hoursHint(store: Pick<Store, "openHours" | "isOpen">) {
+  const m = /(\d{1,2}[:.]\d{2})\s*[–-]\s*(\d{1,2}[:.]\d{2})/.exec(store.openHours ?? "");
+  if (!m) return store.openHours ?? "";
+  return store.isOpen ? `ถึง ${m[2]}` : `เปิด ${m[1]}`;
+}
+
 /** การ์ดร้าน (ใช้ในหน้าแรกและหน้ารายการร้าน) */
 export function StoreCard({ store, variant = "row" }: { store: Store; variant?: "row" | "tile" }) {
   if (variant === "tile") {
@@ -41,11 +48,13 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
         </span>
         <span className="flex flex-1 flex-col gap-1 p-3">
           <span className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-snug text-ink">{store.name}</span>
+          {/* ขายอะไร (แทน "ร้านในมอ" ที่เหมือนกันทุกการ์ด) */}
+          {store.tagline ? <span className="truncate text-sm text-ink-soft">{store.tagline}</span> : null}
           <span className="flex items-center justify-between gap-2 text-sm text-ink-muted">
-            {store.ratingCount ? <RatingStars value={store.rating} /> : <span className="truncate">{store.canteen ? "ร้านในมอ" : "ร้านใหม่"}</span>}
+            {store.ratingCount ? <RatingStars value={store.rating} /> : <span className="truncate">{store.canteen ? `~${store.etaMin} นาที` : "ร้านใหม่"}</span>}
             <span className="inline-flex shrink-0 items-center gap-1">
               <Clock className="size-4" aria-hidden />
-              {store.etaMin} นาที
+              {hoursHint(store)}
             </span>
           </span>
         </span>

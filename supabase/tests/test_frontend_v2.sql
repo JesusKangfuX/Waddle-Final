@@ -55,7 +55,7 @@ insert into ids values ('t1', create_task(:FAH, 'custom', 'ฝากซื้อ
   '[{"name":"ลาเต้","qty":1,"price":55}]', 0, null, null, null, null, null, null, null, 25, 'buy'));
 select pg_temp.ok((select open_price and fee = 0 and suggested_fee = 25 and request_category = 'buy' and items_total = 55
   from tasks where id = (select v from ids where k = 't1')), 'open price task');
-select pg_temp.ok(exists (select 1 from notifications where user_id = :FAH and title = 'โพสต์งานแล้ว รอคนเสนอราคา'), 'notify open price');
+select pg_temp.ok(not exists (select 1 from notifications where user_id = :FAH and title = 'โพสต์งานแล้ว รอคนเสนอราคา'), 'no self notification on post');
 select pg_temp.fails(format('select accept_job(%L, %L)', :TON, (select v from ids where k = 't1')), 'กด “เสนอราคา” แทน');
 select pg_temp.fails(format('select bid_job(%L, %L, 3)', :TON, (select v from ids where k = 't1')), 'ค่าหิ้ว ฿5–500');
 select pg_temp.fails(format('select bid_job(%L, %L, 30)', :FAH, (select v from ids where k = 't1')), 'ของตัวเองไม่ได้');

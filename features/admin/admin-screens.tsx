@@ -55,7 +55,7 @@ export function AdminDashboardScreen() {
   const tiles = stats
     ? [
         { label: "โพสต์ที่ระบบบล็อก", value: stats.blockedPosts, icon: AlertTriangle, tone: "bg-sun-100" },
-        { label: "งานที่กำลังเดิน", value: stats.activeTasks, icon: ClipboardList, tone: "bg-orange-100" },
+        { label: "งานที่กำลังดำเนินการ", value: stats.activeTasks, icon: ClipboardList, tone: "bg-orange-100" },
         { label: "ข้อพิพาทเปิดอยู่", value: stats.openDisputes, icon: Scale, tone: "bg-red-100" },
         { label: "รายงานรอตรวจ", value: stats.openReports, icon: Flag, tone: "bg-sun-100" },
         { label: "ผู้ใช้", value: stats.users, icon: Users, tone: "bg-sky-100" },

@@ -191,19 +191,7 @@ export function MarketScreen() {
             {items ? <span className="shrink-0 pb-0.5 text-sm text-ink-muted">{items.length} รายการ</span> : null}
           </div>
           <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1">
-            <button
-              type="button"
-              onClick={() => setFilterOpen(true)}
-              aria-haspopup="dialog"
-              aria-label={activeFilters ? `ตัวกรอง (${activeFilters})` : "ตัวกรอง"}
-              className={cn(
-                "press relative grid size-10 shrink-0 place-items-center rounded-full shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-                activeFilters ? "bg-orange-500 text-ink" : "bg-white text-ink",
-              )}
-            >
-              <SlidersHorizontal className="size-[18px]" aria-hidden />
-              {activeFilters ? <span className="absolute -right-1 -top-1 grid size-[18px] place-items-center rounded-full bg-red-600 text-[10px] font-bold text-white">{activeFilters}</span> : null}
-            </button>
+            {/* ปุ่มตัวกรองมีที่ช่องค้นหาด้านบนแล้ว (เดิมมีซ้ำสองปุ่มที่เปิดหน้าเดียวกัน) */}
             <div role="radiogroup" aria-label="มุมมองสินค้า" className="flex gap-2">
               {(
                 [

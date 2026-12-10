@@ -178,7 +178,7 @@ export function SettingsScreen() {
         ) : null}
 
         <MenuCard title="ของฉัน">
-          <MenuRow href="/tasks" icon={ClipboardList} label="งานของฉัน" hint={activeTasks ? `${activeTasks} งานกำลังเดิน · ฝากงานและจ้างฟรีแลนซ์` : "ฝากงานและจ้างฟรีแลนซ์"} />
+          <MenuRow href="/tasks" icon={ClipboardList} label="งานของฉัน" hint={activeTasks ? `${activeTasks} งานกำลังดำเนินการ · ฝากงานและจ้างฟรีแลนซ์` : "ฝากงานและจ้างฟรีแลนซ์"} />
           <MenuRow href="/goose" icon={Smile} label="ห่านของฉัน" hint="ยิ่งใช้ยิ่งกลายร่าง" trailing={<MyGoose track="user" size={40} />} />
           {caps.isKmutt ? <MenuRow href="/pickup-points" icon={MapPin} label="จุดนัดรับ" hint="ค่าเริ่มต้นสำหรับงานในมอ" /> : null}
           <MenuRow href="/profile/followers" icon={Users} label="ผู้ติดตาม" hint="ฐานลูกค้า · ร้านที่ฉันติดตาม" />

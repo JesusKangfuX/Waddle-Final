@@ -150,7 +150,7 @@ select pg_temp.ok((select owner_id = :O and fee = 0 and is_open and tagline = '�
   and location = 'ร้านนักศึกษา · รับที่หน้าโรงยิม' and allergens = 'นม ไข่' and not is_example and id like 'shop-%'
   from stores where id = (select v from ids where k = 'store')), 'shop created with mock defaults');
 select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :O, 'ร้านที่สอง', '', 'snack', 'runner', 'pp-gym', ''), 'บัญชีนี้มีร้านแล้ว');
-select pg_temp.ok(exists (select 1 from notifications where user_id = :O and title = 'เปิดร้านแล้ว'), 'shop notify');
+select pg_temp.ok(not exists (select 1 from notifications where user_id = :O and title = 'เปิดร้านแล้ว'), 'no self notification on open shop');
 
 /* ---------- สินค้า ---------- */
 insert into follows (follower_id, followee_id) values (:R, :O);

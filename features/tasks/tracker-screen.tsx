@@ -375,7 +375,7 @@ export function TrackerScreen() {
               </Button>
             ) : null}
             {canReplace ? (
-              <Button variant="secondary" size="sm" onClick={() => setConfirm("replace")}>
+              <Button variant="secondary" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setConfirm("replace")}>
                 เปลี่ยนคนรับงาน
               </Button>
             ) : null}
@@ -383,6 +383,12 @@ export function TrackerScreen() {
               <Button variant="secondary" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setConfirm("cancel")}>
                 ยกเลิกงาน
               </Button>
+            ) : null}
+            {canReplace && task.status === "paid" ? (
+              // จ่ายแล้วยกเลิกเองไม่ได้ (D-118) → บอกทางที่ได้เงินคืน: เปลี่ยนคนรับงาน = คืนเงินเต็ม แล้วงานกลับขึ้นบอร์ด
+              <p className="col-span-2 text-xs text-ink-muted">
+                จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)
+              </p>
             ) : null}
           </div>
         ) : null}

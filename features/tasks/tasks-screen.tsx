@@ -128,7 +128,7 @@ export function TasksScreen() {
   const running = active.filter((t) => t.status !== "open");
   const waiting = active.filter((t) => t.status === "open");
   const parts = [
-    { key: "running" as const, label: "กำลังเดิน", n: running.length },
+    { key: "running" as const, label: "กำลังทำ", n: running.length },
     ...(outsider ? [] : [{ key: "waiting" as const, label: "หาคนรับ", n: waiting.length }]),
     { key: "posts" as const, label: "โพสต์", n: openPosts },
     ...(outsider ? [] : [{ key: "borrow" as const, label: "ขอยืม", n: openReqs }]),

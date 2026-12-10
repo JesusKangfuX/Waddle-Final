@@ -65,7 +65,7 @@ insert into ids values ('rq1', create_request(:R, 'borrow', 'ขอยืมเ�
 select pg_temp.ok((select status = 'open' and opened_at is not null
   and expires_at between now() + interval '29 minutes' and now() + interval '31 minutes'
   and moderation->>'level' = 'ok' from service_requests where id = (select v from ids where k = 'rq1')), 'request created');
-select pg_temp.ok(exists (select 1 from notifications where user_id = :R and title = 'โพสต์คำขอแล้ว'), 'request notification');
+select pg_temp.ok(not exists (select 1 from notifications where user_id = :R and title = 'โพสต์คำขอแล้ว'), 'no self notification on request');
 
 /* ---------- ข้อเสนอ: แทนที่ของเดิม + active ได้ 1 อันต่อคน ---------- */
 select pg_temp.fails(format('select send_offer(%L, %L, 20, 15, %L)', :O, (select v from ids where k = 'rq1'), 'ได้'), 'รับงานได้เฉพาะคน มจธ.');
@@ -227,6 +227,17 @@ select pg_temp.ok((select count(*) = 19 from pg_proc p join pg_namespace n on n.
 select pg_temp.as_user(:R);
 select pg_temp.fails($$select send_message('22222222-0000-4000-8000-000000000001', 'th-x', 'hi')$$, 'permission denied');
 select pg_temp.fails($$select set_role('22222222-0000-4000-8000-000000000001', 'user')$$, 'permission denied');
+select pg_temp.as_admin_db();
+
+-- ยังไม่อ่าน: บรรทัดระบบธรรมดาไม่นับ · ข้อความจากอีกฝ่ายนับ (migration 2300)
+update thread_members set last_read_at = now() where thread_id = (select v from ids where k = 'thA');
+insert into messages (thread_id, sender_id, text, at) values ((select v from ids where k = 'thA'), null, 'ข้อความระบบทดสอบ', now() + interval '1 second');
+select pg_temp.as_user(:R);
+select pg_temp.ok((select unread = 0 from thread_view where id = (select v from ids where k = 'thA')), 'plain system line not unread');
+select pg_temp.as_admin_db();
+insert into messages (thread_id, sender_id, text, at) values ((select v from ids where k = 'thA'), :A, 'สวัสดีครับ', now() + interval '2 seconds');
+select pg_temp.as_user(:R);
+select pg_temp.ok((select unread = 1 from thread_view where id = (select v from ids where k = 'thA')), 'message from other side is unread');
 select pg_temp.as_admin_db();
 
 select 'requests + chat: all assertions passed' as result;

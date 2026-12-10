@@ -148,7 +148,11 @@ export function CampusBoardScreen() {
                 <Card className="overflow-hidden p-4">
                   <MyGooseWalker track="ant" label="ห่านนักหิ้วเดินรองานใหม่" />
                   <p className="mt-1 text-center font-semibold">ยังไม่มีงานใหม่</p>
-                  <p className="text-center text-sm text-ink-muted">เดี๋ยวมีงานเข้ามา เราจะแจ้งเตือน</p>
+                  <p className="text-center text-sm text-ink-muted">เดี๋ยวมีงานเข้ามา เราจะแจ้งเตือน · เปิดหน้านี้ค้างไว้ไม่ต้องรีเฟรช</p>
+                  {/* บอร์ดว่างแล้วไม่มีอะไรให้ทำต่อ → ชี้ทางไปบอร์ดงานจ้างระหว่างรอ */}
+                  <Link href="/freelance/jobs" className="mt-3 block text-center text-sm font-semibold text-orange-700 hover:underline">
+                    ระหว่างรอ ดูประกาศจ้างงานฟรีแลนซ์
+                  </Link>
                 </Card>
               )}
             </TabsContent>

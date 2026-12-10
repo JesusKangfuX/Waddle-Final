@@ -11,13 +11,14 @@ const TONE = {
   error: "bg-red-100",
 } as const;
 
+/** ป๊อปอัปแจ้งผลอยู่ใต้แถบหัวหน้า (เดิมทับปุ่มย้อนกลับ/ชื่อร้าน) · แตะเพื่อปิด */
 export function Toaster() {
   const toasts = useToasts();
   return (
     <div
       aria-live="polite"
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-3 z-[60] mx-auto flex w-full max-w-[430px] flex-col items-center gap-2 px-4"
+      className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-[60] mx-auto flex w-full max-w-[430px] flex-col items-center gap-2 px-4"
     >
       {toasts.map((t) => {
         const Icon = ICON[t.tone];

@@ -83,6 +83,9 @@ export function CartScreen() {
   const multi = storeCount > 1;
   // ค่าหิ้วที่ผู้สั่งตั้งยังว่าง/ไม่ถูก → ยังคิดยอดรวมไม่ได้ (แสดง "—" แทน ฿0)
   const feeMissing = customFee && !runner.ok;
+  // ให้คนรับงานเสนอราคา (ค่าเริ่มต้นตาม DECISIONS) → ยังไม่รู้ค่าหิ้วจริง แต่บอกยอดโดยประมาณจากค่าหิ้วทั่วไปของร้าน
+  const typicalFee = store?.fee ?? 0;
+  const estimate = totals.itemsTotal + typicalFee;
 
   const submit = async () => {
     setTried(true);
@@ -114,7 +117,7 @@ export function CartScreen() {
                 : preAssigned
                   ? `สั่งเลย · ไปชำระ · ${baht(totals.total)}`
                   : customFee && runner.open
-                    ? `สั่งเลย · รอคนเสนอค่าหิ้ว · ${baht(totals.itemsTotal)} + ค่าหิ้ว`
+                    ? `สั่งเลย · รอคนเสนอค่าหิ้ว · ประมาณ ${baht(estimate)}`
                     : `สั่งเลย · รอคนรับ · ${baht(totals.total)}`}
           </Button>
         </StickyAction>
@@ -225,12 +228,15 @@ export function CartScreen() {
         </div>
         <div className="flex justify-between text-ink-soft">
           <span>{shopPickup ? "ค่าหิ้ว (รับเอง)" : `ค่าหิ้ว${roundOn ? " (สั่งรวมรอบ)" : ""}`}</span>
-          <span>{feeMissing ? "—" : customFee && runner.open ? "รอข้อเสนอ" : baht(fee)}</span>
+          <span>{feeMissing ? "—" : customFee && runner.open ? `รอข้อเสนอ · ทั่วไป ~${baht(typicalFee)}` : baht(fee)}</span>
         </div>
         <div className="mt-1 flex justify-between border-t border-dashed border-line pt-2 text-lg font-bold">
           <span>รวม</span>
-          <span>{feeMissing ? "—" : customFee && runner.open ? `${baht(totals.itemsTotal)} + ค่าหิ้ว` : baht(totals.total)}</span>
+          <span>{feeMissing ? "—" : customFee && runner.open ? `ประมาณ ${baht(estimate)}` : baht(totals.total)}</span>
         </div>
+        {!feeMissing && customFee && runner.open ? (
+          <p className="text-sm text-ink-muted">ยอดจริง = ค่าอาหาร {baht(totals.itemsTotal)} + ค่าหิ้วจากข้อเสนอที่คุณเลือก · ยังไม่ตัดเงินจนกว่าคุณจะกดเลือก</p>
+        ) : null}
         {feeMissing ? <p className="text-sm text-ink-muted">ใส่ค่าหิ้วด้านบนก่อน แล้วยอดรวมจะขึ้นที่นี่</p> : null}
         {store ? (
           <p className="text-sm text-ink-muted">

@@ -32,12 +32,15 @@ function controlFor(el: HTMLElement): HTMLElement | null {
  * กดส่งฟอร์มแล้วยังกรอกไม่ครบ → เลื่อนไปจุดแรกที่ขึ้นตัวแดง (ที่มองเห็นอยู่) + โฟกัส + toast บอก
  * เรียกหลัง setState ได้เลย: รอ 2 เฟรมให้ข้อความผิดพลาดเรนเดอร์ก่อน
  */
-export function revealFirstError(message = "ยังกรอกไม่ครบ — ดูช่องที่ขึ้นตัวแดง") {
+export function revealFirstError(message?: string) {
   if (typeof window === "undefined") return;
   window.requestAnimationFrame(() =>
     window.requestAnimationFrame(() => {
-      toast(message, "error");
-      const target = Array.from(document.querySelectorAll(INVALID)).find(isShown);
+      const shown = Array.from(document.querySelectorAll(INVALID)).filter(isShown);
+      // หลายช่อง → บอกจำนวน (ช่องท้ายฟอร์มมักอยู่นอกจอ ผู้ใช้จะได้รู้ว่าต้องเลื่อนดูต่อ) · นับเฉพาะช่องกรอก ไม่นับข้อความเตือนของช่องเดียวกันซ้ำ
+      const fields = Array.from(document.querySelectorAll('[aria-invalid="true"]')).filter(isShown).length;
+      toast(message ?? (fields > 1 ? `ยังกรอกไม่ครบ ${fields} ช่อง — ดูช่องที่ขึ้นตัวแดง เลื่อนดูถึงท้ายฟอร์ม` : "ยังกรอกไม่ครบ — ดูช่องที่ขึ้นตัวแดง"), "error");
+      const target = shown[0];
       if (!target) return;
       const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });

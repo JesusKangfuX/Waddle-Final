@@ -78,6 +78,15 @@ const BINDING_TEXT: Record<PrintBinding, string> = { none: "ไม่เย็�
 const OTHER_TITLE_PLACEHOLDER = "เช่น ช่วยจัดโต๊ะงานชมรม / ช่วยถือป้ายรับน้อง";
 
 type FormErrors = { title?: string; ack?: string; budget?: string; items?: string; place?: string; pages?: string; file?: string };
+const MISSING_LABEL: Record<keyof FormErrors, string> = {
+  title: "หัวข้อ",
+  place: "สถานที่",
+  pages: "จำนวนหน้า",
+  file: "ลิงก์ไฟล์",
+  budget: "ค่าหิ้ว/ราคา",
+  items: "งบค่าของ",
+  ack: "ติ๊กยืนยันกฎท้ายฟอร์ม",
+};
 
 export function NewRequestScreen() {
   const router = useRouter();
@@ -184,7 +193,9 @@ export function NewRequestScreen() {
     else if (needsItems && itemsNum !== undefined && (!Number.isFinite(itemsNum) || itemsNum < 1 || itemsNum > 2000)) next.items = "ค่าของโดยประมาณ ฿1–2,000";
     if (!ack) next.ack = "ติ๊กยืนยันกฎก่อนโพสต์";
     setErrors(next);
-    if (Object.keys(next).length) return revealFirstError();
+    // บอกครบทุกช่องที่ขาดในครั้งเดียว (ช่องติ๊กยืนยันอยู่ท้ายฟอร์ม มักมองไม่เห็นตอนเลื่อนไปช่องแรก)
+    const missing = (Object.keys(next) as (keyof FormErrors)[]).map((k) => MISSING_LABEL[k]);
+    if (missing.length) return revealFirstError(`ยังขาด ${missing.length} อย่าง: ${missing.join(" · ")}`);
     if (verdict?.level === "block") return;
     setChecking(true);
     await new Promise((r) => setTimeout(r, 900));
