@@ -43,7 +43,7 @@ export function VerifyScreen() {
   return (
     <>
       {/* ย้อนกลับ = กลับไปหน้าที่ค้างไว้ (ไม่ใช่หน้าที่ปิดตาย) */}
-      <TopBar title="ยืนยันตัวตน" subtitle={caps.badge} backHref={next ?? "/profile"} />
+      <TopBar title="ยืนยันตัวตน" subtitle={me ? caps.badge : undefined} backHref={next ?? "/profile"} />
       <div className={cn("flex flex-col gap-5 px-4 pt-1", ready ? "pb-action" : "pb-10")}>
         <Card className="p-4">
           <p className="text-sm font-semibold">ตอนนี้บัญชีนี้ทำอะไรได้บ้าง</p>
