@@ -291,7 +291,7 @@ export class Translator {
     const edge = EDGE.exec(s);
     if (edge && (edge[1] || edge[3])) {
       const core = this.key(edge[2], depth + 1, false);
-      if (core !== null && !hasThai(core)) return edge[1] + core + edge[3];
+      if (core !== null && !hasThai(core)) return (edge[1] ?? "") + core + (edge[3] ?? "");
     }
     return partials.find((x) => x !== undefined) ?? null;
   }

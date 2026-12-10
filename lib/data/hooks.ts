@@ -4,6 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { data } from "@/lib/data/active";
 import { toast } from "@/lib/toast";
 import { onI18nReady } from "@/lib/i18n/dom";
+import { sameTurn } from "@/lib/data/dedupe";
 
 /**
  * useQuery — ดึงข้อมูลผ่าน data source แล้วดึงใหม่อัตโนมัติเมื่อข้อมูลเปลี่ยน (subscribe)
@@ -22,7 +23,8 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
     if (key === null) return;
     let alive = true;
     const load = () => {
-      run()
+      // หลายคอมโพเนนต์ใช้ key เดียวกันในจังหวะเดียวกัน → ยิงคำขอครั้งเดียวแล้วแบ่งผลกัน
+      sameTurn(`q:${key}`, () => run())
         .then((value) => {
           cache.set(key, value);
           if (alive) setState({ key, data: value, error: null, loading: false });

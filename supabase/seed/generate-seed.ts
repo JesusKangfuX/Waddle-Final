@@ -438,6 +438,16 @@ insert(
   ["id", "user_id", "task_id", "label", "amount", "kind", "at"],
   db.wallet.map((w) => [str(w.id), uid(ME_ID), str(w.taskId), str(w.label), num(w.amount), str(w.kind), ts(w.at)]),
 );
+insert(
+  "credit_entries",
+  ["id", "user_id", "label", "amount", "bank", "at"],
+  db.creditLog.map((c) => [str(c.id), uid(ME_ID), str(c.label), num(c.amount), str(c.bank), ts(c.at)]),
+);
+insert(
+  "payouts",
+  ["id", "user_id", "scope", "amount", "bank", "store_id", "at"],
+  db.payouts.map((p) => [str(p.id), uid(ME_ID), str(p.scope), num(p.amount), str(p.bank), str(p.storeId), ts(p.at)]),
+);
 
 /* ---------- ประกาศขอยืม แชท ข้อเสนอ ข้อความ ---------- */
 emit("-- ประกาศขอยืม ห้องแชท ข้อเสนอ ข้อความ");

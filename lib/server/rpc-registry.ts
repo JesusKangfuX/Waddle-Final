@@ -121,6 +121,8 @@ export const RPC: Record<string, RpcSpec> = {
   },
   accept_job: { where: "รับงาน" },
   pay_task: { where: "ชำระเงิน" },
+  top_up: { where: "เติมเงินกระเป๋า" },
+  withdraw_earnings: { where: "ถอนรายได้" },
   start_job: { where: "เริ่มงาน" },
   deliver_job: { where: "แจ้งส่งของ" },
   release_task: { where: "ได้รับของแล้ว" },

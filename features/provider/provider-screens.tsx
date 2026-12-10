@@ -640,8 +640,11 @@ function InquiryLine({ threads }: { threads: ChatThread[] }) {
 }
 
 export function MyServicesScreen() {
-  const { data: me } = useQuery("me", () => data.getMe());
-  const { data: gigs, loading } = useQuery(me ? `gigs:owner:${me.id}:all` : null, () => data.listGigs({ ownerId: me?.id, includePaused: true }));
+  // ไม่รอ me เรนเดอร์ก่อน (เคยเป็นลำดับ me → gigs) · getMe ซ้ำในจังหวะเดียวกันใช้คำขอเดียว
+  const { data: gigs, loading } = useQuery("gigs:mine:all", async () => {
+    const me = await data.getMe();
+    return me.id ? data.listGigs({ ownerId: me.id, includePaused: true }) : [];
+  });
   const { data: threads } = useQuery("threads", () => data.listThreads());
   const setStatus = useMutation(data.setGigStatus);
   const myGigIds = new Set((gigs ?? []).map((g) => g.id));

@@ -1498,6 +1498,9 @@ insert into public.wallet_entries (id, user_id, task_id, label, amount, kind, at
   ('w-3', '00000000-0000-4000-8000-000000000001'::uuid, 't-x6', 'ข้าวมันไก่ 2 กล่อง', 12, 'release', (now() + interval '-180000 seconds')),
   ('w-4', '00000000-0000-4000-8000-000000000001'::uuid, 't-x7', 'งานถูกยกเลิก (คืนคนฝาก)', 10, 'refund', (now() + interval '-259200 seconds'));
 
+insert into public.credit_entries (id, user_id, label, amount, bank, at) values
+  ('cr-seed', '00000000-0000-4000-8000-000000000001'::uuid, 'เติมเงินครั้งแรก (ตัวอย่าง)', 250, 'K PLUS', (now() + interval '-172800 seconds'));
+
 -- ประกาศขอยืม ห้องแชท ข้อเสนอ ข้อความ
 insert into public.service_requests (id, requester_id, category, title, detail, place_label, place_point_id, urgency, created_at, opened_at, expires_at, budget, status, moderation, task_id) values
   ('rq-1', '00000000-0000-4000-8000-000000000001'::uuid, 'borrow', 'ขอยืมเครื่องคิดเลข fx-991 ใช้สอบบ่ายนี้', 'สอบ 13:00 ที่อาคารเรียนรวม คืนให้ทันทีหลังสอบ (ประมาณ 16:00) มีค่าน้ำใจให้', 'ใต้อาคารเรียนรวม', 'pp-lecture', 'today', (now() + interval '-1500 seconds'), (now() + interval '-1500 seconds'), (now() + interval '18000 seconds'), 40, 'open', '{"level":"ok","reasons":[],"matched":[],"categories":[]}'::jsonb, null),

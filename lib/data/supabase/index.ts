@@ -22,6 +22,7 @@ import { marketPart } from "@/lib/data/supabase/market";
 import { socialPart } from "@/lib/data/supabase/social";
 import { v2Part } from "@/lib/data/supabase/v2";
 import { FREELANCE_DB, freelanceOutgoing, freelancePart } from "@/lib/data/supabase/freelance";
+import { financePart } from "@/lib/data/supabase/finance";
 import { bridgePart, bridgedTask, bridgedTasks, bridgedThreads, isBridgedTaskId, isBridgedThreadId, subscribeMock, viaMock, viaMockRead } from "@/lib/data/supabase/bridge";
 
 const real: DataSource = {
@@ -36,6 +37,8 @@ const real: DataSource = {
   ...bridgePart,
   // ฟรีแลนซ์ที่ย้ายขึ้นฐานจริงแล้ว (NEXT_PUBLIC_FREELANCE_DB=1) ทับของ mock
   ...(FREELANCE_DB ? freelancePart : {}),
+  // กระเป๋า Waddle + ถอนรายได้ ย้ายขึ้นฐานจริงพร้อมฟรีแลนซ์ (migration 20261210002100)
+  ...(FREELANCE_DB ? financePart : {}),
   subscribe: subscribeDb,
 };
 
@@ -115,13 +118,14 @@ export const data: DataSource = {
   // แจ้งเตือน = ฐานจริง + ส่วนฟรีแลนซ์/การเงินใน mock (เฉพาะที่ลิงก์ไปหน้าฟรีแลนซ์/การเงิน หรืองานฟรีแลนซ์)
   // แชทไม่อยู่ในแจ้งเตือน (มีแท็บแชทของตัวเอง — เหมือน mock)
   async listNotifications() {
+    // เปิด NEXT_PUBLIC_FREELANCE_DB: ฟรีแลนซ์และการเงินอยู่บนฐานจริงทั้งหมดแล้ว → ไม่ต้องรวมแจ้งเตือนจาก mock
+    if (FREELANCE_DB) return (await real.listNotifications()).filter((n) => n.kind !== "chat").sort((a, b) => b.at.localeCompare(a.at));
     const [db, fl, tasks] = await Promise.all([
       real.listNotifications(),
       (viaMockRead("listNotifications") as Promise<AppNotification[]>).catch(() => [] as AppNotification[]),
       Promise.all([bridgedTasks("mine"), bridgedTasks("jobs")]).then(([a, b]) => new Set([...a, ...b].map((t: Task) => t.id))),
     ]);
-    // เปิด NEXT_PUBLIC_FREELANCE_DB: แจ้งเตือนฟรีแลนซ์มาจากฐานจริงแล้ว → เหลือจาก mock เฉพาะการเงิน
-    const fromMock = FREELANCE_DB ? /^\/finance(\/|\?|$)/ : /^\/(freelance|finance|gigs?)(\/|\?|$)/;
+    const fromMock = /^\/(freelance|finance|gigs?)(\/|\?|$)/;
     const mine = fl.filter((n) => fromMock.test(n.href ?? "") || [...tasks].some((id) => (n.href ?? "").includes(id)));
     return [...db, ...mine].filter((n) => n.kind !== "chat").sort((a, b) => b.at.localeCompare(a.at));
   },

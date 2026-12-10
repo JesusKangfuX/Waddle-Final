@@ -5993,7 +5993,15 @@
     "ขายให้": "Sold to",
     "แจ้งส่งมอบ": "Mark handed over",
     "ข้อมูลทั้งหมดกลับเป็นตัวอย่างตั้งต้น มีงานให้รับและงานที่กำลังทำให้ดูทันที": "Everything goes back to the starting sample data, with open and in-progress jobs ready to view",
-    "ข้อมูลทั้งหมดกลับเป็นตัวอย่างตั้งต้น แล้วเปิดร้านตัวอย่างพร้อมสินค้า 7 ชิ้นและออเดอร์ย้อนหลัง 40 รายการให้ดูทันที": "Everything goes back to the starting sample data, then a sample shop opens with 7 items and 40 past orders ready to view"
+    "ข้อมูลทั้งหมดกลับเป็นตัวอย่างตั้งต้น แล้วเปิดร้านตัวอย่างพร้อมสินค้า 7 ชิ้นและออเดอร์ย้อนหลัง 40 รายการให้ดูทันที": "Everything goes back to the starting sample data, then a sample shop opens with 7 items and 40 past orders ready to view",
+    "แก้ข้อความแล้วกดส่งอีกครั้งได้เลย": "Edit the text and send again",
+    "ถอนเงินแล้ว (DEMO)": "Withdrawal done (DEMO)",
+    "ช่องทางชำระไม่ถูกต้อง": "Invalid payment method",
+    "เลือกช่องทางเติมเงิน": "Choose a top-up method",
+    "ประเภทการถอนไม่ถูกต้อง": "Invalid withdrawal type",
+    "เลือกบัญชีที่จะรับเงิน": "Choose the account to receive the money",
+    "โหลดกระเป๋าเงินไม่สำเร็จ ลองอีกครั้ง": "Couldn't load your wallet. Try again",
+    "โหลดประวัติถอนเงินไม่สำเร็จ ลองอีกครั้ง": "Couldn't load your withdrawal history. Try again"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -6697,6 +6705,9 @@
     "เติมข้อมูลตัวอย่าง {0} ออเดอร์แล้ว": "Added {0} sample orders",
     "มี {0} คนที่ยังไม่ได้ของ/ยังไม่จ่าย": "{0} people haven't received or paid",
     "แจ้งเตือน “เหลือน้อย” เมื่อสต็อก ≤ {0} ชิ้น": "“Low stock” shows when stock ≤ {0} pcs",
-    "ถอนเข้าบัญชี {0}": "Withdrawn to {0}"
+    "ถอนเข้าบัญชี {0}": "Withdrawn to {0}",
+    "฿{0} เข้าบัญชี {1}": "฿{0} sent to {1}",
+    "ผู้ฝากชำระ ฿{0} จากกระเป๋า Waddle (DEMO) แล้ว · เงินพักกลางไว้ เริ่มงานได้เลย": "The client paid ฿{0} from their Waddle wallet (DEMO) · Waddle is holding it, you can start now",
+    "ผู้ฝากชำระ ฿{0} (DEMO) แล้ว · เงินพักกลางไว้ เริ่มงานได้เลย": "The client paid ฿{0} (DEMO) · Waddle is holding it, you can start now"
   }
 }

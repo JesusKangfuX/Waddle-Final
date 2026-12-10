@@ -329,12 +329,27 @@ function JobPostForm({ initial }: { initial?: JobPost }) {
         </p>
         <StickyAction>
           {ready ? null : <p className="mb-2 text-center text-xs text-ink-muted">ยังขาด: {missing.join(" · ")}</p>}
+          <SubmitError error={create.error ?? update.error} />
           <Button type="submit" size="lg" className="w-full" loading={create.pending || update.pending} disabled={!ready}>
             {initial ? "บันทึกและอัปเดตโพสต์" : "โพสต์งาน"}
           </Button>
         </StickyAction>
       </form>
     </>
+  );
+}
+
+/** ข้อความที่ระบบไม่ให้ผ่าน (เช่น โดนคัดกรอง) ค้างไว้ใต้ฟอร์ม — toast หายเร็วจนผู้ใช้ไม่ทันอ่าน */
+function SubmitError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="mb-2 flex items-start gap-2 rounded-2xl bg-red-100 px-3.5 py-3 text-sm text-red-700">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>
+        {error}
+        <span className="block text-xs text-red-600/80">แก้ข้อความแล้วกดส่งอีกครั้งได้เลย</span>
+      </span>
+    </p>
   );
 }
 
@@ -896,6 +911,7 @@ function ProposalBox({
       >
         ส่งข้อเสนอ
       </Button>
+      <SubmitError error={send.error} />
       <p className="flex items-center gap-1.5 text-xs text-ink-muted">
         <Clock3 className="size-3.5" aria-hidden /> ลูกค้าเลือกแล้วจะจ่ายให้ระบบถือไว้ก่อน คุณจึงเริ่มงาน
       </p>

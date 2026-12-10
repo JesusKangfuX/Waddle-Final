@@ -11,6 +11,7 @@ import { emitChange } from "@/lib/data/supabase/bus";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { mapAccount, mapReview, mapUser, type Row } from "@/lib/data/supabase/mappers";
 import { uploadDataUrl } from "@/lib/data/supabase/uploads";
+import { sameTurn } from "@/lib/data/dedupe";
 
 export const sb = () => createClient();
 
@@ -54,8 +55,12 @@ export async function requireUserId(): Promise<string> {
 /** คนที่ฉันบล็อกไว้ (ใช้ซ่อนของบนบอร์ด/รายการ เหมือน mock) */
 export async function myBlockedIds(uid: string | null): Promise<Set<string>> {
   if (!uid) return new Set();
-  const { data } = await sb().from("user_blocks").select("blocked_id").eq("user_id", uid);
-  return new Set((data ?? []).map((r: Row) => String(r.blocked_id)));
+  // หลายรายการเรียกพร้อมกันตอนเปิดหน้า → ใช้คำขอเดียว (lib/data/dedupe.ts)
+  const ids = await sameTurn(`blocked:${uid}`, async () => {
+    const { data } = await sb().from("user_blocks").select("blocked_id").eq("user_id", uid);
+    return (data ?? []).map((r: Row) => String(r.blocked_id));
+  });
+  return new Set(ids);
 }
 
 /** error ของ supabase-js → ข้อความไทย */
@@ -100,6 +105,47 @@ async function afterAuthChange() {
   emitChange();
 }
 
+async function loadSession(uid: string | null): Promise<Session> {
+  if (!uid) {
+    return { userId: "", loggedIn: false, role: "user", antOnline: false, blockedUserIds: [], pinnedThreadIds: [], nicknames: {}, evolution: null };
+  }
+  const [prefs, blocked] = await Promise.all([
+    sb().from("user_prefs").select("*").eq("user_id", uid).maybeSingle(),
+    myBlockedIds(uid),
+  ]);
+  const p = (prefs.data ?? {}) as Row;
+  return {
+    userId: uid,
+    loggedIn: true,
+    role: (p.role === "ant" || p.role === "shop" ? p.role : "user") as Role,
+    antOnline: Boolean(p.ant_online),
+    blockedUserIds: [...blocked],
+    pinnedThreadIds: ((p.pinned_thread_ids as string[] | null) ?? []).map(String),
+    nicknames: (p.nicknames as Record<string, string> | null) ?? {},
+    evolution: (p.evolution as Session["evolution"]) ?? null,
+  };
+}
+
+async function loadMe(uid: string | null): Promise<Me> {
+  if (!uid) return { ...GUEST_ME, account: mapAccount(null) };
+  const [profile, account, auth] = await Promise.all([
+    sb().from("profiles").select("*").eq("id", uid).maybeSingle(),
+    sb().from("accounts").select("*").eq("user_id", uid).maybeSingle(),
+    sb().auth.getSession(),
+  ]);
+  if (!profile.data) return { ...GUEST_ME, id: uid, account: mapAccount(account.data as Row | null) };
+  const p = profile.data as Row;
+  const a = (account.data ?? null) as Row | null;
+  const user = mapUser(p);
+  return {
+    ...user,
+    email: String(a?.email ?? auth.data.session?.user?.email ?? ""),
+    phone: String(a?.phone ?? auth.data.session?.user?.phone ?? ""),
+    account: mapAccount(a),
+    requestsDone: Number(p.requests_done ?? 0),
+  };
+}
+
 export const sessionPart: Pick<
   DataSource,
   | "getSession"
@@ -128,45 +174,12 @@ export const sessionPart: Pick<
 > = {
   async getSession(): Promise<Session> {
     const uid = await currentUserId();
-    if (!uid) {
-      return { userId: "", loggedIn: false, role: "user", antOnline: false, blockedUserIds: [], pinnedThreadIds: [], nicknames: {}, evolution: null };
-    }
-    const [prefs, blocked] = await Promise.all([
-      sb().from("user_prefs").select("*").eq("user_id", uid).maybeSingle(),
-      myBlockedIds(uid),
-    ]);
-    const p = (prefs.data ?? {}) as Row;
-    return {
-      userId: uid,
-      loggedIn: true,
-      role: (p.role === "ant" || p.role === "shop" ? p.role : "user") as Role,
-      antOnline: Boolean(p.ant_online),
-      blockedUserIds: [...blocked],
-      pinnedThreadIds: ((p.pinned_thread_ids as string[] | null) ?? []).map(String),
-      nicknames: (p.nicknames as Record<string, string> | null) ?? {},
-      evolution: (p.evolution as Session["evolution"]) ?? null,
-    };
+    return sameTurn(`session:${uid ?? ""}`, () => loadSession(uid));
   },
 
   async getMe(): Promise<Me> {
     const uid = await currentUserId();
-    if (!uid) return { ...GUEST_ME, account: mapAccount(null) };
-    const [profile, account, auth] = await Promise.all([
-      sb().from("profiles").select("*").eq("id", uid).maybeSingle(),
-      sb().from("accounts").select("*").eq("user_id", uid).maybeSingle(),
-      sb().auth.getSession(),
-    ]);
-    if (!profile.data) return { ...GUEST_ME, id: uid, account: mapAccount(account.data as Row | null) };
-    const p = profile.data as Row;
-    const a = (account.data ?? null) as Row | null;
-    const user = mapUser(p);
-    return {
-      ...user,
-      email: String(a?.email ?? auth.data.session?.user?.email ?? ""),
-      phone: String(a?.phone ?? auth.data.session?.user?.phone ?? ""),
-      account: mapAccount(a),
-      requestsDone: Number(p.requests_done ?? 0),
-    };
+    return sameTurn(`me:${uid ?? ""}`, () => loadMe(uid));
   },
 
   async getUser(id: string): Promise<UserSummary | null> {

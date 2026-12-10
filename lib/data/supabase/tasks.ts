@@ -115,8 +115,9 @@ export const tasksPart: Pick<
     return mustTask(id);
   },
 
-  async payTask(id) {
-    await rpc("pay_task", { p_task: id });
+  async payTask(id, method) {
+    // ไม่ระบุ = จำลอง (DEMO) · credit = ตัดจากกระเป๋า Waddle (ฐานตรวจยอดและคืนเงินให้เองถ้างานถูกยกเลิก)
+    await rpc("pay_task", { p_task: id, p_method: method ?? "demo" });
   },
   async cancelTask(id) {
     await rpc("cancel_task", { p_task: id });
