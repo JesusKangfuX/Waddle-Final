@@ -88,6 +88,8 @@ select pg_temp.fails(format('select set_gig_status(%L, %L, %L)', :TON, 'g-logo',
 reset role;
 
 /* ---------- 3. ทักถามก่อนจ้าง + ขอใบเสนอราคา ---------- */
+-- frontend2 seed: เจ้าของบริการโลโก้เปลี่ยนเป็นคนอื่น → ให้ต้นเป็นเจ้าของในเทสนี้ (rollback ท้ายไฟล์)
+update gigs set owner_id = '00000000-0000-4000-8000-000000000002' where id = 'g-logo';
 \set MAY '''00000000-0000-4000-8000-000000000003'''
 -- ฟ้า (คน มจธ.) ทักบริการโลโก้ของต้น
 insert into ids values ('room', open_gig_thread(:FAH, 'g-logo', 'สวัสดีครับ อยากได้โลโก้ร้านกาแฟ'));

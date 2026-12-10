@@ -78,7 +78,7 @@ reset role;
 select update_task(:FAH, (select v from ids where k = 't1'), 'ขอแบบหวานน้อย', 0, null);
 select pg_temp.ok((select count(*) = 0 from task_bids where task_id = (select v from ids where k = 't1') and status = 'active'), 'edit closes bids');
 select pg_temp.ok((select edited_at is not null and note = 'ขอแบบหวานน้อย' from tasks where id = (select v from ids where k = 't1')), 'edited');
-select pg_temp.fails(format('select update_task(%L, %L, %L, 3)', :FAH, (select v from ids where k = 't1'), ''), 'ค่าหิ้วต้องอยู่ระหว่าง');
+select pg_temp.fails(format('select update_task(%L, %L, %L, 3)', :FAH, (select v from ids where k = 't1'), ''), 'ค่าหิ้วขั้นต่ำ ฿10');
 select pg_temp.fails(format('select update_task(%L, %L, %L, 20)', :TON, (select v from ids where k = 't1'), ''), 'เฉพาะงานของคุณ');
 
 -- เลือกข้อเสนอ → มีคนรับงาน ค่าหิ้วตามข้อเสนอ
@@ -98,6 +98,10 @@ select pg_temp.fails(format('select update_task(%L, %L, %L, 20)', :FAH, (select 
 /* ---------- D-101 วางไว้ให้ต้องมีรูป · ไม่ตอบใน 12 ชม. โอนอัตโนมัติ ---------- */
 select pay_task(:FAH, (select v from ids where k = 't1'));
 select start_job(:TON, (select v from ids where k = 't1'));
+-- frontend2: งานที่มีค่าของต้องส่งใบเสร็จก่อน
+insert into storage.objects (bucket_id, name, owner) values ('handoff', (select v from ids where k = 't1') || '/r.jpg', :TON);
+select submit_receipt(:TON, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/r.jpg',
+  (select items_total from tasks where id = (select v from ids where k = 't1')));
 select pg_temp.fails(format('select deliver_job(%L, %L, null, %L)', :TON, (select v from ids where k = 't1'), 'drop'), 'ถ่ายรูปตอนวางของ');
 select deliver_job(:TON, (select v from ids where k = 't1'), null, 'hand');
 select pg_temp.ok((select status = 'delivered' and handoff = 'hand' and auto_release_at between now() + interval '11 hours' and now() + interval '13 hours'
@@ -131,7 +135,7 @@ select pg_temp.ok((select cart_add(:FAH, 'mh-female-dorm-02', pg_temp.plain_item
 select pg_temp.ok((select (cart_add(:FAH, 'mh-male-dorm-03', pg_temp.plain_item('mh-male-dorm-03'), '[]', 1, '') ->> 'split')::boolean), 'other zone asks to split');
 select pg_temp.ok((select jsonb_array_length(lines) = 2 and store_id = 'mh-female-dorm-01' from carts where user_id = :FAH), 'cart untouched by split');
 select cart_set_pickup(:FAH, 'pp-library');
-select pg_temp.fails(format('select checkout_cart(%L, null, 2)', :FAH), 'ค่าหิ้วต้องอยู่ระหว่าง');
+select pg_temp.fails(format('select checkout_cart(%L, null, 2)', :FAH), 'ค่าหิ้วขั้นต่ำ ฿');
 insert into ids values ('food', checkout_cart(:FAH, null, 25));
 select pg_temp.ok((select title like '2 ร้าน · โรงอาหารหอหญิง%' and fee = 25 and status = 'open' and not open_price
   from tasks where id = (select v from ids where k = 'food')), 'multi-store food order');
@@ -201,13 +205,13 @@ select pg_temp.ok(not exists (select 1 from thread_members where thread_id = (se
 insert into ids values ('mk_listing', (select id from listings where status = 'available' and seller_id not in (:FAH, :TON) limit 1));
 insert into ids values ('mk', create_task(:FAH, 'market', 'ฝากซื้อของในตลาด', '{"label":"ร้านผู้ขาย"}', '{"label":"หอสมุด"}', '[]', 25,
   null, null, (select v from ids where k = 'mk_listing')));
-select pg_temp.ok((select status = 'reserved' from listings where id = (select v from ids where k = 'mk_listing')), 'listing reserved on post');
+select pg_temp.ok((select status = 'available' from listings where id = (select v from ids where k = 'mk_listing')), 'listing stays available (frontend2)');
 select accept_job(:TON, (select v from ids where k = 'mk'));
 insert into ids values ('room', (select id from chat_threads where task_id = (select v from ids where k = 'mk') and is_group));
 select pg_temp.ok((select v is not null from ids where k = 'room'), 'order room created');
 select pg_temp.ok((select count(*) = 3 from thread_members where thread_id = (select v from ids where k = 'room')), 'buyer + seller + rider in room');
 select pg_temp.ok((select thread_id <> (select v from ids where k = 'room') from tasks where id = (select v from ids where k = 'mk')), 'private task thread kept separately');
-select pg_temp.ok(exists (select 1 from messages where thread_id = (select v from ids where k = 'room') and text like '%(ผู้ซื้อ)%(ผู้ขาย)%(ไรเดอร์)%'), 'room system message');
+select pg_temp.ok(exists (select 1 from messages where thread_id = (select v from ids where k = 'room') and text like '%(ผู้ซื้อ)%(ผู้ขาย)%(คนรับงาน)%'), 'room system message');
 select pg_temp.as_user(:FAH);
 select pg_temp.ok((select is_group from thread_view where id = (select v from ids where k = 'room')), 'thread_view.is_group');
 reset role;
@@ -231,7 +235,7 @@ select pg_temp.fails(format('select repost_task(%L, %L)', :FAH, (select v from i
 select cancel_task(:FAH, (select v from ids where k = 'rp'));
 select pg_temp.ok(not exists (select 1 from task_bids where task_id = (select v from ids where k = 'rp') and status = 'active'), 'cancel closes bids');
 select repost_task(:FAH, (select v from ids where k = 'rp'));
-select pg_temp.ok((select status = 'open' and ant_id is null and closed_reason is null and expires_at > now() + interval '25 minutes'
+select pg_temp.ok((select status = 'open' and ant_id is null and closed_reason is null and expires_at is null
   from tasks where id = (select v from ids where k = 'rp')), 'cancelled task reposted');
 select pg_temp.fails(format('select repost_task(%L, %L)', :TON, (select v from ids where k = 'rp')), 'เฉพาะงานของคุณ');
 -- งานนัดเวลาที่ใกล้ถึงแล้ว ฝากซ้ำไม่ได้
@@ -245,7 +249,7 @@ insert into ids values ('rpm', create_task(:FAH, 'market', 'ฝากซื้�
 select cancel_task(:FAH, (select v from ids where k = 'rpm'));
 select pg_temp.ok((select status = 'available' from listings where id = (select v from ids where k = 'rp_listing')), 'cancel releases listing');
 select repost_task(:FAH, (select v from ids where k = 'rpm'));
-select pg_temp.ok((select status = 'reserved' from listings where id = (select v from ids where k = 'rp_listing')), 'repost reserves listing');
+select pg_temp.ok((select status = 'available' from listings where id = (select v from ids where k = 'rp_listing')), 'repost keeps listing available (frontend2)');
 select cancel_task(:FAH, (select v from ids where k = 'rpm'));
 update listings set status = 'sold' where id = (select v from ids where k = 'rp_listing');
 select pg_temp.fails(format('select repost_task(%L, %L)', :FAH, (select v from ids where k = 'rpm')), 'สินค้านี้ติดจองหรือขายไปแล้ว');

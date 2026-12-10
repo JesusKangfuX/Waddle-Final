@@ -82,7 +82,7 @@ select pg_temp.fails(format('select cart_set_pickup(%L, %L)', :R, 'pp-nowhere'),
 select cart_set_pickup(:R, 'pp-library');
 insert into ids values ('food', checkout_cart(:R, 'ฝากต่อคิวด้วย'));
 select pg_temp.ok((select kind = 'food' and status = 'open' and ant_id is null and fee = 10 and items_total = 100 and total = 110
-  and store_id = 'st-padaeng' and expires_at > now() and dropoff_point_id = 'pp-library' and dropoff_label = 'หน้าหอสมุด'
+  and store_id = 'st-padaeng' and expires_at is null and dropoff_point_id = 'pp-library' and dropoff_label = 'หน้าหอสมุด'
   and pickup_label = 'ข้าวแกงป้าแดง · โรงอาหารกลาง' and note = 'ฝากต่อคิวด้วย'
   from tasks where id = (select v from ids where k = 'food')), 'normal food order');
 select pg_temp.ok((select name = 'ข้าวแกง 2 อย่าง' and qty = 2 and price = 50 and detail = 'เผ็ดน้อย · ไข่ดาว · ไม่ใส่ผัก' and menu_item_id = 'm-1'

@@ -61,7 +61,7 @@ select pg_temp.ok(not can_request(:O) and not can_run(:O), 'outsider is view-onl
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000004', 'custom', 'ซื้อปากกา',
   '{"label":"หน้าหอสมุด","pointId":null}', '{"label":"หน้าหอสมุด"}', '[]', 30)$$, 'ยืนยันตัวตนก่อนฝากงาน');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
-  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าหิ้วต้องอยู่ระหว่าง');
+  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าหิ้วขั้นต่ำ ฿10');
 
 -- งานทั่วไป: ค่าของ 2×15 + ค่าจ้าง 30 = 60
 create temp table ids (k text primary key, v text);
@@ -69,7 +69,7 @@ grant all on ids to authenticated;
 insert into ids values ('t1', create_task(:R, 'custom', 'ฝากซื้อปากกา',
   '{"label":"สหกรณ์"}', '{"label":"หน้าหอสมุด","privateDetail":"ห้อง 302"}',
   '[{"name":"ปากกา","qty":2,"price":15}]', 30, 'สีน้ำเงิน'));
-select pg_temp.ok((select items_total = 30 and fee = 30 and total = 60 and status = 'open' and expires_at > now()
+select pg_temp.ok((select items_total = 30 and fee = 30 and total = 60 and status = 'open' and expires_at is null
   from tasks where id = (select v from ids where k = 't1')), 'custom task totals');
 select pg_temp.ok((select dropoff_detail = 'ห้อง 302' and contact_phone = '0812345678'
   from task_private where task_id = (select v from ids where k = 't1')), 'private detail stored');
@@ -84,7 +84,7 @@ insert into ids values ('laundry', create_task(:R, 'laundry', 'ซักผ้�
 select pg_temp.ok((select items_total = 80 and fee = 0 and open_price and suggested_fee = 30 from tasks where id = (select v from ids where k = 'laundry')), 'open price laundry');
 select pg_temp.fails(format('select accept_job(%L, %L)', :A, (select v from ids where k = 'laundry')), 'กด “เสนอราคา” แทน');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
-  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 3)$$, 'ค่าหิ้วต้องอยู่ระหว่าง');
+  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 9)$$, 'ค่าหิ้วขั้นต่ำ ฿10');
 
 -- รับงาน
 select pg_temp.fails(format('select accept_job(%L, %L)', :R, (select v from ids where k = 't1')), 'รับงานได้เฉพาะคน มจธ.');
@@ -120,6 +120,17 @@ select pg_temp.as_admin_db();
 
 -- เริ่ม → ส่ง → ได้รับของ → โอน
 select start_job(:A, (select v from ids where k = 't1'));
+-- ฝากซื้อที่มีค่าของ: ส่งใบเสร็จก่อนแจ้งส่งของ · ยอดจริงน้อยกว่างบ → คืนส่วนต่าง (frontend2)
+select pg_temp.fails(format('select deliver_job(%L, %L)', :A, (select v from ids where k = 't1')), 'ส่งรูปใบเสร็จค่าของก่อน');
+select pg_temp.fails(format('select submit_receipt(%L, %L, %L, 25)', :B, (select v from ids where k = 't1'), 'x'), 'ไม่ใช่งานของคุณ');
+select pg_temp.fails(format('select submit_receipt(%L, %L, %L, 25)', :A, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/nope.jpg'), 'แนบรูปใบเสร็จ');
+insert into storage.objects (bucket_id, name, owner) values ('handoff', (select v from ids where k = 't1') || '/receipt.jpg', :A);
+select pg_temp.fails(format('select submit_receipt(%L, %L, %L, 31)', :A, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/receipt.jpg'), 'ยอดเกินงบค่าของ ฿30');
+select submit_receipt(:A, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/receipt.jpg', 26);
+select pg_temp.ok((select items_total = 26 and total = 56 and (receipt->>'refund')::int = 4 and (receipt->>'budget')::int = 30
+  from tasks where id = (select v from ids where k = 't1')), 'receipt adjusts totals');
+select pg_temp.ok((select amount = 56 from wallet_entries where task_id = (select v from ids where k = 't1') and kind = 'hold'), 'hold follows receipt');
+select pg_temp.fails(format('select submit_receipt(%L, %L, %L, 20)', :A, (select v from ids where k = 't1'), (select v from ids where k = 't1') || '/receipt.jpg'), 'ไม่มีค่าของที่ต้องส่งใบเสร็จ');
 select pg_temp.fails(format('select release_task(%L, %L)', :A, (select v from ids where k = 't1')), 'ยืนยันได้เฉพาะงานของคุณ');
 -- รูปส่งของต้องเป็นไฟล์ที่อัปโหลดจริงในโฟลเดอร์ของงาน
 select pg_temp.fails(format('select deliver_job(%L, %L, %L)', :A, (select v from ids where k = 't1'), 'handoff.png'), 'รูปส่งของไม่ถูกต้อง');
@@ -145,7 +156,7 @@ insert into ids values ('t2', create_task(:R, 'custom', 'ช่วยยกข�
 select accept_job(:A, (select v from ids where k = 't2'));
 select pay_task(:R, (select v from ids where k = 't2'));
 select withdraw_job(:A, (select v from ids where k = 't2'), 'emergency', 'ไม่สบาย');
-select pg_temp.ok((select status = 'open' and ant_id is null and thread_id is null and expires_at > now()
+select pg_temp.ok((select status = 'open' and ant_id is null and thread_id is null and expires_at is null
   from tasks where id = (select v from ids where k = 't2')), 'task back on board');
 select pg_temp.ok((select kind = 'refund' from wallet_entries where task_id = (select v from ids where k = 't2')), 'refunded');
 select pg_temp.ok(exists (select 1 from reports where target_id = (select v from ids where k = 't2') and reason = 'unsafe'), 'emergency creates report');
@@ -156,16 +167,20 @@ select accept_job(:B, (select v from ids where k = 't2'));
 select replace_runner(:R, (select v from ids where k = 't2'));
 select pg_temp.ok((select status = 'open' and ant_id is null from tasks where id = (select v from ids where k = 't2')), 'replaced runner');
 
--- ยกเลิกหลังจ่าย → คืนเต็ม · หลังมดเริ่มงานยกเลิกไม่ได้
+-- หลังจ่าย คนฝากยกเลิกเองไม่ได้ → คนรับงานกดยกเลิกให้ (คืนเต็ม) · frontend2
 select accept_job(:A, (select v from ids where k = 't2'));
 select pay_task(:R, (select v from ids where k = 't2'));
-select cancel_task(:R, (select v from ids where k = 't2'));
-select pg_temp.ok((select status = 'cancelled' from tasks where id = (select v from ids where k = 't2')), 'cancelled');
+select pg_temp.fails(format('select cancel_task(%L, %L)', :R, (select v from ids where k = 't2')), 'จ่ายเงินแล้ว ยกเลิกเองไม่ได้');
+select pg_temp.fails(format('select runner_cancel_job(%L, %L)', :B, (select v from ids where k = 't2')), 'เฉพาะงานที่คุณรับไว้');
+select runner_cancel_job(:A, (select v from ids where k = 't2'), 'คนฝากขอยกเลิก');
+select pg_temp.ok((select status = 'cancelled' and closed_reason like 'คนรับงานยกเลิกตามที่คนฝากขอ: คนฝากขอยกเลิก%คืนเงินเต็มจำนวน%'
+  from tasks where id = (select v from ids where k = 't2')), 'cancelled by runner');
+select pg_temp.ok((select kind = 'refund' from wallet_entries where task_id = (select v from ids where k = 't2') and user_id = :A), 'runner cancel refunds');
 insert into ids values ('t3', create_task(:R, 'custom', 'ต่อคิวแทน', '{"label":"ตึก 2"}', '{"label":"ตึก 2"}', '[]', 40));
 select accept_job(:A, (select v from ids where k = 't3'));
 select pay_task(:R, (select v from ids where k = 't3'));
 select start_job(:A, (select v from ids where k = 't3'));
-select pg_temp.fails(format('select cancel_task(%L, %L)', :R, (select v from ids where k = 't3')), 'คนรับงานเริ่มงานแล้ว');
+select pg_temp.fails(format('select cancel_task(%L, %L)', :R, (select v from ids where k = 't3')), 'จ่ายเงินแล้ว ยกเลิกเองไม่ได้');
 
 -- ข้อพิพาท → แอดมินตัดสินคืนเงิน
 select open_dispute(:R, (select v from ids where k = 't3'), 'not_received', 'ไม่ได้ของ');
@@ -175,12 +190,18 @@ select resolve_dispute(:M, (select v from ids where k = 't3'), 'refund_user');
 select pg_temp.ok((select status = 'cancelled' from tasks where id = (select v from ids where k = 't3')), 'admin refund');
 select pg_temp.ok((select kind = 'refund' from wallet_entries where task_id = (select v from ids where k = 't3')), 'dispute refund wallet');
 
--- หมดเวลา → ปิดเอง → โพสต์ซ้ำ
+-- งานรอคนรับไม่ปิดเองแล้ว · รับแล้วไม่จ่ายใน 15 นาที → กลับขึ้นบอร์ด · ยกเลิกแล้วโพสต์ซ้ำได้ (frontend2)
 insert into ids values ('t4', create_task(:R, 'custom', 'ปริ้นงาน', '{"label":"ตึก 3"}', '{"label":"ตึก 3"}', '[]', 20));
 update tasks set expires_at = now() - interval '1 minute' where id = (select v from ids where k = 't4');
+select pg_temp.ok((select status = 'open' and expires_at is null from tasks where id = (select v from ids where k = 't4')), 'open tasks never expire');
+select accept_job(:A, (select v from ids where k = 't4'));
+select pg_temp.ok(not _sweep_expired(), 'not yet 15 min');
+update task_events set at = now() - interval '16 minutes' where task_id = (select v from ids where k = 't4') and status = 'awaiting_payment';
 select pg_temp.ok(_sweep_expired(), 'sweep reports change');
-select pg_temp.ok((select status = 'expired' from tasks where id = (select v from ids where k = 't4')), 'expired');
-select pg_temp.fails(format('select accept_job(%L, %L)', :A, (select v from ids where k = 't4')), 'หมดเวลา');
+select pg_temp.ok((select status = 'open' and ant_id is null from tasks where id = (select v from ids where k = 't4')), 'unpaid → back on board');
+select pg_temp.ok((select reason = 'unpaid' and by = 'requester' from runner_changes where task_id = (select v from ids where k = 't4')), 'unpaid recorded');
+select cancel_task(:R, (select v from ids where k = 't4'));
+select pg_temp.fails(format('select accept_job(%L, %L)', :A, (select v from ids where k = 't4')), 'มีคนรับไปแล้ว');
 select repost_task(:R, (select v from ids where k = 't4'));
 select pg_temp.ok((select status = 'open' and closed_reason is null from tasks where id = (select v from ids where k = 't4')), 'reposted');
 

@@ -302,8 +302,11 @@ insert(
 );
 insert(
   "activities",
-  ["id", "host_id", "title", "category", "start_at", "place", "capacity", "description", "is_example"],
-  db.activities.map((a) => [str(a.id), uid(a.hostId), str(a.title), str(a.category), ts(a.startAt), str(a.place), num(a.capacity), str(a.description), bool(a.isExample)]),
+  ["id", "host_id", "title", "category", "start_at", "place", "capacity", "description", "is_example", "poster", "deadline", "team_size", "prize", "days", "link", "level", "subject", "bring"],
+  db.activities.map((a) => [
+    str(a.id), uid(a.hostId), str(a.title), str(a.category), ts(a.startAt), str(a.place), num(a.capacity), str(a.description), bool(a.isExample),
+    str(a.poster), ts(a.deadline), num(a.teamSize), str(a.prize), num(a.days), str(a.link), str(a.level), str(a.subject), str(a.bring),
+  ]),
 );
 insert(
   "activity_participants",
@@ -443,26 +446,23 @@ insert(
   ["id", "user_id", "label", "amount", "bank", "at"],
   db.creditLog.map((c) => [str(c.id), uid(ME_ID), str(c.label), num(c.amount), str(c.bank), ts(c.at)]),
 );
+/* ---------- เหรียญ Waddle + คูปอง (migration 20261210002600) ---------- */
+insert(
+  "coin_entries",
+  ["id", "user_id", "label", "amount", "kind", "at"],
+  db.rewards.log.map((c) => [str(c.id), uid(ME_ID), str(c.label), num(c.amount), "'seed'", ts(c.at)]),
+);
+insert(
+  "user_coupons",
+  ["id", "user_id", "kind", "amount", "label", "cost", "at", "expires_at", "used_at"],
+  db.rewards.coupons.map((c) => [str(c.id), uid(ME_ID), str(c.kind), num(c.amount), str(c.label), num(c.cost), ts(c.at), ts(c.expiresAt), ts(c.usedAt)]),
+);
 insert(
   "payouts",
   ["id", "user_id", "scope", "amount", "bank", "store_id", "at"],
   db.payouts.map((p) => [str(p.id), uid(ME_ID), str(p.scope), num(p.amount), str(p.bank), str(p.storeId), ts(p.at)]),
 );
 
-/* ---------- คูปองส่วนลด (migration 20261210002500 · D-119) ---------- */
-insert(
-  "vouchers",
-  ["id", "code", "title", "description", "discount_type", "amount", "max_discount", "min_spend", "kinds", "listed", "starts_at", "ends_at", "total_limit", "per_user_limit"],
-  db.vouchers.map((v) => [
-    str(v.id), str(v.code), str(v.title), str(v.description), str(v.discountType), num(v.amount), num(v.maxDiscount), num(v.minSpend),
-    v.kinds ? textArr(v.kinds) : "null", bool(v.listed), ts(v.startsAt), ts(v.endsAt), num(v.totalLimit), num(v.perUserLimit),
-  ]),
-);
-insert(
-  "user_vouchers",
-  ["user_id", "voucher_id", "claimed_at"],
-  db.voucherClaims.map((c) => [uid(ME_ID), str(c.voucherId), ts(c.claimedAt)]),
-);
 
 /* ---------- ประกาศขอยืม แชท ข้อเสนอ ข้อความ ---------- */
 emit("-- ประกาศขอยืม ห้องแชท ข้อเสนอ ข้อความ");

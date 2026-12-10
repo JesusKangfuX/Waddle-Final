@@ -55,34 +55,40 @@ select pg_temp.ok(_credit_balance(:FAH) = 260, 'balance 350 - 90');
 select pg_temp.ok((select amount = -90 and task_id = 't-1008' from credit_entries where user_id = :FAH and amount < 0), 'payment entry');
 select pg_temp.ok((select kind = 'hold' from wallet_entries where task_id = 't-1008'), 'escrow hold');
 
-/* ---------- 4. ยกเลิกงานที่จ่ายจากกระเป๋า → คืนเข้ากระเป๋า ---------- */
-select cancel_task(:FAH, 't-1008');
+/* ---------- 4. คนรับงานยกเลิกให้งานที่จ่ายจากกระเป๋า → คืนเข้ากระเป๋า (frontend2: คนฝากยกเลิกเองไม่ได้หลังจ่าย) ---------- */
+select pg_temp.fails($$select cancel_task('00000000-0000-4000-8000-000000000001', 't-1008')$$, 'ยกเลิกเองไม่ได้');
+select runner_cancel_job((select ant_id from tasks where id = 't-1008'), 't-1008');
 select pg_temp.ok(_credit_balance(:FAH) = 350, 'refunded to credit');
 select pg_temp.ok((select count(*) = 1 from credit_entries where task_id = 't-1008' and amount = 90 and label like 'คืนเงิน%'), 'one refund entry');
 
 -- จ่ายแบบจำลอง (ค่าเริ่มต้น) ไม่แตะกระเป๋า และคืนเงินก็ไม่เข้ากระเป๋า
 update tasks set status = 'awaiting_payment', expires_at = null where id = 't-1008';
 delete from wallet_entries where task_id = 't-1008';
+update tasks set ant_id = '00000000-0000-4000-8000-000000000004' where id = 't-1008';
 select pay_task(:FAH, 't-1008');
 select pg_temp.ok((select paid_with = 'demo' from tasks where id = 't-1008') and _credit_balance(:FAH) = 350, 'demo pay leaves credit');
-select cancel_task(:FAH, 't-1008');
+select runner_cancel_job((select ant_id from tasks where id = 't-1008'), 't-1008');
 select pg_temp.ok(_credit_balance(:FAH) = 350, 'demo refund not credited');
 
 /* ---------- 5. ถอนรายได้ ---------- */
--- ฟ้ามีรายได้ที่โอนแล้ว ฿32 ในข้อมูลเดโม
-select pg_temp.ok((select sum(amount) = 32 from wallet_entries where user_id = :FAH and kind = 'release'), 'seed released income 32');
+-- ฟ้ามีรายได้ที่โอนแล้ว ฿62 ในข้อมูลเดโม (frontend2)
+select pg_temp.ok((select sum(amount) = 62 from wallet_entries where user_id = :FAH and kind = 'release'), 'seed released income 62');
 select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'rider', 10, 'K PLUS')$$, 'ขั้นต่ำ');
-select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'rider', 40, 'K PLUS')$$, 'ไม่พอ');
+select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'rider', 70, 'K PLUS')$$, 'ไม่พอ');
 select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'shop', 20, 'K PLUS')$$, 'Host');
 select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'boss', 20, 'K PLUS')$$, 'ประเภท');
 select pg_temp.ok((select (withdraw_earnings(:FAH, 'rider', 20, 'K PLUS ••1234')->>'amount')::int = 20), 'withdraw 20');
-select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'rider', 20, 'K PLUS')$$, 'ไม่พอ');
-select pg_temp.ok((select count(*) = 1 from payouts where user_id = :FAH), 'payout logged');
+-- ถอนเข้ากระเป๋า Waddle (frontend2) → เงินเข้ากระเป๋าทันที
+select pg_temp.ok(_credit_balance(:FAH) = 350, 'credit before');
+select withdraw_earnings(:FAH, 'rider', 20, 'WADDLE_WALLET');
+select pg_temp.ok(_credit_balance(:FAH) = 370, 'withdraw to Waddle wallet');
+select pg_temp.fails($$select withdraw_earnings('00000000-0000-4000-8000-000000000001', 'rider', 30, 'K PLUS')$$, 'ไม่พอ');
+select pg_temp.ok((select count(*) = 2 from payouts where user_id = :FAH), 'payout logged');
 
 /* ---------- 6. สิทธิ์อ่าน ---------- */
 select pg_temp.as_user(:FAH);
 select pg_temp.ok((select count(*) > 0 from credit_entries) and (select bool_and(user_id = :FAH) from credit_entries), 'fah sees own credit');
-select pg_temp.ok((select count(*) = 1 from payouts), 'fah sees own payouts');
+select pg_temp.ok((select count(*) = 2 from payouts), 'fah sees own payouts');
 select pg_temp.fails($$insert into credit_entries (user_id, label, amount) values ('00000000-0000-4000-8000-000000000001', 'free money', 9999)$$, 'permission denied');
 select pg_temp.as_user(:TON);
 select pg_temp.ok((select count(*) = 0 from credit_entries where user_id = :FAH), 'others cannot see fah credit');

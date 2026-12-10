@@ -190,7 +190,8 @@ select pg_temp.ok((select status = 'released' from tasks where id = (select v fr
 insert into ids values ('t4', create_task(:S3, 'custom', 'ต่อคิวแทน', '{"label":"ตึก 3"}', '{"label":"ตึก 3"}', '[]', 15));
 select pg_temp.fails(format('select demo_expire(%L, %L, %L)', :S2, 'task', (select v from ids where k = 't4')), 'จำลองได้เฉพาะงานของคุณ');
 select demo_expire(:S3, 'task', (select v from ids where k = 't4'));
-select pg_temp.ok((select status = 'expired' from tasks where id = (select v from ids where k = 't4')), 'demo expire');
+-- frontend2: งานรอคนรับไม่ปิดเองตามเวลาแล้ว → จำลองหมดเวลาไม่มีผลกับงาน (ยังรอคนรับ)
+select pg_temp.ok((select status = 'open' and expires_at is null from tasks where id = (select v from ids where k = 't4')), 'demo expire: tasks stay open');
 
 /* ---------- เดโม: ข้อเสนอจากบอท + ผู้ฝากจำลองยอมรับ ---------- */
 insert into ids values ('rq', create_request(:S3, 'borrow', 'ขอยืมเครื่องคิดเลข', 'ใช้สอบบ่ายนี้', '{"label":"หอสมุด"}', 'today', 60));
