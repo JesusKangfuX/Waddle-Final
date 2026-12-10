@@ -17,12 +17,20 @@ export const sb = () => createClient();
 
 /* ---------------- ผู้ใช้ปัจจุบัน (แคชไว้ อัปเดตเมื่อสถานะล็อกอินเปลี่ยน) ---------------- */
 let cachedUid: string | null | undefined;
+/** อีเมล/เบอร์จาก session ล่าสุด — getMe ใช้แทนการเรียก auth.getSession() ซ้ำ
+ *  (auth.getSession() ต้องรอล็อกของ supabase-js · ตอนรีเฟรช token/แท็บอยู่เบื้องหลังเคยค้างหลายสิบวินาที ทำให้หน้าโหลดช้า) */
+let cachedContact = { email: "", phone: "" };
 let authHooked = false;
+
+function rememberContact(user: { email?: string | null; phone?: string | null } | null | undefined) {
+  cachedContact = { email: user?.email ?? "", phone: user?.phone ?? "" };
+}
 
 function hookAuth() {
   if (authHooked || typeof window === "undefined") return;
   authHooked = true;
   sb().auth.onAuthStateChange((_event, session) => {
+    rememberContact(session?.user);
     const next = session?.user?.id ?? null;
     if (next !== cachedUid) {
       cachedUid = next;
@@ -37,6 +45,7 @@ export async function currentUserId(): Promise<string | null> {
   if (cachedUid !== undefined) return cachedUid;
   const { data } = await sb().auth.getSession();
   cachedUid = data.session?.user?.id ?? null;
+  rememberContact(data.session?.user);
   return cachedUid;
 }
 
@@ -128,10 +137,9 @@ async function loadSession(uid: string | null): Promise<Session> {
 
 async function loadMe(uid: string | null): Promise<Me> {
   if (!uid) return { ...GUEST_ME, account: mapAccount(null) };
-  const [profile, account, auth] = await Promise.all([
+  const [profile, account] = await Promise.all([
     sb().from("profiles").select("*").eq("id", uid).maybeSingle(),
     sb().from("accounts").select("*").eq("user_id", uid).maybeSingle(),
-    sb().auth.getSession(),
   ]);
   if (!profile.data) return { ...GUEST_ME, id: uid, account: mapAccount(account.data as Row | null) };
   const p = profile.data as Row;
@@ -139,8 +147,8 @@ async function loadMe(uid: string | null): Promise<Me> {
   const user = mapUser(p);
   return {
     ...user,
-    email: String(a?.email ?? auth.data.session?.user?.email ?? ""),
-    phone: String(a?.phone ?? auth.data.session?.user?.phone ?? ""),
+    email: String(a?.email ?? cachedContact.email),
+    phone: String(a?.phone ?? cachedContact.phone),
     account: mapAccount(a),
     requestsDone: Number(p.requests_done ?? 0),
   };
