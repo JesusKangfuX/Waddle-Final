@@ -123,8 +123,8 @@ flow ที่ล้มเหมือนกันทั้งโหมด mock 
   หน้าตั้งค่าไม่กะพริบ "ยังไม่ได้เข้าสู่ระบบ" ระหว่างโหลด · หน้าสินค้าแสดงสารก่อภูมิแพ้ (ของเมนู หรือของร้าน) และจำนวนที่เหลือ ·
   รอบสั่งรวมที่ออกไปแล้วไม่ขึ้นในรายการ (listRounds กรอง depart_at > now) และ `cart_set_round` ปฏิเสธรอบที่ออกแล้ว/เต็ม
 
-## 11. คูปองส่วนลด (10 ธ.ค. · D-120 · migration 20261210002500)
-- backend พร้อมแล้วทั้ง mock และฐานจริง: `listVouchers(taskId?)` · `claimVoucher(code)` · `quoteVoucher(taskId, code)` · `payTask(id, method, code)`
-- คู่มือหน้า UI (สถานะการ์ด · หน้าชำระเงิน · คูปองตัวอย่าง): `docs/VOUCHER_API.md`
-- งานที่ใช้คูปองมี `task.voucher` — ยอดที่คนฝากจ่ายจริง = `task.total − task.voucher.discount` · คนรับงาน/ร้านยังได้ `total` เต็ม
-- หน้าชำระเงินเดิมยังจ่ายเต็มได้เหมือนเดิม (ไม่ส่ง code) · DB_VERSION → 56 (ข้อมูลเดโมในเครื่องเริ่มใหม่ 1 ครั้ง)
+## 11. รวม frontend2 กับ backend จริง (10 ธ.ค. · D-121 · migration 20261210002600)
+- เมธอดใหม่ทั้งหมดมีบนฐานจริงแล้ว: เหรียญ/คูปอง (`getRewards` `checkIn` `watchAd` `claimQuest` `redeemCoupon` `listMyCoupons`) · `payTask(id, method, couponId)` · `submitReceipt` · `runnerCancelJob` · `markOrderReady` · `extendFreelanceDeadline` · `checkoutCart(note, fee, mode)`
+- รูปที่ส่งเป็น data URL (รูปสินค้า โปสเตอร์กิจกรรม รูปผลงาน รูปพัสดุ) ฝั่ง supabase อัปโหลดขึ้น bucket `banners/<ฉัน>/` ให้เอง แล้วส่ง URL เข้าฐาน · รูปใบเสร็จอยู่ใน bucket `handoff/<งาน>/` (ส่วนตัว ได้ URL ชั่วคราว)
+- กติกาฝั่งฐานตาม mock ใหม่: ค่าหิ้วขั้นต่ำ ฿10 · งานไม่ปิดเองตามเวลา · ไม่จ่ายใน 15 นาทีงานกลับขึ้นบอร์ด · คนฝากยกเลิกเองได้เฉพาะก่อนจ่าย · ต้องส่งใบเสร็จก่อนแจ้งส่งของ · ตลาดไม่ติดจอง
+- แก้ build: `EvolutionOverlay` ใช้ `usePathname` จึงห่อด้วย `<Suspense>` ใน `components/ui/providers.tsx` (เดิมหน้าที่มี `[id]` build ไม่ผ่าน)

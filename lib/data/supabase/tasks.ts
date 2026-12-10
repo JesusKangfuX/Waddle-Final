@@ -8,8 +8,8 @@ import type { AdminStats, Task } from "@/lib/data/types";
 import { emitChange } from "@/lib/data/supabase/bus";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { mapModerationLog, mapOffer, mapReport, mapRequest, mapTask, mapWallet, type Row } from "@/lib/data/supabase/mappers";
-import { currentUserId, myBlockedIds, sb } from "@/lib/data/supabase/session";
-import { signedUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
+import { currentUserId, myBlockedIds, requireUserId, sb } from "@/lib/data/supabase/session";
+import { publicImage, signedUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
 
 /* ---------------- ปิดงานหมดเวลา (pg_cron ทำทุกนาทีอยู่แล้ว ตรงนี้แค่เร่ง) ---------------- */
 const SWEEP_EVERY_MS = 20_000;
@@ -101,6 +101,8 @@ export const tasksPart: Pick<
   },
 
   async createTask(input) {
+    // รูปพัสดุ (frontend2) เป็น data URL → อัปโหลดขึ้น banners/<ฉัน>/ แล้วเก็บเป็น URL (ข้อมูลที่ส่งเข้า RPC มีเพดานขนาด)
+    const parcel = input.parcel?.photo?.startsWith("data:") ? { ...input.parcel, photo: await publicImage(await requireUserId(), input.parcel.photo) } : input.parcel;
     const id = await rpc<string>("create_task", {
       p_kind: input.kind,
       p_title: input.title,
@@ -113,7 +115,7 @@ export const tasksPart: Pick<
       p_listing_id: input.listingId ?? null,
       p_laundry: input.laundry ?? null,
       p_library: input.library ?? null,
-      p_parcel: input.parcel ?? null,
+      p_parcel: parcel ?? null,
       p_gift: input.gift ?? null,
       p_suggested_fee: input.suggestedFee ?? null,
       p_request_category: input.requestCategory ?? null,
