@@ -7,6 +7,7 @@ import type { RpcArgs, RpcSpec } from "@/lib/server/rpc-registry";
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const obj = (v: unknown): RpcArgs => (v && typeof v === "object" && !Array.isArray(v) ? (v as RpcArgs) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 export const MARKET_RPC: Record<string, RpcSpec> = {
   /* ---------- ตะกร้า + สั่งอาหาร ---------- */
@@ -31,7 +32,7 @@ export const MARKET_RPC: Record<string, RpcSpec> = {
   add_product: {
     where: "สินค้าในร้าน",
     what: "ลงสินค้า",
-    texts: (a) => [str(a.p_name), str(a.p_description), str(a.p_allergens)],
+    texts: (a) => [str(a.p_name), str(a.p_description), str(a.p_allergens), str(a.p_section), str(a.p_option_group), ...list(a.p_options).map(str)],
   },
   update_product: {
     where: "สินค้าในร้าน",

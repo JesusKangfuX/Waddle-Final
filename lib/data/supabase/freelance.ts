@@ -16,7 +16,8 @@ import type { BudgetRange, Gig, GigReview, JobPost, MilestonePlan, PortfolioItem
 import type { OutgoingOffer } from "@/lib/data/source";
 import { SKILL_EMOJI } from "@/lib/skills";
 import { mapTask, type Row } from "@/lib/data/supabase/mappers";
-import { sb, currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
+import { sb, currentUserId, myBlockedIds, requireUserId } from "@/lib/data/supabase/session";
+import { publicImage } from "@/lib/data/supabase/uploads";
 import { gigSearchText, matchesQuery } from "@/lib/search";
 import { rpc } from "@/lib/data/supabase/rpc";
 
@@ -316,6 +317,14 @@ export async function freelanceOutgoing(): Promise<OutgoingOffer[]> {
   return out;
 }
 
+/** รูปผลงานที่ถ่าย/เลือกจากเครื่อง (data URL) → อัปโหลดขึ้น banners/<ฉัน>/ แล้วส่ง URL ให้ฐาน (frontend2) */
+async function withPortfolioPhotos<T extends { portfolio: { photo?: string }[] }>(input: T): Promise<T> {
+  if (!input.portfolio.some((p) => p.photo?.startsWith("data:"))) return input;
+  const uid = await requireUserId();
+  const portfolio = await Promise.all(input.portfolio.map(async (p) => ({ ...p, photo: await publicImage(uid, p.photo) })));
+  return { ...input, portfolio };
+}
+
 export const freelancePart: Pick<DataSource, FreelanceMethods> = {
   async listGigs(opts = {}) {
     let q = sb().from("gigs").select(GIG_COLS);
@@ -340,14 +349,14 @@ export const freelancePart: Pick<DataSource, FreelanceMethods> = {
   },
 
   async createGig(input) {
-    const id = await rpc<string>("create_gig", { p_input: input });
+    const id = await rpc<string>("create_gig", { p_input: await withPortfolioPhotos(input) });
     const g = await freelancePart.getGig(id);
     if (!g) throw new Error("เปิดบริการแล้ว แต่โหลดบริการไม่สำเร็จ ลองรีเฟรช");
     return g;
   },
 
   async updateGig(id, input) {
-    await rpc("update_gig", { p_id: id, p_input: input });
+    await rpc("update_gig", { p_id: id, p_input: await withPortfolioPhotos(input) });
   },
 
   async setGigStatus(id, status) {

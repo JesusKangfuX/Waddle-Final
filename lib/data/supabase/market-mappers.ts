@@ -294,9 +294,28 @@ export type ActivityRow = {
   place: string;
   capacity: number;
   description: string;
+  // frontend2 (migration 20261210002600)
+  poster?: string | null;
+  deadline?: string | null;
+  team_size?: number | null;
+  prize?: string | null;
+  days?: number | null;
+  link?: string | null;
+  level?: Activity["level"] | null;
+  subject?: string | null;
+  bring?: string | null;
 };
 export function mapActivity(r: ActivityRow, participantIds: string[]): Activity {
   return {
+    ...(r.poster ? { poster: r.poster } : {}),
+    ...(r.deadline ? { deadline: toIso(r.deadline) } : {}),
+    ...(r.team_size ? { teamSize: r.team_size } : {}),
+    ...(r.prize ? { prize: r.prize } : {}),
+    ...(r.days ? { days: r.days } : {}),
+    ...(r.link ? { link: r.link } : {}),
+    ...(r.level ? { level: r.level } : {}),
+    ...(r.subject ? { subject: r.subject } : {}),
+    ...(r.bring ? { bring: r.bring } : {}),
     id: r.id,
     hostId: r.host_id,
     title: r.title,

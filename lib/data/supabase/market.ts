@@ -16,7 +16,8 @@ import { createClient } from "@/lib/supabase/client";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { matchesQuery } from "@/lib/search";
 import { mapTask, type Row } from "@/lib/data/supabase/mappers";
-import { currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
+import { currentUserId, myBlockedIds, requireUserId } from "@/lib/data/supabase/session";
+import { publicImage } from "@/lib/data/supabase/uploads";
 import { buildMarketItems, type MarketSource } from "@/lib/data/supabase/market-items";
 import {
   mapActivity,
@@ -225,8 +226,9 @@ export const marketPart: Pick<
   async clearCart() {
     await rpc("cart_clear");
   },
-  async checkoutCart(note, fee) {
-    const id = await rpc<string>("checkout_cart", { p_note: note ?? null, p_fee: fee ?? null });
+  async checkoutCart(note, fee, mode) {
+    // หลายสถานที่: together = งานเดียว ค่าหิ้ว × จำนวนสถานที่ · split = แยกงานละสถานที่ (คืนงานแรก)
+    const id = await rpc<string>("checkout_cart", { p_note: note ?? null, p_fee: fee ?? null, p_mode: mode ?? "together" });
     return fetchTask(id);
   },
 
@@ -257,12 +259,18 @@ export const marketPart: Pick<
     await rpc("update_shop", { p_patch: patch });
   },
   async addProduct(input) {
+    const uid = await requireUserId();
     await rpc("add_product", {
       p_name: input.name,
       p_description: input.description,
       p_price: input.price,
       p_stock: input.stock,
       p_allergens: input.allergens ?? null,
+      // frontend2: รูป · หมวด · ตัวเลือกให้ลูกค้าเลือก 1 อย่าง
+      p_photo: (await publicImage(uid, input.photo)) ?? null,
+      p_section: input.section ?? null,
+      p_option_group: input.optionGroupName ?? null,
+      p_options: input.optionNames?.length ? input.optionNames : null,
     });
   },
   async updateProduct(id, patch) {

@@ -9,7 +9,7 @@ import { emitChange } from "@/lib/data/supabase/bus";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { mapModerationLog, mapOffer, mapReport, mapRequest, mapTask, mapWallet, type Row } from "@/lib/data/supabase/mappers";
 import { currentUserId, myBlockedIds, sb } from "@/lib/data/supabase/session";
-import { uploadDataUrl } from "@/lib/data/supabase/uploads";
+import { signedUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
 
 /* ---------------- ปิดงานหมดเวลา (pg_cron ทำทุกนาทีอยู่แล้ว ตรงนี้แค่เร่ง) ---------------- */
 const SWEEP_EVERY_MS = 20_000;
@@ -39,7 +39,10 @@ async function taskById(id: string): Promise<Task | null> {
   if (!id) return null;
   const { data, error } = await sb().from("task_view").select("*").eq("id", id).maybeSingle();
   if (error || !data) return null;
-  return mapTask(data as Row);
+  const t = mapTask(data as Row);
+  // รูปใบเสร็จอยู่ใน bucket handoff (ส่วนตัว) → ขอ URL ชั่วคราว
+  if (t.receipt?.photo) t.receipt = { ...t.receipt, photo: (await signedUrl("handoff", t.receipt.photo)) ?? t.receipt.photo };
+  return t;
 }
 
 async function mustTask(id: string): Promise<Task> {
@@ -76,6 +79,10 @@ export const tasksPart: Pick<
   | "deliverJob"
   | "withdrawJob"
   | "listWallet"
+  | "submitReceipt"
+  | "runnerCancelJob"
+  | "markOrderReady"
+  | "extendFreelanceDeadline"
 > = {
   async listMyTasks() {
     sweepInBackground();
@@ -115,10 +122,10 @@ export const tasksPart: Pick<
     return mustTask(id);
   },
 
-  async payTask(id, method, voucherCode) {
+  async payTask(id, method, couponId) {
     // ไม่ระบุ = จำลอง (DEMO) · credit = ตัดจากกระเป๋า Waddle (ฐานตรวจยอดและคืนเงินให้เองถ้างานถูกยกเลิก)
-    // voucherCode = คูปอง (D-120) ฐานตรวจสิทธิ์และคิดส่วนลดเอง
-    await rpc("pay_task", { p_task: id, p_method: method ?? "demo", ...(voucherCode?.trim() ? { p_voucher: voucherCode.trim() } : {}) });
+    // couponId = คูปองที่แลกด้วยเหรียญ (frontend2) ฐานคิดส่วนลดเอง · Waddle ออกส่วนต่าง คนรับงานได้เต็ม
+    await rpc("pay_task", { p_task: id, p_method: method ?? "demo", ...(couponId ? { p_coupon: couponId } : {}) });
   },
   async cancelTask(id) {
     await rpc("cancel_task", { p_task: id });
@@ -189,6 +196,21 @@ export const tasksPart: Pick<
   },
   async withdrawJob(id, reason, note) {
     await rpc("withdraw_job", { p_task: id, p_reason: reason, p_note: note ?? null });
+  },
+  /** ใบเสร็จค่าของ: อัปโหลดรูปขึ้น bucket handoff/<งาน>/ แล้วให้ฐานคิดส่วนต่างคืนคนฝาก */
+  async submitReceipt(id, photo, amount) {
+    if (!photo?.startsWith("data:image/")) throw new Error("แนบรูปใบเสร็จก่อน");
+    const path = await uploadDataUrl("handoff", `${id}/`, photo);
+    await rpc("submit_receipt", { p_task: id, p_photo: path, p_amount: Math.round(amount) });
+  },
+  async runnerCancelJob(id, note) {
+    await rpc("runner_cancel_job", { p_task: id, p_note: note?.trim() || null });
+  },
+  async markOrderReady(id) {
+    await rpc("mark_order_ready", { p_task: id });
+  },
+  async extendFreelanceDeadline(id, days, reason) {
+    await rpc("extend_freelance_deadline", { p_task: id, p_days: Math.round(days), p_reason: reason });
   },
 
   async listWallet() {

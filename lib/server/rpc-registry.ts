@@ -59,7 +59,7 @@ const gigTexts = (v: unknown) => {
     str(g.description),
     str(g.area),
     ...list(g.includes).map(str),
-    ...list(g.portfolio).flatMap((p) => [str(obj(p).title), str(obj(p).caption)]),
+    ...list(g.portfolio).flatMap((p) => [str(obj(p).title), str(obj(p).caption), str(obj(p).client)]),
   ];
 };
 
@@ -127,10 +127,18 @@ export const RPC: Record<string, RpcSpec> = {
   accept_job: { where: "รับงาน" },
   pay_task: { where: "ชำระเงิน" },
   top_up: { where: "เติมเงินกระเป๋า" },
-  // คูปองส่วนลด (migration 20261210002500 · D-120)
-  list_vouchers: { where: "คูปองของฉัน" },
-  claim_voucher: { where: "เก็บคูปอง" },
-  quote_voucher: { where: "ใช้คูปอง" },
+  // เหรียญ + คูปอง (frontend2 · migration 20261210002600)
+  get_rewards: { where: "เหรียญ Waddle" },
+  check_in: { where: "เช็กอินรายวัน" },
+  watch_ad: { where: "ดูโฆษณา" },
+  claim_quest: { where: "รับเหรียญภารกิจ" },
+  redeem_coupon: { where: "แลกคูปอง" },
+  list_my_coupons: { where: "คูปองของฉัน" },
+  // frontend2: ใบเสร็จค่าของ · คนรับงานยกเลิกให้ · ร้านพร้อมให้รับ · ฟรีแลนซ์ขอเลื่อน
+  submit_receipt: { where: "ส่งใบเสร็จ" },
+  runner_cancel_job: { where: "ยกเลิกงานให้คนฝาก", what: "ยกเลิก", texts: (a) => [str(a.p_note)] },
+  mark_order_ready: { where: "แจ้งพร้อมให้รับ" },
+  extend_freelance_deadline: { where: "ขอเลื่อนกำหนดส่ง", what: "ขอเลื่อน", texts: (a) => [str(a.p_reason)], allowContact: true },
   withdraw_earnings: { where: "ถอนรายได้" },
   start_job: { where: "เริ่มงาน" },
   deliver_job: { where: "แจ้งส่งของ" },

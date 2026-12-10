@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { usePrefs } from "@/lib/prefs";
 import { Toaster } from "@/components/ui/toaster";
 import { GooseRegistryProvider } from "@/components/goose/goose-registry";
@@ -24,7 +24,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <I18nRuntime />
       <ExpiryTicker />
       {children}
-      <EvolutionOverlay />
+      {/* ใช้ usePathname → ต้องอยู่ใน Suspense ไม่งั้นหน้าที่มี [id] build ไม่ผ่าน */}
+      <Suspense fallback={null}>
+        <EvolutionOverlay />
+      </Suspense>
       <Toaster />
     </GooseRegistryProvider>
   );

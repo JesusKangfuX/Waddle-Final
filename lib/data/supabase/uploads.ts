@@ -87,3 +87,15 @@ export async function signedUrl(bucket: Bucket, path: string, seconds = 3600): P
   if (error) return undefined;
   return data?.signedUrl;
 }
+
+/**
+ * รูปที่คนอื่นเห็นได้ (รูปสินค้า โปสเตอร์กิจกรรม รูปผลงาน) → อัปโหลดขึ้น banners/<userId>/ แล้วคืน URL สาธารณะ
+ * data URL = อัปโหลดใหม่ · URL/พาธเดิม (http, /…) = ใช้ต่อ · ว่าง = undefined
+ * ฐานตรวจซ้ำว่า URL อยู่ในโฟลเดอร์ของผู้ใช้คนนั้นจริง (_own_public_image)
+ */
+export async function publicImage(userId: string, src: string | undefined | null): Promise<string | undefined> {
+  if (!src) return undefined;
+  if (!src.startsWith("data:")) return src;
+  const path = await uploadDataUrl("banners", `${userId}/`, src);
+  return publicUrl("banners", path);
+}

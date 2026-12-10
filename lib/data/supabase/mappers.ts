@@ -185,6 +185,12 @@ export function mapTask(row: Row): Task {
     itemsTotal: num(row.items_total),
     fee: num(row.fee),
     total: num(row.total),
+    coupon: num(row.coupon_amount) > 0 ? { label: String(row.coupon_label ?? "คูปอง"), amount: num(row.coupon_amount) } : undefined,
+    readyAt: iso(row.ready_at),
+    receipt: (() => {
+      const r = obj<{ photo?: string; amount?: number; budget?: number; refund?: number; at?: string }>(row.receipt);
+      return r && r.photo ? { photo: String(r.photo), amount: num(r.amount), budget: num(r.budget), refund: num(r.refund), at: isoReq(r.at) } : undefined;
+    })(),
     handoffPhoto: str(row.handoff_photo),
     expiresAt: iso(row.expires_at),
     closedReason: str(row.closed_reason),

@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/client";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { mapUser, type Row } from "@/lib/data/supabase/mappers";
 import { currentUserId, myBlockedIds, requireUserId } from "@/lib/data/supabase/session";
-import { publicUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
+import { publicImage, publicUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
 import { buildMarketItems } from "@/lib/data/supabase/market-items";
 import { loadActivities, loadMarketSource } from "@/lib/data/supabase/market";
 import {
@@ -247,6 +247,7 @@ export const socialPart: Pick<
     return (await loadActivities({ id }))[0] ?? null;
   },
   async createActivity(input) {
+    const uid = await requireUserId();
     const id = await rpc<string>("create_activity", {
       p_title: input.title,
       p_category: input.category,
@@ -254,6 +255,18 @@ export const socialPart: Pick<
       p_place: input.place,
       p_capacity: input.capacity,
       p_description: input.description,
+      // frontend2: โปสเตอร์ ปิดรับสมัคร ขนาดทีม รางวัล จำนวนวัน ลิงก์ ระดับ วิชา ของที่ต้องเตรียม
+      p_extra: {
+        poster: (await publicImage(uid, input.poster)) ?? null,
+        deadline: input.deadline ?? null,
+        teamSize: input.teamSize ?? null,
+        prize: input.prize ?? null,
+        days: input.days ?? null,
+        link: input.link ?? null,
+        level: input.level ?? null,
+        subject: input.subject ?? null,
+        bring: input.bring ?? null,
+      },
     });
     const a = (await loadActivities({ id }))[0];
     if (!a) throw new Error("สร้างกิจกรรมแล้ว แต่โหลดไม่สำเร็จ ลองรีเฟรช");
