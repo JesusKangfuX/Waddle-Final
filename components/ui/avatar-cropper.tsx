@@ -46,8 +46,7 @@ function CropBody({ file, onCancel, onDone }: { file: File; onCancel: () => void
   // ซูม 1 เท่า = รูปครอบเต็มวงกลมพอดี (cover)
   const base = size ? STAGE / Math.min(size.w, size.h) : 1;
   const scale = base * zoom;
-  const clamp = (x: number, y: number, s: number) =>
-    size ? { x: Math.min(0, Math.max(STAGE - size.w * s, x)), y: Math.min(0, Math.max(STAGE - size.h * s, y)) } : { x, y };
+  const clamp = (x: number, y: number, s: number) => (size ? { x: Math.min(0, Math.max(STAGE - size.w * s, x)), y: Math.min(0, Math.max(STAGE - size.h * s, y)) } : { x, y });
   // มุมซ้ายบนของรูปในกรอบ (px)
   const pos = size ? (offset ? clamp(offset.x, offset.y, scale) : { x: (STAGE - size.w * scale) / 2, y: (STAGE - size.h * scale) / 2 }) : { x: 0, y: 0 };
 

@@ -1,6 +1,4 @@
 import type {
-  Voucher,
-  VoucherQuote,
   Activity,
   ActivityCategory,
   AdminStats,
@@ -58,6 +56,8 @@ import type {
   UserSummary,
   WalletEntry,
   CreditEntry,
+  RewardsView,
+  QuestId,
   Payout,
   WithdrawReason,
   ModerationLogEntry,
@@ -152,13 +152,33 @@ export type NewJobPostInput = {
 };
 
 /** ใบเสนอราคา/ข้อเสนอที่ฟรีแลนซ์ส่งไปแล้ว รอลูกค้าตัดสินใจ */
-export type OutgoingOffer = { kind: "quote" | "proposal" | "bid"; id: string; title: string; price: number; days: number; at: string; href: string; jobId?: string; customerId: string; /** ภาพวัตถุตามหมวดงาน (D-059) */ emoji?: string };
+export type OutgoingOffer = {
+  kind: "quote" | "proposal" | "bid";
+  id: string;
+  title: string;
+  price: number;
+  days: number;
+  at: string;
+  href: string;
+  jobId?: string;
+  customerId: string;
+  /** ภาพวัตถุตามหมวดงาน (D-059) */ emoji?: string;
+};
 
 /** แก้ประกาศขายของของฉัน */
 export type ListingEditInput = { title: string; price: number; description: string };
 
 /** ข้อเสนอของฟรีแลนซ์ต่อโพสต์งาน */
-export type NewProposalInput = { price: number; days: number; revisions: number; scope: string[]; message: string; gigId?: string; milestones?: MilestonePlan[]; /** ขอรับงานตามราคาที่ผู้จ้างตั้ง (D-093) — ราคาใช้ของโพสต์เสมอ */ quick?: boolean };
+export type NewProposalInput = {
+  price: number;
+  days: number;
+  revisions: number;
+  scope: string[];
+  message: string;
+  gigId?: string;
+  milestones?: MilestonePlan[];
+  /** ขอรับงานตามราคาที่ผู้จ้างตั้ง (D-093) — ราคาใช้ของโพสต์เสมอ */ quick?: boolean;
+};
 
 export type NewOfferInput = { price: number; etaMin: number; message: string };
 
@@ -174,7 +194,7 @@ export type NewShopInput = {
   allergens?: string;
 };
 
-export type NewProductInput = { name: string; description: string; price: number; stock: number; allergens?: string };
+export type NewProductInput = { name: string; description: string; price: number; stock: number; allergens?: string; photo?: string; section?: string; /** ตัวเลือกให้ลูกค้าเลือก 1 อย่าง เช่น ขนาด/รส (อย่างน้อย 2 ตัวเลือก) */ optionGroupName?: string; optionNames?: string[] };
 
 export type NewListingInput = {
   title: string;
@@ -192,7 +212,7 @@ export type NewActivityInput = {
   place: string;
   capacity: number;
   description: string;
-};
+} & Partial<Pick<Activity, "poster" | "deadline" | "teamSize" | "prize" | "days" | "link" | "level" | "subject" | "bring">>;
 
 export type NewLostFoundInput = Pick<LostFoundPost, "type" | "title" | "description" | "place" | "valuable" | "category">;
 
@@ -238,7 +258,8 @@ export interface DataSource {
   setCartRound(roundId: string | null): Promise<void>;
   clearCart(): Promise<void>;
   /** fee = ค่าหิ้วที่ผู้สั่งตั้งเอง (ออเดอร์ปกติ · 0 = ให้คนรับงานเสนอราคา) · สั่งรวมรอบใช้ส่วนแบ่งของรอบ · ร้านนักศึกษาแบบรับเอง = 0 */
-  checkoutCart(note?: string, fee?: number): Promise<Task>;
+  /** mode: หลายสถานที่ → "together" ไรเดอร์คนเดียว (ค่าหิ้ว × จำนวนสถานที่) · "split" แยกเป็นงานละสถานที่ (คืนงานแรก) */
+  checkoutCart(note?: string, fee?: number, mode?: "together" | "split"): Promise<Task>;
 
   // tasks
   listMyTasks(): Promise<Task[]>;
@@ -246,8 +267,7 @@ export interface DataSource {
   createTask(input: NewTaskInput): Promise<Task>;
   /** คนฝากจ่าย — ทำได้หลังมีคนรับงานแล้วเท่านั้น (ระบบถือเงินไว้) */
   /** method = credit → ตัดจากกระเป๋า Waddle (ต้องมียอดพอ) · demo = จำลอง ไม่ตัดเงิน */
-  /** voucherCode = โค้ดคูปอง (D-120) → จ่าย total − ส่วนลด · ใช้ไม่ได้ = error พร้อมเหตุผล ไม่ตัดเงิน */
-  payTask(id: string, method?: "credit" | "demo", voucherCode?: string): Promise<void>;
+  payTask(id: string, method?: "credit" | "demo", couponId?: string): Promise<void>;
   cancelTask(id: string): Promise<void>;
   /** แก้ไขงานของฉันที่ยังไม่มีคนรับ (สถานะ open): หมายเหตุ ค่าหิ้ว จุดส่ง */
   updateTask(id: string, input: { note: string; fee: number; dropoffPointId?: string }): Promise<void>;
@@ -286,6 +306,14 @@ export interface DataSource {
   /** DEMO: คนฝากเลือกข้อเสนอค่าหิ้วของฉัน */
   demoAcceptMyBid(id: string): Promise<void>;
   startJob(id: string): Promise<void>;
+  /** ฟรีแลนซ์ขอเลื่อนกำหนดส่ง (บวกวัน) · แจ้งผู้จ้างในแชท */
+  extendFreelanceDeadline(id: string, days: number, reason: string): Promise<void>;
+  /** ออเดอร์ร้าน: แจ้งลูกค้าว่าของพร้อมให้รับแล้ว */
+  markOrderReady(id: string): Promise<void>;
+  /** คนรับงานส่งใบเสร็จค่าของ (รูป + ยอดจริง) → ระบบคืนส่วนต่างจากงบให้คนฝาก */
+  submitReceipt(id: string, photo: string, amount: number): Promise<void>;
+  /** คนรับงานกดยกเลิกงานให้ (คนฝากทักแชทมาขอ) — คนฝากยกเลิกเองไม่ได้หลังมีคนรับงาน */
+  runnerCancelJob(id: string, note?: string): Promise<void>;
   /** คนรับงานแจ้งว่าส่งของแล้ว (รูปไม่บังคับ) */
   /** handoff "drop" (วางไว้ให้) ต้องมีรูป · D-101 */
   deliverJob(id: string, photo?: string, handoff?: "hand" | "drop"): Promise<void>;
@@ -296,17 +324,16 @@ export interface DataSource {
   listWallet(): Promise<WalletEntry[]>;
   /** กระเป๋า Waddle ของผู้ซื้อ (DEMO) */
   getCredit(): Promise<number>;
+  /** เหรียญ Waddle (DEMO): ภารกิจรายวัน · ดูโฆษณา · แลกคูปอง */
+  getRewards(): Promise<RewardsView>;
+  checkIn(): Promise<number>;
+  watchAd(): Promise<number>;
+  claimQuest(id: QuestId): Promise<number>;
+  redeemCoupon(offerId: string): Promise<void>;
+  /** คูปองที่ยังใช้ได้ (ไม่หมดอายุ ยังไม่ใช้) */
+  listMyCoupons(): Promise<import("@/lib/data/types").Coupon[]>;
   listCreditLog(): Promise<CreditEntry[]>;
   topUp(amount: number, bank: string): Promise<number>;
-  /**
-   * คูปองส่วนลด (D-120): ใบที่ฉันเก็บไว้ + ใบที่กดเก็บได้ เรียงใบที่ใช้ได้ก่อน
-   * ส่ง taskId (งานที่รอจ่าย) → ได้ discount/usable/reason ของงานนั้น และซ่อนใบที่หมดอายุ/ใช้ครบแล้ว
-   */
-  listVouchers(taskId?: string): Promise<Voucher[]>;
-  /** เก็บคูปองด้วยโค้ด (ปุ่ม "เก็บ" ส่ง code ของใบนั้นมา) · เก็บซ้ำได้ไม่ error */
-  claimVoucher(code: string): Promise<Voucher>;
-  /** คำนวณส่วนลดก่อนกดจ่าย · ใช้ไม่ได้ → error พร้อมเหตุผลภาษาไทย */
-  quoteVoucher(taskId: string, code: string): Promise<VoucherQuote>;
   /** ประวัติถอนเงิน (ไรเดอร์ + ร้านที่ฉันเป็น Host) */
   listPayouts(): Promise<Payout[]>;
   /** ถอนเงินรายได้: scope "shop" ได้เฉพาะ Host เท่านั้น (D-115) */

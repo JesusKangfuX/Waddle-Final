@@ -186,7 +186,6 @@ const RULES: [RegExp, string][] = [
   [/^ลูกชิ้นทอด/, "meatball"],
 ];
 
-
 /** จำนวนรูปในแต่ละชนิด: {type}.webp, {type}_2.webp, … */
 const POOL: Record<string, number> = {
   avocado: 7,

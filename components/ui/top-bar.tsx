@@ -23,13 +23,7 @@ export function TopBar({
 }) {
   const router = useRouter();
   return (
-    <div
-      className={cn(
-        "sticky top-0 z-30 flex min-h-14 items-center gap-2 bg-cream/90 px-2 pb-2.5 pt-1.5 backdrop-blur supports-[backdrop-filter]:bg-cream/80",
-        hideBack && "px-4",
-        className,
-      )}
-    >
+    <div className={cn("sticky top-0 z-30 flex min-h-14 items-center gap-2 bg-cream/90 px-2 pb-2.5 pt-1.5 backdrop-blur supports-[backdrop-filter]:bg-cream/80", hideBack && "px-4", className)}>
       {hideBack ? null : (
         <IconButton
           aria-label="ย้อนกลับ"

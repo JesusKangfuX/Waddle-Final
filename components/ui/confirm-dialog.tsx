@@ -89,16 +89,7 @@ export function ConfirmButton({
       <Button {...buttonProps} onClick={() => setOpen(true)}>
         {children}
       </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={title}
-        description={description}
-        confirmLabel={confirmLabel}
-        cancelLabel={cancelLabel}
-        tone={tone}
-        onConfirm={onConfirm}
-      />
+      <ConfirmDialog open={open} onOpenChange={setOpen} title={title} description={description} confirmLabel={confirmLabel} cancelLabel={cancelLabel} tone={tone} onConfirm={onConfirm} />
     </>
   );
 }

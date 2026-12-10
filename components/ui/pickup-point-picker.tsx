@@ -112,10 +112,7 @@ export function PickupPointPicker({
                     setOpen(false);
                   }}
                   aria-pressed={selected}
-                  className={cn(
-                    "flex min-h-14 w-full items-center gap-3 rounded-lg border px-4 py-2 text-left",
-                    selected ? "border-orange-500 bg-orange-50" : "border-line bg-white",
-                  )}
+                  className={cn("flex min-h-14 w-full items-center gap-3 rounded-lg border px-4 py-2 text-left", selected ? "border-orange-500 bg-orange-50" : "border-line bg-white")}
                 >
                   <MapPin className="size-5 shrink-0 text-ink" aria-hidden />
                   <span className="flex-1">
@@ -185,11 +182,7 @@ export function PickupPointPicker({
             <PencilLine aria-hidden /> กรอกสถานที่นัดรับเอง
           </Button>
         )}
-        <Link
-          href="/pickup-points"
-          onClick={() => setOpen(false)}
-          className="mb-1 flex min-h-11 items-center justify-center gap-1.5 text-sm font-semibold text-orange-700"
-        >
+        <Link href="/pickup-points" onClick={() => setOpen(false)} className="mb-1 flex min-h-11 items-center justify-center gap-1.5 text-sm font-semibold text-orange-700">
           <MapIcon className="size-4" aria-hidden />
           ดูจุดนัดรับบนแผนที่
         </Link>

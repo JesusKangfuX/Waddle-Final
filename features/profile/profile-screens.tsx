@@ -2,22 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Ban,
-  BriefcaseBusiness,
-  ChevronRight,
-  ClipboardList,
-  LayoutDashboard,
-  LogOut,
-  MapPin,
-  Palette,
-  ShieldCheck,
-  Smile,
-  Store,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { Ban, BriefcaseBusiness, ChevronRight, ClipboardList, LayoutDashboard, LogOut, MapPin, Palette, ShieldCheck, Smile, Users, Wallet, type LucideIcon } from "lucide-react";
 import { data, useMutation, useQuery } from "@/lib/data";
 import { setPrefs, usePrefs, type Lang } from "@/lib/prefs";
 import { keepThai } from "@/lib/thai";
@@ -33,7 +18,6 @@ import { ResetDemoButton } from "@/components/ui/reset-demo";
 import { TopBar } from "@/components/ui/top-bar";
 import { MyGoose } from "@/components/goose/my-goose";
 import { SellerProfileScreen } from "@/features/profile/storefront";
-import { AvailabilitySettings } from "@/features/provider/availability";
 import { cn } from "@/lib/utils";
 
 function MenuRow({ href, icon: Icon, label, hint, trailing }: { href: string; icon: LucideIcon; label: string; hint?: string; trailing?: React.ReactNode }) {
@@ -63,9 +47,7 @@ function VerificationCard() {
       <ShieldCheck className={cn("size-6 shrink-0", done ? "text-grass-700" : "text-sun-700")} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{caps.badge}</span>
-        <span className="block text-sm text-ink-soft">
-          {caps.next ?? (done ? (caps.isKmutt ? "ฝากงาน รับงาน และเปิดร้านได้" : "ฝากงานและสั่งของได้") : "รอผลตรวจเอกสาร")}
-        </span>
+        <span className="block text-sm text-ink-soft">{caps.next ?? (done ? (caps.isKmutt ? "ฝากงาน รับงาน และเปิดร้านได้" : "ฝากงานและสั่งของได้") : "รอผลตรวจเอกสาร")}</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
     </Link>
@@ -124,10 +106,7 @@ function LanguageRow() {
             lang={l.key}
             aria-checked={lang === l.key}
             onClick={() => choose(l.key)}
-            className={cn(
-              "press h-9 rounded-full px-3.5 text-sm font-semibold transition-colors",
-              lang === l.key ? "bg-white text-ink shadow-pop-sm" : "text-ink-muted hover:text-ink",
-            )}
+            className={cn("press h-9 rounded-full px-3.5 text-sm font-semibold transition-colors", lang === l.key ? "bg-white text-ink shadow-pop-sm" : "text-ink-muted hover:text-ink")}
           >
             {l.label}
           </button>
@@ -144,7 +123,6 @@ export function SettingsScreen() {
   const logout = useMutation(data.logout);
   const { data: me } = useQuery("me", () => data.getMe());
   const { data: tasks } = useQuery("my-tasks", () => data.listMyTasks());
-  const { data: shop } = useQuery("my-shop", () => data.getMyShop());
   const { data: gigs } = useQuery(me ? `gigs:owner:${me.id}` : null, () => data.listGigs({ ownerId: me?.id }));
   const { caps, known } = useCapabilities();
   const runnerMode = useRunnerMode();
@@ -185,8 +163,6 @@ export function SettingsScreen() {
           <MenuRow href="/profile/followers" icon={Users} label="ผู้ติดตาม" hint="ฐานลูกค้า · ร้านที่ฉันติดตาม" />
         </MenuCard>
 
-        {caps.isKmutt && runnerMode && caps.canRun ? <AvailabilitySettings /> : null}
-
         {caps.isKmutt && runnerMode ? (
           <MenuCard title="รับงานหารายได้ (โหมดรับงาน)">
             <MenuRow
@@ -195,7 +171,6 @@ export function SettingsScreen() {
               label="บริการฟรีแลนซ์ของฉัน"
               hint={caps.canRun ? (gigs?.length ? `${gigs.length} บริการ · สร้าง แก้ไข พักรับงาน` : "เปิดรับงานตามฝีมือ ทำออนไลน์หรือนัดเจอ") : "ยืนยันบัตรนักศึกษาก่อน แล้วเปิดบริการได้"}
             />
-            <MenuRow href="/shop/manage" icon={Store} label="ร้านของฉัน" hint={shop ? `${shop.name} · สินค้าและออเดอร์` : "เปิดร้านขายของในตลาดนักศึกษา"} />
             <MenuRow href="/finance" icon={Wallet} label="กระเป๋าเงิน" hint="รายได้จากงานที่รับ (DEMO)" />
           </MenuCard>
         ) : null}

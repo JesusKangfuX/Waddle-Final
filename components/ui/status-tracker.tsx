@@ -53,26 +53,18 @@ export function StatusTracker({
     (freelance ? FREELANCE_STATUS_META[s]?.label : undefined) ??
     FLOW_STEP_LABEL[s] ??
     TASK_STATUS_META[s].label;
-  const descOf = (s: TaskStatus) =>
-    (s === status ? note : undefined) ?? antDesc?.[s] ?? (freelance ? FREELANCE_STATUS_META[s]?.description : undefined) ?? TASK_STATUS_META[s].description;
+  const descOf = (s: TaskStatus) => (s === status ? note : undefined) ?? antDesc?.[s] ?? (freelance ? FREELANCE_STATUS_META[s]?.description : undefined) ?? TASK_STATUS_META[s].description;
   // นับเฉพาะรอบล่าสุด: ถ้าคนรับงานถอนตัวแล้วงานกลับขึ้นบอร์ด ให้เริ่มนับจาก "รอคนรับงาน" ครั้งล่าสุด
   const lastOpen = timeline.map((t) => t.status).lastIndexOf("open");
   const current = lastOpen > 0 ? timeline.slice(lastOpen) : timeline;
   const reached = new Map(current.map((t) => [t.status, t.at]));
   const special = status === "disputed" || status === "cancelled" || status === "expired";
-  const lastFlow = special
-    ? Math.max(...current.map((t) => FLOW.indexOf(t.status)).filter((i) => i >= 0), 0)
-    : FLOW.indexOf(status);
+  const lastFlow = special ? Math.max(...current.map((t) => FLOW.indexOf(t.status)).filter((i) => i >= 0), 0) : FLOW.indexOf(status);
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {special ? (
-        <div
-          className={cn(
-            "flex items-start gap-3 rounded-lg border p-3",
-            status === "disputed" ? "border-red-600 bg-red-100" : "border-line-strong bg-cream-deep",
-          )}
-        >
+        <div className={cn("flex items-start gap-3 rounded-lg border p-3", status === "disputed" ? "border-red-600 bg-red-100" : "border-line-strong bg-cream-deep")}>
           {status === "disputed" ? (
             <Scale className="mt-0.5 size-5 shrink-0 text-red-700" aria-hidden />
           ) : status === "expired" ? (
@@ -95,15 +87,7 @@ export function StatusTracker({
           const last = i === FLOW.length - 1;
           return (
             <li key={step} className="relative flex gap-3 pb-4 last:pb-0" aria-current={current ? "step" : undefined}>
-              {!last ? (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute left-[15px] top-8 h-[calc(100%-28px)] w-0.5 rounded-full",
-                    i < lastFlow ? "bg-grass-500" : "bg-line-strong",
-                  )}
-                />
-              ) : null}
+              {!last ? <span aria-hidden className={cn("absolute left-[15px] top-8 h-[calc(100%-28px)] w-0.5 rounded-full", i < lastFlow ? "bg-grass-500" : "bg-line-strong")} /> : null}
               <span
                 aria-hidden
                 className={cn(
@@ -114,9 +98,7 @@ export function StatusTracker({
                 )}
               >
                 {done ? <Check className="size-4" strokeWidth={3.5} /> : i + 1}
-                {current ? (
-                  <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-orange-500/40 motion-reduce:hidden" />
-                ) : null}
+                {current ? <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-orange-500/40 motion-reduce:hidden" /> : null}
               </span>
               <div className="flex min-h-8 flex-1 flex-col justify-center">
                 <div className="flex items-baseline justify-between gap-2">

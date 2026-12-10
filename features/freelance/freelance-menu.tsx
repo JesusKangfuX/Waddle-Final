@@ -27,7 +27,11 @@ type Tile = { key: string; label: string; hint: string; emoji: string; tone: Ton
 
 const score = (list: Gig[]) => list.reduce((n, g) => n + g.ordersDone * g.rating, 0);
 /** รูปของการ์ด = ปกของบริการที่จ้างบ่อยที่สุดในหมวดย่อยนั้น */
-const tilePhoto = (list: Gig[]) => [...list].sort((a, b) => b.ordersDone * b.rating - a.ordersDone * a.rating).map((g) => coverPhoto(g)).find(Boolean);
+const tilePhoto = (list: Gig[]) =>
+  [...list]
+    .sort((a, b) => b.ordersDone * b.rating - a.ordersDone * a.rating)
+    .map((g) => coverPhoto(g))
+    .find(Boolean);
 
 /** การ์ดหมวดย่อยของหมวด — นับจากบริการที่เปิดอยู่ ซ่อนหมวดย่อยที่ยังไม่มีบริการ */
 export function subcategoryTiles(cat: SkillCategory, gigs: Gig[]): Tile[] {
@@ -51,7 +55,17 @@ export function subcategoryTiles(cat: SkillCategory, gigs: Gig[]): Tile[] {
   return (SUBCATEGORIES[cat] ?? [])
     .map((s) => {
       const list = inCat.filter((g) => inSubcategory(g, s.q));
-      return { key: `${cat}:${s.key}`, label: s.label, hint: s.hint, emoji: s.emoji, tone, href: `/freelance/category/${cat}?sub=${s.key}`, count: list.length, score: score(list), photo: tilePhoto(list) };
+      return {
+        key: `${cat}:${s.key}`,
+        label: s.label,
+        hint: s.hint,
+        emoji: s.emoji,
+        tone,
+        href: `/freelance/category/${cat}?sub=${s.key}`,
+        count: list.length,
+        score: score(list),
+        photo: tilePhoto(list),
+      };
     })
     .filter((t) => t.count > 0);
 }
@@ -71,20 +85,13 @@ export function popularTiles(all: Tile[], n = 6) {
 
 /** ภาพวัตถุของแต่ละแท็บ (แบบไอคอน 3D ของ Fastwork) */
 const TAB_ART: Record<Tab, string> = { popular: "🏆", ...SKILL_EMOJI };
-const TABS: { key: Tab; label: string; short: string }[] = [
-  { key: "popular", label: "งานยอดนิยม", short: "ยอดนิยม" },
-  ...SKILL_CATEGORIES.filter((s) => s.key !== "other"),
-];
+const TABS: { key: Tab; label: string; short: string }[] = [{ key: "popular", label: "งานยอดนิยม", short: "ยอดนิยม" }, ...SKILL_CATEGORIES.filter((s) => s.key !== "other")];
 
 export function FreelanceMenu({ id = "fl-menu", title, hint, className }: { id?: string; title: string; hint?: string; className?: string }) {
   const { data: gigs } = useQuery("gigs:all:", () => data.listGigs({ category: "all" }));
   const [tab, setTab] = useState<Tab>("popular");
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
-  const tiles = !gigs
-    ? undefined
-    : tab === "popular"
-      ? popularTiles(SKILL_CATEGORIES.flatMap((s) => subcategoryTiles(s.key, gigs)))
-      : subcategoryTiles(tab, gigs).slice(0, 6);
+  const tiles = !gigs ? undefined : tab === "popular" ? popularTiles(SKILL_CATEGORIES.flatMap((s) => subcategoryTiles(s.key, gigs))) : subcategoryTiles(tab, gigs).slice(0, 6);
   const moreHref = tab === "popular" ? "/freelance/category/all" : `/freelance/category/${tab}`;
   const moreWhere = tab === "popular" ? "ทุกหมวด" : `ใน${current.label}`;
 
@@ -103,71 +110,71 @@ export function FreelanceMenu({ id = "fl-menu", title, hint, className }: { id?:
         </Link>
       </div>
       <div className="flex flex-col gap-3 rounded-[24px] bg-white p-3 shadow-soft">
-      <div role="tablist" aria-label="หมวดฟรีแลนซ์" className="no-scrollbar -mx-3 flex overflow-x-auto px-1.5">
-        {TABS.map((t) => {
-          const on = t.key === tab;
-          return (
-            <button
-              key={t.key}
-              id={`${id}-tab-${t.key}`}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              aria-controls={`${id}-panel`}
-              aria-label={t.label}
-              onClick={() => setTab(t.key)}
-              className="group relative flex w-[70px] shrink-0 flex-col items-center gap-1 rounded-2xl pb-2.5 pt-1 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
-            >
-              <span className="press grid size-12 place-items-center transition-transform group-active:scale-95">
-                <ArtIcon emoji={TAB_ART[t.key]} className={cn(on && "scale-110")} />
-              </span>
-              <span className={cn("text-center text-[11px] leading-tight", on ? "font-semibold text-ink" : "font-medium text-ink-muted")}>{t.short}</span>
-              <span aria-hidden className={cn("absolute inset-x-3 bottom-0 h-[3px] rounded-full", on ? "bg-orange-500" : "bg-transparent")} />
-            </button>
-          );
-        })}
-      </div>
+        <div role="tablist" aria-label="หมวดฟรีแลนซ์" className="no-scrollbar -mx-3 flex overflow-x-auto px-1.5">
+          {TABS.map((t) => {
+            const on = t.key === tab;
+            return (
+              <button
+                key={t.key}
+                id={`${id}-tab-${t.key}`}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls={`${id}-panel`}
+                aria-label={t.label}
+                onClick={() => setTab(t.key)}
+                className="group relative flex w-[70px] shrink-0 flex-col items-center gap-1 rounded-2xl pb-2.5 pt-1 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+              >
+                <span className="press grid size-12 place-items-center transition-transform group-active:scale-95">
+                  <ArtIcon emoji={TAB_ART[t.key]} className={cn(on && "scale-110")} />
+                </span>
+                <span className={cn("text-center text-[11px] leading-tight", on ? "font-semibold text-ink" : "font-medium text-ink-muted")}>{t.short}</span>
+                <span aria-hidden className={cn("absolute inset-x-3 bottom-0 h-[3px] rounded-full", on ? "bg-orange-500" : "bg-transparent")} />
+              </button>
+            );
+          })}
+        </div>
 
-      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="flex flex-col gap-2">
-        {!tiles ? (
-          <ul className="grid grid-cols-2 gap-2" aria-hidden>
-            {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="h-[112px] animate-pulse rounded-[18px] bg-cream-deep" />
-            ))}
-          </ul>
-        ) : tiles.length ? (
-          <ul className="grid grid-cols-2 gap-2">
-            {tiles.map((t) => (
-              <li key={t.key} className="flex">
-                <Link
-                  href={t.href}
-                  className={cn(
-                    "press relative flex h-full min-h-[112px] w-full flex-col gap-1 overflow-hidden rounded-[18px] p-3 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-                    t.photo ? "justify-end bg-ink" : cn("justify-between", TONE_SOFT_BG[t.tone]),
-                  )}
-                >
-                  {t.photo ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element -- รูปผลงานตัวอย่างใน public/freelance (CC0) */}
-                      <img src={t.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-                      <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/0" />
-                    </>
-                  ) : (
-                    <EmojiArt emoji={t.emoji} className="-mr-1 -mt-1 size-10 self-end" />
-                  )}
-                  <span className="relative min-w-0">
-                    <span className={cn("line-clamp-2 text-sm font-semibold leading-tight", t.photo ? "text-white" : "text-ink")}>{t.label}</span>
-                    <span className={cn("mt-0.5 block truncate text-[11px]", t.photo ? "text-white/85" : "text-ink-soft")}>{t.hint}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-[18px] bg-cream-deep p-3 text-sm text-ink-muted">ยังไม่มีบริการในหมวดนี้ — โพสต์งานให้ฟรีแลนซ์มาเสนอราคาได้</p>
-        )}
-        <BoardEntry kind="freelance" />
-      </div>
+        <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="flex flex-col gap-2">
+          {!tiles ? (
+            <ul className="grid grid-cols-2 gap-2" aria-hidden>
+              {Array.from({ length: 4 }, (_, i) => (
+                <li key={i} className="h-[112px] animate-pulse rounded-[18px] bg-cream-deep" />
+              ))}
+            </ul>
+          ) : tiles.length ? (
+            <ul className="grid grid-cols-2 gap-2">
+              {tiles.map((t) => (
+                <li key={t.key} className="flex">
+                  <Link
+                    href={t.href}
+                    className={cn(
+                      "press relative flex h-full min-h-[112px] w-full flex-col gap-1 overflow-hidden rounded-[18px] p-3 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                      t.photo ? "justify-end bg-ink" : cn("justify-between", TONE_SOFT_BG[t.tone]),
+                    )}
+                  >
+                    {t.photo ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- รูปผลงานตัวอย่างใน public/freelance (CC0) */}
+                        <img src={t.photo} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                        <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/0" />
+                      </>
+                    ) : (
+                      <EmojiArt emoji={t.emoji} className="-mr-1 -mt-1 size-10 self-end" />
+                    )}
+                    <span className="relative min-w-0">
+                      <span className={cn("line-clamp-2 text-sm font-semibold leading-tight", t.photo ? "text-white" : "text-ink")}>{t.label}</span>
+                      <span className={cn("mt-0.5 block truncate text-[11px]", t.photo ? "text-white/85" : "text-ink-soft")}>{t.hint}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-[18px] bg-cream-deep p-3 text-sm text-ink-muted">ยังไม่มีบริการในหมวดนี้ — โพสต์งานให้ฟรีแลนซ์มาเสนอราคาได้</p>
+          )}
+          <BoardEntry kind="freelance" />
+        </div>
       </div>
     </section>
   );
@@ -190,7 +197,10 @@ export function FreelanceCategoryGrid({ id = "fl-cats", title, hint, className }
         </Link>
       </div>
       <ul className="grid grid-cols-2 gap-3" aria-label="หมวดฟรีแลนซ์">
-        {[{ key: "popular", short: "ยอดนิยม", hint: "บริการที่จ้างบ่อย รีวิวดี", href: "/freelance/category/all?sort=popular", emoji: "🏆" }, ...SKILL_CATEGORIES.map((c) => ({ key: c.key as string, short: c.short, hint: c.hint, href: `/freelance/category/${c.key}`, emoji: SKILL_EMOJI[c.key] }))].map((c) => (
+        {[
+          { key: "popular", short: "ยอดนิยม", hint: "บริการที่จ้างบ่อย รีวิวดี", href: "/freelance/category/all?sort=popular", emoji: "🏆" },
+          ...SKILL_CATEGORIES.map((c) => ({ key: c.key as string, short: c.short, hint: c.hint, href: `/freelance/category/${c.key}`, emoji: SKILL_EMOJI[c.key] })),
+        ].map((c) => (
           <li key={c.key}>
             <Link
               href={c.href}
@@ -226,7 +236,10 @@ export function FreelancePopular({ id = "fl-popular", title, hint, className }: 
           <li key={t.key} className="flex">
             <Link
               href={t.href}
-              className={cn("press relative flex h-full min-h-[112px] w-full flex-col gap-1 overflow-hidden rounded-[22px] p-3 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", t.photo ? "justify-end bg-ink" : cn("justify-between", TONE_SOFT_BG[t.tone]))}
+              className={cn(
+                "press relative flex h-full min-h-[112px] w-full flex-col gap-1 overflow-hidden rounded-[22px] p-3 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                t.photo ? "justify-end bg-ink" : cn("justify-between", TONE_SOFT_BG[t.tone]),
+              )}
             >
               {t.photo ? (
                 <>

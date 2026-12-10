@@ -40,9 +40,7 @@ export function PopularCarousel({ items, userOf }: { items: MarketItem[]; userOf
   const n = items.length;
   const loop = n > 2;
   const ranked = items.map((item, i) => ({ item, rank: i + 1, clone: false }));
-  const slides = loop
-    ? [...ranked.slice(-CLONES).map((r) => ({ ...r, clone: true })), ...ranked, ...ranked.slice(0, CLONES).map((r) => ({ ...r, clone: true }))]
-    : ranked;
+  const slides = loop ? [...ranked.slice(-CLONES).map((r) => ({ ...r, clone: true })), ...ranked, ...ranked.slice(0, CLONES).map((r) => ({ ...r, clone: true }))] : ranked;
   const offset = loop ? CLONES : 0;
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);

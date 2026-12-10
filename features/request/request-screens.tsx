@@ -7,8 +7,8 @@ import { ChevronRight, Clock3, FlaskConical, HeartHandshake, MapPin, PencilLine,
 import { data, useMutation, useQuery, type NewTaskInput, type Offer, type PrintMeta, type RequestCategory, type RequestUrgency, type ServiceRequest } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
 import { moderateRequest, PRICE_CAP } from "@/lib/moderation";
-import { PRICING, printCost, type PrintBinding } from "@/lib/pricing";
-import { categoryOf, DURATION_OPTIONS, REQUEST_CATEGORIES, REQUEST_FORM, REQUEST_STATUS_META, suggestFee, timeLeft, URGENCY_OPTIONS, urgencyOf } from "@/lib/requests";
+import { PRICING, PRINT_PRODUCTS, printCost, type PrintBinding, type PrintPaper, type PrintProduct } from "@/lib/pricing";
+import { categoryOf, DURATION_OPTIONS, durationText, REQUEST_CATEGORIES, REQUEST_FORM, REQUEST_STATUS_META, suggestFee, timeLeft, URGENCY_OPTIONS, urgencyOf } from "@/lib/requests";
 import { campusEmoji, taskEmoji } from "@/lib/campus";
 import { ArtGlyph, ArtTile } from "@/components/ui/task-art";
 import { toast } from "@/lib/toast";
@@ -24,7 +24,7 @@ import { Chip } from "@/components/ui/chip";
 import { DemoBanner } from "@/components/ui/demo-banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BahtInput } from "@/components/ui/baht-input";
-import { RunnerFeeField, useRunnerFee } from "@/components/ui/fee-field";
+import { FEE_MIN, RunnerFeeField, useRunnerFee } from "@/components/ui/fee-field";
 import { sanitizeBaht } from "@/components/ui/fee-field";
 import { FEE_MISSING_LABEL, FeeSummary } from "@/components/ui/fee-summary";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -58,6 +58,25 @@ const WEIGHTS: { value: Weight; label: string; hint: string }[] = [
   { value: "mid", label: "ปานกลาง", hint: "10–20 กก. เช่น กล่องหนังสือ ลังน้ำ" },
   { value: "heavy", label: "หนัก", hint: "เกิน 20 กก. เช่น ตู้เย็นเล็ก ที่นอน — บอกในรายละเอียดว่าต้องกี่คน" },
 ];
+/** ตัวอย่างหัวข้อที่กดใส่ให้ได้เลย (ลดการพิมพ์) */
+const QUICK_TITLES: Partial<Record<RequestCategory, string[]>> = {
+  buy: ["เครื่องเขียน / อุปกรณ์เรียน", "ขนม / เครื่องดื่ม", "ยา / ของใช้ส่วนตัว", "อาหารจากร้านหน้ามอ"],
+  deliver: ["ส่งเอกสาร", "ส่งร่ม / ของลืม", "ส่งของให้เพื่อนที่หอ", "ส่งกล่องพัสดุ"],
+  carry: ["ยกกล่องของย้ายหอ", "ช่วยถือของหลายถุง", "ช่วยยกอุปกรณ์งานชมรม"],
+  queue: ["ต่อคิวร้านอาหาร", "ต่อคิวกองทะเบียน", "ต่อคิวการเงิน", "ต่อคิวรับพัสดุ"],
+  other: ["ช่วยจัดโต๊ะงานชมรม", "ช่วยถือป้ายกิจกรรม", "ช่วยถ่ายรูปงาน"],
+};
+const PARCEL_SIZES = [
+  { value: "S", label: "เล็ก (ซองเอกสาร)" },
+  { value: "M", label: "กลาง (กล่องรองเท้า)" },
+  { value: "L", label: "ใหญ่ (กล่องลัง)" },
+] as const;
+/** เวลาเริ่ม + ระยะเวลา → เวลาเสร็จ (HH:MM) */
+function endTime(start: string, minutes: number): string {
+  const [h, m] = start.split(":").map(Number);
+  const t = (h * 60 + m + minutes) % (24 * 60);
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
 type OutOfStock = "ask" | "similar" | "skip";
 const OUT_OF_STOCK: { value: OutOfStock; label: string }[] = [
   { value: "ask", label: "ทักถามก่อน" },
@@ -77,8 +96,9 @@ const BINDING_TEXT: Record<PrintBinding, string> = { none: "ไม่เย็�
 /** ตัวอย่างหัวข้อ "งานอื่น ๆ" ให้เป็นงานช่วยในมอ (ถ่ายรูปงานรับปริญญาเป็นงานฟรีแลนซ์ ไม่ใช่งานฝาก) */
 const OTHER_TITLE_PLACEHOLDER = "เช่น ช่วยจัดโต๊ะงานชมรม / ช่วยถือป้ายรับน้อง";
 
-type FormErrors = { title?: string; ack?: string; budget?: string; items?: string; place?: string; pages?: string; file?: string };
+type FormErrors = { detail?: string; title?: string; ack?: string; budget?: string; items?: string; place?: string; pages?: string; file?: string };
 const MISSING_LABEL: Record<keyof FormErrors, string> = {
+  detail: "รายละเอียด",
   title: "หัวข้อ",
   place: "สถานที่",
   pages: "จำนวนหน้า",
@@ -106,12 +126,22 @@ export function NewRequestScreen() {
   const [place, setPlace] = useState("");
   const [time, setTime] = useState("");
   const [minutes, setMinutes] = useState(30);
+  // กำหนดระยะเวลาเอง (ชั่วโมง + นาที) และเวลาเริ่มงาน
+  const [customDur, setCustomDur] = useState(false);
+  const [startSet, setStartSet] = useState(false);
   const [weight, setWeight] = useState<Weight>("light");
   const [floors, setFloors] = useState(0);
   const [ifOut, setIfOut] = useState<OutOfStock>("ask");
   const [buyAtFront, setBuyAtFront] = useState(false);
+  // งานอื่น ๆ: ถ้าต้องให้คนรับงานออกเงินซื้อของก่อน → กรอกงบค่าของ
+  const [otherBuy, setOtherBuy] = useState(false);
   const [receiver, setReceiver] = useState("");
+  const [parcelSize, setParcelSize] = useState<"S" | "M" | "L">("S");
   const [borrowFor, setBorrowFor] = useState(BORROW_FOR[0]);
+  const [product, setProduct] = useState<PrintProduct>("doc");
+  const [paper, setPaper] = useState<PrintPaper>("a4");
+  const [sizeKey, setSizeKey] = useState<string>("");
+  const [otherPrice, setOtherPrice] = useState("");
   const [pages, setPages] = useState("");
   const [perSheet, setPerSheet] = useState<PrintMeta["perSheet"]>(1);
   const [copies, setCopies] = useState(1);
@@ -141,19 +171,14 @@ export function NewRequestScreen() {
   const form = category ? REQUEST_FORM[category] : null;
   const suggested = category ? suggestFee(category, { minutes, weight, floors, buyAtFront }) : undefined;
   // ราคาแนะนำ = จากเวลา/น้ำหนัก (ยกของ ต่อคิว งานอื่น) หรือราคากลางของหมวด
-  const suggestedFee = suggested ?? form?.feeChips[1] ?? form?.feeChips[0] ?? 40;
+  const URGENT_EXTRA = 5;
+  const suggestedFee = (suggested ?? form?.feeChips[0] ?? 10) + (urgency === "30m" ? URGENT_EXTRA : 0);
   // ขอยืมของ = ค่ายืม (ไม่บังคับ) · งานอื่น = ค่าหิ้วแบบเดียวกับทุกฟอร์ม (ให้คนรับงานเสนอราคา / ตั้งเอง · D-057)
   const runner = useRunnerFee(suggestedFee);
   const budget = budgetRaw ?? "";
   const budgetNum = budget.trim() ? Number(budget) : undefined;
   const itemsNum = itemsCost.trim() ? Number(itemsCost) : undefined;
-  const verdict = useMemo(
-    () =>
-      category
-        ? moderateRequest({ title, detail, category, budget: budgetNum })
-        : null,
-    [title, detail, category, budgetNum],
-  );
+  const verdict = useMemo(() => (category ? moderateRequest({ title, detail, category, budget: budgetNum }) : null), [title, detail, category, budgetNum]);
   const typed = title.trim().length + detail.trim().length > 0;
   // เลือกหมวดใหม่ = เริ่มค่าจ้างจากราคาแนะนำของหมวดนั้น
   const pickCategory = (c: RequestCategory | null) => {
@@ -170,27 +195,43 @@ export function NewRequestScreen() {
   const isBorrow = category === "borrow";
   const isPrint = category === "print";
   // งานที่ต้องให้คนรับงานสำรองจ่ายค่าของ (ปริ้นคำนวณให้เอง)
-  const needsItems = category === "buy" || (category === "queue" && buyAtFront);
+  const needsItems = category === "buy" || (category === "queue" && buyAtFront) || (category === "other" && otherBuy);
   // งานที่คิดค่าจ้างตามเวลา → ถามเวลาที่ใช้ + เวลานัด
   const timed = category === "carry" || category === "queue" || category === "other";
   const pagesNum = Number(pages) || 0;
-  const print = printCost({ pages: pagesNum, perSheet, copies, color, binding });
+  const prodDef = PRINT_PRODUCTS.find((x) => x.key === product) ?? PRINT_PRODUCTS[0];
+  const isDocPrint = isPrint && product === "doc";
+  const size = prodDef.sizes.find((x) => x.key === sizeKey) ?? prodDef.sizes[0];
+  const docPrint = printCost({ pages: pagesNum, perSheet, copies, color, binding, paper });
+  // งานแบบชิ้น: ราคาต่อชิ้นตามขนาด · เอกสาร: คิดต่อหน้า
+  const otherNum = Number(otherPrice) || 0;
+  const isOtherPrint = isPrint && product === "other";
+  const print = isDocPrint
+    ? docPrint
+    : isOtherPrint
+      ? { printedPages: 1, perPage: otherNum, bindingEach: 0, perCopy: otherNum, total: otherNum * copies }
+      : !size
+        ? docPrint
+        : { printedPages: 1, perPage: size.price, bindingEach: 0, perCopy: size.price, total: size.price * copies };
   const itemsTotal = isPrint ? print.total : needsItems ? (itemsNum ?? 0) : 0;
   const budgetOk = budgetNum !== undefined && Number.isInteger(budgetNum) && budgetNum >= 5 && budgetNum <= PRICE_CAP;
-  const durationLabel = DURATION_OPTIONS.find((d) => d.minutes === minutes)?.label ?? `${minutes} นาที`;
+  const durationLabel = durationText(minutes);
   const titlePlaceholder = category === "other" ? OTHER_TITLE_PLACEHOLDER : form.titlePlaceholder;
 
   const submit = async () => {
     const next: FormErrors = {};
     if (title.trim().length < 4) next.title = "เขียนหัวข้อให้ชัดขึ้นอีกนิด (อย่างน้อย 4 ตัวอักษร)";
     if (form.place?.required && place.trim().length < 2) next.place = form.place.required;
-    if (isPrint && !(pagesNum >= 1 && pagesNum <= 500)) next.pages = "ใส่จำนวนหน้าในไฟล์ (1–500 หน้า)";
+    if (isOtherPrint && detail.trim().length < 10) next.detail = "บอกรายละเอียดงานพิมพ์ให้ชัดขึ้น (อย่างน้อย 10 ตัวอักษร) เช่น ขนาด วัสดุ จำนวน";
+    if (isOtherPrint && otherPrice.trim() && !(otherNum >= 1 && otherNum <= 2000)) next.items = "งบค่าพิมพ์โดยประมาณ ฿1–2,000 (หรือเว้นว่างไว้ตกลงในแชท)";
+    if (isDocPrint && !(pagesNum >= 1 && pagesNum <= 500)) next.pages = "ใส่จำนวนหน้าในไฟล์ (1–500 หน้า)";
     else if (isPrint && print.total > 2000) next.pages = "ค่าปริ้นเกิน ฿2,000 — แบ่งเป็นหลายงาน";
     if (isPrint && fileLink.trim() && !/^https?:\/\/\S+$/i.test(fileLink.trim())) next.file = "ลิงก์ต้องขึ้นต้นด้วย https:// (หรือเว้นว่างแล้วส่งไฟล์ในแชท)";
-    if (!isBorrow && !runner.ok) next.budget = `ใส่ค่าหิ้ว ฿5–${PRICE_CAP} (จำนวนเต็มบาท)`;
+    if (!isBorrow && !runner.ok) next.budget = `${category === "other" ? "ค่าจ้าง" : "ค่าหิ้ว"}ขั้นต่ำ ฿10 (จำนวนเต็มบาท)`;
     else if (isBorrow && budgetNum !== undefined && !budgetOk) next.budget = `ราคาต้องอยู่ระหว่าง ฿5–${PRICE_CAP} (จำนวนเต็มบาท)`;
     if (needsItems && itemsNum === undefined) next.items = "ใส่งบค่าของ — คนรับงานต้องสำรองจ่ายก่อน";
     else if (needsItems && itemsNum !== undefined && (!Number.isFinite(itemsNum) || itemsNum < 1 || itemsNum > 2000)) next.items = "ค่าของโดยประมาณ ฿1–2,000";
+    if (timed && startSet && !time) next.place ??= "เลือกเวลาเริ่มงาน หรือเปลี่ยนเป็น “ทันทีที่มีคนรับ”";
     if (!ack) next.ack = "ติ๊กยืนยันกฎก่อนโพสต์";
     setErrors(next);
     // บอกครบทุกช่องที่ขาดในครั้งเดียว (ช่องติ๊กยืนยันอยู่ท้ายฟอร์ม มักมองไม่เห็นตอนเลื่อนไปช่องแรก)
@@ -214,7 +255,7 @@ export function NewRequestScreen() {
 
     const name = title.trim();
     const placeText = place.trim();
-    const timeText = time ? `นัด ${time} น.` : undefined;
+    const timeText = startSet && time ? `เริ่ม ${time} น. (เสร็จประมาณ ${endTime(time, minutes)} น.)` : undefined;
     let pickup: { label: string; pointId?: string } = meet;
     let dropoff: { label: string; pointId?: string } = meet;
     if (form.place?.role === "from") pickup = { label: placeText || (isPrint ? "ร้านถ่ายเอกสารที่ใกล้ที่สุด" : "ร้านไหนก็ได้ที่ใกล้ที่สุด") };
@@ -223,27 +264,48 @@ export function NewRequestScreen() {
     // สรุปสเปกงานใต้ชื่อรายการ ให้คนรับงานเห็นก่อนกดรับ
     const spec: (string | undefined)[] = [cat.label];
     if (category === "buy") spec.push(`ถ้าของหมด: ${OUT_OF_STOCK.find((o) => o.value === ifOut)?.label}`);
+    if (category === "deliver") spec.push(`ขนาด${PARCEL_SIZES.find((x) => x.value === parcelSize)?.label}`);
     if (category === "deliver" && receiver.trim()) spec.push(`ผู้รับ: ${receiver.trim()}`);
     if (category === "carry")
-      spec.push(`${WEIGHTS.find((w) => w.value === weight)?.label} (${WEIGHTS.find((w) => w.value === weight)?.hint.split(" — ")[0]})`, floors ? `ขึ้น/ลงบันได ${floors} ชั้น` : "ไม่ต้องขึ้นบันได", `ใช้เวลา ~${durationLabel}`, timeText);
+      spec.push(
+        `${WEIGHTS.find((w) => w.value === weight)?.label} (${WEIGHTS.find((w) => w.value === weight)?.hint.split(" — ")[0]})`,
+        floors ? `ขึ้น/ลงบันได ${floors} ชั้น` : "ไม่ต้องขึ้นบันได",
+        `ใช้เวลา ~${durationLabel}`,
+        timeText,
+      );
     if (category === "queue") spec.push(`รอคิว ~${durationLabel}`, timeText ?? "เริ่มทันทีที่รับงาน", buyAtFront ? "ถึงคิวแล้วซื้อ/ทำแทนได้เลย" : "ใกล้ถึงคิวทักให้คนฝากมาเอง");
-    if (category === "other") spec.push(`ใช้เวลา ~${durationLabel}`, timeText);
+    if (category === "other") spec.push(`ใช้เวลา ~${durationLabel}`, timeText, otherBuy ? "มีซื้อของ (คนรับงานสำรองจ่าย)" : undefined);
     const itemDetail = spec.filter(Boolean).join(" · ");
 
     const input: NewTaskInput & { print?: PrintMeta } = {
       kind: "custom",
       // หมวดที่เลือก → ชื่อประเภทงานที่ทุกหน้าแสดง (ฝากซื้อของ ปริ้นงาน …) แทน "ฝากอื่น ๆ"
       requestCategory: category,
-      title: isPrint ? `${/^ปริ้น/.test(name) ? name : `ปริ้น${name}`} (${pagesNum} หน้า${copies > 1 ? ` × ${copies} ชุด` : ""})` : name,
+      title: isPrint
+        ? isDocPrint
+          ? `${/^ปริ้น/.test(name) ? name : `ปริ้น${name}`} (${pagesNum} หน้า${copies > 1 ? ` × ${copies} ชุด` : ""})`
+          : `${/^(ปริ้น|พิมพ์)/.test(name) ? name : `พิมพ์${name}`} (${prodDef.label}${size && !isOtherPrint ? ` ${size.label}` : ""}${copies > 1 ? ` × ${copies}` : ""})`
+        : name,
       pickup,
       dropoff,
       items: isPrint
-        ? [{ name, qty: copies, price: print.perCopy, detail: `${cat.label} · ค่าปริ้นต่อชุดโดยประมาณ (คนรับงานสำรองจ่าย)` }]
+        ? [
+            {
+              name,
+              qty: copies,
+              price: print.perCopy,
+              detail: `${cat.label}${isDocPrint ? "" : ` · ${prodDef.label}${size && !isOtherPrint ? ` ${size.label}` : ""}`} · ${isDocPrint ? "ค่าปริ้นต่อชุด" : "ราคาต่อชิ้น"}โดยประมาณ (คนรับงานสำรองจ่าย)`,
+            },
+          ]
         : [{ name, qty: 1, price: needsItems ? (itemsNum ?? 0) : 0, detail: needsItems ? `${itemDetail} · งบค่าของ (คนรับงานสำรองจ่าย)` : itemDetail }],
       ...runner.input,
       note: detail.trim() || undefined,
       waitMinutes: URGENCY_WAIT[urgency],
-      ...(isPrint ? { print: { pages: pagesNum, perSheet, copies, color, duplex, binding, fileLink: fileLink.trim() || undefined } } : {}),
+      ...(isPrint
+        ? isDocPrint
+          ? { print: { product: "doc" as const, paper, pages: pagesNum, perSheet, copies, color, duplex, binding, fileLink: fileLink.trim() || undefined } }
+          : { print: { product, size: size?.label, pages: 1, perSheet: 1 as const, copies, color: true, duplex: false, binding: "none" as const, fileLink: fileLink.trim() || undefined } }
+        : {}),
     };
     const res = await createJob.mutate(input);
     setChecking(false);
@@ -260,17 +322,9 @@ export function NewRequestScreen() {
 
   return (
     <>
-      <TopBar
-        title={cat.label}
-        subtitle={isBorrow ? "ประกาศขอยืม · คนที่มีของจะเสนอค่ายืมมา" : "คนรับงานเสนอราคามาให้เลือก"}
-        backHref="/request/new"
-      />
+      <TopBar title={cat.label} subtitle={isBorrow ? "ประกาศขอยืม · คนที่มีของจะเสนอค่ายืมมา" : "ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน"} backHref="/request/new" />
       <div className="flex flex-col gap-5 px-4 pb-action pt-1">
-        <button
-          type="button"
-          onClick={() => pickCategory(null)}
-          className="flex w-fit items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-sm shadow-pop-sm"
-        >
+        <button type="button" onClick={() => pickCategory(null)} className="flex w-fit items-center gap-2 rounded-full bg-white py-1 pl-1 pr-3 text-sm shadow-pop-sm">
           <ArtGlyph emoji={campusEmoji(category)} className="size-7 rounded-full bg-cream text-[16px]" />
           {cat.label}
           <span className="text-orange-700">เปลี่ยน</span>
@@ -280,12 +334,29 @@ export function NewRequestScreen() {
           <Field label={form.titleLabel} htmlFor="rq-title" error={errors.title}>
             <Input id="rq-title" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={titlePlaceholder} aria-invalid={Boolean(errors.title)} />
           </Field>
-          <Field label="รายละเอียด" htmlFor="rq-detail" optional hint={form.detailHint}>
+          {QUICK_TITLES[category] ? (
+            <div className="-mt-2 flex flex-wrap gap-1.5" role="group" aria-label="ตัวอย่างหัวข้อ">
+              {QUICK_TITLES[category]?.map((t) => (
+                <Chip key={t} selected={title === t} onClick={() => setTitle(title === t ? "" : t)} className="h-8 px-3 text-[13px]">
+                  {t}
+                </Chip>
+              ))}
+            </div>
+          ) : null}
+          <Field
+            label={isOtherPrint ? "รายละเอียดงานพิมพ์" : "รายละเอียด"}
+            htmlFor="rq-detail"
+            optional={!isOtherPrint}
+            error={errors.detail}
+            hint={isOtherPrint ? "ขนาด วัสดุ จำนวน สี ฯลฯ ยิ่งละเอียดยิ่งตกลงราคาง่าย" : form.detailHint}
+          >
             <Textarea id="rq-detail" value={detail} maxLength={400} onChange={(e) => setDetail(e.target.value)} />
           </Field>
           <ModerationPreview verdict={verdict} typed={typed} />
 
           {category === "buy" ? <ChoiceChips label="ถ้าของหมด/ไม่ตรงที่บอก" value={ifOut} options={OUT_OF_STOCK} onChange={setIfOut} /> : null}
+
+          {category === "deliver" ? <ChoiceChips label="ขนาดของ" value={parcelSize} options={PARCEL_SIZES.map((x) => ({ value: x.value, label: x.label }))} onChange={setParcelSize} /> : null}
 
           {category === "deliver" ? (
             <Field label="ชื่อผู้รับปลายทาง" htmlFor="rq-receiver" optional hint="ถ้าไม่ใช่คุณ คนรับงานจะได้ส่งถูกคน">
@@ -295,13 +366,7 @@ export function NewRequestScreen() {
 
           {category === "carry" ? (
             <>
-              <ChoiceChips
-                label="หนักแค่ไหน"
-                value={weight}
-                options={WEIGHTS}
-                onChange={setWeight}
-                hint={WEIGHTS.find((w) => w.value === weight)?.hint}
-              />
+              <ChoiceChips label="หนักแค่ไหน" value={weight} options={WEIGHTS} onChange={setWeight} hint={WEIGHTS.find((w) => w.value === weight)?.hint} />
               <div className="flex items-center justify-between gap-3">
                 <span>
                   <span className="block text-sm font-semibold">ขึ้น/ลงบันไดกี่ชั้น</span>
@@ -313,11 +378,54 @@ export function NewRequestScreen() {
           ) : null}
 
           {timed ? (
+            <div className="flex flex-col gap-2">
+              <ChoiceChips
+                label={category === "queue" ? "คาดว่าต้องรอคิวนานแค่ไหน" : "ใช้เวลาทำงานประมาณ"}
+                value={customDur ? -1 : minutes}
+                options={[...DURATION_OPTIONS.map((d) => ({ value: d.minutes as number, label: d.label })), { value: -1, label: "กำหนดเอง" }]}
+                onChange={(v) => {
+                  if (v === -1) {
+                    setCustomDur(true);
+                  } else {
+                    setCustomDur(false);
+                    setMinutes(v);
+                  }
+                }}
+              />
+              {customDur ? (
+                <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-soft">
+                  <Input
+                    aria-label="ชั่วโมง"
+                    inputMode="numeric"
+                    className="w-20 text-center"
+                    value={String(Math.floor(minutes / 60))}
+                    onChange={(e) => setMinutes(Math.min(720, Math.max(15, (Number(sanitizeBaht(e.target.value, 2)) || 0) * 60 + (minutes % 60))))}
+                  />
+                  <span className="text-sm font-semibold">ชม.</span>
+                  <Input
+                    aria-label="นาที"
+                    inputMode="numeric"
+                    className="w-20 text-center"
+                    value={String(minutes % 60)}
+                    onChange={(e) => setMinutes(Math.min(720, Math.max(15, Math.floor(minutes / 60) * 60 + Math.min(59, Number(sanitizeBaht(e.target.value, 2)) || 0))))}
+                  />
+                  <span className="text-sm font-semibold">นาที</span>
+                  <span className="ml-auto text-xs text-ink-muted">รวม {durationText(minutes)} (สูงสุด 12 ชม.)</span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {category === "other" ? (
             <ChoiceChips
-              label={category === "queue" ? "คาดว่าต้องรอคิวนานแค่ไหน" : "ใช้เวลาประมาณ"}
-              value={minutes}
-              options={DURATION_OPTIONS.map((d) => ({ value: d.minutes as number, label: d.label }))}
-              onChange={setMinutes}
+              label="ต้องออกเงินซื้อของให้ไหม"
+              value={otherBuy ? "yes" : "no"}
+              options={[
+                { value: "no", label: "ไม่ต้อง" },
+                { value: "yes", label: "ต้องซื้อของ (ออกเงินก่อน)" },
+              ]}
+              onChange={(v) => setOtherBuy(v === "yes")}
+              hint={otherBuy ? "ใส่งบค่าของในหัวข้อค่าใช้จ่าย · คนรับงานสำรองจ่ายแล้วส่งรูปใบเสร็จ ระบบคืนส่วนต่างให้" : undefined}
             />
           ) : null}
 
@@ -336,41 +444,103 @@ export function NewRequestScreen() {
 
           {isPrint ? (
             <>
-              <Field label="จำนวนหน้าในไฟล์" htmlFor="rq-pages" error={errors.pages} hint="ดูเลขหน้าสุดท้ายใน PDF / จำนวนสไลด์">
-                <Input id="rq-pages" inputMode="numeric" value={pages} onChange={(e) => setPages(sanitizeBaht(e.target.value, 3))} placeholder="เช่น 24" aria-invalid={Boolean(errors.pages)} />
-              </Field>
-              <ChoiceChips
-                label="สี"
-                value={color ? "color" : "bw"}
-                options={[
-                  { value: "bw", label: `ขาวดำ ${baht(PRICING.print.bw)}/หน้า` },
-                  { value: "color", label: `สี ${baht(PRICING.print.color)}/หน้า` },
-                ]}
-                onChange={(v) => setColor(v === "color")}
-              />
-              <ChoiceChips
-                label="พิมพ์"
-                value={duplex ? "duplex" : "single"}
-                options={[
-                  { value: "single", label: "หน้าเดียว" },
-                  { value: "duplex", label: "หน้า-หลัง (ประหยัดกระดาษ)" },
-                ]}
-                onChange={(v) => setDuplex(v === "duplex")}
-              />
-              <ChoiceChips
-                label="สไลด์ต่อ 1 หน้ากระดาษ"
-                value={perSheet}
-                options={PER_SHEET.map((n) => ({ value: n, label: n === 1 ? "1 (ปกติ)" : `${n} สไลด์` }))}
-                onChange={setPerSheet}
-                hint={perSheet > 1 && pagesNum ? `${pagesNum} สไลด์ → พิมพ์ ${print.printedPages} หน้า` : "ชีทเลกเชอร์นิยม 2–4 สไลด์/หน้า ตัวหนังสือยังอ่านออก"}
-              />
-              <ChoiceChips label="เข้าเล่ม" value={binding} options={BINDINGS} onChange={setBinding} />
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold">จำนวนชุด</span>
-                <QtyStepper value={copies} min={1} max={30} onChange={setCopies} label="จำนวนชุด" />
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold">พิมพ์อะไร</span>
+                <div role="radiogroup" aria-label="ชนิดงานพิมพ์" className="grid grid-cols-3 gap-1.5">
+                  {PRINT_PRODUCTS.map((x) => (
+                    <button
+                      key={x.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={product === x.key}
+                      onClick={() => (setProduct(x.key), setSizeKey(""))}
+                      className={cn(
+                        "press flex flex-col items-center gap-0.5 rounded-2xl px-1 py-2 text-center outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                        product === x.key ? "bg-orange-50 ring-2 ring-orange-500" : "bg-white shadow-soft",
+                      )}
+                    >
+                      <ArtGlyph emoji={x.emoji} className="text-[22px]" />
+                      <span className="text-[13px] font-semibold leading-tight text-ink">{x.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-ink-muted">{prodDef.hint}</p>
               </div>
-              <Field label="ลิงก์ไฟล์" htmlFor="rq-file" optional error={errors.file} hint="Google Drive/OneDrive ที่เปิดให้คนมีลิงก์ดูได้ · เว้นว่าง = ส่งไฟล์ PDF ในแชทหลังรับงาน · ลิงก์แสดงหลังคุณชำระเงิน">
-                <Input id="rq-file" type="url" inputMode="url" value={fileLink} maxLength={300} onChange={(e) => setFileLink(e.target.value)} placeholder="https://drive.google.com/…" aria-invalid={Boolean(errors.file)} />
+
+              {isDocPrint ? (
+                <>
+                  <ChoiceChips
+                    label="ขนาดกระดาษ"
+                    value={paper}
+                    options={[
+                      { value: "a4" as PrintPaper, label: `A4 · ${baht(PRICING.print.paper.a4.bw)}–${baht(PRICING.print.paper.a4.color)}/หน้า` },
+                      { value: "a3" as PrintPaper, label: `A3 · ${baht(PRICING.print.paper.a3.bw)}–${baht(PRICING.print.paper.a3.color)}/หน้า` },
+                    ]}
+                    onChange={setPaper}
+                  />
+                  <Field label="จำนวนหน้าในไฟล์" htmlFor="rq-pages" error={errors.pages} hint="ดูเลขหน้าสุดท้ายใน PDF / จำนวนสไลด์ทั้งหมด">
+                    <Input id="rq-pages" inputMode="numeric" value={pages} onChange={(e) => setPages(sanitizeBaht(e.target.value, 3))} placeholder="เช่น 24" aria-invalid={Boolean(errors.pages)} />
+                  </Field>
+                  <ChoiceChips
+                    label="สี"
+                    value={color ? "color" : "bw"}
+                    options={[
+                      { value: "bw", label: `ขาวดำ ${baht(PRICING.print.paper[paper].bw)}/หน้า` },
+                      { value: "color", label: `สี ${baht(PRICING.print.paper[paper].color)}/หน้า` },
+                    ]}
+                    onChange={(v) => setColor(v === "color")}
+                  />
+                  <ChoiceChips
+                    label="พิมพ์"
+                    value={duplex ? "duplex" : "single"}
+                    options={[
+                      { value: "single", label: "หน้าเดียว" },
+                      { value: "duplex", label: "หน้า-หลัง (ประหยัดกระดาษ)" },
+                    ]}
+                    onChange={(v) => setDuplex(v === "duplex")}
+                  />
+                  <ChoiceChips
+                    label="สไลด์ต่อ 1 หน้ากระดาษ"
+                    value={perSheet}
+                    options={PER_SHEET.map((n) => ({ value: n, label: n === 1 ? "1 (ปกติ)" : `${n} สไลด์` }))}
+                    onChange={setPerSheet}
+                    hint={perSheet > 1 && pagesNum ? `${pagesNum} สไลด์ → พิมพ์ ${print.printedPages} หน้า` : "ชีทเลกเชอร์นิยม 2–4 สไลด์ต่อหน้า"}
+                  />
+                  <ChoiceChips label="เข้าเล่ม" value={binding} options={BINDINGS} onChange={setBinding} />
+                </>
+              ) : isOtherPrint ? (
+                <div className="flex flex-col gap-3">
+                  <Notice tone="info" title="ตกลงราคากันเอง">
+                    งานแบบนี้ไม่มีราคากลาง บอกรายละเอียดด้านบนให้ครบ แล้วคุยราคากับคนรับงานในแชทก่อนเริ่มพิมพ์
+                  </Notice>
+                  <Field label="งบค่าพิมพ์โดยประมาณ (บาท)" htmlFor="rq-other-price" optional error={errors.items} hint="ไม่รู้ราคาก็เว้นว่างได้ · ถ้าใส่ คนรับงานจ่ายตามใบเสร็จจริงไม่เกินงบนี้">
+                    <BahtInput id="rq-other-price" value={otherPrice} onChange={setOtherPrice} placeholder="เช่น 120" aria-invalid={Boolean(errors.items) || undefined} />
+                  </Field>
+                </div>
+              ) : (
+                <ChoiceChips
+                  label="ขนาด"
+                  value={size?.key ?? ""}
+                  options={prodDef.sizes.map((x) => ({ value: x.key, label: `${x.label} · ${baht(x.price)}` }))}
+                  onChange={setSizeKey}
+                  hint="ราคาต่อ 1 ชิ้น/ชุดโดยประมาณ · คนรับงานสำรองจ่ายตามใบเสร็จร้านจริง"
+                />
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-semibold">{isDocPrint ? "จำนวนชุด" : "จำนวนชิ้น"}</span>
+                <QtyStepper value={copies} min={1} max={isDocPrint ? 30 : 20} onChange={setCopies} label={isDocPrint ? "จำนวนชุด" : "จำนวนชิ้น"} />
+              </div>
+              <Field label="ลิงก์ไฟล์" htmlFor="rq-file" optional error={errors.file} hint="Google Drive/OneDrive ที่เปิดให้คนมีลิงก์ดูได้ · ไม่ใส่ = ส่งไฟล์ในแชทหลังมีคนรับงาน">
+                <Input
+                  id="rq-file"
+                  type="url"
+                  inputMode="url"
+                  value={fileLink}
+                  maxLength={300}
+                  onChange={(e) => setFileLink(e.target.value)}
+                  placeholder="https://drive.google.com/…"
+                  aria-invalid={Boolean(errors.file)}
+                />
               </Field>
             </>
           ) : null}
@@ -383,14 +553,23 @@ export function NewRequestScreen() {
           <PickupPointPicker id="rq-point" value={pointId} onChange={setPointId} label={form.pointLabel} />
           {form.place?.role === "to" ? placeField : null}
           {timed ? (
-            <Field
-              label={category === "queue" ? "เริ่มต่อคิวกี่โมง" : "เวลานัด"}
-              htmlFor="rq-time"
-              optional
-              hint={category === "queue" ? "เว้นว่าง = เริ่มทันทีที่มีคนรับงาน" : "เว้นว่าง = ตกลงเวลากันในแชท"}
-            >
-              <Input id="rq-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </Field>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-semibold">{category === "queue" ? "เริ่มต่อคิวเมื่อไร" : "เริ่มทำงานเมื่อไร"}</span>
+              <div role="radiogroup" aria-label="เวลาเริ่ม" className="flex gap-2">
+                <Chip role="radio" selected={!startSet} onClick={() => (setStartSet(false), setTime(""))} className="flex-1 justify-center">
+                  ทันทีที่มีคนรับ
+                </Chip>
+                <Chip role="radio" selected={startSet} onClick={() => setStartSet(true)} className="flex-1 justify-center">
+                  กำหนดเวลาเริ่ม
+                </Chip>
+              </div>
+              {startSet ? (
+                <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-soft">
+                  <Input id="rq-time" aria-label="เวลาเริ่ม" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-36" />
+                  <span className="text-xs text-ink-muted">{time ? `ทำ ${durationText(minutes)} · เสร็จประมาณ ${endTime(time, minutes)} น.` : "เลือกเวลาที่ต้องการให้เริ่ม"}</span>
+                </div>
+              ) : null}
+            </div>
           ) : null}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-semibold">ต้องการภายใน</legend>
@@ -423,7 +602,13 @@ export function NewRequestScreen() {
               </div>
             </>
           ) : (
-            <RunnerFeeField id="rq-budget" fee={runner} tried={Boolean(errors.budget)} basis={form.feeHint} />
+            <RunnerFeeField
+              id="rq-budget"
+              fee={runner}
+              wage={category === "other"}
+              tried={Boolean(errors.budget)}
+              basis={urgency === "30m" ? `${form.feeHint} · งานด่วน +${baht(URGENT_EXTRA)}` : form.feeHint}
+            />
           )}
           {needsItems ? (
             <Field
@@ -437,6 +622,15 @@ export function NewRequestScreen() {
           ) : null}
         </FormSection>
 
+        {category === "other" ? (
+          <Notice tone="info" title="งานฝีมือหรืองานที่ใช้ทักษะ?">
+            เช่น ถ่ายรูป ออกแบบ ทำสไลด์ สอนพิเศษ — เหมาะกับการโพสต์หาฟรีแลนซ์มากกว่า ฟอร์มนี้ใช้กับงานฝากทั่วไปในมอ{" "}
+            <Link href="/freelance/post" className="font-semibold text-orange-700 underline underline-offset-2">
+              ไปโพสต์หาฟรีแลนซ์
+            </Link>
+          </Notice>
+        ) : null}
+
         <Notice tone="info" title="หลังกดโพสต์">
           <ol className="mt-1 list-decimal space-y-0.5 pl-4">
             {isBorrow ? (
@@ -447,7 +641,7 @@ export function NewRequestScreen() {
               </>
             ) : (
               <>
-                <li>ขึ้นบอร์ดทันที คนรับงานเสนอราคา (หรือกดรับถ้าคุณตั้งราคาไว้) — ยังไม่ต้องจ่าย</li>
+                <li>ขึ้นบอร์ดทันที คนแรกที่กดรับได้งานในราคาที่คุณตั้ง — ยังไม่ต้องจ่าย</li>
                 <li>มีคนรับแล้ว ชำระผ่านแอป (ระบบถือเงินไว้ก่อน)</li>
                 <li>{form.step}</li>
                 <li>งานเสร็จแล้วกด “ได้รับของแล้ว” เงินจึงโอนให้คนรับงาน</li>
@@ -456,22 +650,25 @@ export function NewRequestScreen() {
           </ol>
         </Notice>
         <RuleAck id="rq-ack" checked={ack} onChange={setAck} error={errors.ack}>
-          {isBorrow
-            ? "ยืนยันว่าไม่ใช่ของต้องห้าม จะคืนตามนัด และจะตกลงราคาผ่านแอปเท่านั้น"
-            : "ยืนยันว่าไม่ใช่สินค้าต้องห้าม งานทุจริตการศึกษา และจะจ่ายผ่านแอปหลังมีคนรับงานเท่านั้น"}
+          {isBorrow ? "ยืนยันว่าไม่ใช่ของต้องห้าม จะคืนตามนัด และจะตกลงราคาผ่านแอปเท่านั้น" : "ยืนยันว่าไม่ใช่สินค้าต้องห้าม งานทุจริตการศึกษา และจะจ่ายผ่านแอปหลังมีคนรับงานเท่านั้น"}
         </RuleAck>
         {!isBorrow ? (
           <FeeSummary
             rows={[
               ...(isPrint
                 ? [
-                    [`ค่าปริ้น ${print.printedPages} หน้า × ${baht(print.perPage)}${copies > 1 ? ` × ${copies} ชุด` : ""}`, print.printedPages * print.perPage * copies] as [string, number],
+                    [
+                      isDocPrint
+                        ? `ค่าปริ้น ${paper.toUpperCase()} ${print.printedPages} หน้า × ${baht(print.perPage)}${copies > 1 ? ` × ${copies} ชุด` : ""}`
+                        : `${prodDef.label} ${size?.label ?? ""}${copies > 1 ? ` × ${copies} ชิ้น` : ""}`,
+                      print.printedPages * print.perPage * copies,
+                    ] as [string, number],
                     ...(print.bindingEach ? [[`${BINDING_TEXT[binding]}${copies > 1 ? ` × ${copies}` : ""}`, print.bindingEach * copies] as [string, number]] : []),
                   ]
                 : needsItems
                   ? [["งบค่าของ (สูงสุด)", itemsNum ?? null] as [string, number | null]]
                   : []),
-              ["ค่าหิ้ว", runner.row],
+              [category === "other" ? "ค่าจ้าง" : "ค่าหิ้ว", runner.row],
             ]}
             total={needsItems && itemsNum === undefined ? null : runner.total(itemsTotal)}
             note={runner.ok && needsItems && itemsNum === undefined ? "ใส่งบค่าของด้านบนก่อน แล้วยอดรวมจะขึ้นที่นี่" : undefined}
@@ -485,10 +682,14 @@ export function NewRequestScreen() {
             : isBorrow
               ? "โพสต์ประกาศขอยืม"
               : !runner.ok
-                ? FEE_MISSING_LABEL
-                : needsItems && itemsNum === undefined
-                  ? "โพสต์งาน"
-                  : runner.postLabel(itemsTotal)}
+                ? category === "other"
+                  ? `ใส่ค่าจ้างก่อน (ขั้นต่ำ ฿${FEE_MIN})`
+                  : FEE_MISSING_LABEL
+                : isDocPrint && !(pagesNum >= 1)
+                  ? "ใส่จำนวนหน้าก่อน"
+                  : needsItems && itemsNum === undefined
+                    ? "โพสต์งาน"
+                    : runner.postLabel(itemsTotal)}
         </Button>
       </StickyAction>
 
@@ -685,7 +886,9 @@ export function RequestDetailScreen() {
                     onAccept={() => setConfirm(o)}
                   />
                 ))}
-                <p className="text-center text-xs text-ink-muted">เรียงจาก{borrow ? "ค่ายืม" : "ราคา"}ถูกสุด · ต่อราคาได้ในแชท {other}จะส่งการ์ดใหม่มาให้กดยอมรับ</p>
+                <p className="text-center text-xs text-ink-muted">
+                  เรียงจาก{borrow ? "ค่ายืม" : "ราคา"}ถูกสุด · ต่อราคาได้ในแชท {other}จะส่งการ์ดใหม่มาให้กดยอมรับ
+                </p>
               </>
             )}
           </section>
@@ -697,7 +900,9 @@ export function RequestDetailScreen() {
           <Card className="flex flex-col items-center gap-2 p-5 text-center">
             <Goose state="empty" size={110} decorative />
             <p className="font-semibold">หมดเวลาแล้ว ยังไม่ได้เลือกใคร</p>
-            <p className="text-sm text-ink-muted">ขยายเวลา หรือเพิ่ม{borrow ? "ค่ายืม" : "งบ"}ให้{borrow ? "คนที่มีของ" : "คนรับงาน"}สนใจมากขึ้น</p>
+            <p className="text-sm text-ink-muted">
+              ขยายเวลา หรือเพิ่ม{borrow ? "ค่ายืม" : "งบ"}ให้{borrow ? "คนที่มีของ" : "คนรับงาน"}สนใจมากขึ้น
+            </p>
             <div className="mt-2 flex w-full gap-2">
               <Button variant="secondary" className="flex-1" onClick={() => setConfirmDelete(true)}>
                 ลบโพสต์
@@ -771,7 +976,7 @@ export function RequestDetailScreen() {
               <OfferCard offer={confirm} ant={userOf(confirm.antId)} mode="plain" />
               <DemoBanner />
               <Button size="lg" onClick={doAccept} loading={accept.pending}>
-                ยืนยัน ไปชำระเงิน
+                ยืนยัน · ไปหน้าชำระเงิน (ยังไม่ตัดเงิน)
               </Button>
             </div>
           ) : null}
@@ -792,9 +997,7 @@ function EditRequestSheet({ req, activeOffers, onClose }: { req: ServiceRequest;
     <Sheet open onOpenChange={(v) => !v && onClose()}>
       <SheetContent>
         <SheetTitle>แก้ไขประกาศ</SheetTitle>
-        <SheetDescription>
-          บันทึกแล้วประกาศขึ้นป้าย “แก้ไขแล้ว”{activeOffers ? ` และข้อเสนอเดิม ${activeOffers} รายการจะถูกปิด` : ""} — คนเสนอต้องดูรายละเอียดใหม่แล้วเสนออีกครั้ง
-        </SheetDescription>
+        <SheetDescription>บันทึกแล้วประกาศขึ้นป้าย “แก้ไขแล้ว”{activeOffers ? ` และข้อเสนอเดิม ${activeOffers} รายการจะถูกปิด` : ""} — คนเสนอต้องดูรายละเอียดใหม่แล้วเสนออีกครั้ง</SheetDescription>
         <form
           className="flex flex-col gap-4 py-4"
           onSubmit={async (e) => {
@@ -847,9 +1050,7 @@ function MatchedBlock({ req, offers, userName, other }: { req: ServiceRequest; o
         <p className="font-semibold">
           เลือก{userName(o.antId) ?? other}แล้ว · {baht(o.price)}
         </p>
-        <p className="text-sm text-ink-soft">
-          {unpaid ? `ตกลงกับ${other}แล้ว · ชำระ (DEMO) เพื่อ${req.category === "borrow" ? "นัดรับของ" : "ให้เริ่มงาน"}` : "งานเริ่มแล้ว ติดตามสถานะได้เลย"}
-        </p>
+        <p className="text-sm text-ink-soft">{unpaid ? `ตกลงกับ${other}แล้ว · ชำระ (DEMO) เพื่อ${req.category === "borrow" ? "นัดรับของ" : "ให้เริ่มงาน"}` : "งานเริ่มแล้ว ติดตามสถานะได้เลย"}</p>
       </div>
       <Button asChild size="sm" variant={unpaid ? "primary" : "secondary"}>
         <Link href={unpaid ? `/checkout?task=${task.id}` : `/tasks/${task.id}`}>
@@ -865,7 +1066,17 @@ function MatchedBlock({ req, offers, userName, other }: { req: ServiceRequest; o
 /* รายการคำขอของฉัน (ใช้ในหน้างานของฉัน/หน้าแรก)                         */
 /* ================================================================== */
 
-export function MyRequestsList({ limit, onlyActive = false, empty = false, closedOnly = false }: { limit?: number; onlyActive?: boolean; empty?: boolean; /** ประวัติ: เฉพาะคำขอที่ปิดแล้ว (ที่ยังเปิดอยู่นับเป็นงานที่กำลังดำเนินการ) */ closedOnly?: boolean }) {
+export function MyRequestsList({
+  limit,
+  onlyActive = false,
+  empty = false,
+  closedOnly = false,
+}: {
+  limit?: number;
+  onlyActive?: boolean;
+  empty?: boolean;
+  /** ประวัติ: เฉพาะคำขอที่ปิดแล้ว (ที่ยังเปิดอยู่นับเป็นงานที่กำลังดำเนินการ) */ closedOnly?: boolean;
+}) {
   const remove = useMutation(data.cancelRequest);
   const { data: reqs, loading } = useQuery("my-requests", () => data.listMyRequests());
   const { data: offers } = useQuery("all-offers", async () => {

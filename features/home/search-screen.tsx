@@ -89,7 +89,7 @@ export function SearchScreen() {
           href={`/request/new?category=buy&title=${enc}`}
           emoji="🛒"
           title={`ฝากซื้อ “${q}”`}
-          body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · คนรับงานเสนอค่าหิ้วมาให้เลือก"
+          body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน"
         />
       ) : null}
     </div>

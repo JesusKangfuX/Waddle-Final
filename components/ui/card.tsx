@@ -22,19 +22,7 @@ const TONES = {
 /** การ์ดมินิมอล: พื้นขาว มุมมน ขอบจางมาก เงานุ่ม */
 function Card({ className, asChild, interactive, tone = "white", ...props }: CardProps) {
   const Comp = asChild ? Slot.Root : "div";
-  return (
-    <Comp
-      data-slot="card"
-      className={cn(
-        "block rounded-[22px] border text-ink",
-        TONES[tone],
-        tone === "white" && "shadow-soft",
-        interactive && "press outline-none",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <Comp data-slot="card" className={cn("block rounded-[22px] border text-ink", TONES[tone], tone === "white" && "shadow-soft", interactive && "press outline-none", className)} {...props} />;
 }
 
 export { Card };

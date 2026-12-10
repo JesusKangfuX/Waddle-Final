@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { NewListingScreen } from "@/features/market/market-screens";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "ลงขายของ" };
-
+/** ขายของมีทางเดียว = เปิดร้าน (ร้านที่เปิดแล้วจะถูกพาไปหน้าจัดการร้านเอง) */
 export default function Page() {
-  return <NewListingScreen />;
+  redirect("/shop/new");
 }

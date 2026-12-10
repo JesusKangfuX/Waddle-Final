@@ -4,12 +4,28 @@
  */
 import { walletSummary } from "@/features/provider/earnings";
 import type { DataSource, NewJobPostInput } from "@/lib/data/source";
-import type { StoreCategory, Gig, JobPost, Listing, ModerationVerdict, Offer, Proposal, Quote, QuoteRequest, RequestCategory, RequestUrgency, ServiceRequest, Task, TaskStatus, WithdrawReason } from "@/lib/data/types";
+import type {
+  StoreCategory,
+  Gig,
+  JobPost,
+  Listing,
+  ModerationVerdict,
+  Offer,
+  Proposal,
+  Quote,
+  QuoteRequest,
+  RequestCategory,
+  RequestUrgency,
+  ServiceRequest,
+  Task,
+  TaskStatus,
+  WithdrawReason,
+} from "@/lib/data/types";
 import { blockMessage, moderateRequest, moderateText, PRICE_CAP } from "@/lib/moderation";
 import { AUTO_RELEASE_HOURS, autoReleaseHours, canConfirmReceived, canWithdraw, WAIT_MINUTES } from "@/lib/status";
 import { MAX_PINNED, MAX_VOICE_SEC, voiceLength } from "@/lib/chat";
 import { stageFor } from "@/components/goose/evolution";
-import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags, SKILL_EMOJI, toMilestones } from "@/lib/skills";
+import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags, PORTFOLIO_MAX, SKILL_EMOJI, toMilestones } from "@/lib/skills";
 import { taskEmoji } from "@/lib/campus";
 import type { Account, MilestonePlan } from "@/lib/data/types";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
@@ -18,9 +34,9 @@ import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS } from
 import { AVATAR_PRESETS } from "@/components/ui/avatar";
 import { gigSearchText, matchesQuery } from "@/lib/search";
 import { storeGroup, GROUP_LABEL } from "@/lib/store-group";
+import { AD_DAILY_MAX, AD_REWARD, CHECKIN_REWARDS, COUPON_DAYS, couponValue, QUESTS, REWARD_SHOP } from "@/lib/rewards";
+import type { Coupon, QuestId, RewardsView } from "@/lib/data/types";
 import { createSeed, DB_VERSION, ME_ID, type DB } from "@/lib/data/mock/seed";
-import { findVoucher, listVouchers as listVouchersOf, quoteVoucher, toVoucher } from "@/lib/data/mock/vouchers";
-import type { VoucherDef } from "@/lib/data/types";
 
 const STORAGE_KEY = "modhiw-demo";
 /** เดโม: แต่ละอีเมล มจธ. มีข้อมูลของตัวเอง · ไม่มีค่า = บัญชีตัวอย่าง "ฟ้า" (D-050) */
@@ -111,8 +127,7 @@ function freshAccountSeed(account: string): DB {
   d.wallet = [];
   d.credit = 0;
   d.creditLog = [];
-  d.voucherClaims = [];
-  d.voucherUses = [];
+  d.rewards = { coins: 0, log: [], coupons: [], streak: 0, lastCheckin: null, day: "", ads: 0, claimed: [] };
   d.payouts = [];
   d.favoriteStoreIds = [];
   d.favoriteItemIds = [];
@@ -289,8 +304,7 @@ function buildMarketItems(opts: MarketQuery = {}): MarketItem[] {
   const d = load();
   const now = Date.now();
   const within = (iso: string | undefined, days: number) => Boolean(iso && now - new Date(iso).getTime() <= days * 86_400_000);
-  const isNew = (userId: string, shopCreated?: string) =>
-    within(d.users.find((u) => u.id === userId)?.joinedAt, NEW_SELLER_DAYS) || within(shopCreated, NEW_SHOP_DAYS);
+  const isNew = (userId: string, shopCreated?: string) => within(d.users.find((u) => u.id === userId)?.joinedAt, NEW_SELLER_DAYS) || within(shopCreated, NEW_SHOP_DAYS);
   const listings: MarketItem[] = visible(d.listings, (l) => l.sellerId)
     .filter((l) => l.status !== "sold")
     .map((l) => ({
@@ -309,7 +323,7 @@ function buildMarketItems(opts: MarketQuery = {}): MarketItem[] {
       createdAt: l.createdAt,
       newSeller: isNew(l.sellerId),
       section: sectionOf(l.sellerId, l.id, marketCategoryOf(l.category).label),
-      status: l.status === "reserved" ? "reserved" : "available",
+      status: "available",
       pickupPointId: l.pickupPointId,
     }));
   const shops = visible(
@@ -350,11 +364,7 @@ function buildMarketItems(opts: MarketQuery = {}): MarketItem[] {
     .filter((i) => !opts.sellerId || i.sellerId === opts.sellerId)
     .filter((i) => !q || i.title.toLowerCase().includes(q) || (i.shopName ?? "").toLowerCase().includes(q));
   const byNew = (a: MarketItem, b: MarketItem) => b.createdAt.localeCompare(a.createdAt);
-  items = items.sort(
-    (a, b) =>
-      Number(a.status === "soldout") - Number(b.status === "soldout") ||
-      (opts.sort === "new" ? byNew(a, b) : b.soldCount - a.soldCount || byNew(a, b)),
-  );
+  items = items.sort((a, b) => Number(a.status === "soldout") - Number(b.status === "soldout") || (opts.sort === "new" ? byNew(a, b) : b.soldCount - a.soldCount || byNew(a, b)));
   return opts.limit ? items.slice(0, opts.limit) : items;
 }
 
@@ -423,10 +433,13 @@ const DEMO_NEW_ITEMS: Record<string, { title: string; price: number; category: L
   food: [{ title: "ข้าวผัดกะเพรากล่องใหม่ (สั่งล่วงหน้า)", price: 45, category: "food", art: "rice", tone: "orange" }],
   snack: [{ title: "คุกกี้ช็อกชิปรสใหม่ ถุงเล็ก", price: 35, category: "snack", art: "dessert", tone: "sun" }],
   drink: [{ title: "ชาเขียวมะลิขวด รสใหม่", price: 35, category: "drink", art: "drink", tone: "grass" }],
-  other: [{ title: "สติกเกอร์ลายใหม่ ชุดพิเศษ", price: 29, category: "sticker", tone: "red" }],
+  other: [{ title: "สติกเกอร์ลายใหม่ ชุดพิเศษ", price: 29, category: "craft", tone: "red" }],
 };
 
 /* ---------------- วงจรงาน: รับงานก่อน → จ่าย → ทำ → ได้รับของ → โอน ---------------- */
+
+/** รับงานแล้วผู้ฝากต้องจ่ายภายในกี่นาที ไม่งั้นงานกลับขึ้นบอร์ด */
+const PAY_WINDOW_MIN = 15;
 
 /** ปิดงาน/คำขอที่เลยเวลารอคนรับ */
 function sweep(): boolean {
@@ -439,7 +452,19 @@ function sweep(): boolean {
       changed = true;
       continue;
     }
-    if (t.status === "open" && t.expiresAt && new Date(t.expiresAt).getTime() <= now) {
+    // รับงานแล้วแต่ผู้ฝากไม่จ่ายภายในเวลาที่กำหนด → ปล่อยงานกลับขึ้นบอร์ด (ไม่ให้คนรับงานรอไม่มีกำหนด)
+    if (t.status === "awaiting_payment" && t.antId && t.kind !== "freelance" && !t.requestId && !shopOrderStore(t) && !marketListingOf(t)) {
+      const since = t.timeline?.filter((x) => x.status === "awaiting_payment").at(-1)?.at;
+      if (since && now - new Date(since).getTime() > PAY_WINDOW_MIN * 60000) {
+        const runner = t.antId;
+        runnerLeft(t, "requester", "unpaid");
+        if (runner === ME_ID) notify("งานกลับขึ้นบอร์ดแล้ว", `"${t.title}" — ผู้ฝากไม่ได้จ่ายภายใน ${PAY_WINDOW_MIN} นาที`, "/ant");
+        changed = true;
+        continue;
+      }
+    }
+    // ไม่มีงานปิดเองตามเวลาแล้ว (ค้างไว้จนมีคนรับหรือผู้ฝากยกเลิก)
+    if (t.status === "open" && t.expiresAt && AUTO_EXPIRE && new Date(t.expiresAt).getTime() <= now) {
       setStatus(t, "expired");
       t.closedReason = "ไม่มีคนรับงานภายในเวลาที่กำหนด งานปิดอัตโนมัติ";
       releaseListing(t);
@@ -484,7 +509,7 @@ function ensureOrderGroup(t: Task, antId: string) {
   if (d.threads.some((x) => x.group && x.taskId === t.id)) return;
   const id = uid("th");
   d.threads.unshift({ id, taskId: t.id, title: `ห้องออเดอร์ · ${t.title}`, participantIds: [t.requesterId, sellerId, antId], group: true, lastMessage: "", lastAt: nowIso(), unread: 0 });
-  systemMessage(id, `ห้องออเดอร์ “${t.title}” · ${userName(t.requesterId)} (ผู้ซื้อ) · ${userName(sellerId)} (ผู้ขาย) · ${userName(antId)} (ไรเดอร์) — ไว้ตามเรื่องออเดอร์ร่วมกัน ถ้าต้องคุยส่วนตัวใช้ห้องแชทงานของแต่ละฝ่าย`);
+  systemMessage(id, `ห้องออเดอร์ “${t.title}” · ${userName(t.requesterId)} (ผู้ซื้อ) · ${userName(sellerId)} (ผู้ขาย) · ${userName(antId)} (คนรับงาน) — ไว้ตามเรื่องออเดอร์ร่วมกัน ถ้าต้องคุยส่วนตัวใช้ห้องแชทงานของแต่ละฝ่าย`);
 }
 
 /** ห้องแชทกลุ่มของกิจกรรม: สร้างครั้งแรกเมื่อมีคนเข้าร่วม · สมาชิกในห้อง = ผู้ชวน + คนที่เข้าร่วม (ซิงก์ทุกครั้งที่เข้า/ออก) */
@@ -502,6 +527,44 @@ function ensureActivityGroup(a: Activity): string {
   return th.id;
 }
 
+/* ---------------- เหรียญ Waddle (DEMO) ---------------- */
+const localDay = (iso?: string) => new Date(iso ?? Date.now()).toLocaleDateString("en-CA");
+const yesterdayKey = () => localDay(new Date(Date.now() - 86_400_000).toISOString());
+
+/** ข้ามวัน → ล้างตัวนับโฆษณา/ภารกิจของวันก่อน · พลาดเช็กอิน 1 วัน → เริ่มนับติดกันใหม่ */
+function rewardsState() {
+  const d = load();
+  const r = d.rewards;
+  const today = localDay();
+  if (r.day !== today) {
+    r.day = today;
+    r.ads = 0;
+    r.claimed = [];
+  }
+  if (r.lastCheckin && r.lastCheckin !== today && r.lastCheckin !== yesterdayKey()) r.streak = 0;
+  return r;
+}
+
+function addCoins(amount: number, label: string) {
+  const r = rewardsState();
+  r.coins += amount;
+  r.log.unshift({ id: uid("co"), label, amount, at: nowIso() });
+  if (r.log.length > 60) r.log.length = 60;
+}
+
+function questProgress(id: QuestId) {
+  const d = load();
+  const today = localDay();
+  if (id === "order") return d.tasks.filter((t) => t.requesterId === ME_ID && t.kind !== "freelance" && localDay(t.createdAt) === today).length;
+  if (id === "review") return d.reviews.filter((x) => x.fromId === ME_ID && localDay(x.at) === today).length;
+  return d.listings.filter((l) => l.sellerId === ME_ID && localDay(l.createdAt) === today).length;
+}
+
+function liveCoupons() {
+  const r = rewardsState();
+  return r.coupons.filter((c) => !c.usedAt && new Date(c.expiresAt).getTime() > Date.now());
+}
+
 /** คนฝากจ่าย → เงินที่ระบบถือไว้ */
 function markPaid(t: Task) {
   const d = load();
@@ -509,7 +572,7 @@ function markPaid(t: Task) {
   const shop = shopOrderStore(t);
   const market = marketListingOf(t);
   const payer = t.kind === "freelance" ? "ผู้จ้าง" : shop ? "ลูกค้า" : "คนฝาก";
-  systemMessage(t.threadId, `${payer}ชำระ ฿${t.total} (DEMO) แล้ว · ระบบถือเงินไว้ ${shop ? "ร้านเตรียมของได้เลย" : "เริ่มงานได้เลย"}`);
+  systemMessage(t.threadId, `${payer}ชำระ ฿${t.total} (DEMO) แล้ว · ระบบถือเงินไว้ ${shop ? (t.antId === ME_ID ? "ร้านเตรียมของได้เลย" : "ร้านกำลังเตรียมของ") : t.antId === ME_ID ? "คุณเริ่มงานได้เลย" : "รอผู้รับงานเริ่มงาน"}`);
   if (t.antId === ME_ID) {
     // ตลาด: ค่าของระบบจ่ายผู้ขายเอง คนรับงานได้เฉพาะค่าหิ้ว · งานหิ้ว: ค่าของที่สำรองจ่าย = เงินคืน ไม่ใช่รายได้
     const amount = market ? t.fee : t.total;
@@ -517,8 +580,7 @@ function markPaid(t: Task) {
     d.wallet.unshift({ id: uid("w"), taskId: t.id, label: `${t.title} · เงินที่ระบบถือไว้`, amount, kind: "hold", at: nowIso(), ...parts });
     notify(`${payer}จ่ายเงินแล้ว`, shop ? `"${t.title}" เตรียมของแล้วนัดลูกค้ารับได้เลย` : `"${t.title}" เริ่มงานได้เลย`, `/ant/jobs/${t.id}`);
   }
-  if (t.requesterId === ME_ID)
-    notify("ชำระเงิน (DEMO) แล้ว", `${t.title} — ระบบถือเงินไว้จน${t.kind === "freelance" ? "คุณอนุมัติงาน" : "คุณกด “ได้รับของแล้ว”"}`, `/tasks/${t.id}`);
+  if (t.requesterId === ME_ID) notify("ชำระเงิน (DEMO) แล้ว", `${t.title} — ระบบถือเงินไว้จน${t.kind === "freelance" ? "คุณอนุมัติงาน" : "คุณกด “ได้รับของแล้ว”"}`, `/tasks/${t.id}`);
 }
 
 /** คนฝากได้รับของ → โอนเงินให้คนรับงานทันที */
@@ -550,11 +612,7 @@ function releaseFunds(t: Task) {
     bumpCount("ant");
     // แจ้งยอดที่โอน "ครั้งนี้" จริง ๆ (งวดสุดท้ายไม่ใช่ทั้งงาน)
     if (t.kind === "freelance")
-      notify(
-        t.freelance?.milestones ? "ลูกค้าอนุมัติงวดสุดท้ายแล้ว" : "ลูกค้าอนุมัติงานแล้ว",
-        `"${t.title}" · ฿${now} เข้ากระเป๋า (DEMO)${t.freelance?.milestones ? ` · รวมทั้งงาน ฿${t.total}` : ""}`,
-        `/ant/wallet`,
-      );
+      notify(t.freelance?.milestones ? "ลูกค้าอนุมัติงวดสุดท้ายแล้ว" : "ลูกค้าอนุมัติงานแล้ว", `"${t.title}" · ฿${now} เข้ากระเป๋า (DEMO)${t.freelance?.milestones ? ` · รวมทั้งงาน ฿${t.total}` : ""}`, `/ant/wallet`);
     else if (shop) notify("ลูกค้ารับของแล้ว", `"${t.title}" · ยอดขาย ฿${now} เข้ากระเป๋า (DEMO)`, `/ant/wallet`);
     else
       notify(
@@ -587,42 +645,33 @@ function releaseFunds(t: Task) {
   );
 }
 
+/** งานที่คนรับงานสำรองจ่ายค่าของ → ต้องส่งใบเสร็จก่อนปิดงาน (ไม่รวมออเดอร์ร้าน/ตลาด/ฟรีแลนซ์) */
+function needsReceipt(t: Task) {
+  return !t.receipt && t.itemsTotal > 0 && ["custom", "parcel", "gift"].includes(t.kind) && !shopOrderStore(t) && !marketListingOf(t);
+}
+
 /** คืนเงินที่ระบบถือไว้ (DEMO) */
 function refundHolds(t: Task) {
   const d = load();
-  const released = d.wallet.some((w) => w.taskId === t.id && w.kind === "release");
   d.wallet.forEach((w) => {
     if (w.taskId === t.id && w.kind === "hold") w.kind = "refund";
   });
-  const v = t.voucher;
-  // คืนเฉพาะที่จ่ายจริง · คืนเต็มก้อน → คืนสิทธิ์คูปอง (D-120)
-  const back = Math.max(t.total - (v?.discount ?? 0), 0);
-  let returned = false;
-  if (v && !released) {
-    d.voucherUses.forEach((u) => {
-      if (u.taskId === t.id && u.status === "used") u.status = "returned";
-    });
-    t.voucher = undefined;
-    returned = true;
-  }
-  if (t.requesterId === ME_ID)
-    notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" คืนเข้ากระเป๋าของคุณ${returned && v ? ` · คืนคูปอง ${v.code} ให้ใช้ใหม่ได้` : ""}`, `/tasks/${t.id}`);
+  // คืนเฉพาะที่จ่ายจริง (ยอดหักคูปองแล้ว)
+  const back = Math.max(t.total - (t.coupon?.amount ?? 0), 0);
+  if (t.requesterId === ME_ID) notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" คืนเข้ากระเป๋าของคุณ`, `/tasks/${t.id}`);
 }
 
 /**
  * คนรับงานถอนตัว/มีเหตุฉุกเฉิน หรือคนฝากขอเปลี่ยนคน → ออกจากกระบวนการของคนรับงานคนนั้น
  * แล้วงานกลับขึ้นบอร์ดให้คนอื่นรับต่อ (ถ้าจ่ายแล้วคืนเงินก่อน จ่ายใหม่เมื่อมีคนรับ)
  */
-function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "replaced", note?: string) {
+function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "replaced" | "unpaid", note?: string) {
   const d = load();
   const antId = t.antId ?? "";
   const wasPaid = ["paid", "in_progress"].includes(t.status);
   t.runnerHistory = [...(t.runnerHistory ?? []), { antId, at: nowIso(), by, reason, ...(note ? { note } : {}) }];
   if (wasPaid) refundHolds(t);
-  systemMessage(
-    t.threadId,
-    by === "ant" ? `${userName(antId)} ถอนตัวจากงานนี้ · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว` : "คนฝากขอเปลี่ยนคนรับงาน · ห้องแชทนี้ปิดแล้ว",
-  );
+  systemMessage(t.threadId, reason === "unpaid" ? `ผู้ฝากยังไม่ได้ชำระเงินภายใน ${PAY_WINDOW_MIN} นาที · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว` : by === "ant" ? `${userName(antId)} ถอนตัวจากงานนี้ · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว` : "คนฝากขอเปลี่ยนคนรับงาน · ห้องแชทนี้ปิดแล้ว");
   if (t.requestId) {
     // งานจากคำขอ "ฝากอื่น ๆ": ปิดงานนี้ แล้วเปิดคำขอกลับขึ้นบอร์ดรับข้อเสนอใหม่
     setStatus(t, "cancelled");
@@ -650,7 +699,7 @@ function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "
       t.bids = t.bids?.map((x) => (x.status === "active" || x.status === "accepted" ? { ...x, status: "closed" as const } : x));
     }
     setStatus(t, "open");
-    t.expiresAt = minutesFromNow(WAIT_MINUTES[t.kind]);
+    t.expiresAt = undefined;
   }
   if (t.requesterId === ME_ID) {
     notify(
@@ -682,6 +731,9 @@ const CATEGORY_NAME: Record<RequestCategory, string> = {
   other: "อื่น ๆ",
 };
 const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+/** งานที่ยังไม่มีคนรับปิดเองตามเวลาหรือไม่ (ตอนนี้: ไม่ปิด) */
+const AUTO_EXPIRE: boolean = false;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const waitText = (m: number) => (m < 60 ? `${m} นาที` : m < 60 * 24 ? `${Math.round(m / 60)} ชม.` : `${Math.round(m / 1440)} วัน`);
 
 /** ตรวจ + จัดรูปข้อมูลโพสต์หาฟรีแลนซ์ (ใช้ทั้งตอนสร้างและแก้ไข) */
@@ -698,20 +750,19 @@ const QUICK_SCOPE = "ทำงานตามรายละเอียดใ�
 const quickMessage = (days: number) => `ขอรับงานนี้ตามราคาที่ตั้ง ทำตามรายละเอียดในโพสต์ ส่งได้ภายใน ${days} วัน`;
 
 function jobPostFields(input: NewJobPostInput) {
-    const title = input.title.trim();
-    const detail = input.detail.trim();
-    if (title.length < 6) throw new Error("ตั้งหัวข้องานให้ชัด อย่างน้อย 6 ตัวอักษร");
-    const answers = (input.answers ?? []).filter((x) => x.a);
-    if (answers.length < 2 && detail.length < 10) throw new Error("ตอบคำถามด้านบนอย่างน้อย 2 ข้อ หรือเล่ารายละเอียดสั้น ๆ ฟรีแลนซ์จะได้ประเมินราคาได้");
-    if (!(input.dueDays >= 1 && input.dueDays <= 60)) throw new Error("ระยะเวลา 1–60 วัน");
-    if (input.mode === "onsite" && !input.place?.trim()) throw new Error("งานนัดเจอ: บอกสถานที่");
-    const meetAt = input.mode === "onsite" && input.meetAt ? new Date(input.meetAt) : null;
-    if (meetAt && (Number.isNaN(meetAt.getTime()) || meetAt.getTime() < Date.now())) throw new Error("วันเวลานัดต้องเป็นเวลาข้างหน้า");
-    const customType = input.category === "other" ? (input.customType ?? "").trim().replace(/\s+/g, " ") : "";
-    if (input.category === "other" && (customType.length < 2 || customType.length > CUSTOM_TYPE_MAX))
-      throw new Error("หมวดอื่น ๆ: บอกว่าเป็นงานประเภทไหน เช่น “แต่งหน้ารับปริญญา”");
-    const references = input.references?.trim() || undefined;
-    guard("โพสต์หาฟรีแลนซ์", [title, customType, detail, input.place, references], { allowContact: true, what: "โพสต์งาน" });
+  const title = input.title.trim();
+  const detail = input.detail.trim();
+  if (title.length < 6) throw new Error("ตั้งหัวข้องานให้ชัด อย่างน้อย 6 ตัวอักษร");
+  const answers = (input.answers ?? []).filter((x) => x.a);
+  if (answers.length < 2 && detail.length < 10) throw new Error("ตอบคำถามด้านบนอย่างน้อย 2 ข้อ หรือเล่ารายละเอียดสั้น ๆ ฟรีแลนซ์จะได้ประเมินราคาได้");
+  if (!(input.dueDays >= 1 && input.dueDays <= 60)) throw new Error("ระยะเวลา 1–60 วัน");
+  if (input.mode === "onsite" && !input.place?.trim()) throw new Error("งานนัดเจอ: บอกสถานที่");
+  const meetAt = input.mode === "onsite" && input.meetAt ? new Date(input.meetAt) : null;
+  if (meetAt && (Number.isNaN(meetAt.getTime()) || meetAt.getTime() < Date.now())) throw new Error("วันเวลานัดต้องเป็นเวลาข้างหน้า");
+  const customType = input.category === "other" ? (input.customType ?? "").trim().replace(/\s+/g, " ") : "";
+  if (input.category === "other" && (customType.length < 2 || customType.length > CUSTOM_TYPE_MAX)) throw new Error("หมวดอื่น ๆ: บอกว่าเป็นงานประเภทไหน เช่น “แต่งหน้ารับปริญญา”");
+  const references = input.references?.trim() || undefined;
+  guard("โพสต์หาฟรีแลนซ์", [title, customType, detail, input.place, references], { allowContact: true, what: "โพสต์งาน" });
   return { title, detail, answers, meetAt, customType, references };
 }
 
@@ -829,7 +880,6 @@ function createTaskFromOffer(r: ServiceRequest, o: Offer, requesterId: string): 
   return t;
 }
 
-
 /* ---------------- จ้างฟรีแลนซ์ (ทำออนไลน์หรือนัดเจอ) ---------------- */
 
 const ONLINE_PLACE = "ออนไลน์ · ส่งงานเป็นไฟล์/ลิงก์";
@@ -847,7 +897,9 @@ const thb = (n: number) => `฿${n.toLocaleString("en-US")}`;
 
 /** รายละเอียดงานจ้างจากใบเสนอราคา = สิ่งที่ลูกค้าขอ (คำขอล่าสุดในห้อง) + ขอบเขตตามใบเสนอราคา */
 function briefWithRequest(q: Quote) {
-  const r = load().quoteRequests.filter((x) => x.threadId === q.threadId).at(-1);
+  const r = load()
+    .quoteRequests.filter((x) => x.threadId === q.threadId)
+    .at(-1);
   const asked = r ? [...(r.answers ?? []).map((a) => `${a.q}: ${a.a}`), r.detail].filter(Boolean).join(" · ") : "";
   return asked ? `สิ่งที่ขอ: ${asked} — ขอบเขตตามใบเสนอราคา: ${q.scope}` : q.scope;
 }
@@ -1005,6 +1057,7 @@ function scheduledAt(t: Pick<Task, "gift" | "library">): Date | null {
 }
 
 /** งานนัดล่วงหน้า: เปิดรับคนรับงานได้จนก่อนเวลานัดเล็กน้อย (ไม่ใช่ 30–60 นาทีแบบงานด่วน) */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function scheduledWait(t: Pick<Task, "gift" | "library" | "kind">): number | undefined {
   const at = scheduledAt(t);
   if (!at) return undefined;
@@ -1033,9 +1086,7 @@ function whenText(iso: string) {
 /** ข้อมูลนัดเจอจากใบเสนอราคา → งาน (ไม่มีนัดและบริการทำออนไลน์ = ทำออนไลน์) */
 function meetFields(q: Quote, g?: Gig) {
   const onsite = Boolean(q.meetAt) || g?.mode === "onsite";
-  return onsite
-    ? { mode: "onsite" as const, place: q.meetPlace ?? g?.area, when: q.meetAt ? whenText(q.meetAt) : "นัดวันเวลาในแชท" }
-    : { mode: "online" as const };
+  return onsite ? { mode: "onsite" as const, place: q.meetPlace ?? g?.area, when: q.meetAt ? whenText(q.meetAt) : "นัดวันเวลาในแชท" } : { mode: "online" as const };
 }
 
 /** ประกาศขายของของฉัน */
@@ -1067,7 +1118,6 @@ function stashPersonaWork(persona: "kmutt" | "external") {
   });
 }
 
-
 /* ---------------- ฝั่งฟรีแลนซ์ + โพสต์หางาน ---------------- */
 
 const EMOJI_OK = /^\p{Extended_Pictographic}/u;
@@ -1079,8 +1129,7 @@ function validGig(input: import("@/lib/data/source").NewGigInput) {
   if ((input.mode === "onsite" || input.mode === "both") && !input.area?.trim()) throw new Error("บริการนัดเจอ: บอกพื้นที่ที่รับนัด เช่น ในมอ บางมด");
   // หมวด "อื่น ๆ" = ฟรีแลนซ์ตั้งชื่อประเภทงานเอง (D-049) · คำค้นช่วยให้ลูกค้าค้นเจอทุกหมวด
   const customType = input.category === "other" ? (input.customType ?? "").trim().replace(/\s+/g, " ") : "";
-  if (input.category === "other" && (customType.length < 2 || customType.length > CUSTOM_TYPE_MAX))
-    throw new Error(`หมวดอื่น ๆ: ตั้งชื่อประเภทงาน 2–${CUSTOM_TYPE_MAX} ตัวอักษร เช่น “แต่งหน้า/ทำผม”`);
+  if (input.category === "other" && (customType.length < 2 || customType.length > CUSTOM_TYPE_MAX)) throw new Error(`หมวดอื่น ๆ: ตั้งชื่อประเภทงาน 2–${CUSTOM_TYPE_MAX} ตัวอักษร เช่น “แต่งหน้า/ทำผม”`);
   const tags = parseTags((input.tags ?? []).join(","));
   // ราคาเริ่มต้น = ขั้นต่ำที่รับงาน ไม่มีเพดาน (D-094)
   const minPrice = Math.round(input.minPrice);
@@ -1088,10 +1137,17 @@ function validGig(input: import("@/lib/data/source").NewGigInput) {
   if (!(input.days >= 1 && input.days <= 60)) throw new Error("ระยะเวลาโดยทั่วไป 1–60 วัน");
   const includes = input.includes.map((x) => x.trim()).filter(Boolean);
   if (!includes.length) throw new Error("บอกว่าบริการนี้ทำอะไรได้บ้าง อย่างน้อย 1 ข้อ");
+  if (input.portfolio.length > PORTFOLIO_MAX) throw new Error(`ใส่ผลงานได้สูงสุด ${PORTFOLIO_MAX} ชิ้น`);
   const portfolio = input.portfolio
-    .filter((x) => x.title.trim())
-    .map((x) => ({ ...x, price: x.price && x.price >= 1 && x.price <= 100000 ? Math.round(x.price) : undefined }));
-  guard("บริการฟรีแลนซ์", [title, customType, ...tags, input.summary, input.description, input.area, ...includes, ...portfolio.flatMap((x) => [x.title, x.caption])], {
+    .filter((x) => x.title.trim() || x.photo)
+    .map((x) => ({
+      ...x,
+      title: x.title.trim().slice(0, 60),
+      caption: x.caption.trim().slice(0, 200),
+      client: x.client?.trim().slice(0, 60) || undefined,
+      price: x.price && x.price >= 1 && x.price <= 100000 ? Math.round(x.price) : undefined,
+    }));
+  guard("บริการฟรีแลนซ์", [title, customType, ...tags, input.summary, input.description, input.area, ...includes, ...portfolio.flatMap((x) => [x.title, x.caption, x.client])], {
     what: "บันทึกบริการ",
   });
   return {
@@ -1148,11 +1204,7 @@ function hireFromProposal(post: JobPost, pr: Proposal): Task {
   return t;
 }
 
-const PROPOSAL_LINES = [
-  "สนใจงานนี้ครับ ดูผลงานที่ผ่านมาในโปรไฟล์ได้เลย ส่งแบบร่างแรกให้ภายใน 2 วัน",
-  "ทำงานแนวนี้ประจำค่ะ คุยรายละเอียดเพิ่มในแชทได้ ขอแก้ได้จนพอใจ",
-  "รับได้ครับ ราคานี้รวมไฟล์ต้นฉบับ ส่งก่อนกำหนดได้",
-];
+const PROPOSAL_LINES = ["สนใจงานนี้ครับ ดูผลงานที่ผ่านมาในโปรไฟล์ได้เลย ส่งแบบร่างแรกให้ภายใน 2 วัน", "ทำงานแนวนี้ประจำค่ะ คุยรายละเอียดเพิ่มในแชทได้ ขอแก้ได้จนพอใจ", "รับได้ครับ ราคานี้รวมไฟล์ต้นฉบับ ส่งก่อนกำหนดได้"];
 
 /* ---------------- สิทธิ์ ---------------- */
 
@@ -1213,7 +1265,12 @@ export const data: DataSource = {
   getMe: () => ok(load().me),
   getUser: (id) => ok(load().users.find((u) => u.id === id) ?? null),
   listUsers: () => ok(load().users),
-  listReviewsFor: (userId) => ok(load().reviews.filter((r) => r.toId === userId).sort((a, b) => b.at.localeCompare(a.at))),
+  listReviewsFor: (userId) =>
+    ok(
+      load()
+        .reviews.filter((r) => r.toId === userId)
+        .sort((a, b) => b.at.localeCompare(a.at)),
+    ),
   async setRole(role) {
     load().session.role = role;
     commit();
@@ -1249,9 +1306,27 @@ export const data: DataSource = {
     if (mode === "shop") {
       // โหมดร้านค้า: เปิดร้านตัวอย่างพร้อมสินค้าและออเดอร์ย้อนหลัง ให้เห็นงานจริงทันที
       d.stores.push({
-        id: uid("shop"), name: "คุกกี้บ้านฟ้า", category: "dessert", tagline: "คุกกี้โฮมเมด อบสดทุกเช้า", location: "ร้านนักศึกษา · รับที่หน้าหอสมุด",
-        rating: 4.9, ratingCount: 12, etaMin: 10, fee: 0, distanceM: 320, isOpen: true, openHours: "สั่งล่วงหน้าได้ถึง 20:00 น.", tone: "grass", photo: "/products/cookie.jpg",
-        ownerId: ME_ID, createdAt: nowIso(), homemade: true, preorder: true, delivery: "pickup", pickupPointId: "pp-library", allergens: "แป้งสาลี นม ไข่ ถั่ว",
+        id: uid("shop"),
+        name: "คุกกี้บ้านฟ้า",
+        category: "dessert",
+        tagline: "คุกกี้โฮมเมด อบสดทุกเช้า",
+        location: "ร้านนักศึกษา · รับที่หน้าหอสมุด",
+        rating: 4.9,
+        ratingCount: 12,
+        etaMin: 10,
+        fee: 0,
+        distanceM: 320,
+        isOpen: true,
+        openHours: "สั่งล่วงหน้าได้ถึง 20:00 น.",
+        tone: "grass",
+        photo: "/products/cookie.jpg",
+        ownerId: ME_ID,
+        createdAt: nowIso(),
+        homemade: true,
+        preorder: true,
+        delivery: "pickup",
+        pickupPointId: "pp-library",
+        allergens: "แป้งสาลี นม ไข่ ถั่ว",
       });
       commit();
       await data.seedShopDemo();
@@ -1298,7 +1373,12 @@ export const data: DataSource = {
         .sort((a, b) => Number(b.isOpen) - Number(a.isOpen)),
     ),
   getStore: (id) => ok(load().stores.find((s) => s.id === id) ?? null),
-  listMenu: (storeId) => ok(load().menu.filter((m) => m.storeId === storeId).map((m) => ({ ...m, soldOut: m.soldOut || m.stock === 0 }))),
+  listMenu: (storeId) =>
+    ok(
+      load()
+        .menu.filter((m) => m.storeId === storeId)
+        .map((m) => ({ ...m, soldOut: m.soldOut || m.stock === 0 })),
+    ),
   getMenuItem: (itemId) => {
     const m = load().menu.find((x) => x.id === itemId);
     return ok(m ? { ...m, soldOut: m.soldOut || m.stock === 0 } : null);
@@ -1312,7 +1392,7 @@ export const data: DataSource = {
     const store = d.stores.find((s) => s.id === storeId);
     if (!store) throw new Error("ไม่พบร้านนี้");
     const cartStore = cart.lines.length ? d.stores.find((s) => s.id === cart.storeId) : undefined;
-    // ร้านในศูนย์อาหารเดียวกันใส่ตะกร้าเดียวกันได้ · ต่างกลุ่ม = ไรเดอร์คนละคน ต้องแยกออเดอร์ (D-114)
+    // สั่งทีละสถานที่: ร้านในที่เดียวกัน (ศูนย์อาหารเดียวกัน) ใส่ตะกร้าเดียวกันได้ · คนละที่ = ต้องเริ่มตะกร้าใหม่
     const split = Boolean(cartStore && storeGroup(cartStore) !== storeGroup(store));
     if (split && !opts?.replace) return { replacedStore: false, split: true };
     if (split || cart.lines.length === 0) {
@@ -1351,11 +1431,32 @@ export const data: DataSource = {
     d.cart = { storeId: null, lines: [], pickupPointId: d.cart.pickupPointId, roundId: null };
     commit();
   },
-  async checkoutCart(note, feeInput) {
+  async checkoutCart(note, feeInput, mode) {
     assertCan("request");
     assertCampus();
     const d = load();
     const cart = d.cart;
+    // หลายสถานที่ (คนละศูนย์อาหาร): split = แยกเป็นงานละสถานที่ (ไรเดอร์คนละคน ค่าหิ้วแยก) · together = งานเดียว ค่าหิ้วคูณจำนวนสถานที่
+    const lineStore = (l: { storeId?: string }) => d.stores.find((st) => st.id === (l.storeId ?? cart.storeId));
+    const groupsOf = new Map<string, typeof cart.lines>();
+    for (const l of cart.lines) {
+      const ls = lineStore(l);
+      if (!ls) continue;
+      const g = storeGroup(ls);
+      groupsOf.set(g, [...(groupsOf.get(g) ?? []), l]);
+    }
+    const placeCount = Math.max(1, groupsOf.size);
+    if (mode === "split" && groupsOf.size > 1) {
+      const parts = [...groupsOf.values()];
+      const baseCart = { ...cart };
+      let first: Task | undefined;
+      for (const lines of parts) {
+        d.cart = { ...baseCart, storeId: lines[0].storeId ?? baseCart.storeId, lines, roundId: null };
+        const t = await data.checkoutCart(note, feeInput, "together");
+        first ??= t;
+      }
+      return first as Task;
+    }
     const store = d.stores.find((s) => s.id === cart.storeId);
     if (!store || cart.lines.length === 0) throw new Error("ตะกร้าว่าง");
     if (store.ownerId === ME_ID) throw new Error("สั่งซื้อจากร้านของตัวเองไม่ได้");
@@ -1369,8 +1470,13 @@ export const data: DataSource = {
     // ออเดอร์ปกติ = ผู้สั่งตั้งค่าหิ้วเอง (D-048) · สั่งรวมรอบ = ส่วนแบ่งที่คนรับงานตั้งไว้ · รับเองที่ร้านนักศึกษา = 0
     // ออเดอร์ปกติไม่ตั้งค่าหิ้ว (0) = ให้คนรับงานเสนอราคา (D-057)
     const openPrice = !shopPickup && !round && feeInput === 0;
-    const fee = shopPickup || openPrice ? 0 : round ? round.feeShare : Math.round(feeInput ?? store.fee);
-    if (!shopPickup && !round && !openPrice && !(fee >= 5 && fee <= PRICE_CAP)) throw new Error(`ค่าหิ้วต้องอยู่ระหว่าง ฿5–${PRICE_CAP}`);
+    if (!shopPickup && !round && !openPrice) {
+      const n = cart.lines.reduce((c, l) => c + l.qty, 0);
+      const minFee = n >= 6 ? 20 : n >= 4 ? 15 : 10;
+      if (Math.round(feeInput ?? store.fee) < minFee) throw new Error(`ค่าหิ้วขั้นต่ำ ฿${minFee} (ของ ${n} ชิ้น)`);
+    }
+    const fee = shopPickup || openPrice ? 0 : round ? round.feeShare : Math.max(Math.round(feeInput ?? store.fee) * placeCount, placeCount > 1 ? 20 : 0);
+    if (!shopPickup && !round && !openPrice && !(Math.round(feeInput ?? store.fee) >= 10 && Math.round(feeInput ?? store.fee) <= PRICE_CAP)) throw new Error("ค่าหิ้วขั้นต่ำ ฿10");
     for (const l of cart.lines) {
       const item = d.menu.find((m) => m.id === l.itemId);
       if (item?.stock !== undefined && item.stock < l.qty) throw new Error(`${item.name} เหลือ ${item.stock} ชิ้น`);
@@ -1396,7 +1502,7 @@ export const data: DataSource = {
     const t: Task = {
       id: uid("t"),
       kind: "food",
-      title: multi ? `${storeNames.length} ร้าน · ${GROUP_LABEL[storeGroup(store)] ?? store.location}` : store.name,
+      title: multi ? (placeCount > 1 ? `${storeNames.length} ร้าน · ${placeCount} สถานที่` : `${storeNames.length} ร้าน · ${GROUP_LABEL[storeGroup(store)] ?? store.location}`) : store.name,
       status: preAssigned ? "awaiting_payment" : "open",
       createdAt: nowIso(),
       requesterId: ME_ID,
@@ -1404,9 +1510,7 @@ export const data: DataSource = {
       roundId: round?.id,
       antId: shopPickup ? store.ownerId : round?.antId,
       pickup: { label: multi ? `${storeNames.join(" + ")} · ${store.location}` : `${store.name} · ${store.location}` },
-      dropoff: shopPickup
-        ? { label: `รับเองที่ ${shopPoint?.name ?? "จุดนัดรับของร้าน"}`, pointId: shopPoint?.id }
-        : { label: point?.name ?? "จุดนัดรับ", pointId: point?.id },
+      dropoff: shopPickup ? { label: `รับเองที่ ${shopPoint?.name ?? "จุดนัดรับของร้าน"}`, pointId: shopPoint?.id } : { label: point?.name ?? "จุดนัดรับ", pointId: point?.id },
       items,
       itemsTotal,
       fee,
@@ -1421,7 +1525,8 @@ export const data: DataSource = {
             { status: "awaiting_payment", at: nowIso() },
           ]
         : [{ status: "open", at: nowIso() }],
-      expiresAt: preAssigned ? undefined : minutesFromNow(WAIT_MINUTES.food),
+      // ออเดอร์อาหารค้างไว้จนกว่าจะมีคนรับ หรือผู้สั่งยกเลิกเอง (ไม่หมดเวลาอัตโนมัติ)
+      expiresAt: undefined,
     };
     d.tasks.unshift(t);
     if (preAssigned) {
@@ -1436,7 +1541,12 @@ export const data: DataSource = {
   /* ---------------- tasks ---------------- */
   listMyTasks: () => {
     sweepAndCommit();
-    return ok(visible(load().tasks.filter((t) => t.requesterId === ME_ID), (t) => t.antId).sort(byNewest));
+    return ok(
+      visible(
+        load().tasks.filter((t) => t.requesterId === ME_ID),
+        (t) => t.antId,
+      ).sort(byNewest),
+    );
   },
   getTask: (id) => {
     sweepAndCommit();
@@ -1446,28 +1556,21 @@ export const data: DataSource = {
     assertCan("request");
     assertCampus();
     const d = load();
-    guard("ฝากงานบริการ", [
-      input.title,
-      input.note,
-      ...input.items.flatMap((i) => [i.name, i.detail]),
-      input.gift?.recipientName,
-      input.gift?.message,
-    ]);
+    guard("ฝากงานบริการ", [input.title, input.note, ...input.items.flatMap((i) => [i.name, i.detail]), input.gift?.recipientName, input.gift?.message]);
     // ค่าหิ้วงานในมอ คนฝากตั้งเองทุกฟอร์ม แต่ต้องอยู่ในช่วงที่ระบบรับ (D-048)
     // fee 0 = ให้คนรับงานเสนอราคา (D-057) · ตั้งราคาเอง = ฿5–PRICE_CAP
     const openPrice = input.fee === 0;
-    if (!openPrice && !(Number.isInteger(input.fee) && input.fee >= 5 && input.fee <= PRICE_CAP)) throw new Error(`ค่าหิ้วต้องอยู่ระหว่าง ฿5–${PRICE_CAP}`);
+    if (!openPrice && !(Number.isInteger(input.fee) && input.fee >= 10 && input.fee <= PRICE_CAP)) throw new Error("ค่าหิ้วขั้นต่ำ ฿10");
     const at = scheduledAt(input);
     if (at && at.getTime() < Date.now()) throw new Error("วันเวลาที่เลือกผ่านไปแล้ว เลือกใหม่อีกครั้ง");
     const listing = input.kind === "market" && input.listingId ? d.listings.find((l) => l.id === input.listingId) : undefined;
     if (listing) {
       if (listing.sellerId === ME_ID) throw new Error("นี่คือสินค้าของคุณเอง");
       if (listing.status !== "available") throw new Error("สินค้านี้ติดจองหรือขายไปแล้ว");
-      listing.status = "reserved";
     }
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { waitMinutes, ...rest } = input;
     // งานนัดวันเวลา (ฝากของแบบนัดเวลา · จองที่นั่งวันอื่น) เปิดรับคนรับงานได้จนใกล้เวลานัด
-    const wait = waitMinutes ?? scheduledWait(input) ?? WAIT_MINUTES[input.kind];
     const itemsTotal = input.items.reduce((s, i) => s + i.price * i.qty, 0);
     const t: Task = {
       id: uid("t"),
@@ -1476,39 +1579,38 @@ export const data: DataSource = {
       requesterId: ME_ID,
       contactPhone: d.me.phone,
       timeline: [{ status: "open", at: nowIso() }],
-      expiresAt: minutesFromNow(wait),
+      expiresAt: undefined,
       itemsTotal,
       total: itemsTotal + input.fee,
       ...(openPrice ? { openPrice: true, suggestedFee: input.suggestedFee } : {}),
       ...rest,
     };
     d.tasks.unshift(t);
-    notify(openPrice ? "โพสต์งานแล้ว รอคนเสนอราคา" : "โพสต์งานแล้ว รอคนรับ", `"${t.title}" ${openPrice ? "คนรับงานจะเสนอค่าหิ้วมาให้เลือก" : "ใครว่างก็กดรับได้"} ถ้าไม่มีใครรับภายใน ${waitText(wait)} งานจะปิดเอง`, `/tasks/${t.id}`);
+    notify(
+      openPrice ? "โพสต์งานแล้ว รอคนเสนอราคา" : "โพสต์งานแล้ว รอคนรับ",
+      `"${t.title}" ${openPrice ? "คนรับงานจะเสนอค่าหิ้วมาให้เลือก" : "ใครว่างก็กดรับได้"} งานจะค้างไว้จนกว่าจะมีคนรับ หรือคุณยกเลิกเอง`,
+      `/tasks/${t.id}`,
+    );
     commit();
     return clone(t);
   },
-  async payTask(id, method, voucherCode) {
-    const d = load();
+  async payTask(id, method, couponId) {
     const t = task(id);
     if (t.status !== "awaiting_payment" || !t.antId) throw new Error("ชำระได้หลังมีคนรับงานแล้วเท่านั้น");
-    let off = 0;
-    let v: VoucherDef | undefined;
-    if (voucherCode?.trim()) {
-      v = findVoucher(d.vouchers, voucherCode);
-      const q = quoteVoucher(v, d.voucherUses, t);
-      if (q.reason) throw new Error(q.reason);
-      off = q.discount;
+    let pay = t.total;
+    if (couponId) {
+      const c = liveCoupons().find((x) => x.id === couponId);
+      const off = c ? couponValue(c, t) : 0;
+      if (!c || off <= 0) throw new Error("ใช้คูปองนี้กับงานนี้ไม่ได้");
+      c.usedAt = nowIso();
+      t.coupon = { label: c.label, amount: off };
+      pay = t.total - off;
     }
-    const pay = t.total - off;
     if (method === "credit") {
+      const d = load();
       if (d.credit < pay) throw new Error("เงินในกระเป๋า Waddle ไม่พอ — เติมเงินที่หน้าแรก");
       d.credit -= pay;
-      if (pay > 0) d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” (DEMO)${v ? ` · คูปอง ${v.code} ลด ฿${off}` : ""}`, amount: -pay, at: nowIso() });
-    }
-    if (v) {
-      if (!d.voucherClaims.some((c) => c.voucherId === v.id)) d.voucherClaims.push({ voucherId: v.id, claimedAt: nowIso() });
-      d.voucherUses.push({ id: uid("vr"), voucherId: v.id, taskId: t.id, discount: off, status: "used", at: nowIso() });
-      t.voucher = { id: v.id, code: v.code, title: v.title, discount: off };
+      d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” (DEMO)`, amount: -pay, at: nowIso() });
     }
     markPaid(t);
     commit();
@@ -1520,7 +1622,7 @@ export const data: DataSource = {
     if (t.status !== "open") throw new Error("มีคนรับงานแล้ว แก้ไขไม่ได้ — ยกเลิกแล้วฝากใหม่ หรือคุยกับคนรับงานในแชท");
     const fee = Math.round(input.fee);
     const openPrice = fee === 0;
-    if (!openPrice && !(fee >= 5 && fee <= PRICE_CAP)) throw new Error(`ค่าหิ้วต้องอยู่ระหว่าง ฿5–${PRICE_CAP}`);
+    if (!openPrice && !(fee >= 10 && fee <= PRICE_CAP)) throw new Error("ค่าหิ้วขั้นต่ำ ฿10");
     const note = input.note.trim();
     guard("แก้ไขงานฝาก", [note], { what: "บันทึกการแก้ไข" });
     if (input.dropoffPointId && input.dropoffPointId !== t.dropoff.pointId) {
@@ -1546,7 +1648,7 @@ export const data: DataSource = {
     const d = load();
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("ยกเลิกได้เฉพาะงานของคุณ");
-    if (!["open", "awaiting_payment"].includes(t.status)) throw new Error("จ่ายเงินแล้ว ยกเลิกไม่ได้ — ใช้ “มีปัญหากับงานนี้” หรือ SOS");
+    if (t.status !== "open" && t.status !== "awaiting_payment") throw new Error("จ่ายเงินแล้ว ยกเลิกเองไม่ได้ — ทักแชทบอกคนรับงานให้กดยกเลิกให้ · ถ้าจ่ายเงินแล้วระบบคืนเงินให้ทันทีที่ยกเลิก");
     const wasPaid = false;
     setStatus(t, "cancelled");
     t.closedReason = wasPaid ? "คนฝากยกเลิก · คืนเงินเต็มจำนวน (DEMO)" : "คนฝากยกเลิก";
@@ -1557,7 +1659,8 @@ export const data: DataSource = {
       const r = d.requests.find((x) => x.id === t.requestId);
       if (r) r.status = "removed";
     }
-    systemMessage(t.threadId, "คนฝากยกเลิกงานนี้แล้ว");
+    systemMessage(t.threadId, "คนฝากยกเลิกงานนี้แล้ว (ยังไม่ได้จ่ายเงิน ไม่มีการตัดเงิน)");
+    if (t.antId) notify("งานถูกยกเลิก", `${t.title} — ผู้ฝากยกเลิกก่อนชำระเงิน`, "/ant/jobs", "task");
     commit();
   },
   /** คนฝากกด "ได้รับของแล้ว" → โอนเงินให้คนรับงานทันที (ไม่มีรหัสยืนยัน) */
@@ -1609,10 +1712,9 @@ export const data: DataSource = {
     if (at && at.getTime() < Date.now() + 30 * 60_000) throw new Error("วันเวลาที่นัดไว้ผ่านไปแล้ว — ฝากใหม่แล้วเลือกเวลาใหม่");
     const listing = marketListingOf(t);
     if (listing && listing.status !== "available") throw new Error("สินค้านี้ติดจองหรือขายไปแล้ว");
-    if (listing) listing.status = "reserved";
     t.antId = undefined;
     setStatus(t, "open");
-    t.expiresAt = minutesFromNow(scheduledWait(t) ?? WAIT_MINUTES[t.kind]);
+    t.expiresAt = undefined;
     t.closedReason = undefined;
     commit();
   },
@@ -1697,11 +1799,20 @@ export const data: DataSource = {
   /* ---------------- ant ---------------- */
   listOpenJobs: () => {
     sweepAndCommit();
-    return ok(visible(load().tasks.filter((t) => t.status === "open" && !t.antId && t.requesterId !== ME_ID), (t) => t.requesterId).sort(byNewest));
+    return ok(
+      visible(
+        load().tasks.filter((t) => t.status === "open" && !t.antId && t.requesterId !== ME_ID),
+        (t) => t.requesterId,
+      ).sort(byNewest),
+    );
   },
   listMyJobs: () => {
     sweepAndCommit();
-    return ok(load().tasks.filter((t) => t.antId === ME_ID).sort(byNewest));
+    return ok(
+      load()
+        .tasks.filter((t) => t.antId === ME_ID)
+        .sort(byNewest),
+    );
   },
   async acceptJob(id) {
     assertCan("run");
@@ -1789,6 +1900,27 @@ export const data: DataSource = {
     notify("คนฝากเลือกข้อเสนอของคุณ", `"${t.title}" ค่าหิ้ว ฿${b.fee} · รอคนฝากชำระเงินแล้วเริ่มงานได้`, `/ant/jobs/${t.id}`);
     commit();
   },
+  async extendFreelanceDeadline(id, days, reason) {
+    const t = task(id);
+    if (t.antId !== ME_ID || t.kind !== "freelance" || !t.freelance) throw new Error("ขอเลื่อนได้เฉพาะงานฟรีแลนซ์ที่คุณรับ");
+    if (!["paid", "in_progress"].includes(t.status)) throw new Error("ขอเลื่อนได้ก่อนส่งงาน");
+    if (!(days >= 1 && days <= 14)) throw new Error("เลื่อนได้ครั้งละ 1–14 วัน");
+    if (reason.trim().length < 4) throw new Error("บอกเหตุผลสั้น ๆ ที่ขอเลื่อน");
+    guard("แชท", [reason], { what: "ขอเลื่อน" });
+    t.freelance.days += days;
+    systemMessage(t.threadId, `${userName(ME_ID)} ขอเลื่อนกำหนดส่ง +${days} วัน · เหตุผล: ${reason.trim()}`);
+    if (t.requesterId === ME_ID) notify("ฟรีแลนซ์ขอเลื่อนกำหนดส่ง", `"${t.title}" +${days} วัน`, `/tasks/${t.id}`, "task");
+    commit();
+  },
+  async markOrderReady(id) {
+    const t = task(id);
+    if (t.antId !== ME_ID || !shopOrderStore(t)) throw new Error("แจ้งพร้อมให้รับได้เฉพาะออเดอร์ของร้านคุณ");
+    if (t.status !== "in_progress") throw new Error("เริ่มเตรียมของก่อน แล้วค่อยแจ้งพร้อมให้รับ");
+    t.readyAt = nowIso();
+    systemMessage(t.threadId, `ร้านเตรียมของเสร็จแล้ว พร้อมให้รับที่ ${t.dropoff?.label ?? "จุดนัดรับของร้าน"}`);
+    if (t.requesterId === ME_ID) notify("ของพร้อมให้รับแล้ว", `"${t.title}" รับได้ที่ ${t.dropoff?.label ?? "จุดนัดรับของร้าน"}`, `/tasks/${t.id}`, "task");
+    commit();
+  },
   async startJob(id) {
     const t = task(id);
     if (t.antId !== ME_ID) throw new Error("ไม่ใช่งานของคุณ");
@@ -1798,8 +1930,61 @@ export const data: DataSource = {
     systemMessage(t.threadId, "คนรับงานเริ่มทำงานแล้ว");
     commit();
   },
+  async submitReceipt(id, photo, amount) {
+    const d = load();
+    const t = task(id);
+    if (t.antId !== ME_ID) throw new Error("ไม่ใช่งานของคุณ");
+    if (t.status !== "in_progress") throw new Error("ส่งใบเสร็จได้ระหว่างทำงานเท่านั้น (หลังกดเริ่มงาน)");
+    if (!needsReceipt(t)) throw new Error("งานนี้ไม่มีค่าของที่ต้องส่งใบเสร็จ");
+    if (!photo.startsWith("data:image/")) throw new Error("แนบรูปใบเสร็จก่อน");
+    const a = Math.round(amount);
+    if (!(a >= 1)) throw new Error("ใส่ยอดตามใบเสร็จ (จำนวนเต็มบาท)");
+    if (a > t.itemsTotal) throw new Error(`ยอดเกินงบค่าของ ฿${t.itemsTotal} — ทักแชทตกลงกับคนฝากก่อน`);
+    const budget = t.itemsTotal;
+    const refund = budget - a;
+    t.receipt = { photo, amount: a, budget, refund, at: nowIso() };
+    t.itemsTotal = a;
+    t.total = a + t.fee;
+    const hold = d.wallet.find((w) => w.taskId === t.id && w.kind === "hold");
+    if (hold) {
+      hold.amount = t.total;
+      if (hold.reimburse) hold.reimburse = a;
+    }
+    if (refund > 0 && t.requesterId === ME_ID) {
+      d.credit += refund;
+      d.creditLog.unshift({ id: uid("cr"), label: `คืนส่วนต่างค่าของ “${t.title}” (DEMO)`, amount: refund, at: nowIso() });
+      notify("คืนส่วนต่างค่าของแล้ว (DEMO)", `฿${refund} จาก “${t.title}” คืนเข้ากระเป๋า Waddle ของคุณ`, `/tasks/${t.id}`);
+    }
+    systemMessage(t.threadId, `คนรับงานส่งใบเสร็จแล้ว · ค่าของจริง ฿${a} (งบ ฿${budget})${refund > 0 ? ` · ระบบคืนส่วนต่าง ฿${refund} ให้คนฝาก` : ""} · ยอดที่จ่ายจริงรวมค่าหิ้ว ฿${t.total}`);
+    commit();
+  },
+  async runnerCancelJob(id, note) {
+    const d = load();
+    const t = task(id);
+    if (t.antId !== ME_ID) throw new Error("ยกเลิกได้เฉพาะงานที่คุณรับไว้");
+    if (!["awaiting_payment", "paid", "in_progress"].includes(t.status)) throw new Error("ส่งของไปแล้ว ยกเลิกไม่ได้ — ใช้ SOS หรือแชทกับคนฝาก");
+    const wasPaid = ["paid", "in_progress"].includes(t.status);
+    setStatus(t, "cancelled");
+    t.closedReason = `คนรับงานยกเลิกตามที่คนฝากขอ${note ? `: ${note}` : ""}${wasPaid ? " · คืนเงินเต็มจำนวน (DEMO)" : ""}`;
+    t.expiresAt = undefined;
+    if (wasPaid) {
+      refundHolds(t);
+      if (t.requesterId === ME_ID) {
+        d.credit += t.receipt ? t.receipt.amount + t.fee : t.total;
+        d.creditLog.unshift({ id: uid("cr"), label: `คืนเงินงานที่ยกเลิก “${t.title}” (DEMO)`, amount: t.receipt ? t.receipt.amount + t.fee : t.total, at: nowIso() });
+      }
+    }
+    releaseListing(t);
+    if (t.requestId) {
+      const r = d.requests.find((x) => x.id === t.requestId);
+      if (r) r.status = "removed";
+    }
+    systemMessage(t.threadId, `${userName(t.antId)} กดยกเลิกงานนี้ตามที่คนฝากขอ${wasPaid ? " · ระบบคืนเงินเต็มจำนวนให้คนฝาก" : ""}`);
+    commit();
+  },
   async deliverJob(id, photo, handoff = "hand") {
     const t = task(id);
+    if (t.antId === ME_ID && t.status === "in_progress" && needsReceipt(t)) throw new Error("ส่งรูปใบเสร็จค่าของก่อนแจ้งส่งของ");
     if (t.antId !== ME_ID) throw new Error("ไม่ใช่งานของคุณ");
     if (t.status !== "in_progress") throw new Error("เริ่มทำงานก่อนจึงแจ้งส่งของได้");
     // วางไว้ให้ (ไม่ได้ส่งถึงมือ) ต้องมีรูปเป็นหลักฐาน — แทนรหัส 4 หลัก (D-101)
@@ -1807,7 +1992,10 @@ export const data: DataSource = {
     if (photo) t.handoffPhoto = photo;
     t.handoff = handoff;
     setStatus(t, "delivered");
-    systemMessage(t.threadId, `คนรับงานแจ้งว่า${handoff === "drop" ? "วางของไว้ให้แล้ว (มีรูป)" : "ส่งของถึงมือแล้ว"} · คนฝากได้ของครบแล้วกด “ได้รับของแล้ว” · ไม่ตอบใน ${AUTO_RELEASE_HOURS.campus} ชม. ระบบโอนให้อัตโนมัติ`);
+    systemMessage(
+      t.threadId,
+      `คนรับงานแจ้งว่า${handoff === "drop" ? "วางของไว้ให้แล้ว (มีรูป)" : "ส่งของถึงมือแล้ว"} · คนฝากได้ของครบแล้วกด “ได้รับของแล้ว” · ไม่ตอบใน ${AUTO_RELEASE_HOURS.campus} ชม. ระบบโอนให้อัตโนมัติ`,
+    );
     commit();
   },
   async demoAutoRelease(id) {
@@ -1852,36 +2040,74 @@ export const data: DataSource = {
     commit();
   },
   listWallet: () => ok(load().wallet),
+  async getRewards() {
+    const r = rewardsState();
+    const today = localDay();
+    const checkedInToday = r.lastCheckin === today;
+    const view: RewardsView = {
+      coins: r.coins,
+      streak: r.streak,
+      checkedInToday,
+      cycleDone: r.streak === 0 ? 0 : checkedInToday ? ((r.streak - 1) % 7) + 1 : r.streak % 7,
+      adsWatched: r.ads,
+      quests: QUESTS.map((q) => ({
+        id: q.id,
+        title: q.title,
+        hint: q.hint,
+        reward: q.reward,
+        goal: q.goal,
+        href: q.href,
+        progress: Math.min(q.goal, questProgress(q.id)),
+        claimed: r.claimed.includes(q.id),
+      })),
+      coupons: r.coupons.filter((c) => !c.usedAt && new Date(c.expiresAt).getTime() > Date.now()),
+      log: r.log,
+    };
+    return clone(view);
+  },
+  async checkIn() {
+    const r = rewardsState();
+    if (r.lastCheckin === localDay()) throw new Error("วันนี้เช็กอินแล้ว กลับมาใหม่พรุ่งนี้นะ");
+    r.streak += 1;
+    r.lastCheckin = localDay();
+    const reward = CHECKIN_REWARDS[(r.streak - 1) % CHECKIN_REWARDS.length];
+    addCoins(reward, `เช็กอินวันที่ ${((r.streak - 1) % CHECKIN_REWARDS.length) + 1}`);
+    commit();
+    return reward;
+  },
+  async watchAd() {
+    const r = rewardsState();
+    if (r.ads >= AD_DAILY_MAX) throw new Error("วันนี้ดูโฆษณาครบแล้ว พรุ่งนี้มาดูใหม่ได้");
+    r.ads += 1;
+    addCoins(AD_REWARD, `ดูโฆษณา (DEMO) ครั้งที่ ${r.ads}`);
+    commit();
+    return AD_REWARD;
+  },
+  async claimQuest(id) {
+    const r = rewardsState();
+    const q = QUESTS.find((x) => x.id === id);
+    if (!q) throw new Error("ไม่พบภารกิจนี้");
+    if (r.claimed.includes(id)) throw new Error("รับเหรียญภารกิจนี้ไปแล้ว");
+    if (questProgress(id) < q.goal) throw new Error("ยังทำภารกิจไม่ครบ");
+    r.claimed.push(id);
+    addCoins(q.reward, `ภารกิจ: ${q.title}`);
+    commit();
+    return q.reward;
+  },
+  async redeemCoupon(offerId) {
+    const r = rewardsState();
+    const o = REWARD_SHOP.find((x) => x.id === offerId);
+    if (!o) throw new Error("ไม่พบคูปองนี้");
+    if (r.coins < o.cost) throw new Error("เหรียญไม่พอ ทำภารกิจเพิ่มได้เลย");
+    r.coins -= o.cost;
+    r.log.unshift({ id: uid("co"), label: `แลก${o.label}`, amount: -o.cost, at: nowIso() });
+    const coupon: Coupon = { id: uid("cp"), kind: o.kind, amount: o.amount, label: o.label, cost: o.cost, at: nowIso(), expiresAt: new Date(Date.now() + COUPON_DAYS * 86_400_000).toISOString() };
+    r.coupons.unshift(coupon);
+    commit();
+  },
+  listMyCoupons: () => ok(liveCoupons()),
   getCredit: () => ok(load().credit),
-  async listVouchers(taskId) {
-    const d = load();
-    let t: Task | undefined;
-    if (taskId) {
-      t = d.tasks.find((x) => x.id === taskId);
-      if (!t || t.requesterId !== ME_ID) throw new Error("ไม่พบรายการที่ต้องชำระ");
-    }
-    return clone(listVouchersOf(d.vouchers, d.voucherClaims, d.voucherUses, t));
-  },
-  async claimVoucher(code) {
-    const d = load();
-    const v = findVoucher(d.vouchers, code);
-    if (v.endsAt && Date.parse(v.endsAt) <= Date.now()) throw new Error("คูปองนี้หมดอายุแล้ว");
-    if (!d.voucherClaims.some((c) => c.voucherId === v.id)) {
-      d.voucherClaims.push({ voucherId: v.id, claimedAt: nowIso() });
-      commit();
-    }
-    return clone(toVoucher(v, d.voucherClaims, d.voucherUses));
-  },
-  async quoteVoucher(taskId, code) {
-    const d = load();
-    const t = d.tasks.find((x) => x.id === taskId);
-    if (!t || t.requesterId !== ME_ID) throw new Error("ไม่พบรายการที่ต้องชำระ");
-    if (t.status !== "awaiting_payment") throw new Error("ใช้คูปองได้ตอนชำระเงินเท่านั้น");
-    const v = findVoucher(d.vouchers, code);
-    const q = quoteVoucher(v, d.voucherUses, t);
-    if (q.reason) throw new Error(q.reason);
-    return { voucherId: v.id, code: v.code, title: v.title, discount: q.discount, total: t.total, payable: t.total - q.discount };
-  },
+
   listCreditLog: () => ok(load().creditLog),
   async topUp(amount, bank) {
     const d = load();
@@ -1907,6 +2133,11 @@ export const data: DataSource = {
     if (a > avail) throw new Error("ยอดที่ถอนได้ไม่พอ");
     const p: import("@/lib/data/types").Payout = { id: uid("po"), scope, amount: a, at: nowIso(), bank, storeId: scope === "shop" ? d.stores.find((x) => x.ownerId === ME_ID)?.id : undefined };
     d.payouts.unshift(p);
+    // โอนเข้ากระเป๋า Waddle = เอารายได้ไปใช้จ่ายในแอปต่อ (ไม่ผ่านธนาคาร)
+    if (bank === "WADDLE_WALLET") {
+      d.credit += a;
+      d.creditLog.unshift({ id: uid("cr"), label: "โอนจากรายได้เข้ากระเป๋า Waddle", amount: a, at: nowIso() });
+    }
     commit();
     return clone(p);
   },
@@ -1960,10 +2191,20 @@ export const data: DataSource = {
   listRequestBoard: () => {
     const d = load();
     if (d.requests.map(expireIfNeeded).some(Boolean)) commit();
-    return ok(visible(d.requests.filter((r) => r.status === "open" && r.category === "borrow" && r.requesterId !== ME_ID), (r) => r.requesterId).sort(byNewest));
+    return ok(
+      visible(
+        d.requests.filter((r) => r.status === "open" && r.category === "borrow" && r.requesterId !== ME_ID),
+        (r) => r.requesterId,
+      ).sort(byNewest),
+    );
   },
   getRequest: (id) => ok(load().requests.find((r) => r.id === id) ?? null),
-  listOffers: (requestId) => ok(load().offers.filter((o) => o.requestId === requestId).sort((a, b) => a.createdAt.localeCompare(b.createdAt))),
+  listOffers: (requestId) =>
+    ok(
+      load()
+        .offers.filter((o) => o.requestId === requestId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    ),
   getOffer: (id) => ok(load().offers.find((o) => o.id === id) ?? null),
   async createRequest(input) {
     assertCan("request");
@@ -2305,9 +2546,15 @@ export const data: DataSource = {
       name,
       description: input.description.trim(),
       price: Math.round(input.price),
-      section: "สินค้า",
+      section: input.section?.trim() || "สินค้า",
+      ...(input.photo ? { photo: input.photo } : {}),
       art: st.category,
-      optionGroups: [],
+      optionGroups: (() => {
+        const names = (input.optionNames ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 8);
+        if (names.length < 2) return [];
+        guard("สินค้าในร้าน", names, { what: "ลงสินค้า" });
+        return [{ id: uid("og"), name: input.optionGroupName?.trim() || "ตัวเลือก", required: true, max: 1, options: names.map((n) => ({ id: uid("op"), name: n, price: 0 })) }];
+      })(),
       stock: Math.round(input.stock),
       allergens: input.allergens?.trim() || st.allergens,
       soldCount: 0,
@@ -2335,7 +2582,13 @@ export const data: DataSource = {
   },
   listShopOrders: () => {
     const st = myShop();
-    return ok(st ? load().tasks.filter((t) => t.storeId === st.id).sort(byNewest) : []);
+    return ok(
+      st
+        ? load()
+            .tasks.filter((t) => t.storeId === st.id)
+            .sort(byNewest)
+        : [],
+    );
   },
   async simulateShopOrder() {
     const d = load();
@@ -2395,7 +2648,21 @@ export const data: DataSource = {
     const mine = d.menu.filter((m) => m.storeId === st.id);
     for (const c of catalog) {
       if (mine.some((m) => m.name === c.name)) continue;
-      const item: MenuItem = { id: uid("p"), storeId: st.id, name: c.name, description: c.description, price: c.price, section: c.section, art: c.art, photo: c.photo, optionGroups: [], stock: c.stock, soldCount: 0, createdAt: nowIso(), allergens: st.allergens };
+      const item: MenuItem = {
+        id: uid("p"),
+        storeId: st.id,
+        name: c.name,
+        description: c.description,
+        price: c.price,
+        section: c.section,
+        art: c.art,
+        photo: c.photo,
+        optionGroups: [],
+        stock: c.stock,
+        soldCount: 0,
+        createdAt: nowIso(),
+        allergens: st.allergens,
+      };
       d.menu.push(item);
       mine.push(item);
     }
@@ -2671,7 +2938,12 @@ export const data: DataSource = {
   listFollowing: () => {
     const d = load();
     const ids = d.storefronts.filter((s) => s.followerIds.includes(ME_ID)).map((s) => s.userId);
-    return ok(visible(d.users.filter((u) => ids.includes(u.id)), (u) => u.id));
+    return ok(
+      visible(
+        d.users.filter((u) => ids.includes(u.id)),
+        (u) => u.id,
+      ),
+    );
   },
   listProfileReviews: (userId) => ok(profileReviewsOf(userId)),
   async submitProfileReview(userId, input) {
@@ -2739,7 +3011,8 @@ export const data: DataSource = {
   getActivity: (id) => ok(load().activities.find((a) => a.id === id) ?? null),
   async createActivity(input) {
     assertCan("request");
-    guard("กิจกรรม", [input.title, input.description, input.place]);
+    guard("กิจกรรม", [input.title, input.description, input.place, input.prize ?? "", input.subject ?? "", input.bring ?? ""]);
+    if (input.link && !/^https?:\/\//i.test(input.link)) throw new Error("ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://");
     const a = { id: uid("a"), hostId: ME_ID, participantIds: [ME_ID], isExample: true as const, ...input };
     load().activities.unshift(a);
     ensureActivityGroup(a);
@@ -2882,11 +3155,7 @@ export const data: DataSource = {
       id: uid("msg"),
       threadId: id,
       senderId: "system",
-      text: lostFoundId
-        ? "ห้ามโอนเงินหรือส่งของมีค่าผ่านคนรับงาน นัดคืนที่จุดนัดรับเท่านั้น"
-        : listingId
-          ? "นัดรับที่จุดนัดรับ · ห้ามซื้อขายสินค้าต้องห้าม"
-          : "ตกลงงานและจ่ายเงินผ่านแอปเท่านั้น · ห้ามขอเบอร์หรือโอนเงินนอกแอป",
+      text: lostFoundId ? "ห้ามโอนเงินหรือส่งของมีค่าผ่านคนรับงาน นัดคืนที่จุดนัดรับเท่านั้น" : listingId ? "นัดรับที่จุดนัดรับ · ห้ามซื้อขายสินค้าต้องห้าม" : "ตกลงงานและจ่ายเงินผ่านแอปเท่านั้น · ห้ามขอเบอร์หรือโอนเงินนอกแอป",
       at: nowIso(),
     });
     commit();
@@ -2944,8 +3213,18 @@ export const data: DataSource = {
       pushMessage(th.id, "system", GIG_ROOM_NOTE);
     }
     const r: QuoteRequest = {
-      id: uid("qr"), threadId: th.id, gigId, buyerId: ME_ID, sellerId: g.ownerId, answers: answers.length ? answers : undefined, detail,
-      dueDays: Math.round(input.dueDays), budget, mode, place, createdAt: nowIso(),
+      id: uid("qr"),
+      threadId: th.id,
+      gigId,
+      buyerId: ME_ID,
+      sellerId: g.ownerId,
+      answers: answers.length ? answers : undefined,
+      detail,
+      dueDays: Math.round(input.dueDays),
+      budget,
+      mode,
+      place,
+      createdAt: nowIso(),
     };
     d.quoteRequests.push(r);
     pushQuoteRequestMessage(r, false);
@@ -2977,8 +3256,19 @@ export const data: DataSource = {
     });
     const buyerId = th.participantIds.find((x) => x !== ME_ID) ?? "";
     const q: Quote = {
-      id: uid("q"), threadId, gigId: g.id, sellerId: ME_ID, buyerId, title: input.title.trim() || g.title, scope: input.scope.trim(), price, days: input.days,
-      revisions: Math.max(0, Math.round(input.revisions)), milestones: input.milestones && input.milestones.length > 1 ? input.milestones : undefined, status: "active", createdAt: nowIso(),
+      id: uid("q"),
+      threadId,
+      gigId: g.id,
+      sellerId: ME_ID,
+      buyerId,
+      title: input.title.trim() || g.title,
+      scope: input.scope.trim(),
+      price,
+      days: input.days,
+      revisions: Math.max(0, Math.round(input.revisions)),
+      milestones: input.milestones && input.milestones.length > 1 ? input.milestones : undefined,
+      status: "active",
+      createdAt: nowIso(),
       ...(meetAt ? { meetAt: meetAt.toISOString(), meetPlace } : {}),
     };
     d.quotes.push(q);
@@ -3006,10 +3296,19 @@ export const data: DataSource = {
     });
     const onsite = g.mode === "onsite" || req?.mode === "onsite";
     const q: Quote = {
-      id: uid("q"), threadId, gigId: g.id, sellerId: g.ownerId, buyerId: ME_ID, title: g.title,
-      scope: g.includes.join(" · "), price, days, revisions: 0,
+      id: uid("q"),
+      threadId,
+      gigId: g.id,
+      sellerId: g.ownerId,
+      buyerId: ME_ID,
+      title: g.title,
+      scope: g.includes.join(" · "),
+      price,
+      days,
+      revisions: 0,
       milestones: price >= MILESTONE_FROM ? MILESTONE_PRESETS[2].plan : undefined,
-      status: "active", createdAt: nowIso(),
+      status: "active",
+      createdAt: nowIso(),
       ...(onsite ? { meetAt: demoMeetAt(), meetPlace: req?.place ?? g.area?.split(" หรือ ")[0] ?? "จุดนัดรับในมอ" } : {}),
     };
     d.quotes.push(q);
@@ -3037,7 +3336,10 @@ export const data: DataSource = {
       gigId: q.gigId,
       quoteId: q.id,
       threadId: q.threadId,
-      ...meetFields(q, load().gigs.find((g) => g.id === q.gigId)),
+      ...meetFields(
+        q,
+        load().gigs.find((g) => g.id === q.gigId),
+      ),
       milestones: q.milestones,
     });
     q.status = "accepted";
@@ -3113,14 +3415,37 @@ export const data: DataSource = {
       .filter((q) => q.sellerId === ME_ID && q.status === "active")
       .map((q) => {
         const gig = d.gigs.find((g) => g.id === q.gigId);
-        return { kind: "quote" as const, id: q.id, title: q.title, price: q.price, days: q.days, at: q.createdAt, href: `/chat/${q.threadId}`, customerId: q.buyerId, emoji: gig ? SKILL_EMOJI[gig.category] : "💼" };
+        return {
+          kind: "quote" as const,
+          id: q.id,
+          title: q.title,
+          price: q.price,
+          days: q.days,
+          at: q.createdAt,
+          href: `/chat/${q.threadId}`,
+          customerId: q.buyerId,
+          emoji: gig ? SKILL_EMOJI[gig.category] : "💼",
+        };
       });
     const proposals = d.proposals
       .filter((p) => p.freelancerId === ME_ID && p.status === "active")
       .flatMap((p) => {
         const job = d.jobPosts.find((j) => j.id === p.jobId);
         return job && job.status === "open"
-          ? [{ kind: "proposal" as const, id: p.id, title: job.title, price: p.price, days: p.days, at: p.createdAt, href: `/freelance/jobs/${job.id}`, jobId: job.id, customerId: job.requesterId, emoji: SKILL_EMOJI[job.category] }]
+          ? [
+              {
+                kind: "proposal" as const,
+                id: p.id,
+                title: job.title,
+                price: p.price,
+                days: p.days,
+                at: p.createdAt,
+                href: `/freelance/jobs/${job.id}`,
+                jobId: job.id,
+                customerId: job.requesterId,
+                emoji: SKILL_EMOJI[job.category],
+              },
+            ]
           : [];
       });
     const bids = d.tasks.flatMap((t) =>
@@ -3150,10 +3475,17 @@ export const data: DataSource = {
     pushMessage(id, "system", "ห้องสอบถามบริการ · ตกลงราคาด้วยใบเสนอราคาในแชทเท่านั้น ห้ามโอนเงินนอกแอป");
     // DEMO: ลูกค้าส่งคำขอใบเสนอราคาพร้อมรายละเอียด (D-094)
     const r: QuoteRequest = {
-      id: uid("qr"), threadId: id, gigId, buyerId: customer, sellerId: ME_ID,
+      id: uid("qr"),
+      threadId: id,
+      gigId,
+      buyerId: customer,
+      sellerId: ME_ID,
       detail: `อยากได้งานแบบ “${g.title}” สำหรับร้านค่ะ มีข้อมูลและรูปให้ครบแล้ว`,
-      dueDays: g.days + 2, budget: Math.round((g.minPrice * 1.2) / 50) * 50, mode: g.mode === "onsite" ? "onsite" : "online",
-      place: g.mode === "onsite" ? g.area?.split(" หรือ ")[0] : undefined, createdAt: nowIso(),
+      dueDays: g.days + 2,
+      budget: Math.round((g.minPrice * 1.2) / 50) * 50,
+      mode: g.mode === "onsite" ? "onsite" : "online",
+      place: g.mode === "onsite" ? g.area?.split(" หรือ ")[0] : undefined,
+      createdAt: nowIso(),
     };
     d.quoteRequests.push(r);
     pushQuoteRequestMessage(r, true);
@@ -3168,8 +3500,17 @@ export const data: DataSource = {
     if (q.sellerId !== ME_ID) throw new Error("ใช้กับใบเสนอราคาที่คุณส่งเท่านั้น");
     const g = q.gigId ? d.gigs.find((x) => x.id === q.gigId) : undefined;
     const t = createOnlineTask({
-      title: q.title, brief: q.scope, price: q.price, days: q.days, revisions: q.revisions,
-      sellerId: ME_ID, buyerId: q.buyerId, itemName: `${q.title} · ตามใบเสนอราคา`, gigId: q.gigId, quoteId: q.id, threadId: q.threadId,
+      title: q.title,
+      brief: q.scope,
+      price: q.price,
+      days: q.days,
+      revisions: q.revisions,
+      sellerId: ME_ID,
+      buyerId: q.buyerId,
+      itemName: `${q.title} · ตามใบเสนอราคา`,
+      gigId: q.gigId,
+      quoteId: q.id,
+      threadId: q.threadId,
       ...meetFields(q, g),
       milestones: q.milestones,
     });
@@ -3188,8 +3529,23 @@ export const data: DataSource = {
     const { title, detail, answers, meetAt, customType, references } = jobPostFields(input);
     const fixedPrice = fixedPriceOf(input);
     const post: JobPost = {
-      id: uid("jp"), requesterId: ME_ID, category: input.category, customType: customType || undefined, mode: input.mode, meetAt: meetAt?.toISOString(), place: input.mode === "onsite" ? input.place?.trim() : undefined,
-      title, detail, references, answers: answers.length ? answers : undefined, budgetRange: fixedPrice ? "unsure" : input.budgetRange, fixedPrice, dueDays: Math.round(input.dueDays), status: "open", createdAt: nowIso(), expiresAt: minutesFromNow(60 * 24 * 7),
+      id: uid("jp"),
+      requesterId: ME_ID,
+      category: input.category,
+      customType: customType || undefined,
+      mode: input.mode,
+      meetAt: meetAt?.toISOString(),
+      place: input.mode === "onsite" ? input.place?.trim() : undefined,
+      title,
+      detail,
+      references,
+      answers: answers.length ? answers : undefined,
+      budgetRange: fixedPrice ? "unsure" : input.budgetRange,
+      fixedPrice,
+      dueDays: Math.round(input.dueDays),
+      status: "open",
+      createdAt: nowIso(),
+      expiresAt: minutesFromNow(60 * 24 * 7),
     };
     d.jobPosts.unshift(post);
     // DEMO: ฟรีแลนซ์ในหมวดเดียวกันส่งข้อเสนอเข้ามาทันที (สูงสุด 3 ราย) · โพสต์ตั้งราคาเดียว: 2 คนแรกขอรับงานตามราคา คนที่ 3 เสนอราคาเอง (D-093)
@@ -3204,13 +3560,26 @@ export const data: DataSource = {
       else if (range.max) base = Math.min(Math.max(base, range.min), range.max);
       const price = quick && post.fixedPrice ? post.fixedPrice : Math.max(100, Math.round((base * [0.9, 1, 1.15][i]) / 50) * 50);
       d.proposals.push({
-        id: uid("pp"), jobId: post.id, freelancerId: ownerId, price, days: quick ? post.dueDays : Math.max(1, post.dueDays - 1 + i),
-        revisions: 0, scope: quick ? [QUICK_SCOPE] : g?.includes.length ? g.includes : ["ตามรายละเอียดในโพสต์"],
+        id: uid("pp"),
+        jobId: post.id,
+        freelancerId: ownerId,
+        price,
+        days: quick ? post.dueDays : Math.max(1, post.dueDays - 1 + i),
+        revisions: 0,
+        scope: quick ? [QUICK_SCOPE] : g?.includes.length ? g.includes : ["ตามรายละเอียดในโพสต์"],
         milestones: !quick && price >= MILESTONE_FROM ? MILESTONE_PRESETS[2].plan : undefined,
-        message: quick ? quickMessage(post.dueDays) : PROPOSAL_LINES[i % PROPOSAL_LINES.length], gigId: g?.id, quick: quick || undefined, status: "active", createdAt: nowIso(),
+        message: quick ? quickMessage(post.dueDays) : PROPOSAL_LINES[i % PROPOSAL_LINES.length],
+        gigId: g?.id,
+        quick: quick || undefined,
+        status: "active",
+        createdAt: nowIso(),
       });
     });
-    notify(owners.length ? `มีข้อเสนอเข้ามา ${owners.length} ราย` : "โพสต์งานแล้ว", owners.length ? `“${title}” — เปรียบเทียบราคาและผลงานแล้วเลือกได้เลย` : `“${title}” รอฟรีแลนซ์ส่งข้อเสนอ`, `/freelance/jobs/${post.id}`);
+    notify(
+      owners.length ? `มีข้อเสนอเข้ามา ${owners.length} ราย` : "โพสต์งานแล้ว",
+      owners.length ? `“${title}” — เปรียบเทียบราคาและผลงานแล้วเลือกได้เลย` : `“${title}” รอฟรีแลนซ์ส่งข้อเสนอ`,
+      `/freelance/jobs/${post.id}`,
+    );
     commit();
     return clone(post);
   },
@@ -3222,8 +3591,19 @@ export const data: DataSource = {
     const { title, detail, answers, meetAt, customType, references } = jobPostFields(input);
     const fixedPrice = fixedPriceOf(input);
     Object.assign(post, {
-      category: input.category, customType: customType || undefined, mode: input.mode, meetAt: meetAt?.toISOString(), place: input.mode === "onsite" ? input.place?.trim() : undefined,
-      title, detail, references, answers: answers.length ? answers : undefined, budgetRange: fixedPrice ? "unsure" : input.budgetRange, fixedPrice, dueDays: Math.round(input.dueDays), editedAt: nowIso(),
+      category: input.category,
+      customType: customType || undefined,
+      mode: input.mode,
+      meetAt: meetAt?.toISOString(),
+      place: input.mode === "onsite" ? input.place?.trim() : undefined,
+      title,
+      detail,
+      references,
+      answers: answers.length ? answers : undefined,
+      budgetRange: fixedPrice ? "unsure" : input.budgetRange,
+      fixedPrice,
+      dueDays: Math.round(input.dueDays),
+      editedAt: nowIso(),
     });
     // ข้อเสนอเดิมอิงรายละเอียดเก่า → ปิดทั้งหมด ฟรีแลนซ์ต้องเสนอใหม่ (กันคนที่เห็นแล้วกำลังรับงานโดนเปลี่ยนเงื่อนไข · D-071)
     d.proposals.forEach((x) => {
@@ -3240,9 +3620,20 @@ export const data: DataSource = {
     d.proposals = d.proposals.filter((x) => x.jobId !== id);
     commit();
   },
-  listMyJobPosts: () => ok(load().jobPosts.filter((p) => p.requesterId === ME_ID).sort(byNewest)),
+  listMyJobPosts: () =>
+    ok(
+      load()
+        .jobPosts.filter((p) => p.requesterId === ME_ID)
+        .sort(byNewest),
+    ),
   getJobPost: (id) => ok(load().jobPosts.find((p) => p.id === id) ?? null),
-  listProposals: (jobId) => ok(visible(load().proposals.filter((p) => p.jobId === jobId), (p) => p.freelancerId).sort((a, b) => a.price - b.price)),
+  listProposals: (jobId) =>
+    ok(
+      visible(
+        load().proposals.filter((p) => p.jobId === jobId),
+        (p) => p.freelancerId,
+      ).sort((a, b) => a.price - b.price),
+    ),
   async acceptProposal(proposalId) {
     assertCan("request");
     const d = load();
@@ -3265,7 +3656,13 @@ export const data: DataSource = {
     });
     commit();
   },
-  listJobBoard: () => ok(visible(load().jobPosts.filter((p) => p.status === "open" && p.requesterId !== ME_ID), (p) => p.requesterId).sort(byNewest)),
+  listJobBoard: () =>
+    ok(
+      visible(
+        load().jobPosts.filter((p) => p.status === "open" && p.requesterId !== ME_ID),
+        (p) => p.requesterId,
+      ).sort(byNewest),
+    ),
   async sendProposal(jobId, input) {
     assertCan("run");
     const d = load();
@@ -3285,8 +3682,19 @@ export const data: DataSource = {
       if (x.jobId === jobId && x.freelancerId === ME_ID && x.status === "active") x.status = "closed";
     });
     const pr: Proposal = {
-      id: uid("pp"), jobId, freelancerId: ME_ID, price, days: Math.round(input.days), revisions: Math.max(0, Math.round(input.revisions)), scope,
-      milestones: input.milestones && input.milestones.length > 1 ? input.milestones : undefined, message: input.message.trim(), gigId: input.gigId, quick: input.quick ? true : undefined, status: "active", createdAt: nowIso(),
+      id: uid("pp"),
+      jobId,
+      freelancerId: ME_ID,
+      price,
+      days: Math.round(input.days),
+      revisions: Math.max(0, Math.round(input.revisions)),
+      scope,
+      milestones: input.milestones && input.milestones.length > 1 ? input.milestones : undefined,
+      message: input.message.trim(),
+      gigId: input.gigId,
+      quick: input.quick ? true : undefined,
+      status: "active",
+      createdAt: nowIso(),
     };
     d.proposals.push(pr);
     commit();
@@ -3307,7 +3715,12 @@ export const data: DataSource = {
 
   /* ---------------- notifications ---------------- */
   // แชทมีแท็บ/เลขแจ้งเตือนของตัวเองแล้ว → ไม่ซ้ำในหน้าแจ้งเตือน
-  listNotifications: () => ok(load().notifications.filter((n) => n.kind !== "chat").sort((a, b) => b.at.localeCompare(a.at))),
+  listNotifications: () =>
+    ok(
+      load()
+        .notifications.filter((n) => n.kind !== "chat")
+        .sort((a, b) => b.at.localeCompare(a.at)),
+    ),
   async markAllNotificationsRead() {
     load().notifications.forEach((n) => (n.read = true));
     commit();
@@ -3327,9 +3740,7 @@ export const data: DataSource = {
     const has = (...s: (string | undefined)[]) => matchesQuery(s.filter(Boolean).join(" "), q);
     return ok({
       stores: d.stores.filter((s) => has(s.name, s.tagline, s.location)),
-      menuItems: d.menu
-        .filter((m) => has(m.name, m.description))
-        .map((m) => ({ ...m, storeName: d.stores.find((s) => s.id === m.storeId)?.name ?? "" })),
+      menuItems: d.menu.filter((m) => has(m.name, m.description)).map((m) => ({ ...m, storeName: d.stores.find((s) => s.id === m.storeId)?.name ?? "" })),
       listings: visible(d.listings, (l) => l.sellerId).filter((l) => has(l.title, l.description)),
       activities: d.activities.filter((a) => has(a.title, a.description, a.place)),
     });
@@ -3348,7 +3759,12 @@ export const data: DataSource = {
       blockedPosts: d.moderationLog.length,
     });
   },
-  listDisputes: () => ok(load().tasks.filter((t) => t.dispute).sort((a, b) => (b.dispute?.openedAt ?? "").localeCompare(a.dispute?.openedAt ?? ""))),
+  listDisputes: () =>
+    ok(
+      load()
+        .tasks.filter((t) => t.dispute)
+        .sort((a, b) => (b.dispute?.openedAt ?? "").localeCompare(a.dispute?.openedAt ?? "")),
+    ),
   listReports: () => ok(load().reports),
   async resolveDispute(taskId, resolution) {
     const t = task(taskId);
@@ -3370,4 +3786,3 @@ export const data: DataSource = {
     commit();
   },
 };
-

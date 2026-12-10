@@ -18,7 +18,7 @@ import { PromoCarousel } from "@/features/home/promo-carousel";
 import { WalletCard } from "@/features/home/wallet-card";
 import { HOME_SERVICES, ServiceGrid } from "@/features/home/service-grid";
 import { BrandRow } from "@/features/home/brand-row";
-import { ProductCard } from "@/features/market/market-cards";
+import { CompactProductCard } from "@/features/market/market-cards";
 
 /**
  * H1 หน้าแรก (D-114 ออกแบบใหม่ ตามบรีฟ)
@@ -118,7 +118,7 @@ export function HomeScreen() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={kmutt ? "ค้นหาร้าน เมนู งาน ฟรีแลนซ์" : "ค้นหาฟรีแลนซ์ เช่น ทำเว็บ ถ่ายรูป"}
+          placeholder={!known ? "ค้นหา" : kmutt ? "ค้นหาร้าน เมนู งาน ฟรีแลนซ์" : "ค้นหาฟรีแลนซ์ เช่น ทำเว็บ ถ่ายรูป"}
           enterKeyHint="search"
           className="h-11 w-full rounded-xl text-base border border-ink/5 bg-white pl-10 pr-4 shadow-soft outline-none placeholder:text-ink-muted focus-visible:border-orange-500 focus-visible:ring-4 focus-visible:ring-orange-500/20"
         />
@@ -198,26 +198,26 @@ export function HomeScreen() {
 function FeaturedFood() {
   const { data: items } = useQuery("market:home-food", () => data.listMarketItems({ sort: "popular" }));
   const { data: users } = useQuery("users", () => data.listUsers());
-  const picks = (items ?? []).filter((i) => ["food", "snack", "drink"].includes(i.category) && i.status === "available").slice(0, 6);
+  const picks = (items ?? []).filter((i) => ["food", "snack", "drink"].includes(i.category) && i.status === "available").slice(0, 8);
   if (!picks.length) return null;
   return (
-    <section aria-labelledby="home-stores" className="flex flex-col gap-3 px-4">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="home-stores" className="text-lg font-semibold text-ink">
-            ของกินแนะนำจากตลาดนักศึกษา
-          </h2>
-        </div>
+    <section aria-labelledby="home-stores" className="flex flex-col gap-2.5">
+      <div className="flex items-end justify-between gap-3 px-4">
+        <h2 id="home-stores" className="min-w-0 text-lg font-semibold text-ink">
+          ของกินแนะนำจากตลาดนักศึกษา
+        </h2>
         <Link href="/market?category=food" className="inline-flex min-h-8 shrink-0 items-center text-sm font-semibold text-orange-700 hover:underline">
           ดูทั้งหมด
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <ul className="no-scrollbar flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 pt-0.5">
         {picks.map((it) => (
-          <ProductCard key={it.id} item={it} seller={users?.find((u) => u.id === it.sellerId)} />
+          <li key={it.id} className="flex">
+            <CompactProductCard item={it} seller={users?.find((u) => u.id === it.sellerId)} />
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -242,7 +242,7 @@ function FeaturedFreelance() {
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
-      <ul className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-4 pb-2">
+      <ul className="no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2">
         {picks.map((g) => (
           <li key={g.id} className="flex snap-start">
             <GigTile gig={g} owner={users?.find((u) => u.id === g.ownerId)} />

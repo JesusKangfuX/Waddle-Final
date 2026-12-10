@@ -36,7 +36,7 @@ export function Thumb({
   return (
     <span
       aria-hidden
-      className={cn("grid shrink-0 place-items-center overflow-hidden rounded-lg border border-line", SIZES[size], TONE_SOFT_BG[tone], className)}
+      className={cn("grid shrink-0 place-items-center overflow-hidden rounded-lg border border-line", photo ? SIZES[size].replace(/ p-[\d.]+$/, "") : SIZES[size], TONE_SOFT_BG[tone], className)}
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- รูปอาหาร/สินค้าตัวอย่างใน public (CC0) หรือรูปที่ร้านอัปโหลด

@@ -5,14 +5,14 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Mic, PencilLine, Search, MoreHorizontal, Phone, SendHorizontal, ShieldAlert, Trash2, TriangleAlert, Users } from "lucide-react";
 import { ArtTile, ArtGlyph } from "@/components/ui/task-art";
-import { data, useMutation, useQuery, type ChatThread, type JobPost, type Offer, type Store, type Task, type UserSummary } from "@/lib/data";
+import { data, useMutation, useQuery, type ChatThread, type JobPost, type Offer, type Task, type UserSummary } from "@/lib/data";
 import { canCall, displayName, groupMessages, MAX_VOICE_SEC, otherOf, voiceLength } from "@/lib/chat";
 import { detectContact } from "@/lib/moderation";
 import { REQUEST_STATUS_META } from "@/lib/requests";
 import { isClosed } from "@/lib/status";
 import { baht, clock, dateTime, timeAgo } from "@/lib/format";
 import { toast } from "@/lib/toast";
-import { useCapabilities, useRunnerMode } from "@/components/ui/access";
+import { useRunnerMode } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -25,12 +25,12 @@ import { SafetyActions } from "@/components/ui/safety-actions";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-tracker";
-import { TopBar } from "@/components/ui/top-bar";
+import { presenceOf } from "@/lib/presence";
 import { ChatOptionsSheet } from "@/features/chat/chat-options";
 import { useVoiceRecorder, VoiceMessage } from "@/features/chat/voice";
 import { OfferCard } from "@/features/request/offer-card";
 import { QuoteCard, QuoteFormSheet } from "@/features/freelance/quote-card";
-import { QuoteRequestCard, QuoteRequestSheet } from "@/features/freelance/quote-request";
+import { QuoteRequestCard } from "@/features/freelance/quote-request";
 import type { Quote } from "@/lib/data";
 import { OfferFormSheet } from "@/features/request/offer-form";
 import { ProductArt } from "@/components/ui/market-art";
@@ -38,6 +38,26 @@ import { jobPriceShort, SKILL_EMOJI } from "@/lib/skills";
 import { cn } from "@/lib/utils";
 
 /** C1 รายการแชท (ทุกห้องผูกกับงานหรือประกาศ) — ⋯ ปักหมุด/ตั้งชื่อเล่น */
+/** บทบาทของอีกฝ่ายในห้องนี้ + เรื่องที่คุยอยู่ (แสดงตอนดูข้อมูลคู่สนทนา) */
+function useThreadRole(t: ChatThread | undefined): { role: string; topic: string } | undefined {
+  const { data: myTasks } = useQuery("my-tasks", () => data.listMyTasks());
+  const { data: myJobs } = useQuery("my-jobs", () => data.listMyJobs());
+  if (!t) return undefined;
+  if (t.activityId) return { role: "สมาชิกกลุ่มกิจกรรม", topic: t.title };
+  if (t.group) return { role: "ห้องออเดอร์", topic: t.title };
+  if (t.taskId) {
+    const run = myJobs?.find((x) => x.id === t.taskId);
+    if (run) return { role: "ลูกค้าของฉัน", topic: `งานที่ฉันรับ: ${run.title}` };
+    const hire = myTasks?.find((x) => x.id === t.taskId);
+    const role = hire?.kind === "freelance" ? "ฟรีแลนซ์" : hire?.kind === "market" ? "ผู้ขาย" : "คนรับงาน";
+    return { role, topic: `ที่ฉันจ้าง/ฝาก: ${hire?.title ?? t.title}` };
+  }
+  if (t.listingId) return { role: "ผู้ขายในตลาด", topic: `สินค้า: ${t.title}` };
+  if (t.gigId) return { role: "ฟรีแลนซ์ / ผู้ให้บริการ", topic: `สอบถามบริการ: ${t.title}` };
+  if (t.requestId) return { role: "ผู้เสนอรับหิ้ว", topic: `ข้อเสนอ: ${t.title}` };
+  return { role: "คู่สนทนา", topic: t.title };
+}
+
 export function ChatListScreen() {
   const { data: threads, loading } = useQuery("threads", () => data.listThreads());
   const { data: users } = useQuery("users", () => data.listUsers());
@@ -46,13 +66,13 @@ export function ChatListScreen() {
   // บทบาทของฉันในห้องที่ผูกกับงาน (ฉันจ้าง / ฉันรับงาน) + ห้องคุยเรื่องโพสต์หาฟรีแลนซ์
   const { data: myTasks } = useQuery("my-tasks", () => data.listMyTasks());
   const { data: myJobs } = useQuery("my-jobs", () => data.listMyJobs());
-  const { data: myShop } = useQuery("my-shop", () => data.getMyShop());
   const { data: board } = useQuery("job-board", () => data.listJobBoard());
   const { data: myPosts } = useQuery("my-job-posts", () => data.listMyJobPosts());
   const posts = [...(board ?? []), ...(myPosts ?? [])];
   // แยกแชทตามโหมด (D-058): จ้าง/ฝากงาน = ฝั่งที่ฉันจ้าง ฝาก ซื้อ · รับงาน = ฝั่งที่ฉันรับงาน ขาย ตอบลูกค้า
   const runnerMode = useRunnerMode();
-  const { caps } = useCapabilities();
+  const shopMode = session?.role === "shop";
+  const { data: myShop } = useQuery("my-shop", () => data.getMyShop());
   const { data: myGigs } = useQuery(me ? `gigs:owner:${me.id}` : null, () => data.listGigs({ ownerId: me?.id }));
   const { data: myRequests } = useQuery("my-requests", () => data.listMyRequests());
   const { data: listings } = useQuery("listings:all:", () => data.listListings({}));
@@ -65,19 +85,47 @@ export function ChatListScreen() {
     meId: me?.id,
   };
   const mySide: ChatSide = runnerMode ? "provider" : "customer";
-  const mine = (threads ?? []).filter((t) => chatSideOf(t, sideCtx) === mySide);
-  const otherUnread = (threads ?? []).filter((t) => chatSideOf(t, sideCtx) !== mySide).reduce((n, t) => n + t.unread, 0);
-  const badgeOf = (t: ChatThread) => threadBadge(t, { myTasks, myJobs, myShop, posts });
+  // แชทของร้านฉัน: ออเดอร์ของร้าน (งานที่ผูก storeId ร้านฉัน) · ห้องกลุ่มออเดอร์ที่ฉันเป็นผู้ขาย · ผู้ซื้อทักสินค้าของฉัน
+  const isShopThread = (t: ChatThread) => {
+    if (t.listingId) return sideCtx.myListingIds.has(t.listingId);
+    if (!t.taskId) return false;
+    const task = myJobs?.find((x) => x.id === t.taskId);
+    return Boolean(myShop && task?.storeId === myShop.id);
+  };
+  const mine = (threads ?? []).filter((t) => (shopMode ? isShopThread(t) : !isShopThread(t) && chatSideOf(t, sideCtx) === mySide));
   const [menuId, setMenuId] = useState<string | null>(null);
   const menuThread = threads?.find((t) => t.id === menuId);
   const menuOther = menuThread ? otherOf(menuThread, users, me?.id) : undefined;
+  const menuRole = useThreadRole(menuThread);
   // หมวดแชทเป็นตัวกรองด้านบน (D-068) · ปักหมุดไม่ใช่หมวด — แชทที่ปักหมุดลอยขึ้นบนสุดในทุกหมวด
   // ?group=inquiry จากการ์ดบริการ (D-099) → เปิดมาที่หมวดนั้นเลย
   const groupParam = useSearchParams().get("group");
-  const [group, setGroup] = useState<ChatGroup | "all">(() => CHAT_GROUPS.find((g) => g.key === groupParam)?.key ?? "all");
-  const groupOf = (t: ChatThread) => chatGroupOf(t, { myTasks, myJobs, posts });
-  const groups = CHAT_GROUPS.filter((g) => mine.some((t) => groupOf(t) === g.key));
-  const active = group !== "all" && groups.some((g) => g.key === group) ? group : "all";
+  const [group, setGroup] = useState<ChatGroup | "all">(() => CHAT_GROUPS.find((g) => g.key === groupParam)?.key ?? LEGACY_GROUP[groupParam ?? ""] ?? "all");
+  const customerGroupOf = (t: ChatThread) => chatGroupOf(t, { myTasks, myJobs, posts });
+  // โหมดรับงานแยกแค่ 2 ส่วน: รับหิ้ว · ฟรีแลนซ์ (งานที่จบแล้ว/อื่น ๆ ตามไปอยู่กับประเภทงานของมัน)
+  const groupOf = (t: ChatThread): ChatGroup => {
+    if (shopMode) return t.listingId ? "shop-ask" : "shop-order";
+    const g = customerGroupOf(t);
+    if (!runnerMode || g === "errand" || g === "freelance") return g;
+    const task = t.taskId ? (myJobs?.find((x) => x.id === t.taskId) ?? myTasks?.find((x) => x.id === t.taskId)) : undefined;
+    return task?.kind === "freelance" || (!task && (t.gigId || jobPostOf(t, posts))) ? "freelance" : "errand";
+  };
+  const groups = shopMode
+    ? CHAT_GROUPS.filter((g) => g.key === "shop-order" || g.key === "shop-ask")
+    : runnerMode
+      ? CHAT_GROUPS.filter((g) => g.key === "errand" || g.key === "freelance")
+      : CHAT_GROUPS.filter((g) => mine.some((t) => groupOf(t) === g.key));
+  const active = shopMode
+    ? group === "shop-ask"
+      ? "shop-ask"
+      : "shop-order"
+    : runnerMode
+      ? group === "freelance"
+        ? "freelance"
+        : "errand"
+      : group !== "all" && groups.some((g) => g.key === group)
+        ? group
+        : "all";
   const inGroup = mine.filter((t) => active === "all" || groupOf(t) === active);
   // ค้นหาคน: ชื่อ · ชื่อเล่นที่ตั้งไว้ · ชื่อห้อง/งาน · ข้อความล่าสุด (ค้นข้ามทุกหมวด)
   const [query, setQuery] = useState("");
@@ -87,7 +135,13 @@ export function ChatListScreen() {
     return [o?.name, session?.nicknames[o?.id ?? ""], t.title, t.lastMessage].some((x) => x?.toLowerCase().includes(q));
   };
   const base = q ? mine.filter(matches) : inGroup;
-  const shown = [...base.filter((t) => t.pinned), ...base.filter((t) => !t.pinned)];
+  // คนเดโม 4 คน (ฟูจิ · ปาย · ไอซ์ · ดีจริง) ขึ้นก่อน → ปักหมุด → ที่เหลือ
+  const FEATURED = ["u-ton", "u-bank", "u-ice", "u-nut"];
+  const rank = (t: ChatThread) => {
+    const i = FEATURED.findIndex((id) => t.participantIds.includes(id));
+    return i >= 0 ? i : t.pinned ? 10 : 11;
+  };
+  const shown = [...base].sort((a, b) => rank(a) - rank(b));
   const unreadOf = (k: ChatGroup | "all") => mine.filter((t) => k === "all" || groupOf(t) === k).reduce((n, t) => n + t.unread, 0);
   const chipLabel = (label: string, k: ChatGroup | "all") => {
     const u = unreadOf(k);
@@ -101,52 +155,49 @@ export function ChatListScreen() {
 
   return (
     <>
-      <TopBar title="แชท" hideBack subtitle={runnerMode ? "โหมดรับงาน · งานที่รับ ลูกค้าที่ทักมา ของที่ขาย" : "โหมดจ้าง/ฝากงาน · งานที่จ้าง ฝาก และซื้อ"} />
+      <header className="sticky top-0 z-30 bg-cream/90 px-4 pb-3 pt-4 backdrop-blur supports-[backdrop-filter]:bg-cream/80">
+        <h1 className="text-[28px] font-bold leading-9 text-ink">แชท</h1>
+        <p className="mt-0.5 text-[13px] leading-5 text-ink-muted">
+          {shopMode ? "โหมดร้านค้า · แชทกับลูกค้าที่สั่งของร้านและคนที่ถามสินค้า" : runnerMode ? "โหมดรับงาน · แยกแชทงานรับหิ้วกับงานฟรีแลนซ์" : "โหมดจ้าง/ฝากงาน · งานที่จ้าง ฝาก และซื้อ"}
+        </p>
+      </header>
       <div className="flex flex-col gap-5 px-4">
-        {/* อีกโหมดมีแชทใหม่ → บอกเฉย ๆ ไม่มีปุ่มเปลี่ยนโหมด (เปลี่ยนได้ที่ ตั้งค่า ที่เดียว · D-059 · D-102) */}
-        {otherUnread && (runnerMode || caps.canRun) ? (
-          <p className="rounded-2xl bg-cream-deep px-3.5 py-2.5 text-sm text-ink-soft">
-            <b className="text-ink">{otherUnread} ข้อความใหม่</b> ในโหมด{runnerMode ? "จ้าง/ฝากงาน" : "รับงาน"}
-          </p>
-        ) : null}
         {loading && !threads ? (
           <ListSkeleton rows={4} />
         ) : mine.length > 0 ? (
           <>
             <label className="relative block">
               <span className="sr-only">ค้นหาคนในแชท</span>
-              <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink-muted" aria-hidden />
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-ink-muted" aria-hidden />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="ค้นหาชื่อคนหรือข้อความ"
-                className="h-12 w-full rounded-2xl border border-ink/5 bg-white pl-12 pr-4 text-base shadow-soft outline-none placeholder:text-ink-muted focus-visible:border-orange-500 focus-visible:ring-4 focus-visible:ring-orange-500/20"
+                className="h-11 w-full rounded-full border-0 bg-ink/5 pl-11 pr-4 text-base shadow-soft outline-none placeholder:text-ink-muted focus-visible:border-orange-500 focus-visible:ring-4 focus-visible:ring-orange-500/20"
               />
             </label>
-            {!q && groups.length > 1 ? (
+            {!q ? (
               <div role="radiogroup" aria-label="หมวดแชท" className="no-scrollbar -mx-4 -mb-2 flex gap-2 overflow-x-auto px-4 pb-1">
-                <Chip role="radio" selected={active === "all"} onClick={() => setGroup("all")} className="h-9 shrink-0 px-3.5">
-                  {chipLabel("ทั้งหมด", "all")}
-                </Chip>
-                {groups.map((g) => (
-                  <Chip key={g.key} role="radio" selected={active === g.key} onClick={() => setGroup(g.key)} className="h-9 shrink-0 px-3.5">
-                    {chipLabel(g.label, g.key)}
+                {runnerMode || shopMode ? null : (
+                  <Chip role="radio" selected={active === "all"} onClick={() => setGroup("all")} className="h-8 shrink-0 px-3 text-sm">
+                    ทั้งหมด
                   </Chip>
-                ))}
+                )}
+                {groups.length > 1
+                  ? groups.map((g) => (
+                      <Chip key={g.key} role="radio" selected={active === g.key} onClick={() => setGroup(g.key)} className="h-8 shrink-0 px-3 text-sm">
+                        {chipLabel(runnerMode && g.work ? g.work : g.label, g.key)}
+                      </Chip>
+                    ))
+                  : null}
               </div>
             ) : null}
             {q && shown.length === 0 ? <EmptyState goose="searching" title="ไม่พบแชทที่ตรงกัน" description="ลองค้นด้วยชื่ออื่น หรือคำในข้อความ" /> : null}
-            <ul className="flex flex-col gap-2" aria-label={active === "all" ? "แชททั้งหมด" : CHAT_GROUPS.find((g) => g.key === active)?.label}>
+            <h2 className="-mb-3 text-base font-bold text-ink">ข้อความ</h2>
+            <ul className="-mx-4 flex flex-col" aria-label={active === "all" ? "แชททั้งหมด" : CHAT_GROUPS.find((g) => g.key === active)?.label}>
               {shown.map((t) => (
-                <ThreadRow
-                  key={t.id}
-                  thread={t}
-                  badge={badgeOf(t)}
-                  other={otherOf(t, users, me?.id)}
-                  nickname={session?.nicknames[otherOf(t, users, me?.id)?.id ?? ""]}
-                  onMenu={() => setMenuId(t.id)}
-                />
+                <ThreadRow key={t.id} thread={t} other={otherOf(t, users, me?.id)} nickname={session?.nicknames[otherOf(t, users, me?.id)?.id ?? ""]} onMenu={() => setMenuId(t.id)} />
               ))}
             </ul>
             {!q ? <p className="pb-2 text-center text-xs text-ink-muted">กดค้างที่แชทเพื่อปักหมุด (ขึ้นบนสุดทุกหมวด) ตั้งชื่อเล่น หรือดูตัวเลือกอื่น</p> : null}
@@ -154,19 +205,13 @@ export function ChatListScreen() {
         ) : (
           <EmptyState
             goose="empty"
-            title={runnerMode ? "ยังไม่มีแชทงานที่รับ" : "ยังไม่มีแชท"}
-            description={runnerMode ? "ลูกค้าทักถามบริการ หรือคุณรับงาน/เสนอราคา แล้วแชทจะขึ้นที่นี่" : "แชทจะเปิดเองเมื่อมีคนรับงานของคุณ หรือเมื่อคุณทักฟรีแลนซ์/ผู้ขาย"}
+            title={shopMode ? "ยังไม่มีแชทจากลูกค้า" : runnerMode ? "ยังไม่มีแชทงานที่รับ" : "ยังไม่มีแชท"}
+            description={shopMode ? "ลูกค้าสั่งของจากร้านหรือทักถามสินค้า แล้วแชทจะขึ้นที่นี่" : runnerMode ? "ลูกค้าทักถามบริการ หรือคุณรับงานรับหิ้ว/ฟรีแลนซ์ แล้วแชทจะขึ้นที่นี่" : "แชทจะเปิดเองเมื่อมีคนรับงานของคุณ หรือเมื่อคุณทักฟรีแลนซ์/ผู้ขาย"}
           />
         )}
       </div>
       {menuThread ? (
-        <ChatOptionsSheet
-          thread={menuThread}
-          other={menuOther}
-          nickname={menuOther ? session?.nicknames[menuOther.id] : undefined}
-          open
-          onOpenChange={(v) => !v && setMenuId(null)}
-        />
+        <ChatOptionsSheet thread={menuThread} other={menuOther} role={menuRole} nickname={menuOther ? session?.nicknames[menuOther.id] : undefined} open onOpenChange={(v) => !v && setMenuId(null)} />
       ) : null}
     </>
   );
@@ -175,43 +220,44 @@ export function ChatListScreen() {
 /**
  * หมวดแชท (D-056 → D-068) — ตัวกรองด้านบน "ทั้งหมด" + แยกตามว่าคุยเรื่องอะไร · ปักหมุดไม่ใช่หมวด
  */
-type ChatGroup = "hiring" | "working" | "offers" | "inquiry" | "market" | "other" | "done";
+type ChatGroup = "errand" | "freelance" | "market" | "other" | "done" | "shop-order" | "shop-ask";
 type ChatSide = "customer" | "provider";
 
 /** แชทนี้ฉันอยู่ฝั่งไหน — ผู้ให้บริการ: รับงาน/ขาย/ลูกค้าทักบริการของฉัน/ฉันเสนอราคา · ที่เหลือ = ผู้รับบริการ */
-function chatSideOf(
-  t: ChatThread,
-  ctx: { myJobs?: Task[]; myGigIds: Set<string>; myRequestIds: Set<string>; myListingIds: Set<string>; posts: JobPost[]; meId?: string },
-): ChatSide {
-  if (t.taskId) return ctx.myJobs?.some((x) => x.id === t.taskId) ? "provider" : "customer";
+function chatSideOf(t: ChatThread, ctx: { myJobs?: Task[]; myGigIds: Set<string>; myRequestIds: Set<string>; myListingIds: Set<string>; posts: JobPost[]; meId?: string }): ChatSide {
+  if (t.taskId) return !t.group && ctx.myJobs?.some((x) => x.id === t.taskId) ? "provider" : "customer";
   if (t.gigId) return ctx.myGigIds.has(t.gigId) ? "provider" : "customer";
   if (t.requestId) return ctx.myRequestIds.has(t.requestId) ? "customer" : "provider";
-  if (t.listingId) return ctx.myListingIds.has(t.listingId) ? "provider" : "customer";
+  // โหมดรับงานไม่มีการขายของ — แชทผู้ซื้อทักสินค้าของฉันอยู่ฝั่งจ้าง/ซื้อ (หมวดร้าน/ตลาด)
+  if (t.listingId) return "customer";
   const post = jobPostOf(t, ctx.posts);
   if (post) return post.requesterId === ctx.meId ? "customer" : "provider";
   return "customer";
 }
-const CHAT_GROUPS: { key: ChatGroup; label: string }[] = [
-  { key: "hiring", label: "งานจ้าง/ฝากงาน" },
-  { key: "working", label: "งานที่ฉันรับทำ" },
-  { key: "offers", label: "ข้อเสนอ" },
-  { key: "inquiry", label: "สอบถาม" },
-  { key: "market", label: "ตลาด" },
+/** หมวดแชทแยกตามประเภทงาน: รับหิ้ว/ฝากงาน · ฟรีแลนซ์ (สอบถาม ใบเสนอราคา ข้อเสนอ งานที่ตกลงแล้ว) · ร้าน/ตลาด · อื่น ๆ · จบแล้ว */
+const CHAT_GROUPS: { key: ChatGroup; label: string; work?: string }[] = [
+  { key: "errand", label: "ฝากงาน/ฝากหิ้ว", work: "งานรับหิ้ว" },
+  { key: "freelance", label: "ฟรีแลนซ์" },
+  { key: "market", label: "ร้าน/ตลาด" },
   { key: "other", label: "อื่น ๆ" },
   { key: "done", label: "จบแล้ว" },
+  { key: "shop-order", label: "ออเดอร์ร้าน" },
+  { key: "shop-ask", label: "ลูกค้าถามสินค้า" },
 ];
 const ENDED: Task["status"][] = ["released", "cancelled", "expired"];
+/** ลิงก์เก่า ?group=inquiry|offers|working|hiring → หมวดใหม่ */
+const LEGACY_GROUP: Record<string, ChatGroup> = { inquiry: "freelance", offers: "freelance", working: "errand", hiring: "errand" };
 
 function chatGroupOf(t: ChatThread, ctx: { myTasks?: Task[]; myJobs?: Task[]; posts: JobPost[] }): ChatGroup {
   if (t.taskId) {
-    const run = ctx.myJobs?.find((x) => x.id === t.taskId);
-    const task = run ?? ctx.myTasks?.find((x) => x.id === t.taskId);
+    const task = ctx.myJobs?.find((x) => x.id === t.taskId) ?? ctx.myTasks?.find((x) => x.id === t.taskId);
     if (task && ENDED.includes(task.status)) return "done";
-    return run ? "working" : "hiring";
+    if (t.group || task?.kind === "market") return "market";
+    return task?.kind === "freelance" ? "freelance" : "errand";
   }
   if (t.listingId) return "market";
-  if (t.gigId) return "inquiry";
-  if (t.requestId || jobPostOf(t, ctx.posts)) return "offers";
+  if (t.gigId || jobPostOf(t, ctx.posts)) return "freelance";
+  if (t.requestId) return "errand";
   return "other";
 }
 
@@ -229,29 +275,6 @@ function HeaderTarget({ group, href, label, onGroup, children }: { group: boolea
   );
 }
 
-type ThreadBadge = { label: string; tone: "orange" | "grass" | "sky" | "sun" };
-
-/** ป้ายห้องแชท: ห้องงานบอกว่าฉันเป็นฝั่งไหน (ฉันจ้าง/ฉันรับงาน · ออเดอร์ร้าน = ฉันซื้อ/ฉันขาย) */
-function threadBadge(
-  t: ChatThread,
-  ctx: { myTasks?: Task[]; myJobs?: Task[]; myShop?: Store | null; posts: JobPost[] },
-): ThreadBadge {
-  if (t.activityId) return { label: "กิจกรรม", tone: "grass" };
-  if (t.group) return { label: "ห้องออเดอร์", tone: "sun" };
-  if (t.taskId) {
-    const run = ctx.myJobs?.find((x) => x.id === t.taskId);
-    if (run) return { label: ctx.myShop && run.storeId === ctx.myShop.id ? "ฉันขาย" : "ฉันรับงาน", tone: "grass" };
-    const hire = ctx.myTasks?.find((x) => x.id === t.taskId);
-    if (hire) return { label: hire.kind === "food" && hire.fee === 0 && hire.storeId ? "ฉันซื้อ" : "งานจ้าง/ฝาก", tone: "orange" };
-    return { label: "งาน", tone: "orange" };
-  }
-  if (t.gigId) return { label: "สอบถาม", tone: "sky" };
-  if (t.requestId) return { label: "ข้อเสนอ", tone: "sky" };
-  if (t.listingId) return { label: "ตลาด", tone: "sun" };
-  if (jobPostOf(t, ctx.posts)) return { label: "โพสต์งาน", tone: "sky" };
-  return { label: "ประกาศ", tone: "sun" };
-}
-
 /** ห้องที่เปิดจากโพสต์หาฟรีแลนซ์ (ทักถามผู้จ้าง / คุยก่อนเลือก) — ห้องไม่ได้เก็บ id โพสต์ จึงจับจากชื่อห้อง + ผู้โพสต์ */
 function jobPostOf(t: ChatThread, posts: JobPost[]) {
   if (t.taskId || t.gigId || t.listingId || t.requestId) return undefined;
@@ -259,7 +282,7 @@ function jobPostOf(t: ChatThread, posts: JobPost[]) {
 }
 
 /** แถวแชท: แตะ = เปิดห้อง · กดค้าง (มือถือ) / คลิกขวา = ตัวเลือก · ปุ่มตัวเลือกซ่อนไว้ ขึ้นเมื่อใช้คีย์บอร์ด (D-062) */
-function ThreadRow({ thread: t, badge, other, nickname, onMenu }: { thread: ChatThread; badge: ThreadBadge; other: UserSummary | undefined; nickname?: string; onMenu: () => void }) {
+function ThreadRow({ thread: t, other, nickname, onMenu }: { thread: ChatThread; other: UserSummary | undefined; nickname?: string; onMenu: () => void }) {
   const name = t.group ? t.title : nickname || other?.name || "ผู้ใช้";
   const press = useRef<{ timer?: ReturnType<typeof setTimeout>; fired: boolean; x: number; y: number }>({ fired: false, x: 0, y: 0 });
   const stop = () => {
@@ -267,7 +290,7 @@ function ThreadRow({ thread: t, badge, other, nickname, onMenu }: { thread: Chat
     press.current.timer = undefined;
   };
   return (
-    <li className={cn("relative flex items-center rounded-xl border bg-white", t.pinned ? "border-orange-100" : "border-line")}>
+    <li className="relative flex items-center">
       <Link
         href={`/chat/${t.id}`}
         onPointerDown={(e) => {
@@ -296,39 +319,39 @@ function ThreadRow({ thread: t, badge, other, nickname, onMenu }: { thread: Chat
             press.current.fired = false;
           }
         }}
-        className="flex min-w-0 flex-1 select-none items-center gap-3 rounded-xl p-3 outline-none [-webkit-touch-callout:none] hover:bg-ink/[0.02] focus-visible:ring-4 focus-visible:ring-orange-500/30"
+        className="flex min-w-0 flex-1 select-none items-center gap-3 px-4 py-2.5 outline-none [-webkit-touch-callout:none] hover:bg-ink/5 active:bg-ink/5 focus-visible:ring-inset focus-visible:ring-4 focus-visible:ring-orange-500/30"
       >
         {t.group ? (
-          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-sun-100 text-sun-700">
+          <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-sun-100 text-sun-700">
             <Users className="size-6" />
           </span>
         ) : other ? (
-          <Avatar name={other.name} tone={other.tone} src={other.avatar} />
+          <Avatar name={other.name} tone={other.tone} src={other.avatar} size="mdm" online={presenceOf(other.id).online} />
         ) : (
           <Avatar name="?" />
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            {t.pinned ? <span role="img" aria-label="ปักหมุดไว้" className="shrink-0"><ArtGlyph emoji="📌" className="text-[14px]" /></span> : null}
-            <span className="truncate font-bold text-ink">{name}</span>
-            <Badge size="sm" tone={badge.tone} className="shrink-0">
-              {badge.label}
-            </Badge>
+            <span className={cn("truncate text-base text-ink", t.unread ? "font-semibold" : "font-normal")}>{name}</span>
+            {t.pinned ? (
+              <span role="img" aria-label="ปักหมุดไว้" className="shrink-0">
+                <ArtGlyph emoji="📌" className="text-[13px]" />
+              </span>
+            ) : null}
           </span>
-          <span className="block truncate text-sm text-ink-muted">
-            {t.activityId ? `กลุ่มกิจกรรม (${t.participantIds.length} คน)` : t.group ? `ผู้ซื้อ · ผู้ขาย · ไรเดอร์ (${t.participantIds.length} คน)` : `${nickname ? `${other?.name} · ` : ""}${t.title}`}
+          <span className={cn("flex items-center gap-1 text-sm", t.unread ? "font-semibold text-ink" : "text-ink-muted")}>
+            <span className="truncate">{t.lastMessage}</span>
+            <span className="shrink-0 font-normal text-ink-muted">· {timeAgo(t.lastAt)}</span>
           </span>
-          <span className={cn("block truncate text-sm", t.unread ? "font-semibold text-ink" : "text-ink-soft")}>{t.lastMessage}</span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="text-xs text-ink-muted">{timeAgo(t.lastAt)}</span>
-          {t.unread ? (
-            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">
+        {t.unread ? (
+          <span className="grid shrink-0 place-items-center">
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sky-500 px-1.5 text-[11px] font-bold text-white">
               {t.unread}
               <span className="sr-only"> ข้อความใหม่</span>
             </span>
-          ) : null}
-        </span>
+          </span>
+        ) : null}
       </Link>
       {/* ปุ่มธรรมดา (ไม่ใช้ Button ที่บังคับ relative/ขนาด) → ซ่อนจริง ไม่กินที่ในแถว · ขึ้นมุมขวาบนเมื่อโฟกัสด้วยคีย์บอร์ด */}
       <button
@@ -403,7 +426,6 @@ export function ChatThreadScreen() {
   // มีใบเสนอราคาที่รอตอบอยู่ → ไม่ชวนส่ง/จำลองใบใหม่ซ้ำ · ใบเก่าที่ถูกปฏิเสธไม่บอก "รอใบใหม่" ถ้าใบใหม่มาแล้ว
   const pendingQuote = quotes?.some((q) => q.status === "active") ?? false;
   const latestQuoteId = quotes?.at(-1)?.id;
-  const [requestForm, setRequestForm] = useState(false);
   // ห้องตลาด (นัดรับเอง): การ์ดสินค้า + กฎจ่ายเมื่อเห็นของ
   const listingId = thread?.listingId;
   const { data: listing } = useQuery(listingId ? `listing:${listingId}` : null, () => data.getListing(listingId ?? ""));
@@ -435,6 +457,7 @@ export function ChatThreadScreen() {
   }
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const threadRole = useThreadRole(thread ?? undefined);
   const [callOpen, setCallOpen] = useState(false);
   const [confirm, setConfirm] = useState<Offer | null>(null);
   const [editOffer, setEditOffer] = useState<Offer | null>(null);
@@ -463,7 +486,11 @@ export function ChatThreadScreen() {
   const other = otherOf(thread, users, me?.id);
   const nickname = other ? session?.nicknames[other.id] : undefined;
   const name = thread.group ? thread.title : displayName(other, session?.nicknames);
-  const nameOf = (userId: string) => displayName(users?.find((u) => u.id === userId), session?.nicknames);
+  const nameOf = (userId: string) =>
+    displayName(
+      users?.find((u) => u.id === userId),
+      session?.nicknames,
+    );
   const callable = !thread.group && canCall(thread, task);
   const phone = phoneOf(task, other, me?.id);
   const rows = groupMessages(messages ?? []);
@@ -489,17 +516,8 @@ export function ChatThreadScreen() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 flex min-h-16 items-center gap-0.5 border-b border-line bg-cream/95 px-1.5 py-2 backdrop-blur supports-[backdrop-filter]:bg-cream/85">
-        <IconButton
-          aria-label="ย้อนกลับ"
-          icon={<ChevronLeft className="size-6" strokeWidth={2.2} />}
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/chat"))}
-        />
-        <HeaderTarget
-          group={Boolean(thread.group)}
-          href={other ? `/users/${other.id}` : "/chat"}
-          label={thread.group ? `ดูสมาชิกในห้อง ${name}` : `ดูโปรไฟล์ ${name}`}
-          onGroup={() => setMembersOpen(true)}
-        >
+        <IconButton aria-label="ย้อนกลับ" icon={<ChevronLeft className="size-6" strokeWidth={2.2} />} onClick={() => (window.history.length > 1 ? router.back() : router.push("/chat"))} />
+        <HeaderTarget group={Boolean(thread.group)} href={other ? `/users/${other.id}` : "/chat"} label={thread.group ? `ดูสมาชิกในห้อง ${name}` : `ดูโปรไฟล์ ${name}`} onGroup={() => setMembersOpen(true)}>
           {thread.group ? (
             <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sun-100 text-sun-700">
               <Users className="size-5" />
@@ -512,26 +530,35 @@ export function ChatThreadScreen() {
           <span className="min-w-0">
             <span className="flex items-center gap-1">
               <span className="truncate font-bold leading-tight text-ink">{name}</span>
-              {thread.pinned ? <span role="img" aria-label="ปักหมุดไว้" className="shrink-0"><ArtGlyph emoji="📌" className="text-[14px]" /></span> : null}
+              {thread.pinned ? (
+                <span role="img" aria-label="ปักหมุดไว้" className="shrink-0">
+                  <ArtGlyph emoji="📌" className="text-[14px]" />
+                </span>
+              ) : null}
             </span>
             <span className="block truncate text-xs text-ink-muted">
-              {thread.activityId
-                ? `กลุ่มกิจกรรม · ${thread.participantIds.length} คน · แตะเพื่อดูสมาชิก`
-                : thread.group
-                  ? `ผู้ซื้อ · ผู้ขาย · ไรเดอร์ (${thread.participantIds.length} คน) · แตะเพื่อดูสมาชิก`
-                  : `${nickname ? `${other?.name} · ` : ""}${thread.title}`}
+              {thread.activityId ? (
+                `กลุ่มกิจกรรม · ${thread.participantIds.length} คน · แตะเพื่อดูสมาชิก`
+              ) : thread.group ? (
+                `ผู้ซื้อ · ผู้ขาย · คนรับงาน (${thread.participantIds.length} คน) · แตะเพื่อดูสมาชิก`
+              ) : (
+                <>
+                  {other && presenceOf(other.id).online ? (
+                    <>
+                      <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-[#22c55e] align-middle" />
+                      <span className="font-medium text-[#15803d]">ออนไลน์</span>
+                      {" · "}
+                    </>
+                  ) : other ? (
+                    `${presenceOf(other.id).label} · `
+                  ) : null}
+                  {thread.title}
+                </>
+              )}
             </span>
           </span>
         </HeaderTarget>
-        {thread.group ? null : (
-          <IconButton
-            aria-label={`โทรหา ${name}`}
-            size="icon-sm"
-            variant={callable ? "soft" : "ghost"}
-            icon={<Phone />}
-            onClick={() => setCallOpen(true)}
-          />
-        )}
+        {thread.group ? null : <IconButton aria-label={`โทรหา ${name}`} size="icon-sm" variant={callable ? "soft" : "ghost"} icon={<Phone />} onClick={() => setCallOpen(true)} />}
         <IconButton aria-label="ความปลอดภัย: SOS รายงาน บล็อก" size="icon-sm" icon={<ShieldAlert />} onClick={() => setSafetyOpen(true)} />
         <IconButton aria-label="ตัวเลือกแชท" size="icon-sm" icon={<MoreHorizontal />} onClick={() => setMenuOpen(true)} />
       </header>
@@ -590,8 +617,8 @@ export function ChatThreadScreen() {
                 </span>
                 <span className="text-xs text-ink-soft">
                   {gig.ownerId === me?.id
-                    ? `ถามให้ครบ แล้วส่งใบเสนอราคา · ตั้งแต่ ${baht(gig.minPrice)} (ราคาเริ่มต้นของคุณ)`
-                    : `ราคาเริ่มต้น ${baht(gig.minPrice)} · รอใบเสนอราคา แล้วกดรับหรือปฏิเสธ · ยังไม่เก็บเงิน`}
+                    ? `คุยให้ครบ ตกลงกันได้แล้วกด “ส่งใบเสนอราคา” · ลูกค้ากดยอมรับ = ดีลเสร็จสิ้น เข้าไปอยู่ในงานของคุณ`
+                    : `คุยรายละเอียดให้ครบก่อน · พอตกลงกันได้ ฟรีแลนซ์จะส่งข้อเสนอมาให้ กดยอมรับ = ดีลเสร็จสิ้น · ยังไม่เก็บเงิน`}
                 </span>
               </span>
               <ChevronRight className="size-5 shrink-0" aria-hidden />
@@ -703,13 +730,13 @@ export function ChatThreadScreen() {
           return (
             <Fragment key={m.id}>
               {sep}
-              {!mine && firstOfGroup ? <p className="mb-1 mt-3 pl-10 text-xs font-semibold text-ink-soft">{nameOf(m.senderId)}</p> : null}
-              <div className={cn("flex items-start gap-2", mine ? "justify-end" : "justify-start", joinPrev ? "mt-0.5" : mine ? "mt-3" : "mt-0")}>
-                {!mine ? (
-                  <span className="w-8 shrink-0" aria-hidden>
-                    {firstOfGroup ? sender ? <Avatar name={sender.name} tone={sender.tone} src={sender.avatar} size="xs" /> : <Avatar name="?" size="xs" /> : null}
-                  </span>
-                ) : null}
+              {!mine && firstOfGroup ? (
+                <div className="mb-1 mt-3 flex items-center gap-1.5">
+                  {sender ? <Avatar name={sender.name} tone={sender.tone} src={sender.avatar} size="xs" /> : <Avatar name="?" size="xs" />}
+                  <p className="text-sm font-semibold text-ink-soft">{nameOf(m.senderId)}</p>
+                </div>
+              ) : null}
+              <div className={cn("flex items-start", mine ? "justify-end" : "justify-start", joinPrev ? "mt-0.5" : mine ? "mt-3" : "mt-0")}>
                 <div className={cn("flex max-w-[78%] flex-col", mine ? "items-end" : "items-start")}>
                   <div
                     className={cn(
@@ -749,19 +776,8 @@ export function ChatThreadScreen() {
             </Button>
           ) : (
             <>
-              {latestRequest ? null : (
-                <Button size="sm" className="flex-1" onClick={() => setRequestForm(true)}>
-                  ขอใบเสนอราคา
-                </Button>
-              )}
               {pendingQuote ? null : (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1 border-dashed"
-                  loading={demoQuote.pending}
-                  onClick={() => void demoQuote.mutate(thread.id)}
-                >
+                <Button size="sm" variant="secondary" className="flex-1 border-dashed" loading={demoQuote.pending} onClick={() => void demoQuote.mutate(thread.id)}>
                   DEMO: ฟรีแลนซ์ส่งใบเสนอราคา
                 </Button>
               )}
@@ -782,14 +798,7 @@ export function ChatThreadScreen() {
           </>
         ) : (
           <>
-            <IconButton
-              type="button"
-              aria-label="อัดข้อความเสียง"
-              variant="secondary"
-              icon={<Mic />}
-              loading={recorder.state === "starting" || sendVoice.pending}
-              onClick={() => void recorder.start()}
-            />
+            <IconButton type="button" aria-label="อัดข้อความเสียง" variant="secondary" icon={<Mic />} loading={recorder.state === "starting" || sendVoice.pending} onClick={() => void recorder.start()} />
             <label htmlFor="chat-input" className="sr-only">
               พิมพ์ข้อความ
             </label>
@@ -811,9 +820,9 @@ export function ChatThreadScreen() {
       <Sheet open={callOpen} onOpenChange={setCallOpen}>
         <SheetContent>
           <div className="flex flex-col items-center gap-2 pb-4 pt-1 text-center">
-            {other ? <Avatar name={other.name} tone={other.tone} src={other.avatar} verified={other.verified} size="lg" /> : null}
+            {other ? <Avatar name={other.name} tone={other.tone} src={other.avatar} verified={other.verified} size="mdm" /> : null}
             <SheetTitle>{callable ? `โทรหา ${name}` : "ยังโทรในห้องนี้ไม่ได้"}</SheetTitle>
-            <SheetDescription>{callable ? phone ?? "ไม่มีเบอร์ในระบบ" : callBlockedReason}</SheetDescription>
+            <SheetDescription>{callable ? (phone ?? "ไม่มีเบอร์ในระบบ") : callBlockedReason}</SheetDescription>
           </div>
           {callable ? (
             <div className="flex flex-col gap-3 pb-2">
@@ -868,20 +877,44 @@ export function ChatThreadScreen() {
                           setNickEdit(null);
                         }}
                       >
-                        <Input aria-label={`ชื่อเล่นของ ${u?.name ?? "สมาชิก"}`} value={nickDraft} onChange={(e) => setNickDraft(e.target.value)} maxLength={20} autoFocus autoComplete="off" placeholder={u?.name} className="h-10" />
-                        <Button type="submit" size="sm" loading={rename.pending}>บันทึก</Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => setNickEdit(null)}>ยกเลิก</Button>
+                        <Input
+                          aria-label={`ชื่อเล่นของ ${u?.name ?? "สมาชิก"}`}
+                          value={nickDraft}
+                          onChange={(e) => setNickDraft(e.target.value)}
+                          maxLength={20}
+                          autoFocus
+                          autoComplete="off"
+                          placeholder={u?.name}
+                          className="h-10"
+                        />
+                        <Button type="submit" size="sm" loading={rename.pending}>
+                          บันทึก
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setNickEdit(null)}>
+                          ยกเลิก
+                        </Button>
                       </form>
                     ) : (
                       <div className="flex items-center gap-1 rounded-xl hover:bg-ink/[0.03]">
-                        <Link href={mine ? "/profile" : `/users/${pid}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+                        <Link
+                          href={mine ? "/profile" : `/users/${pid}`}
+                          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+                        >
                           <Avatar name={u?.name ?? "สมาชิก"} tone={u?.tone} src={u?.avatar} verified={u?.verified} size="sm" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold text-ink">{nick || u?.name || "สมาชิก"}</span>
                             {nick ? <span className="block truncate text-xs text-ink-muted">ชื่อจริง {u?.name}</span> : null}
                           </span>
-                          {activity && pid === activity.hostId ? <Badge size="sm" tone="orange">ผู้ชวน</Badge> : null}
-                          {mine ? <Badge size="sm" tone="grass">คุณ</Badge> : null}
+                          {activity && pid === activity.hostId ? (
+                            <Badge size="sm" tone="orange">
+                              ผู้ชวน
+                            </Badge>
+                          ) : null}
+                          {mine ? (
+                            <Badge size="sm" tone="grass">
+                              คุณ
+                            </Badge>
+                          ) : null}
                         </Link>
                         {mine ? null : (
                           <IconButton
@@ -910,7 +943,16 @@ export function ChatThreadScreen() {
         </SheetContent>
       </Sheet>
 
-      <ChatOptionsSheet thread={thread} other={other} nickname={nickname} open={menuOpen} onOpenChange={setMenuOpen} onSafety={() => setSafetyOpen(true)} onMembers={thread.group ? () => setMembersOpen(true) : undefined} />
+      <ChatOptionsSheet
+        thread={thread}
+        other={other}
+        nickname={nickname}
+        role={threadRole}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        onSafety={() => setSafetyOpen(true)}
+        onMembers={thread.group ? () => setMembersOpen(true) : undefined}
+      />
 
       <Sheet open={Boolean(confirm)} onOpenChange={(v) => !v && setConfirm(null)}>
         <SheetContent>
@@ -930,7 +972,7 @@ export function ChatThreadScreen() {
                   if (res.ok) router.push(`/checkout?task=${res.value.id}`);
                 }}
               >
-                ยืนยัน ไปชำระเงิน
+                ยืนยัน · ไปหน้าชำระเงิน (ยังไม่ตัดเงิน)
               </Button>
             </div>
           ) : null}
@@ -957,7 +999,7 @@ export function ChatThreadScreen() {
                   if (res.ok) router.push(`/checkout?task=${res.value.id}`);
                 }}
               >
-                ยืนยัน ไปชำระเงิน
+                ยืนยัน · ไปหน้าชำระเงิน (ยังไม่ตัดเงิน)
               </Button>
             </div>
           ) : null}
@@ -975,9 +1017,6 @@ export function ChatThreadScreen() {
           open={quoteForm}
           onOpenChange={setQuoteForm}
         />
-      ) : null}
-      {gig && gig.ownerId !== me?.id ? (
-        <QuoteRequestSheet gig={gig} open={requestForm} onOpenChange={setRequestForm} />
       ) : null}
       {editOffer && req ? <OfferFormSheet request={req} previous={editOffer} open onOpenChange={(v) => !v && setEditOffer(null)} stayInChat /> : null}
       <Sheet open={safetyOpen} onOpenChange={setSafetyOpen}>

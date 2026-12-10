@@ -3,7 +3,29 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { BadgeCheck, Ban, BellPlus, BriefcaseBusiness, Clock3, Eye, Check, ChevronLeft, Flag, ImagePlus, Menu, MessageCircle, Palette, PencilLine, Pin, Plus, Share2, Store, Trash2, UserCheck, Users } from "lucide-react";
+import {
+  BadgeCheck,
+  Ban,
+  BellPlus,
+  BriefcaseBusiness,
+  Clock3,
+  Eye,
+  Check,
+  ChevronLeft,
+  Flag,
+  ImagePlus,
+  Menu,
+  MessageCircle,
+  Palette,
+  PencilLine,
+  Pin,
+  Plus,
+  Share2,
+  Store,
+  Trash2,
+  UserCheck,
+  Users,
+} from "lucide-react";
 import { ArtTile, StarGlyph } from "@/components/ui/task-art";
 import { data, useMutation, useQuery, type BannerTheme, type MarketItem, type ProfileReview, type StorefrontView, type UserSummary } from "@/lib/data";
 import { baht, shortDate, timeAgo } from "@/lib/format";
@@ -21,6 +43,8 @@ import { ProductArt } from "@/components/ui/market-art";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
+import { Coin } from "@/features/rewards/coin";
+import { ReviewFilter, type StarFilter } from "@/components/ui/review-filter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TopBar } from "@/components/ui/top-bar";
 import { ProductCard } from "@/features/market/market-cards";
@@ -47,19 +71,7 @@ export const BANNER_THEMES: Record<BannerTheme, { label: string; bg: string }> =
   lilac: { label: "ไลแลค", bg: "bg-gradient-to-br from-grape-100 to-sky-100" },
 };
 
-export function StorefrontBanner({
-  theme,
-  image,
-  headline,
-  className,
-  children,
-}: {
-  theme: BannerTheme;
-  image?: string;
-  headline?: string;
-  className?: string;
-  children?: React.ReactNode;
-}) {
+export function StorefrontBanner({ theme, image, headline, className, children }: { theme: BannerTheme; image?: string; headline?: string; className?: string; children?: React.ReactNode }) {
   const t = BANNER_THEMES[theme];
   return (
     <div className={cn("relative h-44 overflow-hidden", t.bg, className)}>
@@ -116,6 +128,8 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
   const { data: sf } = useQuery(`storefront:${id}`, () => data.getStorefront(id));
   const { data: items } = useQuery(`market:seller:${id}`, () => data.listMarketItems({ sellerId: id, sort: "popular" }));
   const { data: reviews } = useQuery(`profile-reviews:${id}`, () => data.listProfileReviews(id));
+  const [starFilter, setStarFilter] = useState<StarFilter>("all");
+  const shownReviews = (reviews ?? []).filter((r) => starFilter === "all" || Math.round(r.rating) === starFilter);
   const { data: gigs } = useQuery(`gigs:owner:${id}`, () => data.listGigs({ ownerId: id }));
   const sp = useSearchParams();
   const tabParam = sp.get("tab");
@@ -128,7 +142,8 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
   const block = useMutation(data.blockUser);
   const unblock = useMutation(data.unblockUser);
   const demoNew = useMutation(data.demoSellerPostNew);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  // ?review=1 (มาจากปุ่ม "รีวิวผู้ฝาก" หลังงานเสร็จ) เปิดแผ่นรีวิวให้เลย
+  const [reviewOpen, setReviewOpen] = useState(sp.get("review") === "1");
   const [blockOpen, setBlockOpen] = useState(false);
   const { guest, caps } = useCapabilities();
   const [gate, setGate] = useState(false);
@@ -138,7 +153,6 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
   const owner = !guest && (sf?.isMe ?? session?.userId === user.id);
   const isMe = owner && !preview;
   const blocked = session?.blockedUserIds.includes(user.id);
-  const pinned = (sf?.pinnedIds ?? []).map((pid) => items?.find((i) => i.id === pid)).filter((i): i is MarketItem => Boolean(i));
   const myReview = reviews?.find((r) => r.source === "profile" && r.fromId === session?.userId);
   // หัวหน้า = ชื่อคน (ร้านเป็นส่วนหนึ่งของโปรไฟล์)
   const displayName = user.name;
@@ -148,11 +162,10 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
   const gigRating = gigReviews ? (gigs ?? []).reduce((s, g) => s + g.rating * g.reviews.length, 0) / gigReviews : 0;
   const replyHours = gigs?.length ? Math.min(...gigs.map((g) => g.responseHours)) : 0;
   // แท็บแรก = งานหลักของคนนี้: บริการ (ถ้ามี) เว้นแต่ขายของได้มากกว่างานฟรีแลนซ์ชัดเจน
-  const servicesFirst = hasGigs && (!items?.length || gigOrders >= (sf?.soldTotal ?? 0));
   // บุคคลทั่วไปขายของในตลาดนักศึกษาไม่ได้ → ไม่มีแท็บสินค้า/ปุ่มลงขายที่กดแล้วเจอทางตัน
   const outsiderUser = isMe ? !caps.isKmutt : user.faculty.startsWith("บุคคลทั่วไป");
   const showItems = Boolean(items?.length) || (!outsiderUser && (isMe || !hasGigs));
-  const firstTab = tabParam === "services" || tabParam === "items" || tabParam === "reviews" ? tabParam : servicesFirst ? "services" : showItems ? "items" : "reviews";
+  const firstTab = tabParam === "services" || tabParam === "items" || tabParam === "reviews" ? tabParam : showItems ? "items" : hasGigs ? "services" : "reviews";
 
   const toggleFollow = async () => {
     if (guest) return setGate(true);
@@ -196,21 +209,14 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
         {own ? (
           <span className="w-2" />
         ) : (
-          <IconButton
-            aria-label="ย้อนกลับ"
-            variant="ghost"
-            size="icon-sm"
-            icon={<ChevronLeft className="size-6" />}
-            onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
-          />
+          <IconButton aria-label="ย้อนกลับ" variant="ghost" size="icon-sm" icon={<ChevronLeft className="size-6" />} onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} />
         )}
         <p className="flex min-w-0 flex-1 items-center gap-1 text-lg font-semibold text-ink">
           <span className="truncate">{displayName}</span>
           {user.verified ? <BadgeCheck className="size-4.5 shrink-0 fill-sky-500 text-white" aria-label="ยืนยันตัวตนแล้ว" /> : null}
         </p>
-        {isMe ? (
-          <IconButton aria-label="ตั้งค่า" variant="ghost" size="icon-sm" icon={<Menu className="size-6" />} onClick={() => router.push("/settings")} />
-        ) : null}
+        {isMe ? <IconButton aria-label="เหรียญและรางวัล" variant="ghost" size="icon-sm" icon={<Coin className="size-6 text-[13px]" />} onClick={() => router.push("/rewards")} /> : null}
+        {isMe ? <IconButton aria-label="ตั้งค่า" variant="ghost" size="icon-sm" icon={<Menu className="size-6" />} onClick={() => router.push("/settings")} /> : null}
       </div>
 
       {/* แบนเนอร์ด้านหลัง (ธีม/รูปที่ร้านตั้ง) · รูปโปรไฟล์ซ้อนขอบล่าง (D-074) */}
@@ -220,12 +226,6 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
         {/* รูป (วงแหวนสีธีมร้านแบบสตอรี่) + ตัวเลข 3 ช่องข้างรูปแบบ IG: ผู้ติดตาม · กำลังติดตาม · รีวิว */}
         <div className="-mt-12 flex items-end gap-3">
           <div className="relative shrink-0">
-            {sf?.headline ? (
-              <p className="absolute bottom-[calc(100%-14px)] left-1/2 z-10 w-max max-w-[128px] -translate-x-1/2 rounded-2xl bg-white px-2.5 py-1.5 text-center text-xs font-medium leading-snug text-ink shadow-soft">
-                <KeepWords text={sf.headline} />
-                <span aria-hidden className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45 bg-white" />
-              </p>
-            ) : null}
             <span className={cn("flex rounded-full p-[3px]", BANNER_THEMES[sf?.theme ?? "orange"].bg)}>
               <span className="flex rounded-full bg-cream p-[3px]">
                 <Avatar name={user.name} tone={user.tone} src={user.avatar} size="xl" />
@@ -258,7 +258,11 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm">
               <Store className="size-4 shrink-0 text-orange-700" aria-hidden />
               {sf.shopName ? <span className="font-medium text-orange-700">ร้าน {sf.shopName}</span> : null}
-              {sf.soldTotal ? <span className="text-ink-soft">{sf.shopName ? "· " : ""}ขายแล้ว {sf.soldTotal} ชิ้น</span> : null}
+              {sf.soldTotal ? (
+                <span className="text-ink-soft">
+                  {sf.shopName ? "· " : ""}ขายแล้ว {sf.soldTotal} ชิ้น
+                </span>
+              ) : null}
             </p>
           ) : null}
           {user.bio ? <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink">{user.bio}</p> : null}
@@ -313,26 +317,10 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
           )}
         </div>
 
-        {pinned.length ? (
-          <section aria-labelledby="sf-pinned" className="mt-6 flex flex-col gap-3">
-            <h2 id="sf-pinned" className="flex items-center gap-1.5 text-lg font-semibold">
-              <Pin className="size-4 fill-orange-500 text-orange-700" aria-hidden />
-              สินค้าแนะนำ
-            </h2>
-            <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-3">
-              {pinned.map((item) => (
-                <li key={item.id} className="w-40 shrink-0">
-                  <ProductCard item={item} seller={user} highlightNew={false} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
         <Tabs key={firstTab} defaultValue={firstTab} className="mt-5">
-          <TabsList>
-            {hasGigs || (isMe && tabParam === "services") ? <TabsTrigger value="services">บริการ{gigs ? ` (${gigs.length})` : ""}</TabsTrigger> : null}
+          <TabsList className="gap-0.5 rounded-xl p-0.5 [&>button]:h-9 [&>button]:rounded-lg [&>button]:text-[13px]">
             {showItems ? <TabsTrigger value="items">สินค้า{items ? ` (${items.length})` : ""}</TabsTrigger> : null}
+            {hasGigs || (isMe && tabParam === "services") ? <TabsTrigger value="services">บริการ{gigs ? ` (${gigs.length})` : ""}</TabsTrigger> : null}
             <TabsTrigger value="reviews">รีวิว{sf || reviews ? ` (${Math.max(sf?.reviewCount ?? 0, reviews?.length ?? 0)})` : ""}</TabsTrigger>
             <TabsTrigger value="about">ข้อมูล</TabsTrigger>
           </TabsList>
@@ -342,7 +330,7 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
               <ul className="flex flex-col gap-3">
                 {gigs.map((g) => (
                   <li key={g.id}>
-                    <GigCard gig={g} owner={user} />
+                    <GigCard gig={g} compact />
                   </li>
                 ))}
               </ul>
@@ -369,17 +357,17 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
             {!items ? (
               <ListSkeleton rows={2} />
             ) : items.length ? (
-              <ShopSections items={items} seller={user} />
+              <ShopSections items={items} seller={user} pinnedIds={sf?.pinnedIds ?? []} />
             ) : (
               <EmptyState
                 goose={null}
                 title={isMe ? "หน้าร้านยังว่างอยู่" : "ยังไม่มีของขาย"}
-                description={isMe ? "ลงขายของชิ้นแรก แล้วผู้ติดตามจะได้รับแจ้งเตือน" : "กดติดตามไว้ ลงของใหม่เมื่อไรจะแจ้งเตือน"}
+                description={isMe ? "เปิดร้านแล้วเพิ่มสินค้าชิ้นแรก ผู้ติดตามจะได้รับแจ้งเตือน" : "กดติดตามไว้ ลงของใหม่เมื่อไรจะแจ้งเตือน"}
                 action={
                   isMe ? (
                     <Button asChild>
-                      <Link href="/market/new">
-                        <Plus aria-hidden /> ลงขายของ
+                      <Link href="/shop/new">
+                        <Plus aria-hidden /> เปิดร้านขายของ
                       </Link>
                     </Button>
                   ) : undefined
@@ -449,13 +437,15 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
                 {`ให้ดาวทั้งหมด ${sf.reviewCount} ครั้ง · แสดงรีวิวที่เขียนข้อความไว้ ${reviews.length} รายการ`}
               </p>
             ) : null}
+            {reviews ? <ReviewFilter ratings={reviews.map((r) => r.rating)} value={starFilter} onChange={setStarFilter} /> : null}
             {!reviews ? (
               <ListSkeleton rows={2} />
             ) : reviews.length ? (
               <ul className="flex flex-col gap-2.5">
-                {reviews.map((r) => (
+                {shownReviews.map((r) => (
                   <ReviewItem key={r.id} review={r} from={users?.find((u) => u.id === r.fromId)} />
                 ))}
+                {shownReviews.length === 0 ? <li className="py-4 text-center text-sm text-ink-muted">{`ยังไม่มีรีวิว ${starFilter} ดาว`}</li> : null}
               </ul>
             ) : (
               <p className="py-4 text-center text-sm text-ink-muted">ยังไม่มีรีวิว</p>
@@ -543,61 +533,15 @@ function ProfileStat({ value, label, href }: { value: React.ReactNode; label: st
 }
 
 /** สินค้าในร้านแยกตามหมวดย่อยที่ร้านมี: เลือกหมวดจากชิป หรือดูทั้งหมดแบบเป็นกลุ่ม */
-function ShopSections({ items, seller }: { items: MarketItem[]; seller: UserSummary }) {
-  const [picked, setPicked] = useState("all");
-  const groups = useMemo(() => {
-    const map = new Map<string, MarketItem[]>();
-    for (const item of items) map.set(item.section, [...(map.get(item.section) ?? []), item]);
-    return [...map.entries()].map(([name, list]) => ({ name, items: list }));
-  }, [items]);
-  const active = groups.some((g) => g.name === picked) ? picked : "all";
-  const shown = active === "all" ? groups : groups.filter((g) => g.name === active);
-  const many = groups.length > 1;
-
+/** รายการสินค้าในร้าน: เรียงรายการเดียว ไม่แยกหมวด (ปักหมุดขึ้นก่อน) */
+function ShopSections({ items, seller, pinnedIds }: { items: MarketItem[]; seller: UserSummary; pinnedIds: string[] }) {
+  const sorted = useMemo(() => [...items].sort((a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id))), [items, pinnedIds]);
   return (
-    <div className="flex flex-col gap-5">
-      {many ? (
-        <div role="radiogroup" aria-label="หมวดหมู่ในร้าน" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-1">
-          <SectionPill selected={active === "all"} onClick={() => setPicked("all")} label="ทั้งหมด" count={items.length} />
-          {groups.map((g) => (
-            <SectionPill key={g.name} selected={active === g.name} onClick={() => setPicked(g.name)} label={g.name} count={g.items.length} />
-          ))}
-        </div>
-      ) : null}
-      {shown.map((g) => (
-        <section key={g.name} aria-label={`หมวด ${g.name}`} className="flex flex-col gap-2.5">
-          {many && active === "all" ? (
-            <h3 className="flex items-baseline gap-2 text-base font-semibold text-ink">
-              {g.name}
-              <span className="text-sm font-normal text-ink-muted">{g.items.length} ชิ้น</span>
-            </h3>
-          ) : null}
-          <div className="grid grid-cols-2 gap-3">
-            {g.items.map((item) => (
-              <ProductCard key={item.id} item={item} seller={seller} highlightNew={false} />
-            ))}
-          </div>
-        </section>
+    <div className="flex flex-col gap-2.5">
+      {sorted.map((item) => (
+        <ProductCard key={item.id} item={item} seller={seller} highlightNew={false} compact />
       ))}
     </div>
-  );
-}
-
-function SectionPill({ selected, onClick, label, count }: { selected: boolean; onClick: () => void; label: string; count: number }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onClick}
-      className={cn(
-        "press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-4 text-sm outline-none transition-colors focus-visible:ring-4 focus-visible:ring-orange-500/30",
-        selected ? "border-orange-500 bg-orange-50 font-semibold text-orange-700" : "border-transparent bg-white font-medium text-ink shadow-soft",
-      )}
-    >
-      {label}
-      <span className={cn("rounded-full px-1.5 text-xs", selected ? "bg-orange-500 text-ink" : "bg-cream-deep text-ink-muted")}>{count}</span>
-    </button>
   );
 }
 
@@ -811,9 +755,14 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
                       setTheme(k);
                       setImage(undefined);
                     }}
-                    className={cn("press flex flex-col items-center gap-1.5 rounded-2xl p-1.5 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", on ? "bg-orange-100 ring-2 ring-orange-500" : "bg-white shadow-soft")}
+                    className={cn(
+                      "press flex flex-col items-center gap-1.5 rounded-2xl p-1.5 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                      on ? "bg-orange-100 ring-2 ring-orange-500" : "bg-white shadow-soft",
+                    )}
                   >
-                    <span className={cn("grid h-14 w-full place-items-center rounded-xl", BANNER_THEMES[k].bg)}>{on ? <Check className="size-5 text-white drop-shadow" strokeWidth={3} aria-hidden /> : null}</span>
+                    <span className={cn("grid h-14 w-full place-items-center rounded-xl", BANNER_THEMES[k].bg)}>
+                      {on ? <Check className="size-5 text-white drop-shadow" strokeWidth={3} aria-hidden /> : null}
+                    </span>
                     <span className="text-xs font-semibold text-ink">{BANNER_THEMES[k].label}</span>
                   </button>
                 );
@@ -1028,10 +977,10 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
             </ul>
           ) : (
             <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 text-center shadow-soft">
-              <p className="text-sm text-ink-muted">ยังไม่มีสินค้า ลงขายก่อนแล้วค่อยปักหมุด</p>
+              <p className="text-sm text-ink-muted">ยังไม่มีสินค้า เปิดร้านและเพิ่มสินค้าก่อนแล้วค่อยปักหมุด</p>
               <Button asChild size="sm">
-                <Link href="/market/new">
-                  <Plus aria-hidden /> ลงขายของ
+                <Link href="/shop/new">
+                  <Plus aria-hidden /> เปิดร้านขายของ
                 </Link>
               </Button>
             </div>
@@ -1060,17 +1009,7 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
 }
 
 /** ตั้งหมวดย่อยให้สินค้าแต่ละชิ้น (พิมพ์ใหม่หรือเลือกหมวดที่มี) — ว่าง = หมวดอัตโนมัติ */
-function SectionEditor({
-  items,
-  saved,
-  value,
-  onChange,
-}: {
-  items: MarketItem[];
-  saved: Record<string, string>;
-  value: Record<string, string>;
-  onChange: (v: Record<string, string>) => void;
-}) {
+function SectionEditor({ items, saved, value, onChange }: { items: MarketItem[]; saved: Record<string, string>; value: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
   // หมวดอัตโนมัติ = หมวดตอนนี้ ถ้ายังไม่เคยตั้งเอง
   const auto = (item: MarketItem) => (saved[item.id] ? null : item.section);
   const resolved = (item: MarketItem) => value[item.id]?.trim() || auto(item) || "อื่น ๆ";
@@ -1164,9 +1103,7 @@ export function FollowersScreen() {
           {sf && sf.baseFollowers ? <p className="text-sm text-ink-muted">รวมผู้ติดตามตัวอย่างอีก {sf.baseFollowers} คน (ข้อมูลเดโม)</p> : null}
           {loading && !followers ? <ListSkeleton rows={3} /> : followers?.length ? list(followers) : <EmptyState goose={null} title="ยังไม่มีผู้ติดตาม" description="ลงของน่าสนใจ แล้วชวนลูกค้ากดติดตามหน้าร้าน" />}
         </TabsContent>
-        <TabsContent value="following">
-          {following?.length ? list(following) : <EmptyState goose={null} title="ยังไม่ได้ติดตามใคร" description="กดติดตามร้านที่ชอบ จะได้รู้เมื่อมีของใหม่" />}
-        </TabsContent>
+        <TabsContent value="following">{following?.length ? list(following) : <EmptyState goose={null} title="ยังไม่ได้ติดตามใคร" description="กดติดตามร้านที่ชอบ จะได้รู้เมื่อมีของใหม่" />}</TabsContent>
       </Tabs>
     </>
   );

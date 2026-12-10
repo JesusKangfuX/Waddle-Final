@@ -23,7 +23,7 @@ const GROUPS: Group[] = [
     items: [
       { href: "/food", title: "สั่งอาหารในมอ", hint: "หอหญิง หอชาย KFC ร้านแบรนด์", emoji: "🍜" },
       { href: "/market", title: "ตลาดนักศึกษา", hint: "ขนม ของทำมือ ของมือสอง", emoji: "🛍" },
-      { href: "/market/new", title: "ลงขายของ", hint: "ขายของในตลาดนักศึกษา", emoji: "🛒" },
+      { href: "/shop/new", title: "เปิดร้านขายของ", hint: "ขายของในตลาดนักศึกษา", emoji: "🛒" },
       { href: "/shop/manage", title: "ร้านของฉัน", hint: "เปิดร้าน จัดเมนู รับออเดอร์", emoji: "🏪" },
       { href: "/favorites", title: "รายการโปรด", hint: "ร้านและเมนูที่กดใจไว้", emoji: "⭐" },
     ],

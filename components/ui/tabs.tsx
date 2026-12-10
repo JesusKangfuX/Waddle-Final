@@ -10,13 +10,7 @@ function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive
 
 /** Segmented: แท็บแบบเม็ดบนพื้น cream-deep */
 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      className={cn("flex w-full items-center gap-1 rounded-2xl bg-cream-deep p-1", className)}
-      {...props}
-    />
-  );
+  return <TabsPrimitive.List data-slot="tabs-list" className={cn("flex w-full items-center gap-1 rounded-2xl bg-cream-deep p-1", className)} {...props} />;
 }
 
 function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {

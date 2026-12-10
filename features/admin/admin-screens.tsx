@@ -20,7 +20,7 @@ import { Notice } from "@/components/ui/notice";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge, StatusTracker } from "@/components/ui/status-tracker";
 import { RatingStars } from "@/components/ui/task-bits";
-import { HandoffPhoto, Receipt, shortRef } from "@/components/ui/task-blocks";
+import { HandoffPhoto, Receipt } from "@/components/ui/task-blocks";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const REPORT_REASON: Record<Report["reason"], string> = {
@@ -187,7 +187,7 @@ export function AdminDisputeScreen() {
         <div>
           <h1 className="font-display text-2xl font-bold">{task.title}</h1>
           <p className="text-sm text-ink-muted">
-            {taskKindLabel(task)} · {shortRef(task.id)}
+            {taskKindLabel(task)} · <span className="font-mono font-semibold text-ink">{task.id}</span>
           </p>
         </div>
       </div>

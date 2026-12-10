@@ -5,9 +5,11 @@ import type { Tone } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
 const SIZES = {
+  "2xs": "size-[22px] text-[10px]",
   xs: "size-7 text-xs",
   sm: "size-9 text-sm",
   md: "size-12 text-lg",
+  mdm: "size-14 text-xl",
   lg: "size-16 text-2xl",
   xl: "size-24 text-4xl",
 } as const;
@@ -180,6 +182,7 @@ export function Avatar({
   tone = "sky",
   size = "md",
   verified = false,
+  online = false,
   src,
   className,
 }: {
@@ -187,6 +190,8 @@ export function Avatar({
   tone?: Tone;
   size?: keyof typeof SIZES;
   verified?: boolean;
+  /** จุดเขียว = ออนไลน์อยู่ */
+  online?: boolean;
   /** รูปโปรไฟล์: data URL / URL หรือ "preset:<key>" */
   src?: string;
   className?: string;
@@ -216,9 +221,16 @@ export function Avatar({
           {initialOf(name)}
         </span>
       )}
+      {online ? (
+        <span
+          role="img"
+          aria-label="ออนไลน์อยู่"
+          className="absolute bottom-0 right-0 size-3.5 rounded-full border-2 border-white bg-[#22c55e] shadow-[0_0_0_1px_rgba(34,197,94,0.25),0_0_5px_rgba(34,197,94,0.5)]"
+        />
+      ) : null}
       {verified ? (
         <span className="absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-white">
-          <BadgeCheck className="size-5 fill-sky-500 text-white" aria-label="ยืนยันตัวตน มจธ. แล้ว" />
+          <BadgeCheck className={cn(size === "xs" || size === "sm" ? "size-3.5" : "size-5", "fill-sky-500 text-white")} aria-label="ยืนยันตัวตน มจธ. แล้ว" />
         </span>
       ) : null}
     </span>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { Bike, Clock, DoorOpen, MapPin, Plus, Store as StoreIcon, TriangleAlert, Users } from "lucide-react";
 import { data, useQuery } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
@@ -31,19 +32,43 @@ export function StoreScreen() {
   const now = useNow(30_000);
   const roundLeft = Boolean(round && now && Date.parse(round.departAt) <= now);
 
+  const [sec, setSec] = useState<string>("all");
   if (loading && !store) return <PageSkeleton />;
   if (!store)
     return (
       <>
         <TopBar title="ไม่พบร้าน" backHref="/food" />
-        <EmptyState goose="error" title="ไม่พบร้านนี้" description="ร้านอาจปิดหรือถูกลบไปแล้ว" action={<Button asChild><Link href="/food">ดูร้านอื่น</Link></Button>} />
+        <EmptyState
+          goose="error"
+          title="ไม่พบร้านนี้"
+          description="ร้านอาจปิดหรือถูกลบไปแล้ว"
+          action={
+            <Button asChild>
+              <Link href="/food">ดูร้านอื่น</Link>
+            </Button>
+          }
+        />
       </>
     );
 
-  const bestIds = new Set((menu ?? []).filter((m) => m.popular && !m.soldOut).slice(0, 8).map((m) => m.id));
+  const bestIds = new Set(
+    (menu ?? [])
+      .filter((m) => m.popular && !m.soldOut)
+      .slice(0, 8)
+      .map((m) => m.id),
+  );
   const sections = Array.from(new Set(menu?.filter((m) => !(m.section === "ขายดี" && bestIds.has(m.id))).map((m) => m.section) ?? []));
   // เมนูขายดี: เมนูที่ร้านติดป้ายขายดี (สั่งได้อยู่) เรียงไม่เกิน 8 อัน
   const best = (menu ?? []).filter((m) => m.popular && !m.soldOut).slice(0, 8);
+  const shownSections = sec === "all" ? sections : sections.filter((x) => x === sec);
+  // ร้านนักศึกษา: โชว์เป็นการ์ดสินค้า (กริด) + สินค้ามาใหม่ แทนรายการยาว
+  const shop = Boolean(store.ownerId);
+  const fresh = shop
+    ? (menu ?? [])
+        .filter((m) => !m.soldOut)
+        .slice(-6)
+        .reverse()
+    : [];
 
   return (
     <>
@@ -90,8 +115,10 @@ export function StoreScreen() {
                 <>
                   <RatingStars value={store.rating} /> ({store.ratingCount})
                 </>
+              ) : store.canteen ? (
+                "ยังไม่มีรีวิว"
               ) : (
-                store.canteen ? "ยังไม่มีรีวิว" : "ร้านใหม่ · ยังไม่มีรีวิว"
+                "ร้านใหม่ · ยังไม่มีรีวิว"
               )}
             </span>
             <span className="inline-flex items-center gap-1">
@@ -116,8 +143,16 @@ export function StoreScreen() {
           <div className="flex flex-col gap-2 rounded-2xl bg-grass-100 p-3 text-sm text-ink-soft">
             <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
               <StoreIcon className="size-4" aria-hidden /> ร้านของนักศึกษา มจธ.
-              {store.homemade ? <Badge tone="sun" size="sm">ทำเอง</Badge> : null}
-              {store.preorder ? <Badge tone="sky" size="sm">รับพรีออเดอร์</Badge> : null}
+              {store.homemade ? (
+                <Badge tone="sun" size="sm">
+                  ทำเอง
+                </Badge>
+              ) : null}
+              {store.preorder ? (
+                <Badge tone="sky" size="sm">
+                  รับพรีออเดอร์
+                </Badge>
+              ) : null}
             </p>
             <p className="flex items-center gap-1.5">
               <MapPin className="size-4 shrink-0" aria-hidden />
@@ -140,7 +175,57 @@ export function StoreScreen() {
                 : "กำลังสั่งรวมรอบ — เมนูที่เลือกจะไปกับคนรับงานรอบนี้"}
           </div>
         ) : null}
-        {best.length ? (
+        {sections.length > 1 ? (
+          <div role="radiogroup" aria-label="หมวดเมนู" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+            {["all", ...sections].map((x) => (
+              <button
+                key={x}
+                type="button"
+                role="radio"
+                aria-checked={sec === x}
+                onClick={() => setSec(x)}
+                className={cn(
+                  "press h-10 shrink-0 rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                  sec === x ? "bg-ink text-white" : "bg-white text-ink-soft shadow-soft",
+                )}
+              >
+                {x === "all" ? "ทั้งหมด" : x}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {shop && fresh.length && sec === "all" ? (
+          <section aria-labelledby="fresh-items" className="flex flex-col gap-2.5">
+            <h2 id="fresh-items" className="text-lg font-bold text-ink">
+              สินค้ามาใหม่
+            </h2>
+            <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2">
+              {fresh.map((m) => (
+                <li key={m.id} className="relative w-[148px] shrink-0 snap-start">
+                  <Link
+                    href={`/food/${store.id}/${m.id}${roundId ? `?round=${roundId}` : ""}`}
+                    className="press group flex flex-col rounded-[22px] bg-white p-2 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
+                  >
+                    <span className="relative block aspect-square overflow-hidden rounded-[16px] bg-cream">
+                      {m.photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าของร้าน
+                        <img src={m.photo} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      ) : (
+                        <span className="grid size-full place-items-center">
+                          <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-2 line-clamp-2 min-h-10 px-0.5 text-sm font-semibold leading-snug text-ink">{m.name}</span>
+                    <span className="px-0.5 text-base font-bold text-orange-600">{baht(m.price)}</span>
+                  </Link>
+                  <FavoriteButton itemId={m.id} name={m.name} className="absolute right-3.5 top-3.5 z-10 size-8" />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {best.length && sec === "all" ? (
           <section aria-labelledby="best-sellers" className="flex flex-col gap-3">
             <div className="flex items-end justify-between">
               <div>
@@ -150,7 +235,7 @@ export function StoreScreen() {
                 <p className="text-sm text-ink-muted">ที่คนสั่งกันเยอะที่สุดในร้านนี้</p>
               </div>
             </div>
-            <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 pt-1">
+            <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 pt-1">
               {best.map((m, i) => {
                 const disabled = !store.isOpen;
                 const card = (
@@ -164,7 +249,9 @@ export function StoreScreen() {
                           <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" />
                         </span>
                       )}
-                      <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-soft", i === 0 ? "bg-red-600 text-white" : "bg-sun-300 text-ink")}>{i === 0 ? "อันดับ 1" : `#${i + 1}`}</span>
+                      <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-soft", i === 0 ? "bg-red-600 text-white" : "bg-sun-300 text-ink")}>
+                        {i === 0 ? "อันดับ 1" : `#${i + 1}`}
+                      </span>
                     </span>
                     <span className="mt-2 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-ink">{m.name}</span>
                     <span className="line-clamp-1 text-xs text-ink-muted">{m.description}</span>
@@ -185,7 +272,10 @@ export function StoreScreen() {
                         {card}
                       </div>
                     ) : (
-                      <Link href={`/food/${store.id}/${m.id}${roundId ? `?round=${roundId}` : ""}`} className="press group flex h-full flex-col rounded-[24px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40">
+                      <Link
+                        href={`/food/${store.id}/${m.id}${roundId ? `?round=${roundId}` : ""}`}
+                        className="press group flex h-full flex-col rounded-[24px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
+                      >
                         {card}
                       </Link>
                     )}
@@ -196,27 +286,63 @@ export function StoreScreen() {
             </ul>
           </section>
         ) : null}
-        {sections.map((section) => (
+        {shownSections.map((section) => (
           <section key={section} aria-labelledby={`sec-${section}`} className="flex flex-col gap-2">
             <h2 id={`sec-${section}`} className="text-lg font-bold">
               {section}
             </h2>
-            <ul className="flex flex-col divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white shadow-soft">
+            <ul className={shop ? "grid grid-cols-2 gap-3" : "flex flex-col divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white shadow-soft"}>
               {menu
                 ?.filter((m) => m.section === section && !(m.section === "ขายดี" && bestIds.has(m.id)))
                 .map((m) => {
                   const disabled = m.soldOut || !store.isOpen;
+                  const gridCard = (
+                    <>
+                      <span className="relative block aspect-square overflow-hidden rounded-[16px] bg-cream">
+                        {m.photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าของร้าน
+                          <img src={m.photo} alt="" className={cn("size-full object-cover transition-transform duration-500 group-hover:scale-105", disabled && "grayscale")} />
+                        ) : (
+                          <span className="grid size-full place-items-center">
+                            <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" className={disabled ? "grayscale" : undefined} />
+                          </span>
+                        )}
+                        {m.soldOut ? <span className="absolute inset-0 grid place-items-center bg-ink/45 text-sm font-bold text-white">หมด</span> : null}
+                        {m.popular && !m.soldOut ? <span className="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">ขายดี</span> : null}
+                      </span>
+                      <span className="mt-2 line-clamp-2 min-h-10 px-0.5 text-sm font-semibold leading-snug text-ink">{m.name}</span>
+                      <span className="line-clamp-1 px-0.5 text-xs text-ink-muted">{m.description}</span>
+                      <span className="mt-1 flex items-center justify-between px-0.5">
+                        <span className="text-base font-bold text-orange-600">{baht(m.price)}</span>
+                        {!disabled ? (
+                          <span className="grid size-8 place-items-center rounded-full bg-ink">
+                            <Plus className="size-[18px] text-white" strokeWidth={3} aria-hidden />
+                          </span>
+                        ) : m.stock !== undefined && !m.soldOut ? (
+                          <span className="text-xs text-ink-muted">เหลือ {m.stock}</span>
+                        ) : null}
+                      </span>
+                    </>
+                  );
                   const content = (
                     <>
                       <div className="min-w-0 flex-1">
                         <p className="flex items-center gap-2 font-semibold text-ink">
                           {m.name}
-                          {m.popular ? <Badge tone="orange" size="sm">ขายดี</Badge> : null}
+                          {m.popular ? (
+                            <Badge tone="orange" size="sm">
+                              ขายดี
+                            </Badge>
+                          ) : null}
                         </p>
                         <p className="line-clamp-1 text-sm text-ink-muted">{m.description}</p>
                         <p className="mt-1 font-bold text-ink">
                           {baht(m.price)}
-                          {m.soldOut ? <span className="ml-2 text-sm font-semibold text-red-700">หมด</span> : m.stock !== undefined ? <span className="ml-2 text-sm font-normal text-ink-muted">เหลือ {m.stock}</span> : null}
+                          {m.soldOut ? (
+                            <span className="ml-2 text-sm font-semibold text-red-700">หมด</span>
+                          ) : m.stock !== undefined ? (
+                            <span className="ml-2 text-sm font-normal text-ink-muted">เหลือ {m.stock}</span>
+                          ) : null}
                         </p>
                       </div>
                       <div className="relative shrink-0">
@@ -235,6 +361,24 @@ export function StoreScreen() {
                       </div>
                     </>
                   );
+                  if (shop)
+                    return (
+                      <li key={m.id} className="relative">
+                        {disabled ? (
+                          <div className="flex h-full flex-col rounded-[22px] bg-white p-2 opacity-70 shadow-soft" aria-disabled>
+                            {gridCard}
+                          </div>
+                        ) : (
+                          <Link
+                            href={`/food/${store.id}/${m.id}${roundId ? `?round=${roundId}` : ""}`}
+                            className="press group flex h-full flex-col rounded-[22px] bg-white p-2 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
+                          >
+                            {gridCard}
+                          </Link>
+                        )}
+                        <FavoriteButton itemId={m.id} name={m.name} className="absolute right-3.5 top-3.5 z-10 size-8" />
+                      </li>
+                    );
                   return (
                     <li key={m.id}>
                       {disabled ? (

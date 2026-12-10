@@ -3,17 +3,7 @@ import { StarGlyph } from "@/components/ui/task-art";
 import { cn } from "@/lib/utils";
 
 /** เบอร์/เลขห้อง — ซ่อนจนกว่าคนรับงาน */
-export function MaskedContact({
-  revealed,
-  phone,
-  detail,
-  className,
-}: {
-  revealed: boolean;
-  phone?: string;
-  detail?: string;
-  className?: string;
-}) {
+export function MaskedContact({ revealed, phone, detail, className }: { revealed: boolean; phone?: string; detail?: string; className?: string }) {
   if (!revealed) {
     return (
       <p className={cn("flex items-center gap-2 text-sm text-ink-muted", className)}>

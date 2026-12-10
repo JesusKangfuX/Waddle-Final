@@ -2,12 +2,31 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Bell, BriefcaseBusiness, Check, ChevronRight, Clock3, Eye, FlaskConical, Laptop, MapPin, Megaphone, MessageCircle, PackageCheck, PauseCircle, PencilLine, Plus, Trash2, Wallet } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ImagePlus,
+  Bell,
+  BriefcaseBusiness,
+  Check,
+  ChevronRight,
+  Clock3,
+  Eye,
+  FlaskConical,
+  Laptop,
+  MapPin,
+  Megaphone,
+  MessageCircle,
+  PackageCheck,
+  PencilLine,
+  Plus,
+  Trash2,
+  Wallet,
+  ArrowDownToLine,
+} from "lucide-react";
 import { data, useMutation, useQuery, type ChatThread, type Gig, type JobPost, type PortfolioItem, type SkillCategory, type Task, type Tone, type WorkMode } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
 import { TONE_SOFT_BG, effectiveFee } from "@/lib/services";
-import { CUSTOM_TYPE_MAX, FREELANCE_RULE, ONSITE_RULE, jobPriceShort, parseTags, SKILL_CATEGORIES, SKILL_EMOJI, skillOf, TAG_LIMIT, WORK_MODE } from "@/lib/skills";
+import { CUSTOM_TYPE_MAX, PORTFOLIO_MAX, FREELANCE_RULE, ONSITE_RULE, jobPriceShort, parseTags, SKILL_CATEGORIES, SKILL_EMOJI, skillOf, TAG_LIMIT, WORK_MODE } from "@/lib/skills";
 import { taskEmoji } from "@/lib/campus";
 import { ArtGlyph, ArtTile, useTaskEmoji } from "@/components/ui/task-art";
 import { toast } from "@/lib/toast";
@@ -16,7 +35,7 @@ import { ArtIcon } from "@/components/ui/art-icon";
 import { WaddleLogo } from "@/components/ui/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,12 +46,13 @@ import { useAvailability } from "@/features/provider/availability";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TaskCard } from "@/components/ui/task-card";
+import { PartTabs } from "@/features/tasks/tasks-screen";
+import { fileToImage } from "@/components/ui/poster-picker";
 import { ResetDemoButton } from "@/components/ui/reset-demo";
 import { TopBar } from "@/components/ui/top-bar";
 import { GigCover, SkillIcon, SkillTag, WorkModeTag } from "@/features/freelance/freelance-bits";
-import { walletSummary } from "@/features/provider/earnings";
+import { useWorkMoney } from "@/features/provider/work-wallet";
 import { cn } from "@/lib/utils";
 
 /* ================================================================== */
@@ -67,10 +87,7 @@ export function nextStepFor(t: Task, shop = false): Step | null {
 }
 
 /** เงินที่ฉันได้จากงานนี้: ฟรีแลนซ์/ออเดอร์ร้าน = ยอดเต็ม · งานหิ้ว/ส่งของตลาด = ค่าหิ้ว */
-const earnOf = (t: Task, shop = false) => (t.kind === "freelance" || shop ? t.total : t.fee);
-
-/** ชื่อออเดอร์ร้าน: "ออเดอร์ร้าน: คุกกี้ × 2, …" */
-const shopOrderTitle = (t: Task) => `ออเดอร์ร้าน: ${t.items.map((i) => `${i.name} × ${i.qty}`).join(", ") || t.title}`;
+const earnOf = (t: Task, shop = false): number => (t.kind === "freelance" || shop ? t.total : t.fee);
 
 /** ออเดอร์ของร้านฉัน (ฉันเป็นผู้ขาย ไม่ใช่งานหิ้ว) */
 function useShopOrderCheck() {
@@ -86,55 +103,45 @@ export function ProviderHomeScreen() {
   const router = useRouter();
   const { data: me } = useQuery("me", () => data.getMe());
   const { data: session } = useQuery("session", () => data.getSession());
-  // โหมดจ้าง/ฝากงานอยู่ → หน้าแรกโหมดรับงานไม่ควรเปิด (กดย้อนกลับหลังเปลี่ยนโหมด · บุ๊กมาร์ก) — กลับหน้าแรกของโหมดปัจจุบัน
+  // โหมดจ้าง/ฝากงานอยู่ → หน้าแรกโหมดรับงานไม่ควรเปิด (กดย้อนกลับหลังเปลี่ยนโหมด)
   useEffect(() => {
     if (session?.loggedIn && session.role !== "ant") router.replace("/");
   }, [session, router]);
   const { data: jobs } = useQuery("my-jobs", () => data.listMyJobs());
   const { data: threads } = useQuery("threads", () => data.listThreads());
-  const { data: gigs } = useQuery(me ? `gigs:owner:${me.id}:all` : null, () => data.listGigs({ ownerId: me?.id, includePaused: true }));
   const { data: leads } = useQuery("job-board", () => data.listJobBoard());
   const { data: open } = useQuery("open-jobs", () => data.listOpenJobs());
-  const { data: wallet } = useQuery("wallet", () => data.listWallet());
   const { data: notes } = useQuery("notifications", () => data.listNotifications());
   const { data: outgoing } = useQuery("my-outgoing", () => data.listMyOutgoing());
-  const { data: shop } = useQuery("my-shop", () => data.getMyShop());
-  const { data: shopOrders } = useQuery("shop-orders", () => data.listShopOrders());
   const avail = useAvailability();
   const isShopOrder = useShopOrderCheck();
   const inquiry = useMutation(data.demoCustomerInquiry);
+  const money = useWorkMoney();
   const unreadNotes = notes?.filter((n) => !n.read).length ?? 0;
+  const gigs = avail.gigs;
 
-  const myGigIds = new Set((gigs ?? []).map((g) => g.id));
+  const myGigIds = new Set(gigs.map((g) => g.id));
   const inquiries = (threads ?? []).filter((t) => t.gigId && myGigIds.has(t.gigId) && !t.taskId);
   // ลูกค้าทักมาแล้วยังไม่ได้ตอบ (ข้อความล่าสุดเป็นของลูกค้า) หรือยังไม่ได้อ่าน
   const needReply = inquiries.filter((t) => t.awaitingReply || t.unread > 0);
-  const step = (t: Task) => nextStepFor(t, isShopOrder(t));
-  const active = (jobs ?? []).filter((t) => step(t));
-  const todo = active.filter((t) => step(t)?.mine);
-  const waiting = active.filter((t) => !step(t)?.mine);
+  // โหมดรับงาน = งานรับหิ้ว + งานฟรีแลนซ์เท่านั้น (ออเดอร์ร้านอยู่ในโหมดร้านค้า)
+  const work = (jobs ?? []).filter((t) => !isShopOrder(t));
+  const active = work.filter((t) => nextStepFor(t));
+  const todo = active.filter((t) => nextStepFor(t)?.mine);
+  const waiting = active.filter((t) => !nextStepFor(t)?.mine);
   const waitingCount = waiting.length + (outgoing?.length ?? 0);
   const sentJobs = new Set((outgoing ?? []).flatMap((o) => (o.kind === "proposal" && o.jobId ? [o.jobId] : [])));
   const bidJobs = new Set((outgoing ?? []).flatMap((o) => (o.kind === "bid" && o.jobId ? [o.jobId] : [])));
-  const money = walletSummary(wallet, jobs);
-  const liveGigs = (gigs ?? []).filter((g) => g.status !== "paused");
+  const liveGigs = gigs.filter((g) => g.status !== "paused");
   const recos = recommendJobs(liveGigs, leads ?? [], open ?? [], sentJobs, bidJobs);
-  const ordersWaiting = shopOrders?.filter((o) => ["awaiting_payment", "paid", "in_progress"].includes(o.status)).length ?? 0;
-  // เปิด/ปิดรับงานอยู่ที่ ตั้งค่า (D-095) — หน้าแรกบอกสั้น ๆ เฉพาะตอนมีอันไหนปิดอยู่
-  const closed = [!avail.online && "งานในมอ", avail.total > 0 && avail.live === 0 && "งานฟรีแลนซ์"].filter(Boolean);
-  // ทางลัดแบบ Grab · เมนูล่างมี งานที่รับ / บริการของฉัน อยู่แล้ว จึงไม่ซ้ำ
-  const shortcuts = [
-    { label: "งานฟรีแลนซ์", emoji: "📋", href: "/freelance/jobs", count: leads?.length ?? 0 },
-    { label: "งานในมอ", emoji: "🛵", href: "/freelance/jobs?tab=campus", count: open?.length ?? 0 },
-    { label: "ลงขายของ", emoji: "🏷", href: "/market/new", count: 0 },
-    { label: shop ? "ร้านของฉัน" : "เปิดร้าน", emoji: "🏪", href: shop ? "/shop/manage" : "/shop/new", count: ordersWaiting },
-  ];
   const emojiOf = useTaskEmoji();
+  const done = work.filter((t) => t.status === "released").length;
 
   return (
-    <div className="flex flex-col gap-5 pb-4">
+    <div className="flex flex-col gap-4 pb-4">
       <div className="flex items-center gap-2 px-4 pt-4">
         <WaddleLogo />
+        <span className="rounded-full bg-grass-100 px-2.5 py-1 text-xs font-semibold text-grass-700">โหมดรับงาน</span>
         <span className="flex-1" />
         <Link
           href="/notifications"
@@ -151,99 +158,80 @@ export function ProviderHomeScreen() {
 
       <header className="flex items-center gap-3 px-4">
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-ink-muted">สวัสดี {me?.name ?? "…"}</p>
+          <p className="text-sm text-ink-muted">{`สวัสดี ${me?.name ?? "…"}`}</p>
           <h1 className="text-[24px] font-semibold leading-tight text-ink">วันนี้รับงานอะไรดี</h1>
         </div>
-        <MyGoose track="ant" state="wave" size={60} />
+        <MyGoose track="ant" state="wave" size={56} />
       </header>
 
-      <dl className="mx-4 grid grid-cols-3 rounded-[22px] bg-white py-3 text-center shadow-soft">
-        <Link href="/ant/wallet" className="outline-none">
-          <dt className="text-xs text-ink-muted">รายได้แล้ว</dt>
-          <dd className="text-lg font-bold text-ink">{baht(money.income)}</dd>
-        </Link>
-        <div className="border-x border-ink/8">
-          <dt className="text-xs text-ink-muted">ระบบถือไว้รอรับ</dt>
-          <dd className="text-lg font-bold text-ink">{baht(money.held)}</dd>
+      {/* 2) เงิน — ถอนได้ · ระบบถือไว้ · งานสำเร็จ */}
+      <Link
+        href="/ant/wallet"
+        aria-label="รายได้ของฉัน — ถอนเงิน"
+        className="press mx-4 flex items-center gap-3 rounded-2xl bg-white px-3.5 py-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-600">
+          <Wallet className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] leading-tight text-ink-muted">ถอนได้ตอนนี้</span>
+          <span className="block text-base font-semibold leading-tight text-ink">{baht(money.available)}</span>
+          <span className="block truncate text-xs text-ink-muted">{`ระบบถือไว้ ${baht(money.sum.held)} · สำเร็จ ${done} งาน`}</span>
+        </span>
+        <span className={cn(buttonVariants({ size: "sm" }), "h-9 shrink-0 px-3.5")}>
+          <ArrowDownToLine aria-hidden /> ถอนเงิน
+        </span>
+      </Link>
+
+      {/* 4) หางาน — แยก 2 ประเภทชัดเจน */}
+      <section aria-labelledby="find-work" className="mx-4 flex flex-col gap-2">
+        <h2 id="find-work" className="px-1 font-semibold text-ink">
+          หางาน
+        </h2>
+        <div className="grid grid-cols-2 gap-2.5">
+          <FindCard href="/freelance/jobs?tab=campus" emoji="🛵" title="รับหิ้วในมอ" hint="ซื้อของ ส่งของ ปริ้น ต่อคิว" count={open?.length} unit="งานรอคนรับ" />
+          <FindCard href="/freelance/jobs" emoji="📋" title="งานฟรีแลนซ์" hint="ลูกค้าโพสต์หาคนทำ" count={leads?.length} unit="โพสต์" />
         </div>
-        <div>
-          <dt className="text-xs text-ink-muted">งานสำเร็จ</dt>
-          <dd className="text-lg font-bold text-ink">{me?.antJobsDone ?? "–"}</dd>
-        </div>
-      </dl>
+      </section>
 
-      {avail.ready && closed.length ? (
-        <Link
-          href="/settings"
-          className="press mx-4 -mt-1 flex items-center gap-2 rounded-2xl bg-sun-100 px-3.5 py-2.5 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
-        >
-          <PauseCircle className="size-4 shrink-0 text-sun-700" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">ปิดรับ{closed.join("และ")}อยู่</span>
-          <span className="shrink-0 font-semibold text-orange-700">เปิดที่ตั้งค่า ›</span>
-        </Link>
-      ) : null}
-
-      <nav aria-label="ทางลัด" data-i18n-ctx="tile" className="mx-4 grid grid-cols-4 gap-1 rounded-[22px] bg-white p-2 shadow-soft">
-        {shortcuts.map((x) => (
-          <Link
-            key={x.href}
-            href={x.href}
-            aria-label={x.count ? `${x.label} (${x.count})` : x.label}
-            className="press relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2 text-center outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
-          >
-            <ArtIcon emoji={x.emoji} className="size-10" />
-            <span className="whitespace-nowrap text-xs font-semibold leading-tight text-ink">{x.label}</span>
-            {x.count ? (
-              <span aria-hidden className="absolute right-1.5 top-1 min-w-5 rounded-full bg-orange-500 px-1.5 text-[11px] font-bold leading-5 text-white">
-                {x.count}
-              </span>
-            ) : null}
-          </Link>
-        ))}
-      </nav>
-
-      {/* ต้องทำตอนนี้ — เรื่องที่รอคุณ ขึ้นก่อนเสมอ */}
+      {/* 3) ต้องทำตอนนี้ — เรื่องที่รอคุณ ขึ้นก่อนเสมอ พร้อมปุ่มทำขั้นถัดไป */}
       <section aria-labelledby="todo-now" className="mx-4 flex flex-col gap-2 rounded-[22px] bg-orange-50 p-3">
         <h2 id="todo-now" className="px-1 pt-0.5 font-semibold text-orange-700">
-          ต้องทำตอนนี้ ({todo.length + needReply.length})
+          {`ต้องทำตอนนี้ (${todo.length + needReply.length})`}
         </h2>
         {todo.length + needReply.length === 0 ? (
-          <p className="px-1 pb-1 text-sm text-ink-soft">ไม่มีงานค้าง · ลูกค้าทักมาหรือจ่ายเงินแล้วจะขึ้นที่นี่</p>
+          <p className="px-1 pb-1 text-sm text-ink-soft">ไม่มีงานค้าง · ลูกค้าจ่ายเงินหรือทักมาแล้วจะขึ้นที่นี่</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {needReply.map((th) => (
-              <TodoRow key={th.id} href={`/chat/${th.id}`} emoji="💬" title={`ลูกค้าทักถาม: ${th.title}`} hint="ตอบ แล้วส่งใบเสนอราคาในแชท" unread={th.unread} />
+              <TodoRow key={th.id} href={`/chat/${th.id}`} emoji="💬" title={`ลูกค้าทักถาม: ${th.title}`} hint="ตอบ แล้วส่งใบเสนอราคาในแชท" unread={th.unread} action="ตอบ" />
             ))}
-            {todo.map((t) => {
-              const shop = isShopOrder(t);
-              return (
-                <TodoRow
-                  key={t.id}
-                  href={`/ant/jobs/${t.id}`}
-                  emoji={shop ? "🏪" : emojiOf(t)}
-                  title={shop ? shopOrderTitle(t) : t.title}
-                  hint={step(t)?.text ?? ""}
-                  amount={earnOf(t, shop)}
-                />
-              );
-            })}
+            {todo.map((t) => (
+              <TodoRow
+                key={t.id}
+                href={`/ant/jobs/${t.id}`}
+                emoji={emojiOf(t)}
+                title={t.title}
+                hint={`${t.kind === "freelance" ? "ฟรีแลนซ์" : "รับหิ้ว"} · ${nextStepFor(t)?.text ?? ""}`}
+                amount={earnOf(t)}
+                action={runnerAction(t) ?? undefined}
+              />
+            ))}
           </ul>
         )}
         {waitingCount ? (
-          <Link href="/ant/jobs?tab=waiting" className="flex items-center justify-between px-1 pt-1 text-sm text-ink-soft">
-            <span>รออีกฝ่ายตอบ {waitingCount} รายการ</span>
+          <Link href="/ant/jobs" className="flex items-center justify-between px-1 pt-1 text-sm text-ink-soft">
+            <span>{`รออีกฝ่ายตอบ ${waitingCount} รายการ`}</span>
             <span className="font-semibold text-orange-700">ดูงานที่รับ ›</span>
           </Link>
         ) : null}
       </section>
 
-      {/* งานที่อาจเหมาะกับคุณ (D-056) — กล่องเดียว หัวข้ออยู่ในกล่อง แถวสั้น ๆ (D-095) */}
+      {/* 5) งานที่อาจเหมาะกับคุณ */}
       <section aria-labelledby="for-you" className="mx-4 flex flex-col rounded-[22px] bg-white shadow-soft">
-        <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3.5">
-          <h2 id="for-you" className="font-semibold text-ink">
-            งานที่อาจเหมาะกับคุณ
-          </h2>
-        </div>
+        <h2 id="for-you" className="px-4 pb-1 pt-3.5 font-semibold text-ink">
+          งานที่อาจเหมาะกับคุณ
+        </h2>
         {!leads || !open ? (
           <div className="px-3 pb-3">
             <ListSkeleton rows={2} />
@@ -257,11 +245,18 @@ export function ProviderHomeScreen() {
             ))}
           </ul>
         ) : (
-          <p className="px-4 pb-4 text-sm text-ink-muted">{liveGigs.length ? "ตอนนี้ยังไม่มีงานที่ตรงกับคุณ · ลองดูบอร์ดงาน" : "เปิดบริการแล้วจะแนะนำงานที่ตรงกับคุณ"}</p>
+          <p className="px-4 pb-4 text-sm text-ink-muted">{liveGigs.length ? "ตอนนี้ยังไม่มีงานที่ตรงกับคุณ · ลองดูบอร์ดงาน" : "เปิดบริการฟรีแลนซ์แล้วระบบจะแนะนำโพสต์ที่ตรงกับคุณ"}</p>
         )}
       </section>
 
-      {gigs?.length ? (
+      {/* 6) เครื่องมือของฉัน */}
+      <nav aria-label="เครื่องมือของฉัน" className="mx-4 grid grid-cols-3 gap-2">
+        <ToolLink href="/ant/services" icon={BriefcaseBusiness} label="บริการของฉัน" sub={avail.total ? `${avail.total} บริการ` : "ยังไม่มี"} />
+        <ToolLink href="/ant/jobs?part=offers" icon={Megaphone} label="ข้อเสนอที่ส่ง" sub={`${outgoing?.length ?? 0} รอตอบ`} />
+        <ToolLink href="/chat" icon={MessageCircle} label="แชทลูกค้า" sub={inquiries.length ? `${inquiries.length} คนทักมา` : "ทั้งหมด"} />
+      </nav>
+
+      {gigs.length ? (
         <div className="mx-4 flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
             <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียวเล่นได้ทั้งสองฝั่ง)
@@ -282,6 +277,33 @@ export function ProviderHomeScreen() {
       ) : null}
       <ResetDemoButton />
     </div>
+  );
+}
+
+/** การ์ดหางาน — สไตล์เดียวกับการ์ดบริการหน้าแรก: ชื่อซ้ายบน · คำอธิบาย · ไอคอนใหญ่เกยมุมขวาล่าง · ป้ายจำนวนงาน */
+function FindCard({ href, emoji, title, hint, count, unit }: { href: string; emoji: string; title: string; hint: string; count?: number; unit: string }) {
+  return (
+    <Link
+      href={href}
+      className="press relative flex min-h-[124px] flex-col justify-between gap-2 overflow-hidden rounded-[22px] bg-white p-3.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+    >
+      <span className="relative z-10 flex flex-col gap-0.5">
+        <span className="text-[17px] font-semibold leading-tight tracking-tight text-ink">{title}</span>
+        <span className="block max-w-[64%] text-xs leading-snug text-ink-muted">{hint}</span>
+      </span>
+      <span className="relative z-10 w-fit rounded-md bg-orange-50 px-1.5 py-0.5 text-[11px] font-semibold text-orange-700">{count === undefined ? "…" : `${count} ${unit}`}</span>
+      <ArtIcon emoji={emoji} className="absolute -bottom-2 -right-2 size-[60px] opacity-95" />
+    </Link>
+  );
+}
+
+function ToolLink({ href, icon: Icon, label, sub }: { href: string; icon: typeof Wallet; label: string; sub: string }) {
+  return (
+    <Link href={href} className="press flex flex-col items-center gap-1 rounded-2xl bg-white px-1 py-3 text-center shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+      <Icon className="size-5 text-orange-600" aria-hidden />
+      <span className="text-xs font-semibold leading-tight text-ink">{label}</span>
+      <span className="text-[11px] text-ink-muted">{sub}</span>
+    </Link>
   );
 }
 
@@ -318,9 +340,9 @@ function recommendJobs(gigs: Gig[], posts: JobPost[], open: Task[], sentJobs: Se
       };
     })
     .sort((a, b) => b.score - a.score);
-  // มีบริการ = เฉพาะโพสต์ที่ตรงจริง (หมวด/คำค้น) · ไม่มีอะไรตรงเลย = โพสต์ใหม่ล่าสุดแทน
+  // มีบริการ = เฉพาะโพสต์ที่ตรงจริง (หมวด/คำค้น) ไม่แนะนำงานที่ไม่ตรง · ยังไม่มีบริการ = โพสต์ใหม่ล่าสุดแทน
   const matched = freelance.filter((r) => r.reason !== "โพสต์ใหม่");
-  const freelancePicks = (gigs.length && matched.length ? matched : freelance).slice(0, 2);
+  const freelancePicks = (gigs.length ? matched : freelance).slice(0, 2);
   const top = [...open].filter((t) => !bidJobs.has(t.id)).sort((a, b) => effectiveFee(b) - effectiveFee(a))[0];
   const campus: Reco[] = top
     ? [
@@ -358,7 +380,7 @@ function RecoRow({ reco: r }: { reco: Reco }) {
   );
 }
 
-function TodoRow({ href, emoji, title, hint, amount, unread }: { href: string; emoji: string; title: string; hint: string; amount?: number; unread?: number }) {
+function TodoRow({ href, emoji, title, hint, amount, unread, action }: { href: string; emoji: string; title: string; hint: string; amount?: number; unread?: number; action?: string }) {
   return (
     <li>
       <Link href={href} className="press flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
@@ -373,7 +395,11 @@ function TodoRow({ href, emoji, title, hint, amount, unread }: { href: string; e
           </Badge>
         ) : null}
         {amount ? <span className="shrink-0 text-sm font-bold text-ink">{baht(amount)}</span> : null}
-        <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden />
+        {action ? (
+          <span className="shrink-0 rounded-full bg-orange-500 px-3 py-1.5 text-xs font-bold text-white">{action}</span>
+        ) : (
+          <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden />
+        )}
       </Link>
     </li>
   );
@@ -409,7 +435,7 @@ export function LeadCard({ post, sent = false, canTake = false, canPropose = can
         <span className="font-semibold leading-snug text-ink">{post.title}</span>
         <span className="line-clamp-2 text-sm text-ink-soft">{post.detail}</span>
         <span className="text-sm text-ink-soft">
-          <b className="text-ink">{jobPriceShort(post)}</b> · {post.dueDays} วัน
+          <b className="text-ink">{jobPriceShort(post)}</b> · {`ต้องการภายใน ${post.dueDays} วัน`}
         </span>
       </Link>
       <div className="mx-3.5 flex items-center gap-2.5 border-t border-line py-2.5">
@@ -480,113 +506,154 @@ export function LeadsScreen() {
 /* N2 งานที่รับ: ต้องทำ / รออีกฝ่าย (รวมใบเสนอราคา/ข้อเสนอที่ส่งไป) / เสร็จแล้ว */
 /* ================================================================== */
 
+/** ปุ่มทำขั้นถัดไปของงานที่ถึงตาฉัน (คู่กับ "รอคุณทำต่อ" ฝั่งผู้จ้าง) */
+function runnerAction(t: Task): string | null {
+  if (t.status === "paid") return "เริ่มงาน";
+  if (t.status !== "in_progress") return null;
+  if (t.kind !== "freelance") return "ส่งของ";
+  const f = t.freelance;
+  return f && f.revisionNotes.length > 0 && f.revisionNotes.length >= f.deliveries.length ? "ส่งงานใหม่" : "ส่งงาน";
+}
+
+const needsRunner = (t: Task) => t.status === "paid" || t.status === "in_progress";
+const byRunnerTurn = (a: Task, b: Task) => Number(needsRunner(b)) - Number(needsRunner(a));
+const isErrand = (t: Task) => t.kind !== "freelance";
+
+type JobPart = "all" | "errand" | "freelance" | "offers";
+
+/**
+ * N2 งานที่รับ — โครงเดียวกับ "งานของฉัน" ฝั่งผู้จ้าง (กระจกกัน):
+ * รอคุณทำต่อ (ปุ่มทำขั้นถัดไป) → กำลังดำเนินการ / ประวัติ / ยกเลิก → แยก รับหิ้ว · ฟรีแลนซ์ · ข้อเสนอที่ส่ง
+ * โหมดรับงานไม่มีออเดอร์ร้าน (อยู่ในโหมดร้านค้า)
+ */
 export function ProviderJobsScreen() {
+  const params = useSearchParams();
   const { data: jobs, loading } = useQuery("my-jobs", () => data.listMyJobs());
   const { data: outgoing } = useQuery("my-outgoing", () => data.listMyOutgoing());
   const { data: users } = useQuery("users", () => data.listUsers());
   const isShopOrder = useShopOrderCheck();
-  const step = (t: Task) => nextStepFor(t, isShopOrder(t));
-  const all = jobs ?? [];
+  const all = (jobs ?? []).filter((t) => !isShopOrder(t));
   const offers = outgoing ?? [];
-  const todo = all.filter((t) => step(t)?.mine);
-  const waiting = all.filter((t) => step(t) && !step(t)?.mine);
-  const done = all.filter((t) => ["released", "cancelled", "expired"].includes(t.status));
-  const cards = (items: Task[]) =>
-    items.map((t) => {
-      const s = step(t);
-      return (
-        <TaskCard
-          key={t.id}
-          task={t}
-          variant="ant"
-          href={`/ant/jobs/${t.id}`}
-          footer={
-            s ? (
-              <p className={cn("flex items-center gap-1.5 text-sm font-semibold", s.mine ? "text-orange-700" : "text-ink-muted")}>
-                {s.mine ? <PackageCheck className="size-4" aria-hidden /> : <Clock3 className="size-4" aria-hidden />}
-                {isShopOrder(t) ? `ออเดอร์ร้าน · ${s.text}` : s.text}
-              </p>
-            ) : undefined
-          }
-        />
-      );
-    });
-  const empty = (title: string) => (
-    <EmptyState
-      goose="empty"
-      title={title}
-      description="รับงานจากบอร์ดงานในมอ ส่งข้อเสนอให้โพสต์ของลูกค้า หรือเปิดบริการให้ลูกค้าทักมา"
-      action={
-        <Button asChild>
-          <Link href="/ant">ไปหน้าหลัก</Link>
-        </Button>
-      }
-    />
-  );
-  const list = (items: Task[], emptyTitle: string) =>
-    loading && !jobs ? <ListSkeleton rows={2} /> : items.length ? <div className="flex flex-col gap-3">{cards(items)}</div> : empty(emptyTitle);
+  const active = all.filter((t) => nextStepFor(t)).sort(byRunnerTurn);
+  const history = all.filter((t) => t.status === "released");
+  const [view, setView] = useState<"active" | "history">(params.get("view") === "history" ? "history" : "active");
+  const partParam = params.get("part");
+  const [picked, setPicked] = useState<JobPart | null>(null);
+  const [histPicked, setHistPicked] = useState<"errand" | "freelance" | null>(null);
+  const parts: { key: JobPart; label: string; n: number }[] = [
+    { key: "all", label: "ทั้งหมด", n: active.length },
+    { key: "errand", label: "รับหิ้ว", n: active.filter(isErrand).length },
+    { key: "freelance", label: "ฟรีแลนซ์", n: active.filter((t) => !isErrand(t)).length },
+    { key: "offers", label: "ข้อเสนอที่ส่ง", n: offers.length },
+  ];
+  const fromUrl = parts.find((x) => x.key === partParam)?.key;
+  const part = picked ?? fromUrl ?? (params.get("tab") === "waiting" && offers.length ? "offers" : "all");
+  const histParts = [
+    { key: "errand" as const, label: "รับหิ้ว", n: history.filter(isErrand).length },
+    { key: "freelance" as const, label: "ฟรีแลนซ์", n: history.filter((t) => !isErrand(t)).length },
+  ];
+  const histPart = histPicked ?? (partParam === "freelance" ? "freelance" : partParam === "errand" ? "errand" : (histParts.find((x) => x.n > 0)?.key ?? "errand"));
+  const items =
+    view === "active"
+      ? active.filter((t) => part === "all" || (part === "errand" ? isErrand(t) : part === "freelance" ? !isErrand(t) : false))
+      : history.filter((t) => (histPart === "errand" ? isErrand(t) : !isErrand(t)));
+  const card = (t: Task) => {
+    const s = nextStepFor(t);
+    return (
+      <TaskCard
+        key={t.id}
+        task={t}
+        variant="ant"
+        track
+        href={`/ant/jobs/${t.id}`}
+        footer={
+          s ? (
+            <p className={cn("flex items-center gap-1.5 text-sm font-semibold", s.mine ? "text-orange-700" : "text-ink-muted")}>
+              {s.mine ? <PackageCheck className="size-4 shrink-0" aria-hidden /> : <Clock3 className="size-4 shrink-0" aria-hidden />}
+              {s.mine ? `ตาคุณ · ${s.text}` : s.text}
+            </p>
+          ) : t.status === "released" ? (
+            <p className="text-sm font-semibold text-grass-700">{`ได้รับเงินแล้ว ${baht(earnOf(t))}`}</p>
+          ) : undefined
+        }
+      />
+    );
+  };
 
   return (
-    <>
-      <TopBar title="งานที่รับ" subtitle="ทั้งงานฟรีแลนซ์ งานในมอ และออเดอร์ร้าน" hideBack />
-      <div className="px-4 pb-4">
-        <JobsTabs
-          todo={<>{list(todo, "ไม่มีงานที่ต้องทำตอนนี้")}</>}
-          waitingCount={waiting.length + offers.length}
-          waiting={
-            loading && !jobs ? (
-              <ListSkeleton rows={2} />
-            ) : waiting.length || offers.length ? (
-              <div className="flex flex-col gap-3">
-                {offers.length ? (
-                  <section aria-labelledby="sent-offers" className="flex flex-col gap-2">
-                    <h2 id="sent-offers" className="px-1 text-sm font-semibold text-ink-muted">
-                      ใบเสนอราคา/ข้อเสนอที่ส่งไป · รอลูกค้าตอบ
-                    </h2>
-                    <ul className="flex flex-col gap-2">
-                      {offers.map((o) => (
-                        <li key={`${o.kind}-${o.id}`}>
-                          <OfferRow offer={o} customer={users?.find((u) => u.id === o.customerId)?.name} />
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ) : null}
-                {cards(waiting)}
-              </div>
-            ) : (
-              empty("ไม่มีงานที่รออีกฝ่าย")
-            )
-          }
-          done={<>{list(done, "ยังไม่มีงานที่เสร็จ")}</>}
-          todoCount={todo.length}
-        />
+    <div className="flex flex-col gap-5 px-4 pb-4">
+      <header className="pt-5">
+        <h1 className="text-2xl font-semibold leading-tight text-ink">งานที่รับ</h1>
+        <p className="mt-0.5 text-sm text-ink-muted">งานรับหิ้วและงานฟรีแลนซ์ที่คุณรับไว้ · กดเพื่อทำขั้นถัดไป</p>
+      </header>
+
+      <div role="radiogroup" aria-label="แสดงงาน" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+        {(
+          [
+            ["active", "กำลังดำเนินการ", active.length],
+            ["history", "ประวัติ", history.length],
+          ] as const
+        ).map(([k, label, n]) => (
+          <Chip key={k} role="radio" className="h-10 shrink-0 whitespace-nowrap px-3.5 text-[13px]" selected={view === k} onClick={() => setView(k)}>
+            {n ? `${label} (${n})` : label}
+          </Chip>
+        ))}
       </div>
-    </>
-  );
-}
 
-/** แท็บงานที่รับ — เปิดแท็บตาม ?tab= (เช่น ลิงก์ "รออีกฝ่าย" จากหน้าหลัก) */
-function JobsTabs({ todo, waiting, done, todoCount, waitingCount }: { todo: React.ReactNode; waiting: React.ReactNode; done: React.ReactNode; todoCount: number; waitingCount: number }) {
-  const want = useSearchParams().get("tab") === "waiting" ? "waiting" : "todo";
-  const [tab, setTab] = useState(want);
-  // หน้าที่เคยเปิดถูกเก็บไว้ (Next) — เปลี่ยนแท็บตาม URL ทุกครั้งที่ ?tab= เปลี่ยน
-  const [lastWant, setLastWant] = useState(want);
-  if (lastWant !== want) {
-    setLastWant(want);
-    setTab(want);
-  }
-  return (
-    <Tabs value={tab} onValueChange={setTab}>
-      <TabsList>
-        <TabsTrigger value="todo">ต้องทำ ({todoCount})</TabsTrigger>
-        <TabsTrigger value="waiting">รออีกฝ่าย ({waitingCount})</TabsTrigger>
-        <TabsTrigger value="done">เสร็จแล้ว</TabsTrigger>
-      </TabsList>
-      <TabsContent value="todo">{todo}</TabsContent>
-      <TabsContent value="waiting">{waiting}</TabsContent>
-      <TabsContent value="done">{done}</TabsContent>
-    </Tabs>
+      {view === "active" ? <PartTabs label="ประเภทงานที่รับ" parts={parts} value={part} onChange={setPicked} /> : null}
+      {view === "history" ? <PartTabs label="ประเภทประวัติงาน" parts={histParts} value={histPart} onChange={setHistPicked} /> : null}
+
+      {view === "active" && part === "offers" ? (
+        <section aria-labelledby="sent-offers" className="flex flex-col gap-2">
+          <h2 id="sent-offers" className="text-sm font-semibold text-ink-muted">
+            ใบเสนอราคา/ข้อเสนอที่ส่งไป · รอลูกค้าตอบ
+          </h2>
+          {offers.length ? (
+            <ul className="flex flex-col gap-2">
+              {offers.map((o) => (
+                <li key={`${o.kind}-${o.id}`}>
+                  <OfferRow offer={o} customer={users?.find((u) => u.id === o.customerId)?.name} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState goose="empty" title="ยังไม่มีข้อเสนอที่รอตอบ" description="ส่งข้อเสนอให้โพสต์หาฟรีแลนซ์ หรือเสนอค่าหิ้วงานในมอได้ที่หน้าหลัก" />
+          )}
+        </section>
+      ) : (
+        <section aria-labelledby="runner-list" className="flex flex-col gap-2">
+          <h2 id="runner-list" className="text-sm font-semibold text-ink-muted">
+            {view === "active"
+              ? part === "errand"
+                ? "งานรับหิ้วที่กำลังทำ"
+                : part === "freelance"
+                  ? "งานฟรีแลนซ์ที่กำลังทำ"
+                  : "งานที่กำลังดำเนินการทั้งหมด · งานที่ถึงตาคุณขึ้นก่อน"
+              : histPart === "freelance"
+                ? "งานฟรีแลนซ์ที่ลูกค้าอนุมัติและได้เงินแล้ว"
+                : "งานรับหิ้วที่ส่งสำเร็จและได้เงินแล้ว"}
+          </h2>
+          {loading && !jobs ? (
+            <ListSkeleton rows={2} />
+          ) : items.length ? (
+            <div className="flex flex-col gap-3">{items.map(card)}</div>
+          ) : (
+            <EmptyState
+              goose="empty"
+              title={view === "active" ? "ยังไม่มีงานที่กำลังทำ" : "ยังไม่มีงานที่เสร็จ"}
+              description={view === "active" ? "รับงานรับหิ้วในมอ หรือส่งข้อเสนอให้โพสต์หาฟรีแลนซ์ได้ที่หน้าหลัก" : undefined}
+              action={
+                view === "active" ? (
+                  <Button asChild>
+                    <Link href="/ant">หางานที่หน้าหลัก</Link>
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -627,7 +694,7 @@ function InquiryLine({ threads }: { threads: ChatThread[] }) {
   const waiting = threads.filter((t) => t.awaitingReply || t.unread > 0).length;
   return (
     <Link
-      href={threads.length === 1 ? `/chat/${threads[0].id}` : "/chat?group=inquiry"}
+      href={threads.length === 1 ? `/chat/${threads[0].id}` : "/chat?group=freelance"}
       className="press -mt-1 flex items-center gap-2 rounded-xl bg-sky-100 px-3 py-2 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
     >
       <MessageCircle className="size-4 shrink-0 text-sky-700" aria-hidden />
@@ -652,11 +719,7 @@ export function MyServicesScreen() {
 
   return (
     <>
-      <TopBar
-        title="บริการของฉัน"
-        subtitle="บริการฟรีแลนซ์ที่ลูกค้าเห็น"
-        hideBack
-      />
+      <TopBar title="บริการของฉัน" subtitle="บริการฟรีแลนซ์ที่ลูกค้าเห็น" backHref="/ant" />
       <div className="flex flex-col gap-5 px-4 pb-6">
         {loading && !gigs ? (
           <ListSkeleton rows={2} />
@@ -803,6 +866,8 @@ function GigEditor({ gig }: { gig?: Gig }) {
   const [days, setDays] = useState(String(gig?.days ?? 3));
   const [includes, setIncludes] = useState((gig?.includes ?? []).join("\n"));
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>(gig?.portfolio ?? []);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const skill = category ? skillOf(category) : undefined;
   const ex = category ? EXAMPLES[category] : undefined;
@@ -853,7 +918,10 @@ function GigEditor({ gig }: { gig?: Gig }) {
       tone,
       minPrice: Number(minPrice),
       days: Number(days),
-      includes: includes.split("\n").map((x) => x.trim()).filter(Boolean),
+      includes: includes
+        .split("\n")
+        .map((x) => x.trim())
+        .filter(Boolean),
       portfolio,
     };
     // replace: ย้อนกลับแล้วไม่ตกไปฟอร์มเปล่า
@@ -911,12 +979,7 @@ function GigEditor({ gig }: { gig?: Gig }) {
             </p>
           ) : null}
           {category === "other" ? (
-            <Field
-              label="ประเภทงาน (ตั้งชื่อเอง)"
-              htmlFor="gig-type"
-              error={shown(errors.customType)}
-              hint="ลูกค้าเห็นชื่อนี้แทนชื่อหมวด · ประเภทที่มีคนทำเยอะ ทีมงานจะเพิ่มเป็นหมวดใหม่"
-            >
+            <Field label="ประเภทงาน (ตั้งชื่อเอง)" htmlFor="gig-type" error={shown(errors.customType)} hint="ลูกค้าเห็นชื่อนี้แทนชื่อหมวด · ประเภทที่มีคนทำเยอะ ทีมงานจะเพิ่มเป็นหมวดใหม่">
               <Input
                 id="gig-type"
                 value={customType}
@@ -992,13 +1055,7 @@ function GigEditor({ gig }: { gig?: Gig }) {
           {mode !== "online" ? (
             <>
               <Field label="รับนัดเจอที่ไหน" htmlFor="gig-area" error={shown(errors.area)} hint="บอกพื้นที่กว้าง ๆ ไม่ต้องบอกที่อยู่บ้าน">
-                <Input
-                  id="gig-area"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  aria-invalid={Boolean(shown(errors.area))}
-                  placeholder="เช่น ในมอ บางมด หรือร้านลูกค้าแถวฝั่งธนฯ"
-                />
+                <Input id="gig-area" value={area} onChange={(e) => setArea(e.target.value)} aria-invalid={Boolean(shown(errors.area))} placeholder="เช่น ในมอ บางมด หรือร้านลูกค้าแถวฝั่งธนฯ" />
               </Field>
               <p className="rounded-xl bg-sun-100 px-3 py-2 text-xs text-ink-soft">{ONSITE_RULE}</p>
             </>
@@ -1065,24 +1122,42 @@ function GigEditor({ gig }: { gig?: Gig }) {
               />
             ))}
           </div>
-          <p className="text-sm text-ink-muted">ผลงานที่ผ่านมา (สูงสุด 6 ชิ้น) — เดโมใช้ไอคอนแทนรูปจริง · ใส่ราคาจริงของงานได้ ช่วยให้ลูกค้าเดาราคาตอนยังไม่มีประวัติงานในแอป</p>
-          <ul className="flex flex-col gap-2">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="text-base font-semibold text-ink">ผลงาน / ภาพประกอบ</p>
+              <p className="text-sm text-ink-muted">แนะนำตัวผ่านผลงาน: เคยทำให้ใคร ทำอะไร ผลเป็นอย่างไร · ใส่ได้สูงสุด {PORTFOLIO_MAX} รูป</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold tabular-nums text-orange-700">
+              {portfolio.length}/{PORTFOLIO_MAX}
+            </span>
+          </div>
+          <ul className="flex flex-col gap-2.5">
             {portfolio.map((p, i) => (
-              <li key={p.id} className="flex items-center gap-2 rounded-2xl bg-white p-2 shadow-soft">
-                <GigCover gig={p} className="size-11 shrink-0" />
-                <div className="grid min-w-0 flex-1 gap-1">
+              <li key={p.id} className="flex gap-2.5 rounded-2xl bg-white p-2.5 shadow-soft">
+                <GigCover gig={p} className="size-20 shrink-0 rounded-xl" />
+                <div className="grid min-w-0 flex-1 gap-1.5">
                   <Input
                     aria-label={`ชื่อผลงานที่ ${i + 1}`}
                     value={p.title}
+                    maxLength={60}
                     onChange={(e) => setPortfolio((list) => list.map((x) => (x.id === p.id ? { ...x, title: e.target.value } : x)))}
-                    placeholder="ชื่อผลงาน"
+                    placeholder="ชื่อผลงาน เช่น โลโก้ร้านชานม"
+                    className="h-10"
+                  />
+                  <Input
+                    aria-label={`ทำให้ใครผลงานที่ ${i + 1}`}
+                    value={p.client ?? ""}
+                    maxLength={60}
+                    onChange={(e) => setPortfolio((list) => list.map((x) => (x.id === p.id ? { ...x, client: e.target.value } : x)))}
+                    placeholder="ทำให้ใคร เช่น ชมรมดนตรี มจธ."
                     className="h-10"
                   />
                   <Input
                     aria-label={`คำอธิบายผลงานที่ ${i + 1}`}
                     value={p.caption}
+                    maxLength={200}
                     onChange={(e) => setPortfolio((list) => list.map((x) => (x.id === p.id ? { ...x, caption: e.target.value } : x)))}
-                    placeholder="อธิบายสั้น ๆ"
+                    placeholder="ทำอะไร ผลเป็นยังไง"
                     className="h-10"
                   />
                   <BahtInput
@@ -1100,19 +1175,63 @@ function GigEditor({ gig }: { gig?: Gig }) {
               </li>
             ))}
           </ul>
-          {portfolio.length < 6 ? (
-            <Button
-              variant="secondary"
-              onClick={() =>
-                setPortfolio((list) => [
-                  ...list,
-                  { id: `pf-${Date.now().toString(36)}`, title: "", caption: "", emoji: EMOJI_BY_CAT[category ?? "other"][list.length % 4], tone: TONES[list.length % TONES.length] },
-                ])
-              }
-            >
-              <Plus aria-hidden /> เพิ่มผลงาน
-            </Button>
-          ) : null}
+          {portfolio.length < PORTFOLIO_MAX ? (
+            <>
+              <input
+                ref={photoInput}
+                id="gig-photos"
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                aria-label="เพิ่มรูปผลงาน (เลือกได้หลายรูปพร้อมกัน)"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  const room = PORTFOLIO_MAX - portfolio.length;
+                  if (!files.length) return;
+                  if (files.length > room) toast(`เพิ่มได้อีก ${room} รูป (สูงสุด ${PORTFOLIO_MAX}) — ตัดส่วนที่เกินออก`, "info");
+                  setPhotoBusy(true);
+                  const added: PortfolioItem[] = [];
+                  for (const f of files.slice(0, room)) {
+                    try {
+                      const photo = await fileToImage(f, 800, 0.72);
+                      added.push({
+                        id: `pf-${Date.now().toString(36)}-${added.length}`,
+                        title: f.name.replace(/\.[^.]+$/, "").slice(0, 40),
+                        caption: "",
+                        emoji: "🖼️",
+                        tone: TONES[added.length % TONES.length],
+                        photo,
+                      });
+                    } catch (err) {
+                      toast(err instanceof Error ? err.message : "อัปโหลดรูปไม่สำเร็จ", "error");
+                    }
+                  }
+                  setPortfolio((list) => [...list, ...added].slice(0, PORTFOLIO_MAX));
+                  setPhotoBusy(false);
+                }}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" loading={photoBusy} onClick={() => photoInput.current?.click()}>
+                  <ImagePlus aria-hidden /> เพิ่มรูปผลงาน
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    setPortfolio((list) => [
+                      ...list,
+                      { id: `pf-${Date.now().toString(36)}`, title: "", caption: "", emoji: EMOJI_BY_CAT[category ?? "other"][list.length % 4], tone: TONES[list.length % TONES.length] },
+                    ])
+                  }
+                >
+                  <Plus aria-hidden /> เพิ่มแบบไม่มีรูป
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="text-center text-xs text-ink-muted">ครบ {PORTFOLIO_MAX} รูปแล้ว — ลบบางรายการก่อนถึงจะเพิ่มได้</p>
+          )}
         </section>
 
         <p className="flex items-start gap-2 text-xs text-ink-muted">

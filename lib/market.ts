@@ -9,7 +9,6 @@ import {
   PencilRuler,
   Scissors,
   Shirt,
-  Sticker,
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
@@ -36,7 +35,6 @@ export const MARKET_CATEGORIES: MarketCategoryMeta[] = [
   { key: "snack", emoji: "🍪", label: "ขนม", icon: Cookie, bg: "bg-sun-100" },
   { key: "drink", emoji: "🧋", label: "เครื่องดื่ม", icon: CupSoda, bg: "bg-sky-100" },
   { key: "dorm", emoji: "🧺", label: "ของใช้", icon: Backpack, bg: "bg-mint-100" },
-  { key: "sticker", emoji: "🏷️", label: "สติกเกอร์", icon: Sticker, bg: "bg-pink-100" },
   { key: "stationery", emoji: "✏️", label: "เครื่องเขียน", icon: PencilRuler, bg: "bg-grape-100" },
   { key: "craft", emoji: "🧶", label: "แฮนด์เมด", icon: Scissors, bg: "bg-red-100" },
   { key: "book", emoji: "📚", label: "หนังสือ", icon: BookOpen, bg: "bg-sky-100" },
@@ -47,7 +45,7 @@ export const MARKET_CATEGORIES: MarketCategoryMeta[] = [
 ];
 
 /** หมวดที่ขึ้นแถบหน้าแรก — หมวดอื่นอยู่ใน "Other" (ดูทั้งหมด) */
-export const HOME_CATEGORY_KEYS: ListingCategory[] = ["food", "snack", "drink", "dorm", "sticker", "stationery", "craft"];
+export const HOME_CATEGORY_KEYS: ListingCategory[] = ["food", "snack", "drink", "dorm", "stationery", "craft"];
 
 export function marketCategoryOf(key: ListingCategory): MarketCategoryMeta {
   return MARKET_CATEGORIES.find((c) => c.key === key) ?? MARKET_CATEGORIES[MARKET_CATEGORIES.length - 1];
@@ -86,19 +84,19 @@ export const POSTERS: Poster[] = [
     id: "market",
     kicker: "ตลาดนักศึกษา มจธ.",
     title: "ขายอะไรก็ได้\nในรั้วมอ!",
-    body: "ของกิน ขนม ของใช้ สติกเกอร์ งานทำมือ",
-    cta: { label: "เริ่มขายเลย", href: "/market/new" },
+    body: "ของกิน ขนม ของใช้ งานทำมือ",
+    cta: { label: "เริ่มขายเลย", href: "/shop/new" },
     theme: "orange",
-    art: ["drink", "snack", "sticker"],
+    art: ["drink", "snack", "craft"],
   },
   {
     id: "newbie",
     kicker: "มือใหม่หัดขาย",
     title: "ร้านใหม่\nเราช่วยดัน!",
-    body: "ลงขายครั้งแรก ขึ้นหมวดของใหม่ ให้คนทั้งมอเห็นทันที",
+    body: "เปิดร้านแล้วเพิ่มสินค้า ให้คนทั้งมอเห็นทันที",
     cta: { label: "เปิดร้านในแอป", href: "/shop/manage" },
     theme: "pink",
-    art: ["sticker", "craft", "stationery"],
+    art: ["craft", "stationery", "snack"],
   },
   {
     id: "errand",

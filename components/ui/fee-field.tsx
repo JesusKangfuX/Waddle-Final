@@ -6,13 +6,12 @@ import { PRICE_CAP } from "@/lib/moderation";
 import { Chip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
 import { BahtInput } from "@/components/ui/baht-input";
-import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
 export { sanitizeBaht } from "@/lib/money";
 
-export const FEE_MIN = 5;
+export const FEE_MIN = 10;
 
 /** ข้อความปุ่มโพสต์ตอนตั้งราคาเองแต่ค่าหิ้วยังว่าง/ไม่ถูก — ยังกดได้ (กดแล้วพาไปช่องที่ต้องแก้) */
-export const FEE_MISSING_LABEL = `ใส่ค่าหิ้วก่อน (฿${FEE_MIN}–${PRICE_CAP})`;
+export const FEE_MISSING_LABEL = `ใส่ค่าหิ้วก่อน (ขั้นต่ำ ฿${FEE_MIN})`;
 
 /**
  * ค่าหิ้วของงานในมอ (D-057 · แทน D-048)
@@ -21,7 +20,7 @@ export const FEE_MISSING_LABEL = `ใส่ค่าหิ้วก่อน (�
  */
 export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?: number }) {
   const [raw, setRaw] = useState<string | null>(init?.value !== undefined ? String(init.value) : null);
-  const [fixed, setFixed] = useState(init?.fixed ?? false);
+  const [fixed, setFixed] = useState(init?.fixed ?? true);
   const value = raw ?? String(suggested);
   const n = Number(value);
   const valid = value !== "" && Number.isInteger(n) && n >= FEE_MIN && n <= PRICE_CAP;
@@ -53,27 +52,31 @@ export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?:
 export type RunnerFee = ReturnType<typeof useRunnerFee>;
 
 /** ค่าหิ้ว: ให้คนรับงานเสนอราคา (ค่าเริ่มต้น) หรือตั้งราคาเอง — ใช้กับงานในมอทุกฟอร์ม (ค่าของ/ค่าร้านคิดแยก) */
-export function RunnerFeeField({ id, fee, basis, tried = false }: { id: string; fee: RunnerFee; basis?: string; tried?: boolean }) {
+export function RunnerFeeField({
+  id,
+  fee,
+  basis,
+  tried = false,
+  wage = false,
+}: {
+  id: string;
+  fee: RunnerFee;
+  basis?: string;
+  tried?: boolean;
+  /** true = เรียกว่า "ค่าจ้าง" (งานอื่น ๆ) แทน "ค่าหิ้ว" */ wage?: boolean;
+}) {
+  const noun = wage ? "ค่าจ้าง" : "ค่าหิ้ว";
   const { suggested } = fee;
   const options = [suggested, suggested + 10, suggested + 20].filter((v) => v >= FEE_MIN && v <= PRICE_CAP);
-  const error = fee.fixed && (tried || fee.touched) && !fee.ok ? `ใส่ค่าหิ้ว ฿${FEE_MIN}–${PRICE_CAP} (จำนวนเต็มบาท)` : undefined;
+  const error = fee.fixed && (tried || fee.touched) && !fee.ok ? `${noun}ขั้นต่ำ ฿${FEE_MIN} (จำนวนเต็มบาท)` : undefined;
   return (
     <div className="flex flex-col gap-2.5">
-      <RadioGroup value={fee.fixed ? "fixed" : "open"} onValueChange={(v) => fee.setFixed(v === "fixed")} aria-label="ค่าหิ้ว">
-        <RadioRow
-          id={`${id}-open`}
-          value="open"
-          title="ให้คนรับงานเสนอราคา"
-          description={`ไม่ต้องกรอก · คนรับงานส่งค่าหิ้วมาให้เลือก แล้วคุณกดรับข้อเสนอที่ชอบ · ราคาทั่วไป ~${baht(suggested)}`}
-        />
-        <RadioRow id={`${id}-fixed`} value="fixed" title="ตั้งราคาเอง" description="คนรับงานกดรับได้ทันทีในราคานี้ — เหมาะกับงานรีบ" />
-      </RadioGroup>
       {fee.fixed ? (
         <>
-          <Field label="จะให้ค่าหิ้วเท่าไร" htmlFor={id} error={error} hint={`฿${FEE_MIN}–${PRICE_CAP} · คนแรกที่กดรับได้งานในราคานี้`}>
+          <Field label={`จะให้${noun}เท่าไร`} htmlFor={id} error={error} hint={`฿${FEE_MIN} ขึ้นไป · คนแรกที่กดรับได้งานในราคานี้`}>
             <BahtInput id={id} value={fee.value} onChange={fee.setValue} aria-invalid={Boolean(error) || undefined} />
           </Field>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="ค่าหิ้วที่แนะนำ">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={`${noun}ที่แนะนำ`}>
             {options.map((v, i) => (
               <Chip key={v} selected={fee.value === String(v)} onClick={() => fee.setValue(String(v))}>
                 {i === 0 ? `แนะนำ ${baht(v)}` : baht(v)}

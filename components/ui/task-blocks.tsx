@@ -7,6 +7,7 @@ import { taskKindLabel } from "@/lib/services";
 import type { GooseState } from "@/components/goose/goose";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { PRINT_PRODUCTS } from "@/lib/pricing";
 
 /* ชิ้นแสดงรายละเอียดงานที่ใช้ร่วม: tracker ผู้ใช้, หน้างานคนรับงาน, ชำระเงิน, Admin */
 
@@ -50,6 +51,23 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
     if (p.cod) rows.push(["เก็บเงินปลายทาง", `${baht(p.cod)} · คนรับงานสำรองจ่าย`]);
     if (p.toDoor) rows.push(["ส่งถึง", "หน้าห้อง (เลขห้องอยู่ที่จุดส่ง)"]);
     if (p.receiverName) rows.push(["ผู้รับปลายทาง", p.receiverName]);
+    if (p.photo && p.photo.startsWith("data:image/"))
+      rows.push([
+        "รูปพัสดุ",
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key="photo" src={p.photo} alt="รูปพัสดุ" className="max-h-48 w-auto rounded-xl object-cover" />,
+      ]);
+  }
+  if (task.receipt) {
+    const r = task.receipt;
+    rows.push(
+      ["ค่าของตามใบเสร็จ", `${baht(r.amount)} (งบ ${baht(r.budget)})${r.refund > 0 ? ` · คืนคนฝาก ${baht(r.refund)}` : ""}`],
+      [
+        "ใบเสร็จ",
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key="receipt" src={r.photo} alt="ใบเสร็จค่าของ" className="max-h-48 w-auto rounded-xl object-cover" />,
+      ],
+    );
   }
   if (task.gift) {
     const g = task.gift;
@@ -62,21 +80,20 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
     const l = task.laundry;
     const loads = (l.loads ?? []).map((x) => `${x.kg} กก. × ${x.qty}`).join(" · ");
     const service = { wash: "ซักอย่างเดียว (ไม่อบ)", wash_dry: "ซัก + อบแห้ง", wash_dry_fold: "ซัก + อบ + พับ" }[l.service];
-    rows.push(
-      ["เครื่องซัก", loads || "—"],
-      ["บริการ", service ?? "—"],
-      ["น้ำยา", l.detergent === "own" ? "คนฝากใส่น้ำยามาในถุง" : "ใช้ผงซัก + ปรับผ้านุ่มของร้าน"],
-      ["ส่งคืนภายใน", dateTime(l.returnBy)],
-    );
+    rows.push(["เครื่องซัก", loads || "—"], ["บริการ", service ?? "—"], ["น้ำยา", l.detergent === "own" ? "คนฝากใส่น้ำยามาในถุง" : "ใช้ผงซัก + ปรับผ้านุ่มของร้าน"], ["ส่งคืนภายใน", dateTime(l.returnBy)]);
   }
   if (task.print) {
     const pr = task.print;
     const binding = { none: "ไม่เย็บ", staple: "เย็บมุม", glue: "เข้าเล่มสันกาว", ring: "เข้าเล่มสันห่วง" }[pr.binding];
     const link = pr.fileLink && /^https?:\/\//i.test(pr.fileLink) ? pr.fileLink : undefined;
+    const isDoc = !pr.product || pr.product === "doc";
+    const prod = PRINT_PRODUCTS.find((x) => x.key === pr.product);
     rows.push(
-      ["งานพิมพ์", `A4 · ${pr.color ? "สี" : "ขาวดำ"} · ${pr.duplex ? "หน้า-หลัง" : "หน้าเดียว"}${pr.perSheet > 1 ? ` · ${pr.perSheet} สไลด์/หน้า` : ""}`],
-      ["จำนวน", `${pr.pages} หน้าในไฟล์ × ${pr.copies} ชุด`],
-      ["เข้าเล่ม", binding],
+      isDoc
+        ? ["งานพิมพ์", `${(pr.paper ?? "a4").toUpperCase()} · ${pr.color ? "สี" : "ขาวดำ"} · ${pr.duplex ? "หน้า-หลัง" : "หน้าเดียว"}${pr.perSheet > 1 ? ` · ${pr.perSheet} สไลด์/หน้า` : ""}`]
+        : ["งานพิมพ์", `${prod?.label ?? "งานพิมพ์"}${pr.size ? ` · ${pr.size}` : ""}`],
+      isDoc ? ["จำนวน", `${pr.pages} หน้าในไฟล์ × ${pr.copies} ชุด`] : ["จำนวน", `${pr.copies} ชิ้น`],
+      ...(isDoc ? [["เข้าเล่ม", binding] as [string, string]] : []),
       [
         "ไฟล์",
         !link ? (
@@ -108,9 +125,17 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
   }
   if (task.freelance) {
     if (task.freelance.mode === "onsite" && task.freelance.when) rows.push(["นัดวันเวลา", task.freelance.when]);
-    rows.push(["ขอแก้", "ได้ไม่จำกัด"]);
-    if (task.freelance.milestones)
-      rows.push(["แบ่งโอน", task.freelance.milestones.map((m, i) => `${i + 1}) ${m.title} ${baht(m.amount)}${m.status === "released" ? " ✓" : ""}`).join(" · ")]);
+    const fl = task.freelance;
+    rows.push(["ตกลงดีลเมื่อ", dateTime(task.createdAt)]);
+    rows.push(["ระยะเวลาทำงาน", `${fl.days} วัน นับจากชำระเงิน`]);
+    const paidAt = task.timeline.find((x) => x.status === "paid")?.at;
+    if (paidAt && !["released", "cancelled", "expired"].includes(task.status)) {
+      const due = new Date(new Date(paidAt).getTime() + fl.days * 86400000);
+      const left = Math.ceil((due.getTime() - Date.now()) / 86400000);
+      rows.push(["กำหนดส่ง", `${dateTime(due.toISOString())} · ${left > 0 ? `เหลือ ${left} วัน` : "ถึงกำหนดแล้ว"}`]);
+    }
+    rows.push(["ขอแก้ได้", "ไม่จำกัด"]); // นโยบายขอแก้ได้ไม่จำกัด (D-086) · ข้อมูลเก่าที่เก็บจำนวนครั้งไว้ก็แสดงตามนโยบายเดียวกัน
+    if (task.freelance.milestones) rows.push(["แบ่งโอน", task.freelance.milestones.map((m, i) => `${i + 1}) ${m.title} ${baht(m.amount)}${m.status === "released" ? " ✓" : ""}`).join(" · ")]);
   }
   if (task.etaMin && !["released", "cancelled", "expired"].includes(task.status)) rows.push(["เวลาโดยประมาณ", `${task.etaMin} นาที`]);
   if (task.note) rows.push(["หมายเหตุ", task.note]);
@@ -162,17 +187,7 @@ export function shortRef(id: string) {
  * ใบสรุปงานแบบใบเสร็จ: รับที่ → ส่งที่ · รายการ · รายละเอียด · ค่าของ/ค่าหิ้ว/รวม · สถานะเงิน
  * viewer "ant" แสดงยอดที่คนรับงานจะได้รับ · revealed=false ซ่อนเลขห้อง/ข้อมูลส่วนตัว
  */
-export function Receipt({
-  task,
-  viewer = "requester",
-  revealed = true,
-  className,
-}: {
-  task: Task;
-  viewer?: "requester" | "ant" | "admin";
-  revealed?: boolean;
-  className?: string;
-}) {
+export function Receipt({ task, viewer = "requester", revealed = true, className }: { task: Task; viewer?: "requester" | "ant" | "admin"; revealed?: boolean; className?: string }) {
   const rows = metaRows(task, revealed);
   const stamp = paymentStamp(task, viewer);
   const shopOrder = isShopOrder(task);
@@ -207,9 +222,7 @@ export function Receipt({
           <li className="flex gap-3">
             <span aria-hidden className="mt-1 size-4 shrink-0 rounded-full bg-grass-500 ring-[3px] ring-grass-100" />
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-ink-muted">
-                {task.kind === "freelance" ? "ทำงานแบบ" : task.pickup.label === task.dropoff.label ? "นัดเจอที่" : "ส่งที่"}
-              </span>
+              <span className="block text-xs font-semibold text-ink-muted">{task.kind === "freelance" ? "ทำงานแบบ" : task.pickup.label === task.dropoff.label ? "นัดเจอที่" : "ส่งที่"}</span>
               <span className="block font-semibold leading-snug">{task.dropoff.label}</span>
               {task.dropoff.privateDetail ? (
                 revealed ? (
@@ -271,18 +284,23 @@ export function Receipt({
               <dd className="tabular-nums">{task.openPrice ? "รอข้อเสนอ" : baht(task.fee)}</dd>
             </div>
           )}
+          {task.coupon ? (
+            <div className="flex justify-between text-grass-700">
+              <dt>{`คูปอง ${task.coupon.label}`}</dt>
+              <dd className="tabular-nums">−{baht(task.coupon.amount)}</dd>
+            </div>
+          ) : null}
           <div className="mt-1 flex items-baseline justify-between">
             <dt className="text-base font-bold">รวมทั้งหมด</dt>
-            <dd className="text-2xl font-bold tabular-nums">{task.openPrice ? (task.itemsTotal ? `${baht(task.itemsTotal)} + ค่าหิ้ว` : "ตามข้อเสนอ") : baht(task.total)}</dd>
+            <dd className="text-2xl font-bold tabular-nums">{task.openPrice ? (task.itemsTotal ? `${baht(task.itemsTotal)} + ค่าหิ้ว` : "ตามข้อเสนอ") : baht(task.total - (task.coupon?.amount ?? 0))}</dd>
           </div>
         </dl>
-        {viewer === "ant" ? (
+        {viewer === "ant" && !["released", "cancelled", "expired"].includes(task.status) ? (
           <p className="mt-2 rounded-xl bg-grass-100 px-3 py-2 text-sm text-grass-700">
             {task.kind === "freelance" ? (
               task.freelance?.milestones ? (
                 <>
-                  แบ่งโอน {task.freelance.milestones.length} งวด · ได้รับแล้ว{" "}
-                  <b>{baht(task.freelance.milestones.filter((m) => m.status === "released").reduce((s, m) => s + m.amount, 0))}</b> · เหลือ{" "}
+                  แบ่งโอน {task.freelance.milestones.length} งวด · ได้รับแล้ว <b>{baht(task.freelance.milestones.filter((m) => m.status === "released").reduce((s, m) => s + m.amount, 0))}</b> · เหลือ{" "}
                   <b>{baht(task.freelance.milestones.filter((m) => m.status !== "released").reduce((s, m) => s + m.amount, 0))}</b> (โอนทีละงวดเมื่อผู้จ้างอนุมัติ)
                 </>
               ) : (
@@ -313,9 +331,7 @@ export function Receipt({
           <StampIcon className="size-4 shrink-0" aria-hidden />
           {stamp.label}
         </p>
-        {task.closedReason && ["cancelled", "expired"].includes(task.status) ? (
-          <p className="mt-2 text-center text-xs text-ink-muted">{task.closedReason}</p>
-        ) : null}
+        {task.closedReason && ["cancelled", "expired"].includes(task.status) ? <p className="mt-2 text-center text-xs text-ink-muted">{task.closedReason}</p> : null}
         <p className="mt-2 text-center text-[11px] text-ink-muted">DEMO – ไม่มีการเก็บเงินจริง</p>
       </div>
       {/* ขอบหยักแบบใบเสร็จ */}

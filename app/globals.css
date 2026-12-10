@@ -154,12 +154,12 @@
   }
 }
 
-/* ฟอนต์: Prompt (ไทย+อังกฤษ) · Mali เฉพาะตัวหนังสือสติกเกอร์ — ไฟล์อยู่ public/fonts ประกาศใน app/fonts.css (ไม่ใช้ next/font/google เพราะโหลดไม่ได้เมื่อเครือข่ายบล็อก Google) */
+/* ฟอนต์: Plus Jakarta Sans (อังกฤษ/ตัวเลข, สำรอง Inter) + Prompt (ไทย) · Mali เฉพาะตัวหนังสือสติกเกอร์ — ไฟล์อยู่ public/fonts ประกาศใน app/fonts.css (ไม่ใช้ next/font/google เพราะโหลดไม่ได้เมื่อเครือข่ายบล็อก Google) */
 :root {
   --font-prompt: "Prompt", "Noto Sans Thai", "Leelawadee UI", Tahoma;
   --font-mali: "Mali", "Prompt";
   /* ตัวอักษรอังกฤษ/ตัวเลข: ฟอนต์เว็บสมัยใหม่ที่เครื่องมีอยู่แล้ว (Inter / Segoe UI / SF / Roboto) — ไม่มีตัวไทย จึงตกมาที่ Prompt เฉพาะภาษาไทย */
-  --font-latin: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial;
+  --font-latin: "Plus Jakarta Sans", "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial;
 }
 
 @theme inline {

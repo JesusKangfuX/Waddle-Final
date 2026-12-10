@@ -185,10 +185,6 @@ export function mapTask(row: Row): Task {
     itemsTotal: num(row.items_total),
     fee: num(row.fee),
     total: num(row.total),
-    voucher:
-      row.voucher_id && num(row.voucher_discount) > 0
-        ? compact({ id: String(row.voucher_id), code: String(row.voucher_code ?? ""), title: str(row.voucher_title), discount: num(row.voucher_discount) })
-        : undefined,
     handoffPhoto: str(row.handoff_photo),
     expiresAt: iso(row.expires_at),
     closedReason: str(row.closed_reason),

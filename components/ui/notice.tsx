@@ -8,17 +8,7 @@ const TONES = {
 } as const;
 
 /** กล่องแจ้งเตือน/กฎความปลอดภัยในหน้า */
-export function Notice({
-  tone = "info",
-  title,
-  children,
-  className,
-}: {
-  tone?: keyof typeof TONES;
-  title?: React.ReactNode;
-  children?: React.ReactNode;
-  className?: string;
-}) {
+export function Notice({ tone = "info", title, children, className }: { tone?: keyof typeof TONES; title?: React.ReactNode; children?: React.ReactNode; className?: string }) {
   const t = TONES[tone];
   const Icon = t.icon;
   return (

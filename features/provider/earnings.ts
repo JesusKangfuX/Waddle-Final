@@ -19,16 +19,22 @@ export type WalletSummary = {
   income: number;
   /** ส่วนที่เป็นค่าจ้าง/ค่าหิ้ว */
   work: number;
+  /** ค่าหิ้ว/ค่าส่งจากงานรับหิ้ว (ไม่รวมเงินคืนค่าของ) */
+  errand: number;
+  /** ค่าจ้างจากงานฟรีแลนซ์ */
+  freelance: number;
   /** ส่วนที่เป็นยอดขายของร้าน/สินค้าของฉัน */
   sales: number;
   /** เงินคืนค่าของที่สำรองจ่ายไป (โอนคืนแล้ว · ไม่ใช่รายได้) */
   reimbursed: number;
   /** เงินที่ระบบถือไว้ที่รอลูกค้าอนุมัติ/กดได้รับของ (รวมค่าของที่จะได้คืน) */
   held: number;
+  /** ส่วนของ held ที่เป็นออเดอร์ร้าน */
+  salesHeld: number;
 };
 
 export function walletSummary(entries: WalletEntry[] | undefined, jobs: Task[] | undefined): WalletSummary {
-  const s: WalletSummary = { income: 0, work: 0, sales: 0, reimbursed: 0, held: 0 };
+  const s: WalletSummary = { income: 0, work: 0, errand: 0, freelance: 0, sales: 0, reimbursed: 0, held: 0, salesHeld: 0 };
   for (const e of entries ?? []) {
     const task = jobs?.find((t) => t.id === e.taskId);
     const r = reimburseOf(e, task);
@@ -36,8 +42,11 @@ export function walletSummary(entries: WalletEntry[] | undefined, jobs: Task[] |
       s.income += e.amount - r;
       s.reimbursed += r;
       if (e.sale || looksLikeShopOrder(task)) s.sales += e.amount - r;
+      else if (task?.kind === "freelance") s.freelance += e.amount - r;
+      else s.errand += e.amount - r;
     } else if (e.kind === "hold") {
       s.held += e.amount;
+      if (e.sale || looksLikeShopOrder(task)) s.salesHeld += e.amount;
     }
   }
   s.work = s.income - s.sales;
@@ -65,4 +74,9 @@ export function entryParts(e: WalletEntry, task?: Task) {
 /** ชื่อรายการไม่ต้องซ้ำสถานะ (ระบบต่อท้ายชื่องานด้วย "· เงินที่ระบบถือไว้" / "· โอนเข้ากระเป๋าแล้ว") */
 export function entryTitle(e: WalletEntry) {
   return e.label.replace(/ · (เงินที่ระบบถือไว้|โอนเข้ากระเป๋าแล้ว)$/, "");
+}
+
+/** รายการในกระเป๋าที่เป็นงานรับหิ้ว/ฟรีแลนซ์ (ไม่ใช่ยอดขายของร้าน/สินค้า — อยู่ในโหมดร้านค้า) */
+export function isWorkEntry(e: WalletEntry, task?: Task) {
+  return !e.sale && !looksLikeShopOrder(task);
 }

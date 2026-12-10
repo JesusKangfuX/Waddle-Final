@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArtGlyph } from "@/components/ui/task-art";
@@ -15,7 +14,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 import { JobCard } from "@/features/ant/ant-screens";
-import { BidSheet } from "@/features/ant/bid-sheet";
 import { MyJobPostsAll } from "@/features/freelance/my-job-posts";
 import { RequestBoard } from "@/features/request/request-board";
 import { LeadCard } from "@/features/provider/provider-screens";
@@ -53,13 +51,13 @@ export function JobBoardScreen() {
   const runnerMode = useRunnerMode();
   // ประกาศขอยืมของ = งานของคนให้ยืม (ผู้ให้บริการ) → แท็บนี้มีเฉพาะโหมดรับงาน · ผู้จ้างดูประกาศของตัวเองที่ งานของฉัน
   const borrowTab = board === "campus" && signedIn && runnerMode;
-  const view: View = signedIn && (want === "mine" || want === "campus-mine") ? "mine" : borrowTab && want === "campus-borrow" ? "borrow" : "all";
+  const view: View = signedIn && !runnerMode && (want === "mine" || want === "campus-mine") ? "mine" : borrowTab && want === "campus-borrow" ? "borrow" : "all";
   const canPropose = signedIn && caps.canRun && runnerMode;
   const viewOnly = signedIn && caps.isKmutt && !runnerMode;
   const views: { key: View; label: string }[] = [
     { key: "all", label: board === "campus" ? "งานรอคนรับ" : "โพสต์ทั้งหมด" },
     ...(borrowTab ? [{ key: "borrow" as const, label: "ขอยืมของ" }] : []),
-    ...(signedIn ? [{ key: "mine" as const, label: board === "campus" ? "ที่ฉันฝาก" : "โพสต์ของฉัน" }] : []),
+    ...(signedIn && !runnerMode ? [{ key: "mine" as const, label: board === "campus" ? "ที่ฉันฝาก" : "โพสต์ของฉัน" }] : []),
   ];
 
   return (
@@ -71,7 +69,11 @@ export function JobBoardScreen() {
       />
       <div className="flex flex-col gap-3 px-4 pb-10">
         {views.length > 1 ? (
-          <div role="tablist" aria-label={board === "campus" ? "บอร์ดงานในมอ" : "บอร์ดงานฟรีแลนซ์"} className={cn("grid gap-1 rounded-full bg-cream-deep p-1", views.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+          <div
+            role="tablist"
+            aria-label={board === "campus" ? "บอร์ดงานในมอ" : "บอร์ดงานฟรีแลนซ์"}
+            className={cn("grid gap-1 rounded-full bg-cream-deep p-1", views.length === 3 ? "grid-cols-3" : "grid-cols-2")}
+          >
             {views.map((t) => (
               <button
                 key={t.key}
@@ -113,11 +115,7 @@ function FreelanceTab({ canPropose, canTake, quiet }: { canPropose: boolean; can
   const sent = new Set((outgoing ?? []).flatMap((o) => (o.kind === "proposal" && o.jobId ? [o.jobId] : [])));
   return (
     <>
-      {quiet ? null : (
-        <p className="text-sm text-ink-muted">
-          {canPropose ? "แตะโพสต์เพื่อดูรายละเอียดและส่งราคาเสนอ" : "ฟรีแลนซ์ (นักศึกษา มจธ. ที่ยืนยันแล้ว) แตะโพสต์เพื่อส่งราคาเสนอได้"}
-        </p>
-      )}
+      {quiet ? null : <p className="text-sm text-ink-muted">{canPropose ? "แตะโพสต์เพื่อดูรายละเอียดและส่งราคาเสนอ" : "ฟรีแลนซ์ (นักศึกษา มจธ. ที่ยืนยันแล้ว) แตะโพสต์เพื่อส่งราคาเสนอได้"}</p>}
       <div role="radiogroup" aria-label="หมวดของโพสต์" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         <Chip role="radio" selected={cat === "all"} onClick={() => setCat("all")} className="h-9 px-3.5">
           ทุกหมวด
@@ -151,24 +149,13 @@ function FreelanceTab({ canPropose, canTake, quiet }: { canPropose: boolean; can
 /** งานในมอที่รอคนรับ — กดรับตามราคาที่คนฝากตั้ง หรือเสนอค่าหิ้วเอง (D-054) */
 function CampusTab({ canRun: runner }: { canRun: boolean }) {
   const router = useRouter();
-  const { data: session } = useQuery("session", () => data.getSession());
-  // ปิดรับงานในมอที่ตั้งค่า (D-095) = ไม่แจ้งเตือน และกดรับ/เสนอราคาไม่ได้จนกว่าจะเปิด
-  const closed = runner && session ? !session.antOnline : false;
-  const canRun = runner && !closed;
+  const canRun = runner;
   const { data: jobs, loading } = useQuery("open-jobs", () => data.listOpenJobs());
   const accept = useMutation(data.acceptJob);
   const [accepting, setAccepting] = useState<Task | null>(null);
-  const [bidding, setBidding] = useState<Task | null>(null);
   return (
     <>
-      {closed ? (
-        <Link href="/settings" className="press flex items-center gap-2 rounded-2xl bg-sun-100 px-3.5 py-2.5 text-sm text-ink">
-          <span className="min-w-0 flex-1">ปิดรับงานในมออยู่ · ดูได้อย่างเดียว</span>
-          <span className="shrink-0 font-semibold text-orange-700">เปิดที่ตั้งค่า ›</span>
-        </Link>
-      ) : canRun ? (
-        <p className="text-sm text-ink-muted">กดรับตามค่าหิ้วที่คนฝากตั้ง หรือ “เสนอราคา” ให้คนฝากเลือก</p>
-      ) : null}
+      {canRun ? <p className="text-sm text-ink-muted">กดรับงานตามค่าหิ้วที่คนฝากตั้ง · คนแรกที่กดรับได้งาน</p> : null}
       {loading && !jobs ? (
         <ListSkeleton rows={3} />
       ) : jobs?.length ? (
@@ -176,7 +163,7 @@ function CampusTab({ canRun: runner }: { canRun: boolean }) {
           <p className="text-sm text-ink-muted">{jobs.length} งานรอคนรับ</p>
           <div className="flex flex-col gap-3">
             {jobs.map((t) => (
-              <JobCard key={t.id} task={t} viewOnly={!canRun} onAccept={canRun ? () => setAccepting(t) : undefined} onBid={canRun ? () => setBidding(t) : undefined} />
+              <JobCard key={t.id} task={t} viewOnly={!canRun} onAccept={canRun ? () => setAccepting(t) : undefined} />
             ))}
           </div>
         </>
@@ -198,7 +185,6 @@ function CampusTab({ canRun: runner }: { canRun: boolean }) {
           router.push(`/ant/jobs/${accepting.id}`);
         }}
       />
-      <BidSheet task={bidding} open={Boolean(bidding)} onOpenChange={(v) => !v && setBidding(null)} />
     </>
   );
 }

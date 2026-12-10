@@ -2,8 +2,30 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpDown, BadgeCheck, Check, ChevronRight, Clock3, History, Laptop, MapPin, MessageCircle, PauseCircle, PencilLine, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Wallet, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Dialog } from "radix-ui";
+import {
+  ArrowRight,
+  ArrowUpDown,
+  BadgeCheck,
+  Check,
+  ChevronRight,
+  Clock3,
+  History,
+  Laptop,
+  MapPin,
+  MessageCircle,
+  PauseCircle,
+  PencilLine,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Wallet,
+  X,
+} from "lucide-react";
+import { ReviewFilter, type StarFilter } from "@/components/ui/review-filter";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StarGlyph } from "@/components/ui/task-art";
 import { data, useMutation, useQuery, type Gig, type GigReview, type PortfolioItem, type SkillCategory } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
@@ -20,8 +42,7 @@ import { Notice } from "@/components/ui/notice";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
-import { GigCover, GigTags, GigTile, HireSteps, PostJobHint, SkillTag, WorkModeTag } from "@/features/freelance/freelance-bits";
-import { QuoteRequestSheet } from "@/features/freelance/quote-request";
+import { GigCard, GigCover, GigTags, HireSteps, PostJobHint, SkillTag, WorkModeTag } from "@/features/freelance/freelance-bits";
 import { FreelanceCategoryGrid, FreelancePopular } from "@/features/freelance/freelance-menu";
 import { cn } from "@/lib/utils";
 
@@ -43,10 +64,10 @@ const SORTS: { key: GigSort; label: string }[] = [
  * ตัวกรองในแผงล่าง (แบบ Fastwork) — ราคา = ราคาเริ่มต้นของบริการ · เวลา = แพ็กเกจที่เร็วที่สุด
  * "ทำออนไลน์" รวมบริการที่ทำได้ทั้งสองแบบ (นัดเจอก็เช่นกัน)
  */
-type Filters = { mode: "all" | "online" | "onsite"; price: "all" | "lt500" | "lt1000" | "lt3000" | "gt3000"; days: "all" | "3" | "7" | "14"; rating: "all" | "45" };
+type Filters = { mode: "all" | "online" | "onsite" | "both"; price: string; rating: "all" | "45" };
 type FilterKey = keyof Filters;
-const FILTER_KEYS: FilterKey[] = ["mode", "price", "days", "rating"];
-const NO_FILTERS: Filters = { mode: "all", price: "all", days: "all", rating: "all" };
+const FILTER_KEYS: FilterKey[] = ["mode", "price", "rating"];
+const NO_FILTERS: Filters = { mode: "all", price: "all", rating: "all" };
 const FILTER_GROUPS: Record<FilterKey, { label: string; options: { key: string; label: string; pill?: string }[] }> = {
   mode: {
     label: "วิธีทำงาน",
@@ -54,6 +75,7 @@ const FILTER_GROUPS: Record<FilterKey, { label: string; options: { key: string; 
       { key: "all", label: "ทั้งหมด" },
       { key: "online", label: "ทำออนไลน์" },
       { key: "onsite", label: "นัดเจอ" },
+      { key: "both", label: "ออนไลน์/นัดเจอ" },
     ],
   },
   price: {
@@ -61,18 +83,10 @@ const FILTER_GROUPS: Record<FilterKey, { label: string; options: { key: string; 
     options: [
       { key: "all", label: "ทุกราคา" },
       { key: "lt500", label: "ไม่เกิน ฿500" },
-      { key: "lt1000", label: "฿501–1,000" },
-      { key: "lt3000", label: "฿1,001–3,000" },
-      { key: "gt3000", label: "มากกว่า ฿3,000" },
-    ],
-  },
-  days: {
-    label: "ส่งงาน / นัดได้ภายใน",
-    options: [
-      { key: "all", label: "ไม่จำกัด" },
-      { key: "3", label: "3 วัน", pill: "ภายใน 3 วัน" },
-      { key: "7", label: "7 วัน", pill: "ภายใน 7 วัน" },
-      { key: "14", label: "14 วัน", pill: "ภายใน 14 วัน" },
+      { key: "lt1000", label: "ไม่เกิน ฿1,000" },
+      { key: "lt3000", label: "ไม่เกิน ฿3,000" },
+      { key: "lt5000", label: "ไม่เกิน ฿5,000" },
+      { key: "gt5000", label: "มากกว่า ฿5,000" },
     ],
   },
   rating: {
@@ -83,38 +97,44 @@ const FILTER_GROUPS: Record<FilterKey, { label: string; options: { key: string; 
     ],
   },
 };
-const PRICE_RANGE: Record<Filters["price"], [number, number]> = {
+const PRICE_PRESET: Record<string, [number, number]> = {
   all: [0, Infinity],
   lt500: [0, 500],
-  lt1000: [501, 1000],
-  lt3000: [1001, 3000],
-  gt3000: [3001, Infinity],
+  lt1000: [0, 1000],
+  lt3000: [0, 3000],
+  lt5000: [0, 5000],
+  gt5000: [5001, Infinity],
+};
+const PRICE_SLIDER_MAX = 10000;
+const priceRange = (v: string): [number, number] => {
+  const m = /^r(\d+)-(\d+)$/.exec(v);
+  if (m) return [Number(m[1]), Number(m[2]) >= PRICE_SLIDER_MAX ? Infinity : Number(m[2])];
+  return PRICE_PRESET[v] ?? [0, Infinity];
 };
 
 function readFilters(get: (k: string) => string | null): Filters {
   const f = { ...NO_FILTERS } as Record<FilterKey, string>;
   for (const k of FILTER_KEYS) {
     const v = get(k);
-    if (v && FILTER_GROUPS[k].options.some((o) => o.key === v)) f[k] = v;
+    if (!v) continue;
+    const custom = k === "price" && /^r\d+-\d+$/.test(v);
+    if (custom || FILTER_GROUPS[k].options.some((o) => o.key === v)) f[k] = v;
   }
   return f as Filters;
 }
 
 function passesFilters(g: Gig, f: Filters) {
   const start = g.minPrice;
-  const [lo, hi] = PRICE_RANGE[f.price];
-  const fastest = g.days;
-  return (
-    (f.mode === "all" || g.mode === f.mode || g.mode === "both") &&
-    start >= lo &&
-    start <= hi &&
-    (f.days === "all" || fastest <= Number(f.days)) &&
-    (f.rating === "all" || (g.reviews.length > 0 && g.rating >= 4.5))
-  );
+  const [lo, hi] = priceRange(f.price);
+  return (f.mode === "all" || g.mode === f.mode || (g.mode === "both" && f.mode !== "both")) && start >= lo && start <= hi && (f.rating === "all" || (g.reviews.length > 0 && g.rating >= 4.5));
 }
 
 const activeFilters = (f: Filters) => FILTER_KEYS.filter((k) => f[k] !== "all");
 const filterPill = (k: FilterKey, v: string) => {
+  if (k === "price" && /^r\d+-\d+$/.test(v)) {
+    const [lo, hi] = priceRange(v);
+    return Number.isFinite(hi) ? `฿${lo.toLocaleString("en-US")}–${hi.toLocaleString("en-US")}` : `฿${lo.toLocaleString("en-US")} ขึ้นไป`;
+  }
   const o = FILTER_GROUPS[k].options.find((x) => x.key === v);
   return o?.pill ?? o?.label ?? v;
 };
@@ -142,9 +162,7 @@ function subtypesOf(category: SkillCategory | "all", list?: Gig[]): { key: strin
     for (const g of list) if (g.customType) count.set(g.customType, (count.get(g.customType) ?? 0) + 1);
     return [...count.entries()].sort((x, y) => y[1] - x[1]).map(([t, n]) => ({ key: t, label: t, count: n }));
   }
-  return (SUBCATEGORIES[category] ?? [])
-    .map((s) => ({ key: s.key, label: s.label, count: list.filter((g) => inSubcategory(g, s.q)).length }))
-    .filter((s) => s.count > 0);
+  return (SUBCATEGORIES[category] ?? []).map((s) => ({ key: s.key, label: s.label, count: list.filter((g) => inSubcategory(g, s.q)).length })).filter((s) => s.count > 0);
 }
 
 /** ลิงก์หน้าหมวดของบริการ (หมวด "อื่น ๆ" เปิดที่ประเภทของบริการนั้น) */
@@ -205,13 +223,19 @@ function FreelanceHub() {
             <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/60 to-ink/10" />
             <span className="relative z-10 flex w-[82%] flex-col items-start justify-center gap-2">
               <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm">Freelance · KMUTT</span>
-              <span className="text-[21px] font-bold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,.45)]">จ้างนักศึกษา มจธ.<br />ทำงานให้คุณ</span>
+              <span className="text-[21px] font-bold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,.45)]">{"จ้างนักศึกษา มจธ. ทำงานให้คุณ"}</span>
               <span className="text-[13px] leading-snug text-white/85">ดีไซน์ · โค้ด · ถ่ายรูป · เรียนพิเศษ</span>
               <span className="mt-1 flex flex-wrap gap-2">
-                <Link href="/freelance/post" className="press inline-flex items-center gap-1 rounded-full bg-white py-1 pl-3.5 pr-2.5 text-sm font-semibold text-ink shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40">
+                <Link
+                  href="/freelance/post"
+                  className="press inline-flex items-center gap-1 rounded-full bg-white py-1 pl-3.5 pr-2.5 text-sm font-semibold text-ink shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
+                >
                   โพสต์หางาน <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
-                <Link href="/freelance/jobs" className="press inline-flex items-center rounded-full bg-white/20 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur-sm outline-none focus-visible:ring-4 focus-visible:ring-white/40">
+                <Link
+                  href="/freelance/jobs"
+                  className="press inline-flex items-center rounded-full bg-white/20 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur-sm outline-none focus-visible:ring-4 focus-visible:ring-white/40"
+                >
                   บอร์ดงาน
                 </Link>
               </span>
@@ -262,7 +286,7 @@ function FreelanceHub() {
               <ListSkeleton rows={2} />
             </div>
           ) : (
-            <ul className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
+            <ul className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
               {works.map(({ gig, item }) => {
                 const owner = userOf(gig.ownerId);
                 return (
@@ -297,7 +321,7 @@ function FreelanceHub() {
             <h2 id="hub-reviews" className="px-4 text-lg font-semibold text-ink">
               รีวิวล่าสุดจากผู้จ้าง
             </h2>
-            <ul className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
+            <ul className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
               {reviews.map(({ review: r, gig }) => {
                 const from = userOf(r.fromId);
                 return (
@@ -327,20 +351,20 @@ function FreelanceHub() {
             ทำไมต้องจ้างผ่าน Waddle
           </h2>
           <ul className="grid grid-cols-3 gap-2" aria-label="จุดเด่นของการจ้างผ่าน Waddle">
-          {[
-            { icon: BadgeCheck, title: "ยืนยันตัวตน", body: "นักศึกษา มจธ. จริง" },
-            { icon: Wallet, title: "จ่ายผ่านระบบ", body: "ระบบถือเงินไว้ก่อน" },
-            { icon: Laptop, title: "ออนไลน์/นัดเจอ", body: "เลือกวิธีทำงานได้" },
-          ].map((f) => (
-            <li key={f.title} className="flex flex-col items-center gap-1 rounded-[20px] bg-white px-2 py-3 text-center shadow-soft">
-              <span className="grid size-9 place-items-center rounded-full bg-orange-100 text-orange-700">
-                <f.icon className="size-[18px]" aria-hidden />
-              </span>
-              <span className="text-[13px] font-semibold leading-tight text-ink">{f.title}</span>
-              <span className="text-[11px] leading-tight text-ink-muted">{f.body}</span>
-            </li>
-          ))}
-        </ul>
+            {[
+              { icon: BadgeCheck, title: "ยืนยันตัวตน", body: "นักศึกษา มจธ. จริง" },
+              { icon: Wallet, title: "จ่ายผ่านระบบ", body: "ระบบถือเงินไว้ก่อน" },
+              { icon: Laptop, title: "ออนไลน์/นัดเจอ", body: "เลือกวิธีทำงานได้" },
+            ].map((f) => (
+              <li key={f.title} className="flex flex-col items-center gap-1 rounded-[20px] bg-white px-2 py-3 text-center shadow-soft">
+                <span className="grid size-9 place-items-center rounded-full bg-orange-100 text-orange-700">
+                  <f.icon className="size-[18px]" aria-hidden />
+                </span>
+                <span className="text-[13px] font-semibold leading-tight text-ink">{f.title}</span>
+                <span className="text-[11px] leading-tight text-ink-muted">{f.body}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </>
@@ -367,45 +391,205 @@ function latestReviews(gigs: Gig[], n: number) {
     .slice(0, n);
 }
 
-/** แกลเลอรีบนสุดของหน้าบริการ (แบบ Fastwork): ปก + ผลงาน เลื่อนดูทีละภาพ มีตัวนับ */
+/** เลื่อนแถบรูปไปตำแหน่งใหม่แบบนุ่ม ๆ เหมือนคนปัด (ease-in-out ~0.7 วิ) — ทำเองเพราะ scroll-behavior ของเบราว์เซอร์เร็วไป/ถูกปิดเมื่อตั้งลดการเคลื่อนไหว */
+function glideTo(el: HTMLElement, left: number, ms = 700) {
+  const from = el.scrollLeft;
+  const dist = left - from;
+  if (!dist) return;
+  const t0 = performance.now();
+  const token = String(t0);
+  el.dataset.glide = token;
+  el.style.scrollSnapType = "none";
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const step = (now: number) => {
+    if (el.dataset.glide !== token) return; // ผู้ใช้จับ/ปัดเอง → เลิกเลื่อนอัตโนมัติ
+    const k = Math.min(1, (now - t0) / ms);
+    el.scrollLeft = from + dist * ease(k);
+    if (k < 1) requestAnimationFrame(step);
+    else {
+      el.style.scrollSnapType = "";
+      delete el.dataset.glide;
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+/** แกลเลอรีบนสุดของหน้าบริการ: รูปหลักใหญ่ + แถบรูปย่อ · กดรูปแล้วขยายเต็มจอ ปัดดู/ปิดได้ */
 function GigGallery({ gig }: { gig: Gig }) {
   const cover = { id: "cover", emoji: gig.emoji, tone: gig.tone };
-  const slides: { id: string; title?: string; caption?: string; emoji: string; tone: Gig["tone"]; photo?: string; price?: number }[] = gig.portfolio.some((p) => p.photo)
+  const slides: { id: string; title?: string; client?: string; caption?: string; emoji: string; tone: Gig["tone"]; photo?: string; price?: number }[] = gig.portfolio.some((p) => p.photo)
     ? gig.portfolio
     : [cover, ...gig.portfolio];
+  const n = slides.length;
+  const loop = n > 1;
+  // วนลูป: เติมสำเนารูปสุดท้ายไว้หน้าสุด และรูปแรกไว้ท้ายสุด → ปัดจากรูปท้ายสุดแล้วกลับไปรูปแรกได้ (แล้วแอบเด้งกลับตำแหน่งจริงตอนหยุดเลื่อน)
+  const track = loop ? [slides[n - 1], ...slides, slides[0]] : slides;
+  const off = loop ? 1 : 0;
   const [at, setAt] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [lbAt, setLbAt] = useState(0);
+  const scroller = useRef<HTMLUListElement>(null);
+  const settle = useRef<number | undefined>(undefined);
+  const width = () => scroller.current?.clientWidth ?? 0;
+  const jump = (el: HTMLElement, idx: number) => {
+    el.style.scrollSnapType = "none";
+    el.scrollLeft = idx * el.clientWidth;
+    requestAnimationFrame(() => (el.style.scrollSnapType = ""));
+  };
+  // เริ่มที่รูปแรกจริง (ข้ามสำเนาหน้าสุด)
+  useEffect(() => {
+    if (scroller.current && loop) jump(scroller.current, 1);
+  }, [loop]);
+  // เลื่อนอัตโนมัติทุก 15 วิ · ผู้ใช้เลื่อน/แตะ/ลากค้าง → นับ 0 ใหม่ · หยุดตอนเปิดดูเต็มจอ
+  const [touchTick, setTouchTick] = useState(0);
+  const holding = useRef(false);
+  const release = () => {
+    holding.current = false;
+    setTouchTick((t) => t + 1);
+  };
+  const grab = (el: HTMLElement) => {
+    delete el.dataset.glide;
+    el.style.scrollSnapType = "";
+    holding.current = true;
+    setTouchTick((t) => t + 1);
+  };
+  useEffect(() => {
+    if (!loop || open) return;
+    const timer = window.setTimeout(() => {
+      const el = scroller.current;
+      if (!el) return;
+      if (holding.current) return setTouchTick((t) => t + 1);
+      glideTo(el, (at + 1 + off) * el.clientWidth, 800);
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [at, open, loop, off, touchTick]);
+  const caption = (p: (typeof slides)[number]) => (
+    <>
+      <b className="text-ink">{p.title}</b>
+      {p.client ? <span className="text-ink-muted"> · ทำให้ {p.client}</span> : null}
+      {p.caption ? <span className="text-ink-muted"> · {p.caption}</span> : null}
+      {p.price ? <span className="font-semibold text-ink"> · งานนี้ {baht(p.price)}</span> : null}
+    </>
+  );
   return (
-    <section aria-label={`ภาพผลงาน ${slides.length} ภาพ`} className="relative -mx-4">
-      <ul
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          setAt(Math.round(el.scrollLeft / el.clientWidth));
+    <section aria-label={`ภาพผลงาน ${n} ภาพ`} className="-mb-3 flex flex-col gap-0.5">
+      <div className="relative -mx-4">
+        <ul
+          ref={scroller}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const raw = Math.round(el.scrollLeft / el.clientWidth);
+            setAt(loop ? (raw - 1 + n) % n : raw);
+            setTouchTick((t) => t + 1);
+            if (loop) {
+              window.clearTimeout(settle.current);
+              // หยุดเลื่อนแล้ว ถ้าอยู่ที่สำเนา → เด้งไปรูปจริงแบบไม่เห็น
+              settle.current = window.setTimeout(() => {
+                if (el.dataset.glide) return;
+                const i = Math.round(el.scrollLeft / el.clientWidth);
+                if (i === 0) jump(el, n);
+                else if (i === n + 1) jump(el, 1);
+              }, 60);
+            }
+          }}
+          onPointerDown={(e) => grab(e.currentTarget)}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onTouchStart={(e) => grab(e.currentTarget)}
+          onTouchEnd={release}
+          className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
+        >
+          {track.map((p, k) => {
+            const i = loop ? (k - 1 + n) % n : k;
+            const clone = loop && (k === 0 || k === n + 1);
+            return (
+              <li key={`${p.id}-${k}`} aria-hidden={clone || undefined} aria-label={clone ? undefined : `ภาพ ${i + 1} จาก ${n}`} className="w-full shrink-0 snap-center px-4">
+                <button
+                  type="button"
+                  tabIndex={clone ? -1 : undefined}
+                  aria-label={`ขยายดูภาพ ${i + 1} จาก ${n}`}
+                  onClick={() => {
+                    setLbAt(i);
+                    setOpen(true);
+                  }}
+                  className="relative block w-full text-left"
+                >
+                  <GigCover gig={p} eager className="aspect-[16/10] h-auto w-full rounded-[14px]" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {loop ? (
+          <span className="pointer-events-none absolute right-7 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-white" aria-hidden>
+            {at + 1}/{n}
+          </span>
+        ) : null}
+      </div>
+
+      {loop ? (
+        <div role="tablist" aria-label="เลื่อนดูภาพผลงาน" className="flex items-center justify-center gap-1.5">
+          {slides.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={i === at}
+              aria-label={`ดูภาพ ${i + 1}`}
+              onClick={() => scroller.current && glideTo(scroller.current, (i + off) * scroller.current.clientWidth)}
+              className="grid h-5 place-items-center px-0.5"
+            >
+              <span className={cn("block h-1.5 rounded-full transition-all", i === at ? "w-5 bg-orange-500" : "w-1.5 bg-ink/20")} />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <Dialog.Root
+        open={open}
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (!v) {
+            setAt(lbAt);
+            requestAnimationFrame(() => scroller.current?.scrollTo({ left: (lbAt + off) * width() }));
+          }
         }}
-        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
       >
-        {slides.map((p, i) => (
-          <li key={p.id} aria-label={`ภาพ ${i + 1} จาก ${slides.length}`} className="w-full shrink-0 snap-center px-4">
-            <span className="relative block">
-              <GigCover gig={p} className="aspect-[16/10] h-auto w-full rounded-[28px]" />
-              {p.title ? (
-                <span className="absolute inset-x-3 bottom-3 rounded-2xl bg-white/90 px-3 py-2 text-sm shadow-soft backdrop-blur">
-                  <b className="text-ink">{p.title}</b>
-                  {p.caption ? <span className="text-ink-muted"> · {p.caption}</span> : null}
-                  {p.price ? <span className="font-semibold text-ink"> · งานนี้ {baht(p.price)}</span> : null}
-                </span>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {slides.length > 1 ? (
-        <span className="absolute right-7 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-white" aria-hidden>
-          {at + 1}/{slides.length}
-        </span>
-      ) : null}
-      {slides.length > 1 ? (
-        <p className="mt-2 text-center text-xs text-ink-muted">ปัดดูผลงาน {gig.portfolio.length} ชิ้น</p>
-      ) : null}
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90" />
+          <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 inset-y-0 z-50 mx-auto flex w-full max-w-[430px] flex-col text-white outline-none">
+            <Dialog.Title className="sr-only">ภาพผลงาน {gig.title}</Dialog.Title>
+            <div className="flex items-center justify-between px-4 pb-2 pt-[calc(12px+env(safe-area-inset-top))]">
+              <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold tabular-nums">
+                {lbAt + 1}/{slides.length}
+              </span>
+              <Dialog.Close aria-label="ปิด" className="press grid size-10 place-items-center rounded-full bg-white/15">
+                <X className="size-5" aria-hidden />
+              </Dialog.Close>
+            </div>
+            <ul
+              ref={(el) => {
+                if (el && el.dataset.init !== "1") {
+                  el.dataset.init = "1";
+                  el.scrollLeft = el.clientWidth * lbAt;
+                }
+              }}
+              onScroll={(e) => setLbAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+              className="no-scrollbar flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto"
+            >
+              {slides.map((p, i) => (
+                <li key={p.id} aria-label={`ภาพ ${i + 1} จาก ${slides.length}`} className="flex w-full shrink-0 snap-center items-center justify-center px-2">
+                  <GigCover gig={p} className="aspect-[4/3] h-auto w-full rounded-2xl" />
+                </li>
+              ))}
+            </ul>
+            <div className="px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 text-sm [&_b]:text-white [&_span]:!text-white/80">
+              {slides[Math.min(lbAt, slides.length - 1)].title ? caption(slides[Math.min(lbAt, slides.length - 1)]) : <span>ปัดซ้าย–ขวาเพื่อดูภาพถัดไป</span>}
+              {slides.length > 1 ? <p className="mt-2 text-center text-xs text-white/60">ปัดซ้าย–ขวาเพื่อดูภาพอื่น · กด ✕ เพื่อปิด</p> : null}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </section>
   );
 }
@@ -455,7 +639,12 @@ export function FreelanceCategoryScreen({ cat: catProp }: { cat?: string } = {})
   const ownerOf = (id: string) => users?.find((u) => u.id === id);
   const subtypes = subtypesOf(category, allInCat);
   const inType = gigs?.filter((g) => (!type || g.customType === type) && (!sub || inSubcategory(g, sub.q)));
-  const shown = inType ? sortGigs(inType.filter((g) => passesFilters(g, filters)), sort) : undefined;
+  const shown = inType
+    ? sortGigs(
+        inType.filter((g) => passesFilters(g, filters)),
+        sort,
+      )
+    : undefined;
   const draftCount = inType?.filter((g) => passesFilters(g, draft)).length;
   const catLabel = category === "all" ? ALL_SKILLS.label : skillOf(category).label;
   const label = type || sub?.label || catLabel;
@@ -497,7 +686,10 @@ export function FreelanceCategoryScreen({ cat: catProp }: { cat?: string } = {})
             onClick={openFilters}
             aria-haspopup="dialog"
             aria-label={active.length ? `ตัวกรอง (${active.length})` : "ตัวกรอง"}
-            className={cn("press relative grid size-12 shrink-0 place-items-center rounded-2xl shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", active.length ? "bg-orange-500 text-ink" : "bg-white text-ink")}
+            className={cn(
+              "press relative grid size-12 shrink-0 place-items-center rounded-2xl shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+              active.length ? "bg-orange-500 text-ink" : "bg-white text-ink",
+            )}
           >
             <SlidersHorizontal className="size-5" aria-hidden />
             {active.length ? <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-red-600 text-[11px] font-bold text-white">{active.length}</span> : null}
@@ -560,10 +752,10 @@ export function FreelanceCategoryScreen({ cat: catProp }: { cat?: string } = {})
           {!shown ? (
             <ListSkeleton rows={3} />
           ) : shown.length ? (
-            <ul className="grid grid-cols-2 gap-3">
+            <ul className="flex flex-col gap-2">
               {shown.map((g) => (
-                <li key={g.id} className="flex">
-                  <GigTile gig={g} owner={ownerOf(g.ownerId)} fluid />
+                <li key={g.id}>
+                  <GigCard gig={g} owner={ownerOf(g.ownerId)} dense />
                 </li>
               ))}
             </ul>
@@ -607,7 +799,10 @@ export function FreelanceCategoryScreen({ cat: catProp }: { cat?: string } = {})
                     go({ sort: o.key });
                     setSortSheet(false);
                   }}
-                  className={cn("press flex h-12 w-full items-center justify-between rounded-2xl px-4 text-left text-base font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", sort === o.key ? "bg-orange-100 text-orange-700" : "bg-white text-ink shadow-soft")}
+                  className={cn(
+                    "press flex h-12 w-full items-center justify-between rounded-2xl px-4 text-left text-base font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                    sort === o.key ? "bg-orange-100 text-orange-700" : "bg-white text-ink shadow-soft",
+                  )}
                 >
                   {o.label}
                   {sort === o.key ? <Check className="size-5" aria-hidden /> : null}
@@ -626,9 +821,15 @@ export function FreelanceCategoryScreen({ cat: catProp }: { cat?: string } = {})
             {FILTER_KEYS.map((k) => (
               <div key={k} role="radiogroup" aria-label={FILTER_GROUPS[k].label} className="flex flex-col gap-2">
                 <p className="text-sm font-semibold text-ink">{FILTER_GROUPS[k].label}</p>
-                <div className="flex flex-wrap gap-2">
+                <div className={k === "price" ? "grid grid-cols-3 gap-2" : "flex flex-wrap gap-2"}>
                   {FILTER_GROUPS[k].options.map((o) => (
-                    <Chip key={o.key} role="radio" selected={draft[k] === o.key} onClick={() => setDraft((d) => ({ ...d, [k]: o.key }) as Filters)}>
+                    <Chip
+                      key={o.key}
+                      role="radio"
+                      selected={draft[k] === o.key}
+                      onClick={() => setDraft((d) => ({ ...d, [k]: o.key }) as Filters)}
+                      className={k === "price" ? "justify-center whitespace-nowrap px-1.5 text-[13px]" : undefined}
+                    >
                       {o.label}
                     </Chip>
                   ))}
@@ -670,8 +871,8 @@ export function GigScreen() {
   const { data: users } = useQuery("users", () => data.listUsers());
   const { caps, me } = useCapabilities();
   const openThread = useMutation(data.openGigThread);
-  const [requestOpen, setRequestOpen] = useState(false);
   const [gate, setGate] = useState(false);
+  const [starFilter, setStarFilter] = useState<StarFilter>("all");
 
   if (loading && !gig) return <PageSkeleton />;
   if (!gig)
@@ -695,14 +896,13 @@ export function GigScreen() {
   const isMine = me?.id === gig.ownerId;
   const paused = gig.status === "paused";
 
-  /** ขอใบเสนอราคา: ลูกค้าบอกรายละเอียด → ฟรีแลนซ์ส่งราคาจริง (ไม่ต่ำกว่าราคาเริ่มต้น) → กดรับ/ปฏิเสธ (D-094) */
-  const request = () => (caps.canRequest ? setRequestOpen(true) : setGate(true));
   /** ทักถามก่อน (ยังไม่พร้อมส่งรายละเอียด) */
   const ask = async () => {
     if (!caps.canRequest) return setGate(true);
     const opener = `สวัสดี สนใจ “${gig.title}” ขอถามรายละเอียดก่อนหน่อย`;
-    const res = await openThread.mutate(gig.id, opener);
-    if (res.ok) router.push(`/chat/${res.value}`);
+    // ไม่ส่งแทนผู้ใช้ → เติมข้อความไว้ในช่องพิมพ์ให้กดส่งเอง
+    const res = await openThread.mutate(gig.id);
+    if (res.ok) router.push(`/chat/${res.value}?draft=${encodeURIComponent(opener)}`);
   };
 
   return (
@@ -772,130 +972,135 @@ export function GigScreen() {
           </Link>
         ) : null}
 
-        {/* วิธีทำงาน */}
-        <div className="flex items-start gap-3 rounded-[22px] bg-white p-4 shadow-soft">
-          <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", gig.mode === "online" ? "bg-sky-100 text-sky-700" : "bg-sun-100 text-sun-700")}>
-            {gig.mode === "online" ? <Laptop className="size-5" aria-hidden /> : <MapPin className="size-5" aria-hidden />}
-          </span>
-          <div className="min-w-0 text-sm">
-            <p className="font-semibold text-ink">{WORK_MODE[gig.mode].label}</p>
-            <p className="text-ink-soft">{gig.mode === "online" ? WORK_MODE.online.hint : `รับนัดเจอ: ${gig.area ?? "ตกลงกันในแชท"}`}</p>
-            {gig.mode !== "online" ? <p className="mt-1 text-xs text-ink-muted">{ONSITE_RULE}</p> : null}
-          </div>
-        </div>
-
-        {/* ราคาเริ่มต้น + ขอบเขต (D-094 แทนแพ็กเกจ) */}
-        <section aria-labelledby="gig-price" className="flex flex-col gap-3">
-          <h2 id="gig-price" className="text-lg font-semibold text-ink">
-            ราคาและขอบเขตงาน
-          </h2>
-          <div className="flex flex-col gap-3 rounded-[22px] bg-white p-4 shadow-soft">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="font-semibold text-ink">ราคาเริ่มต้น</p>
-              <p className="text-2xl font-bold tabular-nums text-ink">{baht(gig.minPrice)}</p>
-            </div>
-            <p className="-mt-2 text-sm text-ink-muted">
-              {isMine
-                ? "ราคาต่ำสุดที่คุณรับ · ลูกค้าส่งรายละเอียดมา แล้วคุณส่งใบเสนอราคา (ไม่ต่ำกว่านี้ ไม่มีเพดาน)"
-                : "ราคาต่ำสุดที่รับงาน · ราคาจริงขึ้นกับรายละเอียด — ส่งคำขอแล้วฟรีแลนซ์ส่งใบเสนอราคามา คุณกดรับหรือปฏิเสธได้"}
-            </p>
-            <p className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-sm text-ink-soft">
-              <History className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
-              {history ? (
-                <span>
-                  ราคาจริง {history.count} งานล่าสุด{" "}
-                  <b className="text-ink">{history.min === history.max ? baht(history.min) : `${baht(history.min)}–${history.max.toLocaleString("th-TH")}`}</b>
-                  {gig.ordersDone > history.count ? ` · จากที่จ้างทั้งหมด ${gig.ordersDone} ครั้ง` : ""}
-                </span>
-              ) : gig.portfolio.some((p) => p.price) ? (
-                <span>ยังไม่มีประวัติงานในแอป · ดูราคาจริงของผลงานตัวอย่างในภาพด้านบน</span>
-              ) : (
-                <span>บริการใหม่ ยังไม่มีประวัติราคา</span>
-              )}
-            </p>
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
-              <span className="flex items-center gap-1">
-                <Clock3 className="size-4" aria-hidden />
-                {gig.mode === "onsite" ? `นัดได้ภายใน ~${gig.days} วัน` : `ส่งงานโดยทั่วไป ~${gig.days} วัน`}
-              </span>
-              <span className="flex items-center gap-1">
-                <RotateCcw className="size-4" aria-hidden />
-                ขอแก้ได้ไม่จำกัด
-              </span>
-            </p>
-            <div>
-              <p className="text-xs font-semibold text-ink-muted">ทำอะไรได้บ้าง</p>
-              <ul className="mt-1 flex flex-col gap-1.5">
-                {gig.includes.map((x) => (
-                  <li key={x} className="flex items-start gap-2 text-sm text-ink">
-                    <Check className="mt-0.5 size-4 shrink-0 text-grass-700" aria-hidden />
-                    {x}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* รายละเอียด */}
-        {gig.description ? (
-          <section aria-labelledby="gig-detail" className="flex flex-col gap-2">
-            <h2 id="gig-detail" className="text-lg font-semibold text-ink">
-              รายละเอียด
-            </h2>
-            <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-soft">{gig.description}</p>
-          </section>
-        ) : null}
-
-        {isMine ? null : (
-          <section aria-labelledby="gig-steps" className="flex flex-col gap-3">
-            <h2 id="gig-steps" className="text-lg font-semibold text-ink">
-              จ้างยังไง
-            </h2>
-            <HireSteps />
-          </section>
-        )}
-
-        {/* รีวิว */}
-        <section aria-labelledby="gig-reviews" className="flex flex-col gap-3">
-          <h2 id="gig-reviews" className="text-lg font-semibold text-ink">
-            รีวิวจากผู้จ้าง ({gig.reviews.length})
-          </h2>
-          {gig.reviews.length ? (
-            <div className="flex items-center gap-4 rounded-[22px] bg-white p-4 shadow-soft">
-              <p className="text-4xl font-bold tabular-nums text-ink">{gig.rating.toFixed(1)}</p>
-              <div className="min-w-0 text-sm text-ink-muted">
-                <Stars value={Math.round(gig.rating)} />
-                <p className="mt-1">
-                  จาก {gig.reviews.length} รีวิว{gig.ordersDone ? ` · จ้างแล้ว ${gig.ordersDone} ครั้ง` : ""}
+        <Tabs defaultValue="price" className="gap-3">
+          <TabsList className="gap-0.5 rounded-xl p-0.5 [&>button]:h-9 [&>button]:rounded-lg [&>button]:text-[13px]">
+            <TabsTrigger value="price">ราคา</TabsTrigger>
+            <TabsTrigger value="detail">รายละเอียด</TabsTrigger>
+            <TabsTrigger value="reviews">รีวิว ({gig.reviews.length})</TabsTrigger>
+            {isMine ? null : <TabsTrigger value="how">วิธีจ้าง</TabsTrigger>}
+          </TabsList>
+          <TabsContent value="price" className="flex flex-col gap-4">
+            {/* ราคาเริ่มต้น + ขอบเขต (D-094 แทนแพ็กเกจ) */}
+            <section aria-label="ราคาและขอบเขตงาน" className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 rounded-[22px] bg-white p-4 shadow-soft">
+                <p className="font-semibold text-ink">เรื่องราคา (ราคาเริ่มต้นดูที่แถบล่าง)</p>
+                <p className="-mt-2 text-sm text-ink-muted">
+                  {isMine
+                    ? "ราคาต่ำสุดที่คุณรับ · ลูกค้าทักแชทมาคุยกัน พอตกลงได้คุณส่งข้อเสนอ (ไม่ต่ำกว่านี้ ไม่มีเพดาน)"
+                    : "ราคาต่ำสุดที่รับงาน · ราคาจริงขึ้นกับรายละเอียด — ทักแชทคุยกันก่อน พอตกลงได้ฟรีแลนซ์จะส่งข้อเสนอ (รายละเอียด ราคา กำหนดส่ง) ให้คุณกดรับหรือปฏิเสธ"}
                 </p>
+                <p className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-sm text-ink-soft">
+                  <History className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
+                  {history ? (
+                    <span>
+                      งานที่รับจริงล่าสุด <b className="text-ink">{history.min === history.max ? baht(history.min) : `${baht(history.min)}–${history.max.toLocaleString("th-TH")}`}</b> ({history.count} งาน)
+                    </span>
+                  ) : gig.portfolio.some((p) => p.price) ? (
+                    <span>ยังไม่มีประวัติงานในแอป · ดูราคาจริงของผลงานตัวอย่างในภาพด้านบน</span>
+                  ) : (
+                    <span>บริการใหม่ ยังไม่มีประวัติราคา</span>
+                  )}
+                </p>
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
+                  <span className="flex items-center gap-1">
+                    <Clock3 className="size-4" aria-hidden />
+                    {gig.mode === "onsite" ? `นัดได้ภายใน ~${gig.days} วัน` : `ส่งงานโดยทั่วไป ~${gig.days} วัน`}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <RotateCcw className="size-4" aria-hidden />
+                    ขอแก้ได้ไม่จำกัด
+                  </span>
+                </p>
+                <div>
+                  <p className="text-xs font-semibold text-ink-muted">ทำอะไรได้บ้าง</p>
+                  <ul className="mt-1 flex flex-col gap-1.5">
+                    {gig.includes.map((x) => (
+                      <li key={x} className="flex items-start gap-2 text-sm text-ink">
+                        <Check className="mt-0.5 size-4 shrink-0 text-grass-700" aria-hidden />
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </section>
+          </TabsContent>
+          <TabsContent value="detail" className="flex flex-col gap-4">
+            {/* วิธีทำงาน */}
+            <div className="flex items-start gap-3 rounded-[22px] bg-white p-4 shadow-soft">
+              <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", gig.mode === "online" ? "bg-sky-100 text-sky-700" : "bg-sun-100 text-sun-700")}>
+                {gig.mode === "online" ? <Laptop className="size-5" aria-hidden /> : <MapPin className="size-5" aria-hidden />}
+              </span>
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold text-ink">{WORK_MODE[gig.mode].label}</p>
+                <p className="text-ink-soft">{gig.mode === "online" ? WORK_MODE.online.hint : `รับนัดเจอ: ${gig.area ?? "ตกลงกันในแชท"}`}</p>
+                {gig.mode !== "online" ? <p className="mt-1 text-xs text-ink-muted">{ONSITE_RULE}</p> : null}
               </div>
             </div>
-          ) : null}
-          {gig.reviews.length ? (
-            <ul className="flex flex-col gap-2.5">
-              {gig.reviews.map((r) => {
-                const from = users?.find((u) => u.id === r.fromId);
-                return (
-                  <li key={r.id} className="flex gap-3 rounded-[22px] bg-white p-3.5 shadow-soft">
-                    <Avatar name={from?.name ?? "?"} tone={from?.tone} src={from?.avatar} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center justify-between gap-2 text-sm">
-                        <b className="truncate text-ink">{from?.name ?? "ผู้จ้าง"}</b>
-                        <span className="shrink-0 text-xs text-ink-muted">{timeAgo(r.at)}</span>
-                      </p>
-                      <Stars value={r.rating} />
-                      <p className="mt-1 text-sm text-ink">{r.comment}</p>
-                      {from?.faculty.startsWith("บุคคลทั่วไป") ? <p className="mt-1 text-xs text-ink-muted">{from.faculty}</p> : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="rounded-[22px] bg-white p-4 text-center text-sm text-ink-muted shadow-soft">{isMine ? "ยังไม่มีรีวิว — รีวิวขึ้นที่นี่หลังลูกค้าอนุมัติงาน" : "ยังไม่มีรีวิว — เป็นผู้จ้างคนแรกได้เลย"}</p>
+
+            {/* รายละเอียด */}
+            {gig.description ? (
+              <section aria-labelledby="gig-detail" className="flex flex-col gap-2">
+                <div className="rounded-[22px] bg-white p-4 shadow-soft">
+                  <p className="mb-1.5 text-xs font-semibold text-ink-muted">เกี่ยวกับบริการนี้</p>
+                  <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-soft">{gig.description}</p>
+                </div>
+              </section>
+            ) : null}
+          </TabsContent>
+          {isMine ? null : (
+            <TabsContent value="how" className="flex flex-col gap-3">
+              <section aria-labelledby="gig-steps" className="flex flex-col gap-3">
+                <HireSteps />
+              </section>
+            </TabsContent>
           )}
-        </section>
+          <TabsContent value="reviews" className="flex flex-col gap-3">
+            {/* รีวิว */}
+            <section aria-label="รีวิวจากผู้จ้าง" className="flex flex-col gap-3">
+              {gig.reviews.length ? (
+                <div className="flex items-center gap-4 rounded-[22px] bg-white p-4 shadow-soft">
+                  <p className="text-4xl font-bold tabular-nums text-ink">{gig.rating.toFixed(1)}</p>
+                  <div className="min-w-0 text-sm text-ink-muted">
+                    <Stars value={Math.round(gig.rating)} />
+                    <p className="mt-1">
+                      จาก {gig.reviews.length} รีวิว{gig.ordersDone ? ` · จ้างแล้ว ${gig.ordersDone} ครั้ง` : ""}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+              <ReviewFilter ratings={gig.reviews.map((r) => r.rating)} value={starFilter} onChange={setStarFilter} />
+              {gig.reviews.length ? (
+                <ul className="flex flex-col gap-2.5">
+                  {gig.reviews.filter((r) => starFilter === "all" || Math.round(r.rating) === starFilter).length === 0 ? (
+                    <li className="py-4 text-center text-sm text-ink-muted">{`ยังไม่มีรีวิว ${starFilter} ดาว`}</li>
+                  ) : null}
+                  {gig.reviews
+                    .filter((r) => starFilter === "all" || Math.round(r.rating) === starFilter)
+                    .map((r) => {
+                      const from = users?.find((u) => u.id === r.fromId);
+                      return (
+                        <li key={r.id} className="flex gap-3 rounded-[22px] bg-white p-3.5 shadow-soft">
+                          <Avatar name={from?.name ?? "?"} tone={from?.tone} src={from?.avatar} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center justify-between gap-2 text-sm">
+                              <b className="truncate text-ink">{from?.name ?? "ผู้จ้าง"}</b>
+                              <span className="shrink-0 text-xs text-ink-muted">{timeAgo(r.at)}</span>
+                            </p>
+                            <Stars value={r.rating} />
+                            <p className="mt-1 text-sm text-ink">{r.comment}</p>
+                            {from?.faculty.startsWith("บุคคลทั่วไป") ? <p className="mt-1 text-xs text-ink-muted">{from.faculty}</p> : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                </ul>
+              ) : (
+                <p className="rounded-[22px] bg-white p-4 text-center text-sm text-ink-muted shadow-soft">{isMine ? "ยังไม่มีรีวิว — รีวิวขึ้นที่นี่หลังลูกค้าอนุมัติงาน" : "ยังไม่มีรีวิว — เป็นผู้จ้างคนแรกได้เลย"}</p>
+              )}
+            </section>
+          </TabsContent>
+        </Tabs>
 
         <p className="flex items-start gap-2 text-xs text-ink-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-grass-700" aria-hidden />
@@ -923,21 +1128,16 @@ export function GigScreen() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs text-ink-muted">ราคาเริ่มต้น</p>
               <p className="text-xl font-bold tabular-nums leading-tight text-ink">{baht(gig.minPrice)}</p>
-              <p className="truncate text-[11px] text-ink-muted">ตอบใน ~{gig.responseHours} ชม. · ยังไม่เก็บเงิน</p>
+              <p className="truncate text-[11px] text-ink-muted">คุยก่อน ตกลงแล้วค่อยจ่าย · ตอบใน ~{gig.responseHours} ชม.</p>
             </div>
-            <Button size="lg" variant="secondary" className="shrink-0 px-3.5" aria-label="ทักถามก่อน" loading={openThread.pending} onClick={ask}>
-              <MessageCircle aria-hidden />
-            </Button>
-            <Button size="lg" className="shrink-0 px-5" onClick={request}>
-              ขอใบเสนอราคา
+            <Button size="lg" className="shrink-0 px-6" loading={openThread.pending} onClick={ask}>
+              <MessageCircle aria-hidden /> ทักแชทก่อน
             </Button>
           </div>
         )}
       </StickyAction>
 
       <GateSheet need="request" open={gate} onOpenChange={setGate} />
-      {isMine ? null : <QuoteRequestSheet gig={gig} open={requestOpen} onOpenChange={setRequestOpen} onAskFirst={() => void ask()} />}
     </>
   );
 }
-

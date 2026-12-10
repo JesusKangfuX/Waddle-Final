@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { WalletScreen } from "@/features/ant/ant-screens";
+import { WorkWalletScreen } from "@/features/provider/work-wallet";
 
-export const metadata: Metadata = { title: "กระเป๋า DEMO" };
+export const metadata: Metadata = { title: "รายได้" };
 
 export default function Page() {
-  return <WalletScreen />;
+  return <WorkWalletScreen />;
 }

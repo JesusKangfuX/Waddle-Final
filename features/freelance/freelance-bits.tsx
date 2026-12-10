@@ -29,17 +29,7 @@ export const TONE_ICON: Record<string, string> = {
 };
 
 /** ปุ่มหมวด (ไอคอนในกล่องมน + ชื่อ) — แบบเดียวกับปุ่มบริการงานในมอ · มี href = ลิงก์ ไม่มี = ปุ่มเลือก */
-export function SkillIcon({
-  skill,
-  href,
-  selected,
-  onClick,
-}: {
-  skill: Pick<SkillEntry, "label" | "short"> & { key?: SkillCategory };
-  href?: string;
-  selected?: boolean;
-  onClick?: () => void;
-}) {
+export function SkillIcon({ skill, href, selected, onClick }: { skill: Pick<SkillEntry, "label" | "short"> & { key?: SkillCategory }; href?: string; selected?: boolean; onClick?: () => void }) {
   const body = (
     <>
       <span className={cn("press grid size-13 place-items-center rounded-2xl group-active:scale-95", selected && "bg-orange-50 ring-2 ring-orange-500 ring-offset-2 ring-offset-cream")}>
@@ -68,11 +58,19 @@ export function coverPhoto(gig: { photo?: string; portfolio?: { photo?: string }
   return gig.photo ?? gig.portfolio?.find((p) => p.photo)?.photo;
 }
 
-export function GigCover({ gig, className }: { gig: Pick<Gig, "emoji" | "tone"> & { photo?: string; portfolio?: { photo?: string }[] }; className?: string }) {
+export function GigCover({
+  gig,
+  className,
+  eager = false,
+}: {
+  gig: Pick<Gig, "emoji" | "tone"> & { photo?: string; portfolio?: { photo?: string }[] };
+  className?: string;
+  /** โหลดรูปทันที (แกลเลอรีที่เลื่อนวนต้องไม่กะพริบ) */ eager?: boolean;
+}) {
   const src = coverPhoto(gig);
   if (src)
     // eslint-disable-next-line @next/next/no-img-element -- รูปผลงานตัวอย่างใน public/freelance (CC0) หรือรูปที่ฟรีแลนซ์อัปโหลด
-    return <img src={src} alt="" loading="lazy" className={cn("block overflow-hidden rounded-2xl bg-cream-deep object-cover", className)} />;
+    return <img src={src} alt="" loading={eager ? "eager" : "lazy"} decoding={eager ? "sync" : "auto"} className={cn("block overflow-hidden rounded-2xl bg-cream-deep object-cover", className)} />;
   return (
     <span className={cn("grid place-items-center overflow-hidden rounded-2xl", TONE_SOFT_BG[gig.tone], className)}>
       <EmojiArt emoji={gig.emoji} className="size-[58%]" />
@@ -98,15 +96,45 @@ export function WorkModeTag({ mode, className }: { mode: WorkMode; className?: s
 }
 
 /** การ์ดบริการในรายการ: ปก · ชื่อ · คนรับทำ (มจธ.) · วิธีทำงาน · ดาว · ราคาเริ่มต้น */
-export function GigCard({ gig, owner }: { gig: Gig; owner?: UserSummary }) {
+export function GigCard({ gig, owner, compact = false, dense = false }: { gig: Gig; owner?: UserSummary; compact?: boolean; /** เล็กสุด: ใช้ในรายการยาว (หน้าหมวด) */ dense?: boolean }) {
+  if (dense) {
+    return (
+      <Link href={`/freelance/${gig.id}`} className="press flex gap-3 rounded-[20px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+        <GigCover gig={gig} className="size-[76px] shrink-0 rounded-[10px]" />
+        <span className="flex min-w-0 flex-1 flex-col justify-between gap-1">
+          <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{gig.title}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
+            {owner ? <Avatar name={owner.name} tone={owner.tone} src={owner.avatar} size="2xs" /> : null}
+            <span className="truncate">{owner ? owner.name : null}</span>
+            <WorkModeTag mode={gig.mode} className="ml-auto shrink-0 !px-1.5 !py-0 !text-[11px]" />
+          </span>
+          <span className="flex items-center justify-between gap-2 text-xs text-ink-soft">
+            <span className="flex items-center gap-1">
+              <StarGlyph className="text-[12px]" />
+              {gig.ordersDone ? (
+                <>
+                  <b className="text-ink">{gig.rating.toFixed(1)}</b> · จ้างแล้ว {gig.ordersDone}
+                </>
+              ) : (
+                <b className="text-ink">บริการใหม่</b>
+              )}
+            </span>
+            <span className="text-ink-muted">
+              เริ่ม <b className="text-base text-ink">{baht(gig.minPrice)}</b>
+            </span>
+          </span>
+        </span>
+      </Link>
+    );
+  }
   return (
     <Link
       href={`/freelance/${gig.id}`}
-      className="press flex gap-3 rounded-[22px] bg-white p-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+      className={cn("press flex bg-white shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", compact ? "gap-3 rounded-[20px] p-2.5" : "gap-3 rounded-[22px] p-3")}
     >
-      <GigCover gig={gig} className="size-[88px] shrink-0" />
+      <GigCover gig={gig} className={cn("shrink-0 rounded-[10px]", compact ? "size-[78px]" : "size-[88px]")} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="line-clamp-2 font-semibold leading-snug text-ink">{gig.title}</span>
+        <span className={cn("line-clamp-2 font-semibold leading-snug text-ink", compact && "text-[15px]")}>{gig.title}</span>
         {owner ? (
           <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
             <Avatar name={owner.name} tone={owner.tone} src={owner.avatar} size="xs" />
@@ -115,9 +143,9 @@ export function GigCard({ gig, owner }: { gig: Gig; owner?: UserSummary }) {
             </span>
           </span>
         ) : null}
-        <span className="mt-auto flex items-end justify-between gap-2 pt-1.5">
-          <span className="flex flex-col gap-1 text-xs text-ink-soft">
-            <WorkModeTag mode={gig.mode} className="w-fit" />
+        <span className={cn("mt-auto flex items-end justify-between gap-2", compact ? "pt-1" : "pt-1.5")}>
+          <span className={cn("flex flex-col text-xs text-ink-soft", compact ? "gap-0.5" : "gap-1")}>
+            {compact ? null : <WorkModeTag mode={gig.mode} className="w-fit" />}
             <span className="flex items-center gap-1">
               <StarGlyph className="text-[12px]" />
               {gig.ordersDone ? (
@@ -130,7 +158,7 @@ export function GigCard({ gig, owner }: { gig: Gig; owner?: UserSummary }) {
             </span>
           </span>
           <span className="text-right text-xs text-ink-muted">
-            เริ่ม <b className="text-base text-ink">{baht(gig.minPrice)}</b>
+            เริ่ม <b className={cn("text-ink", compact ? "text-[15px]" : "text-base")}>{baht(gig.minPrice)}</b>
           </span>
         </span>
       </span>
@@ -198,9 +226,7 @@ export function MilestonePlanLine({ price, plan, className, viewer = "client" }:
           {m.title} {baht(m.amount)}
         </span>
       ))}
-      <span className="block">
-        {viewer === "freelancer" ? "ผู้จ้างจ่ายครั้งเดียวให้ระบบถือไว้ ระบบโอนให้คุณทีละงวดเมื่อผู้จ้างอนุมัติ" : "จ่ายครั้งเดียวให้ระบบถือไว้ ระบบโอนให้ฟรีแลนซ์ทีละงวดเมื่อคุณอนุมัติ"}
-      </span>
+      <span className="block">{viewer === "freelancer" ? "ผู้จ้างจ่ายครั้งเดียวให้ระบบถือไว้ ระบบโอนให้คุณทีละงวดเมื่อผู้จ้างอนุมัติ" : "จ่ายครั้งเดียวให้ระบบถือไว้ ระบบโอนให้ฟรีแลนซ์ทีละงวดเมื่อคุณอนุมัติ"}</span>
     </p>
   );
 }
@@ -257,10 +283,10 @@ export function GigTags({ tags }: { tags?: string[] }) {
 }
 
 const HIRE_STEPS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: BadgeCheck, title: "เลือกคนจากผลงาน", body: "นักศึกษา มจธ. ยืนยันตัวตนแล้วทุกคน" },
-  { icon: MessageCircle, title: "บอกรายละเอียด ขอใบเสนอราคา", body: "ฟรีแลนซ์ส่งราคาจริงมา ไม่ต่ำกว่าราคาเริ่มต้น" },
-  { icon: Wallet, title: "กดรับ แล้วจ่ายให้ระบบถือไว้", body: "ไม่ถูกใจกดปฏิเสธ ให้ส่งราคาใหม่ได้" },
-  { icon: ShieldCheck, title: "อนุมัติงาน", body: "ไม่ตรงใจกดขอแก้ได้ไม่จำกัด" },
+  { icon: BadgeCheck, title: "เลือกคนจากผลงาน แล้วทักแชท", body: "นักศึกษา มจธ. ยืนยันตัวตนแล้วทุกคน · คุยรายละเอียดก่อน ยังไม่เสียเงิน" },
+  { icon: MessageCircle, title: "ฟรีแลนซ์ส่งข้อเสนอให้เช็ก", body: "กรอกรายละเอียดงาน ราคา และกำหนดส่ง ตามที่คุยกัน — คุณตรวจแล้วกดยอมรับหรือปฏิเสธ" },
+  { icon: Wallet, title: "เงินพักที่ระบบกลางก่อน", body: "ยังไม่โอนให้ฟรีแลนซ์ ยกเลิกได้เงินคืนเต็มจำนวน" },
+  { icon: ShieldCheck, title: "ตรวจงานครบ ถึงโอนเงิน", body: "ไม่ตรงใจกดขอแก้ได้ · อนุมัติแล้วระบบถึงโอนให้ฟรีแลนซ์" },
 ];
 
 /** วิธีจ้าง 4 ขั้น (สร้างความมั่นใจให้ผู้จ้าง โดยเฉพาะบุคคลทั่วไป) */

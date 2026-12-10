@@ -4,25 +4,11 @@ import { cn } from "@/lib/utils";
  * ฉากการ์ตูนผจญภัย: ฟ้าสด เนินหญ้า แสงอุ่น — วาดใหม่ทั้งหมด (ไม่อ้างอิงสถานที่/ตราจริง)
  * ใช้เฉพาะหัวหน้า แบนเนอร์ และหน้าต้อนรับ (DESIGN.md §1)
  */
-export function SceneArt({
-  className,
-  variant = "day",
-  showPath = true,
-}: {
-  className?: string;
-  variant?: "day" | "sunset";
-  showPath?: boolean;
-}) {
+export function SceneArt({ className, variant = "day", showPath = true }: { className?: string; variant?: "day" | "sunset"; showPath?: boolean }) {
   const skyTop = variant === "sunset" ? "var(--color-orange-100)" : "var(--color-sky-300)";
   const skyBottom = variant === "sunset" ? "var(--color-sun-100)" : "var(--color-sky-100)";
   return (
-    <svg
-      viewBox="0 0 400 240"
-      preserveAspectRatio="xMidYMax slice"
-      aria-hidden
-      focusable="false"
-      className={cn("block", className)}
-    >
+    <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden focusable="false" className={cn("block", className)}>
       <defs>
         <linearGradient id="mh-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={skyTop} />
@@ -40,16 +26,7 @@ export function SceneArt({
       {/* ตะวัน */}
       <g stroke="var(--color-ink)" strokeWidth="3" strokeLinecap="round">
         {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-          <line
-            key={deg}
-            x1="338"
-            y1="18"
-            x2="338"
-            y2="10"
-            transform={`rotate(${deg} 338 52)`}
-            stroke="var(--color-sun-700)"
-            strokeWidth="3.5"
-          />
+          <line key={deg} x1="338" y1="18" x2="338" y2="10" transform={`rotate(${deg} 338 52)`} stroke="var(--color-sun-700)" strokeWidth="3.5" />
         ))}
         <circle cx="338" cy="52" r="24" fill="var(--color-sun-400)" />
         <circle cx="330" cy="45" r="7" fill="var(--color-sun-100)" stroke="none" opacity="0.8" />
@@ -91,13 +68,7 @@ export function SceneArt({
       </g>
 
       {/* เนินใกล้ */}
-      <path
-        d="M-4 204 C60 174 124 170 192 190 C252 206 322 192 404 176 L404 244 L-4 244 Z"
-        fill="var(--color-grass-500)"
-        stroke="var(--color-ink)"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
+      <path d="M-4 204 C60 174 124 170 192 190 C252 206 322 192 404 176 L404 244 L-4 244 Z" fill="var(--color-grass-500)" stroke="var(--color-ink)" strokeWidth="3" strokeLinejoin="round" />
       {showPath ? (
         <g fill="none" strokeLinecap="round">
           <path d="M150 246 C168 226 214 220 226 206 C232 198 224 194 212 192" stroke="var(--color-ink)" strokeWidth="17" />

@@ -18,8 +18,7 @@ export function QtyStepper({
   label?: string;
   className?: string;
 }) {
-  const btn =
-    "press grid size-11 place-items-center rounded-full border border-line bg-white text-ink shadow-pop-sm [--press-depth:3px] disabled:opacity-40 disabled:shadow-none";
+  const btn = "press grid size-11 place-items-center rounded-full border border-line bg-white text-ink shadow-pop-sm [--press-depth:3px] disabled:opacity-40 disabled:shadow-none";
   return (
     <div role="group" aria-label={label} className={cn("inline-flex items-center gap-3", className)}>
       <button type="button" className={btn} aria-label="ลดจำนวน" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>

@@ -57,12 +57,31 @@ const opt = (id: string, name: string, required: boolean, max: number, options: 
   max,
   options: options.map(([oid, oname, price]) => ({ id: oid, name: oname, price })),
 });
-const sweet = opt("sweet", "ความหวาน", true, 1, [["0", "ไม่หวาน", 0], ["25", "หวานน้อย", 0], ["50", "หวานปกติ", 0], ["100", "หวานมาก", 0]]);
-const topping = opt("topping", "เพิ่ม", false, 2, [["pearl", "ไข่มุก", 10], ["jelly", "บุก", 10], ["pudding", "พุดดิ้ง", 15]]);
-const ice = opt("ice", "น้ำแข็ง", true, 1, [["normal", "ปกติ", 0], ["less", "น้อย", 0], ["no", "ไม่ใส่", 0]]);
+const sweet = opt("sweet", "ความหวาน", true, 1, [
+  ["0", "ไม่หวาน", 0],
+  ["25", "หวานน้อย", 0],
+  ["50", "หวานปกติ", 0],
+  ["100", "หวานมาก", 0],
+]);
+const topping = opt("topping", "เพิ่ม", false, 2, [
+  ["pearl", "ไข่มุก", 10],
+  ["jelly", "บุก", 10],
+  ["pudding", "พุดดิ้ง", 15],
+]);
+const ice = opt("ice", "น้ำแข็ง", true, 1, [
+  ["normal", "ปกติ", 0],
+  ["less", "น้อย", 0],
+  ["no", "ไม่ใส่", 0],
+]);
 const shot = opt("shot", "เพิ่มช็อต", false, 1, [["shot", "เพิ่มช็อตกาแฟ", 20]]);
 /** เมนูอื่น ๆ: ไม่รู้ราคาแน่ชัด → เลือกงบต่อจาน คนรับงานจ่ายตามจริงไม่เกินงบ */
-const budget = opt("budget", "งบต่อจาน (จ่ายตามจริงไม่เกินนี้)", true, 1, [["40", "ไม่เกิน ฿40", 40], ["50", "ไม่เกิน ฿50", 50], ["60", "ไม่เกิน ฿60", 60], ["80", "ไม่เกิน ฿80", 80], ["100", "ไม่เกิน ฿100", 100]]);
+const budget = opt("budget", "งบต่อจาน (จ่ายตามจริงไม่เกินนี้)", true, 1, [
+  ["40", "ไม่เกิน ฿40", 40],
+  ["50", "ไม่เกิน ฿50", 50],
+  ["60", "ไม่เกิน ฿60", 60],
+  ["80", "ไม่เกิน ฿80", 80],
+  ["100", "ไม่เกิน ฿100", 100],
+]);
 
 /** [ชื่อ, ราคา, หมวด, คำอธิบาย, ตัวเลือก] — KAMU KAMU / Starbucks (ไม่มีในเว็บมดหิ้ว · เมนูและราคาเป็นตัวอย่าง · D-090) */
 type Row = [string, number, string, string, MenuOptionGroup[]];
@@ -155,11 +174,7 @@ export function createCanteenSeed(): { stores: Store[]; menu: MenuItem[] } {
       const art = artOf(`${m[3]} ${m[1]}`, m[4]);
       counts.set(art, (counts.get(art) ?? 0) + 1);
     }
-    const category: StoreCategory = DRINK.test(raw.category)
-      ? "drink"
-      : NOODLE.test(raw.category)
-        ? "noodle"
-        : ([...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "rice");
+    const category: StoreCategory = DRINK.test(raw.category) ? "drink" : NOODLE.test(raw.category) ? "noodle" : ([...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "rice");
     const top = items.slice(0, 2).map((m) => m[1]);
     stores.push({
       id,
@@ -218,15 +233,22 @@ export function createCanteenSeed(): { stores: Store[]; menu: MenuItem[] } {
       tone: s.tone,
       isExample: true,
     });
-    s.rows.forEach(([name, price, section, description, optionGroups], mi) =>
-      menu.push({ id: `${s.id}-m${mi + 1}`, storeId: s.id, name, description, price, section, art: "drink", optionGroups }),
-    );
+    s.rows.forEach(([name, price, section, description, optionGroups], mi) => menu.push({ id: `${s.id}-m${mi + 1}`, storeId: s.id, name, description, price, section, art: "drink", optionGroups }));
     menu.push(customItem(s.id, "drink"));
   }
   // ร้านอื่นในมอที่ทีมส่งรูปมา (ยังไม่มีเมนู → สั่งผ่าน "เมนูอื่น ๆ" ได้ก่อน) · cover = รูปปก/โลโก้ · banner = แบนเนอร์
   const OTHER: { id: string; name: string; tagline: string; location: string; category: StoreCategory; tone: Tone; cover: string; banner: string; asLogo?: boolean }[] = [
     { id: "st-c-delight", name: "Delight", tagline: "คาเฟ่ ขนม เครื่องดื่ม", location: "ในมหาวิทยาลัย", category: "dessert", tone: "red", cover: "delight-cover", banner: "delight-banner" },
-    { id: "st-c-frog", name: "Uncle Frog (ลุงกบ)", tagline: "กาแฟ อาหารเช้า ข้าวจานเดียว", location: "อาคารเรียนรวม 5 (S11)", category: "rice", tone: "grass", cover: "unclefrog-cover", banner: "unclefrog-banner" },
+    {
+      id: "st-c-frog",
+      name: "Uncle Frog (ลุงกบ)",
+      tagline: "กาแฟ อาหารเช้า ข้าวจานเดียว",
+      location: "อาคารเรียนรวม 5 (S11)",
+      category: "rice",
+      tone: "grass",
+      cover: "unclefrog-cover",
+      banner: "unclefrog-banner",
+    },
     { id: "st-c-inthanin", name: "Inthanin", tagline: "กาแฟ ชา สมูทตี้", location: "S2", category: "drink", tone: "orange", cover: "inthanin-logo", banner: "inthanin-banner", asLogo: true },
     { id: "st-c-freshme", name: "Fresh Me", tagline: "ชานมไข่มุก ชาไทย", location: "สำนักหอสมุด (N10)", category: "drink", tone: "sun", cover: "freshme-cover", banner: "freshme-banner" },
   ];

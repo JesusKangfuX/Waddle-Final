@@ -3,16 +3,15 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
+import { Ban, EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
 import { data, useMutation, useQuery, type Task } from "@/lib/data";
-import { baht, clock, dateTime } from "@/lib/format";
+import { baht, clock } from "@/lib/format";
 import { taskKindLabel } from "@/lib/services";
 import { canConfirmReceived, contactRevealed, statusMetaFor, WITHDRAW_REASONS } from "@/lib/status";
 import { toast } from "@/lib/toast";
 import { AutoReleaseNote } from "@/components/ui/auto-release";
 import { StarGlyph } from "@/components/ui/task-art";
 import { useKickOutOnExpire } from "@/lib/use-kick-out";
-import { useNow } from "@/lib/use-now";
 import { Goose } from "@/components/goose/goose";
 import { useCapabilities } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
@@ -21,7 +20,6 @@ import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DemoBanner } from "@/components/ui/demo-banner";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ExpiryChip } from "@/components/ui/expiry-chip";
 import { SafetyActions } from "@/components/ui/safety-actions";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { StatusTracker } from "@/components/ui/status-tracker";
@@ -30,18 +28,10 @@ import { gooseForTask, HandoffPhoto, Receipt, shortRef } from "@/components/ui/t
 import { TopBar } from "@/components/ui/top-bar";
 import { currentMilestone, DeliveryHistory, FreelanceBrief, ReviewWorkCard } from "@/features/freelance/work-blocks";
 import { EditTaskSheet, useRepost } from "@/features/tasks/tasks-screen";
-import { TaskBids } from "@/features/tasks/task-bids";
-import { LiveLocation } from "@/components/ui/live-location";
 import { StepTrack } from "@/components/ui/task-card";
 import { cn } from "@/lib/utils";
 
 type Confirm = null | "cancel" | "replace" | "received";
-
-/** เวลาปิดรับงาน: วันนี้ = "18:30 น." · วันอื่น = "ส. 15 พ.ย. · 09:00 น." (ตรงกับตัวนับถอยหลัง) */
-function closeTime(iso: string, now: number | null) {
-  const d = new Date(iso);
-  return now !== null && d.toDateString() === new Date(now).toDateString() ? clock(iso) : dateTime(iso);
-}
 
 /** ผู้จ้างขอแก้หลังการส่งงานครั้งล่าสุด = ฟรีแลนซ์กำลังแก้งานอยู่ */
 function isRevising(task: Task) {
@@ -82,14 +72,14 @@ export function TrackerScreen() {
   const { id } = useParams<{ id: string }>();
   const { data: task, loading } = useQuery(`task:${id}`, () => data.getTask(id));
   const antId = task?.antId;
+  const gigId = task?.freelance?.gigId;
+  const { data: gig } = useQuery(gigId ? `gig:${gigId}` : null, () => data.getGig(gigId ?? ""));
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
   const { me } = useCapabilities();
-  const now = useNow(60_000);
   // ?do=received จากปุ่ม "ได้รับของแล้ว" ในรอคุณทำต่อ → เปิดกล่องยืนยันทันที (ยืนยันก่อนโอนเงินเสมอ)
   const params = useSearchParams();
   const [confirm, setConfirm] = useState<Confirm>(params.get("do") === "received" ? "received" : null);
   const [editing, setEditing] = useState(false);
-  const [showMap, setShowMap] = useState<boolean | null>(null);
   const release = useMutation(data.releaseTask);
   const cancel = useMutation(data.cancelTask);
   const replace = useMutation(data.replaceRunner);
@@ -97,7 +87,6 @@ export function TrackerScreen() {
   const simulate = useMutation(data.simulateNext);
   const expire = useMutation(data.demoExpire);
   const runnerLeaves = useMutation(data.demoRunnerWithdraw);
-  const demoBid = useMutation(data.demoTaskBid);
   const block = useMutation(data.blockUser);
   const { data: users } = useQuery("users", () => data.listUsers());
 
@@ -127,19 +116,21 @@ export function TrackerScreen() {
   const revealed = contactRevealed(task.status);
   const mine = Boolean(me && task.requesterId === me.id);
   const hasRunner = Boolean(ant && !["open", "expired"].includes(task.status) && !(task.status === "cancelled" && task.requestId));
-  const canCancel = ["open", "awaiting_payment"].includes(task.status);
+  // ยังไม่จ่ายเงิน (รอคนรับ/รอชำระเงิน) ผู้ฝากยกเลิกเองได้เสมอ · จ่ายแล้วต้องผ่านคนรับงานหรือแจ้งปัญหา
+  const canCancel = task.status === "open" || task.status === "awaiting_payment";
+  // งานฝากที่มีคนรับแล้ว: คนฝากยกเลิกเองไม่ได้ → ทักแชทให้คนรับงานกดยกเลิกให้
+  const cancelViaRunner = !freelance && Boolean(task.antId) && ["paid", "in_progress"].includes(task.status);
   const canReplace = !freelance && ["awaiting_payment", "paid"].includes(task.status) && Boolean(task.antId);
   const canEdit = mine && task.status === "open";
   // ตำแหน่งคนรับงาน: งานในมอ (และฟรีแลนซ์นัดเจอ) ระหว่างจ่ายแล้ว → ส่งของ · เปิดไว้เองตอนกำลังมาส่ง
   const canTrack = hasRunner && (!freelance || onsite) && ["paid", "in_progress", "delivered"].includes(task.status);
-  const mapOpen = showMap ?? task.status === "in_progress";
   // ฟรีแลนซ์: งานไม่ตรงที่ตกลง/ไม่ส่งตามนัด → แจ้งปัญหา (ตอนรอตรวจที่ยังขอแก้ได้ ปุ่มอยู่ในการ์ดตรวจงาน)
   const showProblem = freelance && (task.status === "in_progress" || task.status === "delivered");
   const actions = [canEdit, canReplace, canCancel].filter(Boolean).length;
   const demoLabel: Partial<Record<typeof task.status, string>> = freelance
     ? { paid: "จำลอง: ฟรีแลนซ์เริ่มงาน", in_progress: "จำลอง: ฟรีแลนซ์ส่งงาน" }
     : {
-        open: task.openPrice ? "จำลอง: มีคนเสนอราคาแล้วคุณเลือก" : "จำลอง: มีคนกดรับงาน",
+        open: "จำลอง: มีคนกดรับงาน",
         paid: "จำลอง: คนรับงานเริ่มงาน",
         in_progress: "จำลอง: คนรับงานกดสินค้าถึงแล้ว",
       };
@@ -156,19 +147,12 @@ export function TrackerScreen() {
         title={task.title}
         subtitle={`${taskKindLabel(task)} · ${shortRef(task.id)}`}
         backHref="/tasks?tab=mine"
-        right={
-          task.threadId && hasRunner ? (
-            <IconButton aria-label={`แชทกับ${runnerWord}`} size="icon-sm" icon={<MessageCircle />} onClick={() => router.push(`/chat/${task.threadId}`)} />
-          ) : null
-        }
+        right={task.threadId && hasRunner ? <IconButton aria-label={`แชทกับ${runnerWord}`} size="icon-sm" icon={<MessageCircle />} onClick={() => router.push(`/chat/${task.threadId}`)} /> : null}
       />
       <div className="flex flex-col gap-4 px-4 pb-10">
         <DemoBanner />
 
-        <Card
-          tone={task.status === "disputed" ? "red" : ["cancelled", "expired"].includes(task.status) ? "cream" : "orange"}
-          className="flex items-center gap-3 p-4"
-        >
+        <Card tone={task.status === "disputed" ? "red" : ["cancelled", "expired"].includes(task.status) ? "cream" : "orange"} className="flex items-center gap-3 p-4">
           <Goose state={gooseForTask(task)} size={96} decorative context={task.status === "disputed" ? "safety" : "default"} />
           <div className="min-w-0 flex-1">
             <p className="text-xl font-bold">{meta.label}</p>
@@ -182,16 +166,9 @@ export function TrackerScreen() {
             {task.status === "open" && task.editedAt ? (
               <span className="mt-1 inline-block rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">แก้ไขแล้ว · คนรับงานเห็นข้อมูลล่าสุด</span>
             ) : null}
-            {task.status === "open" && task.expiresAt ? (
-              <div className="mt-2 flex flex-col gap-1">
-                <ExpiryChip expiresAt={task.expiresAt} prefix="ปิดเองใน" className="w-fit text-sm" />
-                <span className="text-xs text-ink-muted">ถ้าไม่มีใครรับก่อน {closeTime(task.expiresAt, now)} งานจะหายจากบอร์ดเอง (ไม่เสียเงิน)</span>
-              </div>
-            ) : null}
+            {task.status === "open" && !task.expiresAt && task.kind === "food" ? <p className="mt-2 text-xs text-ink-muted">ออเดอร์ค้างไว้จนกว่าจะมีคนรับ · ไม่ปิดเอง ยกเลิกได้ทุกเมื่อ (ยังไม่เสียเงิน)</p> : null}
             {/* มีแผนที่ตำแหน่งแล้ว เวลาถึงอยู่ในแผนที่ (คำนวณสด) — ไม่แสดงซ้ำที่นี่ */}
-            {task.etaMin && !canTrack && ["paid", "in_progress"].includes(task.status) ? (
-              <p className="mt-1 text-sm font-semibold text-ink">ถึงประมาณ {task.etaMin} นาที</p>
-            ) : null}
+            {task.etaMin && !canTrack && ["paid", "in_progress"].includes(task.status) ? <p className="mt-1 text-sm font-semibold text-ink">ถึงประมาณ {task.etaMin} นาที</p> : null}
           </div>
         </Card>
 
@@ -209,18 +186,18 @@ export function TrackerScreen() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-lg font-semibold text-ink">{ant.name}</span>
                 <span className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <RatingStars value={ant.rating} />
+                  <RatingStars value={freelance && gig?.reviews.length ? gig.rating : ant.rating} />
                 </span>
                 <span className="block truncate text-xs text-ink-muted">
                   {ant.faculty}
-                  {ant.year ? ` ปี ${ant.year}` : ""} · {freelance ? `จ้างแล้ว ${ant.antJobsDone} งาน` : `ส่งแล้ว ${ant.antJobsDone} งาน`}
+                  {ant.year ? ` ปี ${ant.year}` : ""} · {freelance ? `จ้างแล้ว ${gig?.ordersDone ?? ant.antJobsDone} งาน` : `ส่งแล้ว ${ant.antJobsDone} งาน`}
                 </span>
               </span>
               <span className="shrink-0 text-sm font-semibold text-orange-700">โปรไฟล์</span>
             </Link>
             {/* ขั้นของงาน: จุดเล็ก ๆ ให้เห็นว่าไปถึงไหนแล้ว */}
             <StepTrack task={task} />
-            {task.status === "awaiting_payment" ? (
+            {freelance && !onsite ? null : task.status === "awaiting_payment" ? (
               <p className="flex items-center gap-2 text-sm text-ink-muted">
                 <EyeOff className="size-4 shrink-0" aria-hidden />
                 เบอร์ติดต่อและตำแหน่งแสดงหลังคุณชำระเงิน
@@ -235,14 +212,13 @@ export function TrackerScreen() {
                 </Button>
               ) : null}
               {canTrack ? (
-                <Button size="sm" variant={mapOpen ? "secondary" : "sky"} onClick={() => setShowMap(!mapOpen)} aria-expanded={mapOpen} aria-controls="runner-map">
-                  <Navigation aria-hidden /> {mapOpen ? "ซ่อนตำแหน่ง" : "ดูตำแหน่ง"}
+                <Button size="sm" variant="sky" onClick={() => router.push(`/tasks/${task.id}/track`)}>
+                  <Navigation aria-hidden /> ดูตำแหน่งคนรับงาน
                 </Button>
               ) : null}
             </div>
           </section>
         ) : null}
-        {hasRunner && ant && canTrack && mapOpen ? <LiveLocation task={task} runnerName={ant.name} className="-mt-1" /> : null}
 
         {onsite && f && ["awaiting_payment", "paid", "in_progress", "delivered"].includes(task.status) ? (
           <Card tone="sky" className="flex items-start gap-3 p-4">
@@ -262,17 +238,11 @@ export function TrackerScreen() {
           <Card tone="sky" className="flex items-start gap-3 p-4 text-sm text-ink-soft">
             <UserRoundX className="mt-0.5 size-5 shrink-0 text-sky-700" aria-hidden />
             <p>
-              <span className="block font-semibold text-ink">
-                {lastLeft.by === "ant" ? `${userName(lastLeft.antId)} ถอนตัวจากงานนี้` : `เปลี่ยนคนรับงานแทน${userName(lastLeft.antId)}แล้ว`}
-              </span>
-              {lastLeft.by === "ant" ? WITHDRAW_REASONS.find((r) => r.key === lastLeft.reason)?.label ?? "" : "ตามที่คุณขอ"} · งานกลับขึ้นบอร์ดแล้ว
-              รอคนรับงานคนใหม่รับงาน ถ้าจ่ายไปแล้วระบบคืนเงินให้ (DEMO)
+              <span className="block font-semibold text-ink">{lastLeft.by === "ant" ? `${userName(lastLeft.antId)} ถอนตัวจากงานนี้` : `เปลี่ยนคนรับงานแทน${userName(lastLeft.antId)}แล้ว`}</span>
+              {lastLeft.by === "ant" ? (WITHDRAW_REASONS.find((r) => r.key === lastLeft.reason)?.label ?? "") : "ตามที่คุณขอ"} · งานกลับขึ้นบอร์ดแล้ว รอคนรับงานคนใหม่รับงาน ถ้าจ่ายไปแล้วระบบคืนเงินให้ (DEMO)
             </p>
           </Card>
         ) : null}
-
-        {/* ข้อเสนอค่าหิ้วจากคนรับงาน (งานในมอที่ยังไม่มีคนรับ · D-054) */}
-        {mine && task.status === "open" && !freelance && !task.antId ? <TaskBids task={task} /> : null}
 
         {/* การกระทำหลักตามสถานะ */}
         {task.status === "awaiting_payment" ? (
@@ -280,9 +250,7 @@ export function TrackerScreen() {
             <Link href={`/checkout?task=${task.id}`}>ชำระเงิน (DEMO) · {baht(task.total)}</Link>
           </Button>
         ) : null}
-        {task.status === "paid" ? (
-          <p className="rounded-xl bg-sky-100 px-4 py-3 text-sm text-sky-700">จ่ายแล้ว ระบบถือเงินไว้ · รอ{runnerWord}เริ่มงาน</p>
-        ) : null}
+        {task.status === "paid" ? <p className="rounded-xl bg-sky-100 px-4 py-3 text-sm text-sky-700">{`จ่ายแล้ว ระบบถือเงินไว้ · รอ${runnerWord}เริ่มงาน`}</p> : null}
         {freelance && task.status === "delivered" ? <ReviewWorkCard task={task} onApprove={() => setConfirm("received")} /> : null}
         {freelance && task.status === "delivered" ? <AutoReleaseNote task={task} viewer="client" /> : null}
         {freelance && task.status === "in_progress" ? (
@@ -304,9 +272,7 @@ export function TrackerScreen() {
         {!freelance && canConfirmReceived(task.status) ? (
           <Card className="flex flex-col gap-3 p-4">
             <HandoffPhoto />
-            <p className="text-sm text-ink-soft">
-              {task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “สินค้าถึงแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที
-            </p>
+            <p className="text-sm text-ink-soft">{task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “สินค้าถึงแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที</p>
             <AutoReleaseNote task={task} viewer="client" />
             <Button size="lg" onClick={() => setConfirm("received")}>
               ได้รับของแล้ว
@@ -328,7 +294,7 @@ export function TrackerScreen() {
           ) : task.antId ? (
             <Button asChild size="lg">
               <Link href={`/tasks/${task.id}/review`}>
-                <StarGlyph className="text-[18px]" /> รีวิว{runnerWord}
+                <StarGlyph className="text-[18px]" /> {`รีวิว${runnerWord}`}
               </Link>
             </Button>
           ) : null
@@ -344,7 +310,9 @@ export function TrackerScreen() {
           <Card className="flex flex-col items-center gap-2 p-5 text-center">
             <Hourglass className="size-8 text-ink-muted" aria-hidden />
             <p className="font-semibold">{task.status === "expired" ? "ไม่มีคนรับงานภายในเวลาที่กำหนด" : "ยกเลิกงานนี้แล้ว"}</p>
-            <p className="text-sm text-ink-muted">{task.status === "expired" ? "งานถูกนำออกจากบอร์ดแล้ว ไม่มีการเก็บเงิน · ฝากซ้ำด้วยข้อมูลเดิม หรือเพิ่มค่าหิ้วให้คนสนใจมากขึ้น" : "ฝากซ้ำด้วยข้อมูลเดิมได้เลย หรือเพิ่มค่าหิ้วก่อนฝาก"}</p>
+            <p className="text-sm text-ink-muted">
+              {task.status === "expired" ? "งานถูกนำออกจากบอร์ดแล้ว ไม่มีการเก็บเงิน · ฝากซ้ำด้วยข้อมูลเดิม หรือเพิ่มค่าหิ้วให้คนสนใจมากขึ้น" : "ฝากซ้ำด้วยข้อมูลเดิมได้เลย หรือเพิ่มค่าหิ้วก่อนฝาก"}
+            </p>
             {mine ? (
               <div className="mt-2 grid w-full grid-cols-2 gap-2">
                 <Button loading={repost.pending} onClick={() => doRepost(false)}>
@@ -367,6 +335,21 @@ export function TrackerScreen() {
           </Card>
         ) : null}
 
+        {cancelViaRunner ? (
+          <Card tone="sun" className="flex items-center gap-3 p-4">
+            <Ban className="size-6 shrink-0 text-sun-700" aria-hidden />
+            <p className="flex-1 text-sm text-ink-soft">
+              <b className="block text-ink">จ่ายเงินแล้ว ยกเลิกเองไม่ได้</b>
+              ทักแชทบอก{runnerWord}ให้กดยกเลิกงานให้ {task.status === "awaiting_payment" ? "" : "ระบบคืนเงินเต็มจำนวนทันทีที่ยกเลิก"}
+            </p>
+            {task.threadId ? (
+              <Button size="sm" variant="secondary" onClick={() => router.push(`/chat/${task.threadId}`)}>
+                ทักแชท
+              </Button>
+            ) : null}
+          </Card>
+        ) : null}
+
         {actions ? (
           <div className="grid grid-cols-2 gap-3">
             {canEdit ? (
@@ -380,7 +363,7 @@ export function TrackerScreen() {
               </Button>
             ) : null}
             {canCancel ? (
-              <Button variant="secondary" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setConfirm("cancel")}>
+              <Button variant="danger" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setConfirm("cancel")}>
                 ยกเลิกงาน
               </Button>
             ) : null}
@@ -425,11 +408,6 @@ export function TrackerScreen() {
             {demoLabel[task.status] ? (
               <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id)}>
                 {demoLabel[task.status]}
-              </Button>
-            ) : null}
-            {task.status === "open" && !freelance && mine ? (
-              <Button variant="sky" size="sm" loading={demoBid.pending} onClick={() => demoBid.mutate(task.id)}>
-                จำลอง: มีคนเสนอค่าหิ้วเข้ามา
               </Button>
             ) : null}
             {task.status === "open" ? (

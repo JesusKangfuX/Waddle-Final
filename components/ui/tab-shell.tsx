@@ -14,14 +14,21 @@ export function TabShell() {
   const { data: tasks } = useQuery("my-tasks", () => data.listMyTasks());
   const { data: threads } = useQuery("threads", () => data.listThreads());
   const { data: notes } = useQuery("notifications", () => data.listNotifications());
+  const role = pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : pathname === "/" ? "user" : (session?.role ?? "user");
+  const { data: jobs } = useQuery(role === "ant" || role === "shop" ? "my-jobs" : null, () => data.listMyJobs());
+  const { data: shop } = useQuery(role === "ant" || role === "shop" ? "my-shop" : null, () => data.getMyShop());
 
   return (
     <BottomNav
-      role={pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : pathname === "/" ? "user" : (session?.role ?? "user")}
+      role={role}
       guest={session ? !session.loggedIn : false}
       badges={{
         // งานที่รอฉันทำต่อ: รอจ่ายเงิน · ของมาส่งแล้ว/งานส่งแล้วรอตรวจ
         tasks: tasks?.filter((t) => t.status === "awaiting_payment" || t.status === "delivered").length ?? 0,
+        // โหมดรับงาน: งานที่ถึงตาฉัน (ลูกค้าจ่ายแล้ว · กำลังทำ) ไม่นับออเดอร์ร้าน
+        jobs: jobs?.filter((t) => (t.status === "paid" || t.status === "in_progress") && !(shop && t.storeId === shop.id)).length ?? 0,
+        // โหมดร้านค้า: ออเดอร์ที่จ่ายแล้วรอร้านเตรียมของ
+        orders: jobs?.filter((t) => t.status === "paid" && shop && t.storeId === shop.id).length ?? 0,
         chat: threads?.reduce((s, t) => s + t.unread, 0) ?? 0,
         notifications: notes?.filter((n) => !n.read).length ?? 0,
       }}

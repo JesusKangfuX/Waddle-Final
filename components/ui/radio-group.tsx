@@ -24,19 +24,7 @@ function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof Rad
 }
 
 /** แถวตัวเลือกทั้งแถวกดได้ (label ครอบ) */
-function RadioRow({
-  value,
-  id,
-  title,
-  description,
-  trailing,
-}: {
-  value: string;
-  id: string;
-  title: React.ReactNode;
-  description?: React.ReactNode;
-  trailing?: React.ReactNode;
-}) {
+function RadioRow({ value, id, title, description, trailing }: { value: string; id: string; title: React.ReactNode; description?: React.ReactNode; trailing?: React.ReactNode }) {
   return (
     <label
       htmlFor={id}

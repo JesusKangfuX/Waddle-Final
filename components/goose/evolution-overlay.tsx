@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from "framer-motion";
 import { data, useQuery } from "@/lib/data";
 import { STAGES, TRACK_META } from "@/components/goose/evolution";
@@ -13,8 +14,10 @@ import { Button } from "@/components/ui/button";
  */
 export function EvolutionOverlay() {
   const { data: session } = useQuery("session", () => data.getSession());
+  const pathname = usePathname();
   const evo = session?.evolution ?? null;
-  if (!evo) return null;
+  // ไม่เด้งทับหน้าที่กำลังใช้งาน (เช่น รายได้/ชำระเงิน) — รอจนกลับหน้าหลัก
+  if (!evo || (pathname !== "/" && pathname !== "/ant")) return null;
   return <EvolutionScene key={`${evo.track}-${evo.toLevel}`} evo={evo} />;
 }
 

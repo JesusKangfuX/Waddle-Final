@@ -113,7 +113,7 @@ export function MarketScreen() {
               id="market-all-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="หาของกิน ขนม สติกเกอร์ หนังสือ…"
+              placeholder="หาของกิน ขนม ของใช้ หนังสือ…"
               className="rounded-2xl border-ink/5 pl-12 shadow-soft"
               type="search"
             />
@@ -397,8 +397,8 @@ export function MarketScreen() {
       {sellKnown && !sellGuest && sellCaps.isKmutt && sellerMode ? (
         <StickyAction>
           <Button asChild size="lg" className="w-full">
-            <Link href="/market/new">
-              <Plus aria-hidden /> ลงขายของ
+            <Link href="/shop/new">
+              <Plus aria-hidden /> เปิดร้านขายของ
             </Link>
           </Button>
         </StickyAction>
@@ -487,7 +487,7 @@ export function ListingScreen() {
   return (
     <>
       <TopBar
-        title={listing.title}
+        title="รายละเอียดสินค้า"
         subtitle={mine ? `ประกาศของคุณ · ${cat.label}` : cat.label}
         backHref="/market"
         right={mine ? undefined : <IconButton aria-label="รายงานสินค้านี้" size="icon-sm" icon={<Flag />} onClick={() => router.push(`/report?target=listing:${listing.id}`)} />}
@@ -511,7 +511,7 @@ export function ListingScreen() {
           <p className="font-display text-3xl font-bold">{baht(listing.price)}</p>
           <h2 className="mt-1 text-2xl font-semibold leading-snug">{listing.title}</h2>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <Badge tone="grass">{CONDITION_LABEL[listing.condition]}</Badge>
+            {["food", "snack", "drink"].includes(listing.category) ? null : <Badge tone="grass">{CONDITION_LABEL[listing.condition]}</Badge>}
             <Badge>{cat.label}</Badge>
             <Badge>ลงเมื่อ {timeAgo(listing.createdAt)}</Badge>
           </div>
@@ -529,7 +529,7 @@ export function ListingScreen() {
             <p className="text-sm text-ink-soft">
               <b className="block text-ink">ประกาศของคุณ · {listing.status === "available" ? "เปิดขายอยู่" : listing.status === "reserved" ? "ติดจอง" : "ขายแล้ว"}</b>
               {listing.status === "available"
-                ? "ผู้ซื้อทักแชทนัดรับ หรือให้คนรับงานไปรับจากคุณ · ขายนอกแอปแล้วกด “ขายแล้ว” ให้ประกาศปิด"
+                ? "ผู้ซื้อทักแชทถามได้ และสั่งให้คนรับงานไปรับจากคุณ · จ่ายผ่านแอปเท่านั้น ขายแล้วกด “ขายแล้ว” ให้ประกาศปิด"
                 : listing.status === "reserved"
                   ? "มีคนจองไว้ · ถ้าตกลงกันไม่ได้ กด “ยกเลิกจอง” ให้คนอื่นซื้อได้"
                   : "ประกาศปิดแล้ว ผู้ซื้อเห็นว่าขายแล้ว · มีของอีกชิ้นกด “เปิดขายอีกครั้ง”"}
@@ -561,7 +561,7 @@ export function ListingScreen() {
             บุคคลทั่วไปดูสินค้าได้ แต่ซื้อหรือนัดรับไม่ได้ · จ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด
           </Notice>
         ) : (
-          <Notice tone="info">นัดรับเอง = ทักแชทแล้วจ่ายตอนเห็นของ · ให้คนรับงานส่ง = ราคาสินค้า + ค่าหิ้ว (คนรับงานเสนอ หรือตั้งเอง ~{baht(PRICING.marketDeliveryFee)}) จ่ายผ่านแอป ระบบถือเงินไว้จนคุณได้ของ</Notice>
+          <Notice tone="info">ซื้อผ่านแอปเท่านั้น: กด “สั่ง” ให้คนรับงานไปรับจากผู้ขายแล้วมาส่ง = ราคาสินค้า + ค่าหิ้ว (ตั้งเอง ~{baht(PRICING.marketDeliveryFee)}) ระบบถือเงินไว้จนคุณได้ของ · แชทไว้ถามรายละเอียดสินค้า</Notice>
         )}
       </div>
       {mine ? (
@@ -588,10 +588,10 @@ export function ListingScreen() {
       ) : !outsider && available ? (
         <StickyAction className="flex gap-3">
           <Button variant="secondary" size="lg" className="flex-1" onClick={chat} loading={openThread.pending}>
-            <MessageCircle aria-hidden /> แชท · นัดรับเอง
+            <MessageCircle aria-hidden /> แชทถามผู้ขาย
           </Button>
           <Button size="lg" className="flex-1" onClick={antDeliver}>
-            <Truck aria-hidden /> สั่ง · ไรเดอร์ส่งให้
+            <Truck aria-hidden /> สั่ง · คนรับงานส่งให้
           </Button>
         </StickyAction>
       ) : null}
@@ -605,7 +605,7 @@ export function ListingScreen() {
             <PickupPointPicker id="mk-deliver-to" value={to} onChange={setTo} label="ส่งให้ฉันที่" />
             {samePoint ? (
               <p role="alert" className="-mt-2 text-sm font-medium text-red-700">
-                จุดเดียวกับที่ผู้ขายนัดรับ — กด “นัดรับเอง” ได้เลย ไม่ต้องจ้างส่ง
+                เลือกจุดส่งที่ต่างจากจุดนัดรับของผู้ขาย (ซื้อขายต้องจ่ายผ่านแอปเท่านั้น)
               </p>
             ) : null}
             <RunnerFeeField id="mk-fee" fee={runner} tried={tried} basis={`ไปรับจากผู้ขายแล้วมาส่ง ${baht(PRICING.marketDeliveryFee)}`} />
@@ -631,7 +631,7 @@ export function ListingScreen() {
             <Button id="mk-deliver-post" size="lg" className="w-full" onClick={confirmDeliver} loading={create.pending} disabled={samePoint}>
               {runner.open ? "โพสต์งาน · รอคนเสนอราคา" : `โพสต์งาน · ${baht(listing.price + runner.fee)}`}
             </Button>
-            <p className="-mt-2 text-center text-xs text-ink-muted">ยังไม่ต้องจ่ายจนกว่าจะเลือกคนรับงาน · ระบบถือเงินไว้จนคุณได้ของ</p>
+            <p className="-mt-2 text-center text-xs text-ink-muted">ยังไม่ตัดเงินจนกว่าจะมีคนรับงาน · ระบบถือเงินไว้จนคุณได้ของ</p>
           </div>
         </SheetContent>
       </Sheet>

@@ -18,7 +18,7 @@ export const hasThai = (s: string) => THAI.test(s);
 export const normKey = (s: string) =>
   s.replace(/[⁠​‌‍﻿]/g, "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
 
-type Pattern = { re: RegExp; anchor: string; out: string; score: number; glue: [boolean, boolean][] };
+type Pattern = { re: RegExp; anchor: string; out: string; score: number; glue: [boolean, boolean][]; unitOnly: boolean };
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -125,7 +125,8 @@ export class Translator {
       const out = v.replace(/\{(\d+)\}/g, (_m, n: string) => `{#${order.indexOf(Number(n))}}`).replace(/\[\[(\d+)\|/g, (_m, n: string) => `[[#${order.indexOf(Number(n))}|`);
       // anchor = ส่วนตายตัวที่ยาวที่สุด (ไม่นับช่องว่าง) ใช้คัดกรองก่อนลอง regex
       const anchor = parts.reduce((a, b) => (b.length > a.length ? b : a), "").replace(/\s/g, "");
-      this.patterns.push({ re: new RegExp(`^${src}$`), anchor, out, score: literal.length, glue });
+      // pattern สั้น ๆ แบบ "{0} ชิ้น" / "{0} ครั้ง" = หน่วยนับ ค่าในช่องต้องเป็นตัวเลข — ถ้าเป็นข้อความไทย (ชื่อสินค้า/ชื่องานที่ผู้ใช้พิมพ์) ห้ามจับ
+      this.patterns.push({ re: new RegExp(`^${src}$`), anchor, out, score: literal.length, glue, unitOnly: literal.replace(/\s/g, "").length <= 6 });
     }
   }
 
@@ -181,6 +182,7 @@ export class Translator {
         g !== "" &&
         ((p.glue[i]?.[0] && /^\s/.test(g) && !/^\s*[·•—–|/+,]/.test(g)) || (p.glue[i]?.[1] && /\s$/.test(g) && !/[·•—–|/+,]\s*$/.test(g)));
       if (raw.some(badEdge)) continue;
+      if (p.unitOnly && raw.some((g) => hasThai(g))) continue;
       const groups = raw.map((g) => {
         const t = g.trim();
         if (!hasThai(t)) return g;

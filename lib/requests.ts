@@ -1,14 +1,4 @@
-import {
-  BookCopy,
-  Dumbbell,
-  Handshake,
-  Package,
-  Printer,
-  ShoppingBasket,
-  Sparkles,
-  Ticket,
-  type LucideIcon,
-} from "lucide-react";
+import { BookCopy, Dumbbell, Handshake, Package, Printer, ShoppingBasket, Sparkles, Ticket, type LucideIcon } from "lucide-react";
 import type { RequestCategory, RequestStatus, RequestUrgency, Tone } from "@/lib/data/types";
 
 /** หมวดคำขอ "ฝากอื่น ๆ" — ฟอร์มให้เลือกหมวดก่อน (ชั้นป้องกันข้อ 1: ออกแบบฟอร์มให้ขอของผิดกฎหมายไม่ได้ตั้งแต่แรก) */
@@ -55,8 +45,8 @@ export const REQUEST_FORM: Record<RequestCategory, RequestFormConfig> = {
     detailHint: "ยี่ห้อ รุ่น สี ขนาด จำนวน — ยิ่งละเอียด คนรับงานยิ่งซื้อถูก",
     pointLabel: "ส่งที่",
     place: { role: "from", label: "ซื้อที่ร้าน", placeholder: "เช่น 7-Eleven หน้ามอ, ร้านสหกรณ์", hint: "เว้นว่าง = ร้านไหนก็ได้ที่ใกล้ที่สุด" },
-    feeHint: "ร้านในมหาลัย ~฿20–30 · ร้านหน้ามอ/ต้องเดินไกล ~฿40–50",
-    feeChips: [20, 30, 40, 50],
+    feeHint: "ร้านในมหาลัย ~฿15–20 · ร้านหน้ามอ/ต้องเดินไกล ~฿30–40",
+    feeChips: [15, 20, 30, 40],
     step: "คนรับงานสำรองจ่ายค่าของ แล้วส่งรูปใบเสร็จในแชท",
   },
   deliver: {
@@ -66,7 +56,7 @@ export const REQUEST_FORM: Record<RequestCategory, RequestFormConfig> = {
     pointLabel: "ส่งที่",
     place: { role: "from", label: "ไปรับของที่", placeholder: "เช่น ห้องแล็บ ชั้น 10 ตึกวิศวะ / ล็อบบี้หอ", required: "บอกว่าคนรับงานต้องไปรับของที่ไหน" },
     feeHint: "ในมหาลัย ~฿15–30 ตามระยะทาง · ของชิ้นเดียวราคาตายตัว ใช้ “รับ-ส่งพัสดุ” ได้",
-    feeChips: [15, 20, 30],
+    feeChips: [15, 20, 25, 30],
     step: "คนรับงานไปรับของ แล้วส่งรูปตอนส่งถึงในแชท",
   },
   carry: {
@@ -75,8 +65,8 @@ export const REQUEST_FORM: Record<RequestCategory, RequestFormConfig> = {
     detailHint: "กี่ชิ้น ขนาดเท่าไร มีของแตกง่ายไหม",
     pointLabel: "เริ่มยกที่",
     place: { role: "to", label: "ยกไปที่", placeholder: "เช่น ลานจอดรถหลังหอสมุด / แท็กซี่หน้าประตู", hint: "เว้นว่าง = ยกในที่เดียวกัน" },
-    feeHint: "คิดตามเวลา น้ำหนัก และจำนวนชั้นบันได",
-    feeChips: [40, 60, 100],
+    feeHint: "เริ่ม ~฿15 · เพิ่มตามน้ำหนัก เวลา และจำนวนชั้นบันได",
+    feeChips: [15, 35, 60],
     step: "นัดเวลาในแชท คนรับงานมาช่วยยกตามนัด",
   },
   queue: {
@@ -85,8 +75,8 @@ export const REQUEST_FORM: Record<RequestCategory, RequestFormConfig> = {
     detailHint: "ต้องกดบัตรคิว/ใช้เอกสารอะไรไหม ถึงคิวแล้วให้ทำอะไรต่อ",
     pointLabel: "นัดเจอ/ส่งของที่",
     place: { role: "from", label: "คิวอยู่ที่", placeholder: "เช่น กองทะเบียน ชั้น 1 / ร้านข้าวมันไก่ โรงอาหาร", required: "บอกว่าคิวอยู่ที่ไหน" },
-    feeHint: "คิดตามเวลารอ ~฿1 ต่อนาที",
-    feeChips: [20, 30, 50],
+    feeHint: "เริ่ม ~฿15 · คิดตามเวลารอ ~฿0.7 ต่อนาที",
+    feeChips: [15, 25, 40],
     step: "คนรับงานส่งรูปตอนเข้าคิว และทักเมื่อใกล้ถึงคิว",
   },
   print: {
@@ -113,8 +103,8 @@ export const REQUEST_FORM: Record<RequestCategory, RequestFormConfig> = {
     titlePlaceholder: "เช่น ช่วยจัดโต๊ะงานชมรม / ช่วยถือป้ายรับน้อง",
     detailHint: "บอกให้ชัดว่าต้องทำอะไร ใช้อุปกรณ์อะไร และแบบไหนถือว่างานเสร็จ",
     pointLabel: "นัดเจอที่",
-    feeHint: "เทียบเวลาที่ใช้ ~฿60–100 ต่อชั่วโมง",
-    feeChips: [30, 60, 100],
+    feeHint: "เริ่ม ~฿15 · เทียบเวลาที่ใช้ ~฿50–80 ต่อชั่วโมง",
+    feeChips: [15, 30, 50],
     step: "คุยรายละเอียดและนัดเวลาในแชท",
   },
 };
@@ -124,22 +114,27 @@ export const DURATION_OPTIONS = [
   { minutes: 15, label: "15 นาที" },
   { minutes: 30, label: "30 นาที" },
   { minutes: 60, label: "1 ชม." },
-  { minutes: 120, label: "2 ชม.+" },
+  { minutes: 120, label: "2 ชม." },
 ] as const;
 
+/** ข้อความระยะเวลา เช่น 45 นาที · 5 ชม. · 1 ชม. 30 นาที */
+export function durationText(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m} นาที`;
+  return m === 0 ? `${h} ชม.` : `${h} ชม. ${m} นาที`;
+}
+
 /** ค่าจ้างแนะนำจากเวลา/น้ำหนัก/บันได (ตัวอย่าง — ไม่ใช่ราคาบังคับ) */
-export function suggestFee(
-  category: RequestCategory,
-  ctx: { minutes: number; weight?: "light" | "mid" | "heavy"; floors?: number; buyAtFront?: boolean },
-): number | undefined {
+export function suggestFee(category: RequestCategory, ctx: { minutes: number; weight?: "light" | "mid" | "heavy"; floors?: number; buyAtFront?: boolean }): number | undefined {
   const m = ctx.minutes;
   if (category === "carry") {
-    const base = m <= 15 ? 30 : m <= 30 ? 50 : m <= 60 ? 80 : 150;
-    const weight = ctx.weight === "heavy" ? 30 : ctx.weight === "mid" ? 10 : 0;
-    return base + weight + (ctx.floors ?? 0) * 10;
+    const base = m <= 15 ? 15 : m <= 30 ? 35 : m <= 60 ? 60 : 60 + Math.ceil((m - 60) / 60) * 35;
+    const weight = ctx.weight === "heavy" ? 25 : ctx.weight === "mid" ? 10 : 0;
+    return base + weight + (ctx.floors ?? 0) * 5;
   }
-  if (category === "queue") return (m <= 15 ? 20 : m <= 30 ? 30 : m <= 60 ? 50 : 100) + (ctx.buyAtFront ? 10 : 0);
-  if (category === "other") return m <= 15 ? 25 : m <= 30 ? 40 : m <= 60 ? 70 : 140;
+  if (category === "queue") return (m <= 15 ? 15 : m <= 30 ? 25 : m <= 60 ? 40 : 40 + Math.ceil((m - 60) / 30) * 10) + (ctx.buyAtFront ? 5 : 0);
+  if (category === "other") return m <= 15 ? 15 : m <= 30 ? 30 : m <= 60 ? 50 : 50 + Math.ceil((m - 60) / 60) * 40;
   return undefined;
 }
 

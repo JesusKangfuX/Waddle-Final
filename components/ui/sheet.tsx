@@ -10,17 +10,10 @@ const Sheet = SheetPrimitive.Root;
 const SheetTrigger = SheetPrimitive.Trigger;
 const SheetClose = SheetPrimitive.Close;
 
-function SheetContent({
-  className,
-  children,
-  showClose = true,
-  ...props
-}: React.ComponentProps<typeof SheetPrimitive.Content> & { showClose?: boolean }) {
+function SheetContent({ className, children, showClose = true, ...props }: React.ComponentProps<typeof SheetPrimitive.Content> & { showClose?: boolean }) {
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay
-        className="fixed inset-0 z-50 bg-ink/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
-      />
+      <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-ink/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
@@ -35,10 +28,7 @@ function SheetContent({
         <div aria-hidden className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-line-strong" />
         <div className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2">{children}</div>
         {showClose ? (
-          <SheetPrimitive.Close
-            className="press absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-cream-deep text-ink-soft"
-            aria-label="ปิด"
-          >
+          <SheetPrimitive.Close className="press absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-cream-deep text-ink-soft" aria-label="ปิด">
             <X className="size-5" aria-hidden />
           </SheetPrimitive.Close>
         ) : null}
@@ -48,12 +38,7 @@ function SheetContent({
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
-  return (
-    <SheetPrimitive.Title
-      className={cn("pr-12 text-lg font-semibold text-ink", className)}
-      {...props}
-    />
-  );
+  return <SheetPrimitive.Title className={cn("pr-12 text-lg font-semibold text-ink", className)} {...props} />;
 }
 
 function SheetDescription({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Description>) {

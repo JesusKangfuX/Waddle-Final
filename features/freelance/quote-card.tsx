@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Clock3, MapPin, RotateCcw } from "lucide-react";
+import { Clock3, MapPin, RotateCcw, ShieldCheck } from "lucide-react";
 import { ArtTile } from "@/components/ui/task-art";
 import { data, useMutation, type Quote, type QuoteRequest, type WorkMode } from "@/lib/data";
-import { baht, dateTime } from "@/lib/format";
+import { baht, dateTime, shortDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/ui/chip";
 import { DECLINE_REASONS, MILESTONE_FROM, MILESTONE_PRESETS, ONSITE_RULE } from "@/lib/skills";
@@ -66,8 +66,20 @@ export function QuoteCard({ quote, canRespond, onAccept, isSeller = false, hasNe
       <MilestonePlanLine price={quote.price} plan={quote.milestones} viewer={isSeller ? "freelancer" : "client"} />
       {quote.status === "declined" ? (
         <p className="rounded-xl bg-red-100 px-3 py-2 text-sm text-red-700">
-          {quote.declineReason ? <>เหตุผลที่ปฏิเสธ: <b>{quote.declineReason}</b></> : "ผู้จ้างปฏิเสธโดยไม่ระบุเหตุผล"}
+          {quote.declineReason ? (
+            <>
+              เหตุผลที่ปฏิเสธ: <b>{quote.declineReason}</b>
+            </>
+          ) : (
+            "ผู้จ้างปฏิเสธโดยไม่ระบุเหตุผล"
+          )}
           {hasNewer ? "" : isSeller ? " · ส่งใบเสนอราคาใหม่ได้" : " · รอฟรีแลนซ์ส่งใบใหม่ หรือคุยต่อในแชท"}
+        </p>
+      ) : null}
+      {canRespond && live ? (
+        <p className="flex items-start gap-1.5 rounded-xl bg-sky-100 px-3 py-2 text-xs text-sky-700">
+          <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>เงินจะพักที่ระบบกลางก่อน ยังไม่โอนให้ฟรีแลนซ์ จนกว่าคุณตรวจงานครบและกดอนุมัติ · ยกเลิกได้เงินคืนเต็มจำนวน</span>
         </p>
       ) : null}
       {canRespond && live ? (
@@ -76,7 +88,7 @@ export function QuoteCard({ quote, canRespond, onAccept, isSeller = false, hasNe
             ปฏิเสธ
           </Button>
           <Button size="sm" onClick={onAccept}>
-            ยอมรับ ไปชำระเงิน
+            ยอมรับ · ไปชำระเงิน
           </Button>
         </div>
       ) : null}
@@ -177,6 +189,7 @@ export function QuoteFormSheet({
   const [scope, setScope] = useState("");
   const [price, setPrice] = useState("");
   const [days, setDays] = useState(String(request?.dueDays ?? 3));
+  const [nowMs] = useState(() => Date.now());
   const [parts, setParts] = useState<1 | 2 | 3>(1);
   const [meetOn, setMeetOn] = useState(mode === "onsite" || request?.mode === "onsite");
   const [meetAt, setMeetAt] = useState("");
@@ -223,7 +236,14 @@ export function QuoteFormSheet({
           </div>
           {request ? (
             <p className="rounded-xl bg-sky-100 px-3 py-2 text-sm text-ink-soft">
-              คำขอของลูกค้า: อยากได้ใน <b className="text-ink">{request.dueDays} วัน</b> · {request.budget ? <>งบ <b className="text-ink">{baht(request.budget)}</b></> : "ไม่ได้บอกงบ"}
+              คำขอของลูกค้า: อยากได้ใน <b className="text-ink">{request.dueDays} วัน</b> ·{" "}
+              {request.budget ? (
+                <>
+                  งบ <b className="text-ink">{baht(request.budget)}</b>
+                </>
+              ) : (
+                "ไม่ได้บอกงบ"
+              )}
               {request.budget && request.budget < minPrice ? ` (ต่ำกว่าราคาเริ่มต้น — เสนอขั้นต่ำ ${baht(minPrice)} หรือปรับขอบเขตงาน)` : ""}
             </p>
           ) : null}
@@ -235,9 +255,16 @@ export function QuoteFormSheet({
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="ราคา (บาท)" htmlFor="q-price" error={priceErr} hint={priceErr ? undefined : `ตั้งแต่ ${baht(minPrice)}`}>
-              <Input id="q-price" inputMode="numeric" value={price} placeholder={String(minPrice)} aria-invalid={Boolean(priceErr) || undefined} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} />
+              <Input
+                id="q-price"
+                inputMode="numeric"
+                value={price}
+                placeholder={String(minPrice)}
+                aria-invalid={Boolean(priceErr) || undefined}
+                onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+              />
             </Field>
-            <Field label="ส่งใน (วัน)" htmlFor="q-days">
+            <Field label="ส่งใน (วัน)" htmlFor="q-days" hint={Number(days) > 0 ? `กำหนดส่งประมาณ ${shortDate(new Date(nowMs + Number(days) * 86400000).toISOString())} (นับจากวันที่ลูกค้าชำระเงิน)` : undefined}>
               <Input id="q-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} />
             </Field>
           </div>

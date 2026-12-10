@@ -11,13 +11,7 @@ export function ExpiryChip({ expiresAt, className, prefix = "ปิดใน" }:
   const left = new Date(expiresAt).getTime() - now;
   const urgent = left <= 5 * 60_000;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-        urgent ? "bg-red-100 text-red-700" : "bg-sky-100 text-sky-700",
-        className,
-      )}
-    >
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", urgent ? "bg-red-100 text-red-700" : "bg-sky-100 text-sky-700", className)}>
       <Hourglass className="size-3.5 shrink-0" aria-hidden />
       {left > 0 ? `${prefix} ${countdownText(expiresAt, now)}` : "หมดเวลาแล้ว"}
     </span>

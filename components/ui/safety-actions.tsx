@@ -11,19 +11,7 @@ import { cn } from "@/lib/utils";
  * SOS · รายงาน · บล็อก — ต้องอยู่ในทุกหน้างาน (BRIEF: กฎความปลอดภัย)
  * onBlock: ผู้เรียกส่งการกระทำจริง (ผ่าน lib/data) เข้ามา
  */
-export function SafetyActions({
-  taskId,
-  userId,
-  userName,
-  onBlock,
-  className,
-}: {
-  taskId?: string;
-  userId?: string;
-  userName?: string;
-  onBlock?: () => void | Promise<void>;
-  className?: string;
-}) {
+export function SafetyActions({ taskId, userId, userName, onBlock, className }: { taskId?: string; userId?: string; userName?: string; onBlock?: () => void | Promise<void>; className?: string }) {
   const [open, setOpen] = useState(false);
   const reportTarget = taskId ? `task:${taskId}` : userId ? `user:${userId}` : "";
   const sosHref = taskId ? `/sos?task=${taskId}` : "/sos";
@@ -50,9 +38,7 @@ export function SafetyActions({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogTitle>บล็อก{userName ? ` ${userName}` : "ผู้ใช้นี้"}?</DialogTitle>
-          <DialogDescription>
-            จะไม่เห็นงาน แชท และประกาศของกันและกันอีก งานที่กำลังทำอยู่ยังติดตามได้จนจบ ปลดบล็อกได้ที่หน้าตั้งค่า
-          </DialogDescription>
+          <DialogDescription>จะไม่เห็นงาน แชท และประกาศของกันและกันอีก งานที่กำลังทำอยู่ยังติดตามได้จนจบ ปลดบล็อกได้ที่หน้าตั้งค่า</DialogDescription>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <DialogClose asChild>
               <Button variant="secondary">ยกเลิก</Button>

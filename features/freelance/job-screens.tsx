@@ -7,7 +7,20 @@ import { Check, Clock3, FlaskConical, Laptop, MapPin, MessageCircle, PencilLine,
 import { data, useMutation, useQuery, type BudgetRange, type JobPost, type Proposal, type SkillCategory } from "@/lib/data";
 import { baht, dateTime, timeAgo } from "@/lib/format";
 import { matchesQuery } from "@/lib/search";
-import { BRIEF_QUESTIONS, BUDGET_RANGES, budgetOf, CUSTOM_TYPE_MAX, FREELANCE_RULE, isSkillCategory, MILESTONE_FROM, MILESTONE_PRESETS, ONSITE_RULE, SKILL_CATEGORIES, skillOf, typeLabel } from "@/lib/skills";
+import {
+  BRIEF_QUESTIONS,
+  BUDGET_RANGES,
+  budgetOf,
+  CUSTOM_TYPE_MAX,
+  FREELANCE_RULE,
+  isSkillCategory,
+  MILESTONE_FROM,
+  MILESTONE_PRESETS,
+  ONSITE_RULE,
+  SKILL_CATEGORIES,
+  skillOf,
+  typeLabel,
+} from "@/lib/skills";
 import { toast } from "@/lib/toast";
 import { BahtInput } from "@/components/ui/baht-input";
 import { StarGlyph } from "@/components/ui/task-art";
@@ -187,7 +200,8 @@ function JobPostForm({ initial }: { initial?: JobPost }) {
           <p className="flex items-start gap-2 rounded-2xl bg-sun-100 px-3.5 py-3 text-sm text-ink-soft">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
             <span>
-              บันทึกแล้วโพสต์จะขึ้นป้าย “แก้ไขแล้ว” และ<b className="text-ink">ข้อเสนอเดิมทั้งหมด{activeProposals ? ` (${activeProposals} รายการ)` : ""} จะถูกปิด</b> ฟรีแลนซ์ต้องดูรายละเอียดใหม่แล้วเสนออีกครั้ง — กันไม่ให้ใครรับงานจากข้อมูลเก่า
+              บันทึกแล้วโพสต์จะขึ้นป้าย “แก้ไขแล้ว” และ<b className="text-ink">ข้อเสนอเดิมทั้งหมด{activeProposals ? ` (${activeProposals} รายการ)` : ""} จะถูกปิด</b> ฟรีแลนซ์ต้องดูรายละเอียดใหม่แล้วเสนออีกครั้ง —
+              กันไม่ให้ใครรับงานจากข้อมูลเก่า
             </span>
           </p>
         ) : null}
@@ -231,13 +245,7 @@ function JobPostForm({ initial }: { initial?: JobPost }) {
               <span className="text-sm font-semibold text-ink">{x.q}</span>
               <div role="radiogroup" aria-label={x.q} className="flex flex-wrap gap-2">
                 {x.options.map((o) => (
-                  <Chip
-                    key={o}
-                    role="radio"
-                    selected={answers[x.q] === o}
-                    onClick={() => setAnswers((a) => ({ ...a, [x.q]: a[x.q] === o ? "" : o }))}
-                    className="h-9 px-3"
-                  >
+                  <Chip key={o} role="radio" selected={answers[x.q] === o} onClick={() => setAnswers((a) => ({ ...a, [x.q]: a[x.q] === o ? "" : o }))} className="h-9 px-3">
                     {o}
                   </Chip>
                 ))}
@@ -290,7 +298,15 @@ function JobPostForm({ initial }: { initial?: JobPost }) {
               error={priceTouched && !fixedOk ? "ใส่ราคา ฿100–100,000 (จำนวนเต็มบาท)" : undefined}
               hint="฿100–100,000 · ทุกคนที่ขอรับงานได้ราคานี้ · ยังไม่เก็บเงินจนกว่าคุณจะเลือกคน"
             >
-              <BahtInput id="jp-fixed" value={fixedPrice} maxDigits={6} onChange={setFixedPrice} onBlur={() => setPriceTouched(true)} placeholder="เช่น 1500" aria-invalid={(priceTouched && !fixedOk) || undefined} />
+              <BahtInput
+                id="jp-fixed"
+                value={fixedPrice}
+                maxDigits={6}
+                onChange={setFixedPrice}
+                onBlur={() => setPriceTouched(true)}
+                placeholder="เช่น 1500"
+                aria-invalid={(priceTouched && !fixedOk) || undefined}
+              />
             </Field>
           ) : (
             <>
@@ -492,9 +508,7 @@ export function JobPostScreen() {
                 ข้อเสนอจากฟรีแลนซ์ ({active.length})
               </h2>
               <p className="text-sm text-ink-muted">
-                {post.fixedPrice
-                  ? "คนที่ “ขอรับงาน” ได้ราคาที่คุณตั้ง ดูโปรไฟล์และผลงานแล้วเลือกคนที่ใช่ · คุยก่อนได้ · ยังไม่เก็บเงินจนกว่าจะเลือก"
-                  : "เทียบว่าได้อะไรบ้าง ส่งกี่วัน ดูผลงาน คุยก่อนได้ · ยังไม่เก็บเงินจนกว่าจะเลือก"}
+                {post.fixedPrice ? "คนที่ “ขอรับงาน” ได้ราคาที่คุณตั้ง ดูโปรไฟล์และผลงานแล้วเลือกคนที่ใช่ · คุยก่อนได้ · ยังไม่เก็บเงินจนกว่าจะเลือก" : "เทียบว่าได้อะไรบ้าง ส่งกี่วัน ดูผลงาน คุยก่อนได้ · ยังไม่เก็บเงินจนกว่าจะเลือก"}
               </p>
             </div>
             {active.length ? (
@@ -567,9 +581,7 @@ export function JobPostScreen() {
                             <MessageCircle aria-hidden /> คุยก่อน
                           </Button>
                         </div>
-                        {post.status === "open" && p.status === "active" ? (
-                          <Button onClick={() => setConfirm(p)}>เลือกข้อเสนอนี้ · {baht(p.price)}</Button>
-                        ) : null}
+                        {post.status === "open" && p.status === "active" ? <Button onClick={() => setConfirm(p)}>เลือกข้อเสนอนี้ · {baht(p.price)}</Button> : null}
                       </Card>
                     </li>
                   );
@@ -648,7 +660,7 @@ export function JobPostScreen() {
                   if (res.ok) router.push(`/checkout?task=${res.value.id}`);
                 }}
               >
-                ยืนยัน ไปชำระเงิน
+                ยืนยัน · ไปหน้าชำระเงิน (ยังไม่ตัดเงิน)
               </Button>
             </div>
           ) : null}
@@ -727,7 +739,9 @@ function ProposalBox({
         </ul>
         <MilestonePlanLine price={mineSent.price} plan={mineSent.milestones} viewer="freelancer" />
         <p className="text-sm text-ink-soft">“{mineSent.message}”</p>
-        <Badge tone={mineSent.status === "accepted" ? "grass" : "sky"}>{mineSent.status === "accepted" ? (mineSent.quick ? "ผู้จ้างเลือกคุณแล้ว" : "ลูกค้าเลือกข้อเสนอของคุณแล้ว") : mineSent.quick ? "รอผู้จ้างเลือก" : "รอลูกค้าตัดสินใจ"}</Badge>
+        <Badge tone={mineSent.status === "accepted" ? "grass" : "sky"}>
+          {mineSent.status === "accepted" ? (mineSent.quick ? "ผู้จ้างเลือกคุณแล้ว" : "ลูกค้าเลือกข้อเสนอของคุณแล้ว") : mineSent.quick ? "รอผู้จ้างเลือก" : "รอลูกค้าตัดสินใจ"}
+        </Badge>
         {mineSent.status === "active" ? (
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
@@ -813,7 +827,9 @@ function ProposalBox({
       <Card className="flex flex-col gap-3 p-4">
         <div>
           <h2 className="text-lg font-semibold">ขอรับงานนี้</h2>
-          <p className="text-sm text-ink-muted">ราคาที่ผู้จ้างตั้ง {baht(fixedPrice)} · ส่งใน {dueDays} วัน · ผู้จ้างเลือกคนจากโปรไฟล์และผลงาน · ได้ผลงานไปลงพอร์ตด้วย</p>
+          <p className="text-sm text-ink-muted">
+            ราคาที่ผู้จ้างตั้ง {baht(fixedPrice)} · ส่งใน {dueDays} วัน · ผู้จ้างเลือกคนจากโปรไฟล์และผลงาน · ได้ผลงานไปลงพอร์ตด้วย
+          </p>
         </div>
         <Button size="lg" onClick={() => setTakeOpen(true)}>
           ขอรับงาน · {baht(fixedPrice)}
@@ -838,84 +854,84 @@ function ProposalBox({
   return (
     <>
       {takeCard}
-    <Card className="flex flex-col gap-3 p-4">
-      <div className="flex items-center gap-3 rounded-2xl bg-sky-100/60 p-3">
-        <p className="min-w-0 flex-1 text-sm text-ink-soft">ข้อมูลยังไม่พอประเมินราคา? ถามผู้จ้างก่อนได้</p>
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={ask.pending}
-          onClick={async () => {
-            const res = await ask.mutate({ userId: requesterId, title });
-            if (res.ok) router.push(`/chat/${res.value}?job=${jobId}`);
-          }}
-        >
-          <MessageCircle aria-hidden /> ทักถามผู้จ้าง
-        </Button>
-      </div>
-      <h2 className="text-lg font-semibold">{fixedPrice > 0 ? "หรือเสนอราคาเอง" : "ส่งข้อเสนอ"}</h2>
-      <p className="-mt-2 text-sm text-ink-muted">บอกให้ชัดว่าราคานี้ได้อะไรบ้าง ลูกค้าจะเทียบข้อเสนอได้ง่าย</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="ราคา (บาท)" htmlFor="pp-price">
-          <Input id="pp-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} />
-        </Field>
-        <Field label="ส่งใน (วัน)" htmlFor="pp-days">
-          <Input id="pp-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} />
-        </Field>
-      </div>
-      <Field label="ผู้จ้างจะได้อะไรบ้าง" htmlFor="pp-scope" hint="1 บรรทัดต่อ 1 ข้อ เช่น จำนวนหน้า ไฟล์ที่ส่ง สิ่งที่ไม่รวม">
-        <Textarea id="pp-scope" value={scope} onChange={(e) => setScope(e.target.value)} rows={3} maxLength={400} placeholder={SCOPE_EXAMPLE[category]} />
-      </Field>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold text-ink">แบ่งรับเงินเป็นงวด</span>
-        <div role="radiogroup" aria-label="แบ่งงวด" className="flex gap-2">
-          {([1, 2, 3] as const).map((k) => (
-            <Chip key={k} role="radio" selected={parts === k} onClick={() => setParts(k)}>
-              {MILESTONE_PRESETS[k].label}
-            </Chip>
-          ))}
+      <Card className="flex flex-col gap-3 p-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-sky-100/60 p-3">
+          <p className="min-w-0 flex-1 text-sm text-ink-soft">ข้อมูลยังไม่พอประเมินราคา? ถามผู้จ้างก่อนได้</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={ask.pending}
+            onClick={async () => {
+              const res = await ask.mutate({ userId: requesterId, title });
+              if (res.ok) router.push(`/chat/${res.value}?job=${jobId}`);
+            }}
+          >
+            <MessageCircle aria-hidden /> ทักถามผู้จ้าง
+          </Button>
         </div>
-        <p className="text-xs text-ink-muted">งานใหญ่ (ตั้งแต่ ฿{MILESTONE_FROM.toLocaleString("en-US")}) แนะนำ 2 งวด: ส่งแบบร่างแล้วได้เงินงวดแรกก่อน</p>
-        <MilestonePlanLine price={Number(price) || 0} plan={parts > 1 ? MILESTONE_PRESETS[parts].plan : undefined} viewer="freelancer" />
-      </div>
-      <Field label="แนะนำตัวและวิธีทำงาน" htmlFor="pp-msg" hint={message.trim().length < 10 ? `อย่างน้อย 10 ตัวอักษร (${message.trim().length}/10)` : undefined}>
-        <Textarea id="pp-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={400} placeholder="เช่น ทำงานแนวนี้มา 2 ปี ส่งแบบร่างให้ดูภายใน 2 วัน" />
-      </Field>
-      {myGigs?.length ? (
+        <h2 className="text-lg font-semibold">{fixedPrice > 0 ? "หรือเสนอราคาเอง" : "ส่งข้อเสนอ"}</h2>
+        <p className="-mt-2 text-sm text-ink-muted">บอกให้ชัดว่าราคานี้ได้อะไรบ้าง ลูกค้าจะเทียบข้อเสนอได้ง่าย</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="ราคา (บาท)" htmlFor="pp-price">
+            <Input id="pp-price" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))} />
+          </Field>
+          <Field label="ส่งใน (วัน)" htmlFor="pp-days">
+            <Input id="pp-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} />
+          </Field>
+        </div>
+        <Field label="ผู้จ้างจะได้อะไรบ้าง" htmlFor="pp-scope" hint="1 บรรทัดต่อ 1 ข้อ เช่น จำนวนหน้า ไฟล์ที่ส่ง สิ่งที่ไม่รวม">
+          <Textarea id="pp-scope" value={scope} onChange={(e) => setScope(e.target.value)} rows={3} maxLength={400} placeholder={SCOPE_EXAMPLE[category]} />
+        </Field>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-ink">แนบบริการเป็นผลงานอ้างอิง (ไม่บังคับ)</span>
-          <div className="flex flex-wrap gap-2">
-            {myGigs.map((g) => (
-              <Chip key={g.id} selected={gigId === g.id} onClick={() => setGigId(gigId === g.id ? undefined : g.id)}>
-                {g.title.slice(0, 22)}
+          <span className="text-sm font-semibold text-ink">แบ่งรับเงินเป็นงวด</span>
+          <div role="radiogroup" aria-label="แบ่งงวด" className="flex gap-2">
+            {([1, 2, 3] as const).map((k) => (
+              <Chip key={k} role="radio" selected={parts === k} onClick={() => setParts(k)}>
+                {MILESTONE_PRESETS[k].label}
               </Chip>
             ))}
           </div>
+          <p className="text-xs text-ink-muted">งานใหญ่ (ตั้งแต่ ฿{MILESTONE_FROM.toLocaleString("en-US")}) แนะนำ 2 งวด: ส่งแบบร่างแล้วได้เงินงวดแรกก่อน</p>
+          <MilestonePlanLine price={Number(price) || 0} plan={parts > 1 ? MILESTONE_PRESETS[parts].plan : undefined} viewer="freelancer" />
         </div>
-      ) : null}
-      <Button
-        loading={send.pending}
-        disabled={!price || !scope.trim() || message.trim().length < 10}
-        onClick={async () => {
-          const res = await send.mutate(jobId, {
-            price: Number(price),
-            days: Number(days),
-            revisions: 0, // ขอแก้ได้ไม่จำกัด (D-086)
-            scope: scope.split("\n"),
-            message,
-            gigId,
-            milestones: parts > 1 ? MILESTONE_PRESETS[parts].plan : undefined,
-          });
-          if (res.ok) toast("ส่งข้อเสนอแล้ว รอลูกค้าตัดสินใจ", "success");
-        }}
-      >
-        ส่งข้อเสนอ
-      </Button>
-      <SubmitError error={send.error} />
-      <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-        <Clock3 className="size-3.5" aria-hidden /> ลูกค้าเลือกแล้วจะจ่ายให้ระบบถือไว้ก่อน คุณจึงเริ่มงาน
-      </p>
-    </Card>
+        <Field label="แนะนำตัวและวิธีทำงาน" htmlFor="pp-msg" hint={message.trim().length < 10 ? `อย่างน้อย 10 ตัวอักษร (${message.trim().length}/10)` : undefined}>
+          <Textarea id="pp-msg" value={message} onChange={(e) => setMessage(e.target.value)} rows={3} maxLength={400} placeholder="เช่น ทำงานแนวนี้มา 2 ปี ส่งแบบร่างให้ดูภายใน 2 วัน" />
+        </Field>
+        {myGigs?.length ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-ink">แนบบริการเป็นผลงานอ้างอิง (ไม่บังคับ)</span>
+            <div className="flex flex-wrap gap-2">
+              {myGigs.map((g) => (
+                <Chip key={g.id} selected={gigId === g.id} onClick={() => setGigId(gigId === g.id ? undefined : g.id)}>
+                  {g.title.slice(0, 22)}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        <Button
+          loading={send.pending}
+          disabled={!price || !scope.trim() || message.trim().length < 10}
+          onClick={async () => {
+            const res = await send.mutate(jobId, {
+              price: Number(price),
+              days: Number(days),
+              revisions: 0, // ขอแก้ได้ไม่จำกัด (D-086)
+              scope: scope.split("\n"),
+              message,
+              gigId,
+              milestones: parts > 1 ? MILESTONE_PRESETS[parts].plan : undefined,
+            });
+            if (res.ok) toast("ส่งข้อเสนอแล้ว รอลูกค้าตัดสินใจ", "success");
+          }}
+        >
+          ส่งข้อเสนอ
+        </Button>
+        <SubmitError error={send.error} />
+        <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <Clock3 className="size-3.5" aria-hidden /> ลูกค้าเลือกแล้วจะจ่ายให้ระบบถือไว้ก่อน คุณจึงเริ่มงาน
+        </p>
+      </Card>
     </>
   );
 }

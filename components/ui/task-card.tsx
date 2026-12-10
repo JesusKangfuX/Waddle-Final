@@ -5,7 +5,6 @@ import { baht, timeAgo } from "@/lib/format";
 import { taskKindLabel } from "@/lib/services";
 import { statusMetaFor, TASK_FLOW } from "@/lib/status";
 import { Card } from "@/components/ui/card";
-import { ExpiryChip } from "@/components/ui/expiry-chip";
 import { StatusBadge } from "@/components/ui/status-tracker";
 import { TaskArt } from "@/components/ui/task-art";
 import { cn } from "@/lib/utils";
@@ -32,7 +31,7 @@ const STEP_SHORT: Record<string, string> = {
   delivered: "ส่งของ",
   released: "ได้รับของ",
 };
-const STEP_SHORT_FREELANCE: Record<string, string> = { ...STEP_SHORT, delivered: "ส่งงาน", released: "อนุมัติ" };
+const STEP_SHORT_FREELANCE: Record<string, string> = { ...STEP_SHORT, paid: "รอเริ่ม", delivered: "รอตรวจ", released: "เสร็จ" };
 
 /**
  * แถบขั้นของงานพร้อมชื่อขั้น (ใช้ทั้งการ์ดในงานของฉันและการ์ดผู้รับงานในหน้าติดตาม · D-076)
@@ -69,6 +68,8 @@ export function TaskCard({
   variant = "user",
   header,
   footer,
+  footerFlush = false,
+  track = variant === "user",
 }: {
   task: Task;
   href: string;
@@ -76,6 +77,10 @@ export function TaskCard({
   /** แถบบนสุดของการ์ด เช่น ผู้รับผิดชอบงาน (D-078) */
   header?: React.ReactNode;
   footer?: React.ReactNode;
+  /** แถบปุ่มเต็มความกว้างการ์ด ไม่มีขอบใน (แบ่งช่องด้วยเส้น) */
+  footerFlush?: boolean;
+  /** แสดงแถบขั้นของงาน (ค่าเริ่มต้น: เฉพาะการ์ดฝั่งผู้จ้าง) */
+  track?: boolean;
 }) {
   return (
     <Card className="overflow-hidden">
@@ -97,7 +102,6 @@ export function TaskCard({
             <p className="text-sm text-ink-muted">
               {taskKindLabel(task)} · {timeAgo(task.createdAt)}
             </p>
-            {task.status === "open" && task.expiresAt ? <ExpiryChip expiresAt={task.expiresAt} className="mt-1" /> : null}
             {variant === "ant" ? (
               <p className="mt-1 flex items-center gap-1 text-sm text-ink-soft">
                 <MapPin className="size-4 shrink-0" aria-hidden />
@@ -116,9 +120,9 @@ export function TaskCard({
           <ChevronRight className="mt-1 size-5 shrink-0 text-ink-muted" aria-hidden />
         </div>
         {/* ขั้นของงาน เต็มความกว้างการ์ด แบบเดียวกับหน้าติดตามงาน (D-076 · ไม่มีคำอธิบายใต้แถบ D-077) */}
-        {variant === "user" ? <StepTrack task={task} /> : null}
+        {track ? <StepTrack task={task} /> : null}
       </Link>
-      {footer ? <div className="border-t border-line px-4 py-3">{footer}</div> : null}
+      {footer ? <div className={footerFlush ? "border-t border-line" : "border-t border-line px-4 py-3"}>{footer}</div> : null}
     </Card>
   );
 }

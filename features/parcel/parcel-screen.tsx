@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { Check } from "lucide-react";
+import { ArtGlyph } from "@/components/ui/task-art";
+import { cn } from "@/lib/utils";
 import { data, useMutation, useQuery, type ParcelMeta, type TaskItem } from "@/lib/data";
 import { baht } from "@/lib/format";
 import { PRICING } from "@/lib/pricing";
@@ -18,7 +21,7 @@ import { revealFirstError } from "@/components/ui/form-feedback";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { Notice } from "@/components/ui/notice";
 import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
-import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
+import { PosterPicker } from "@/components/ui/poster-picker";
 import { RuleAck } from "@/components/ui/rule-ack";
 import { Switch } from "@/components/ui/switch";
 
@@ -54,6 +57,8 @@ export function ParcelScreen() {
   const to = pickedTo ?? cart?.pickupPointId ?? "pp-dorm";
   const [toRoom, setToRoom] = useState(false);
   const [room, setRoom] = useState("");
+  const [photo, setPhoto] = useState("");
+  const [more, setMore] = useState(false);
   const [size, setSize] = useState<ParcelMeta["size"]>("S");
   const [fragile, setFragile] = useState(false);
   const [note, setNote] = useState("");
@@ -103,10 +108,9 @@ export function ParcelScreen() {
         mode,
         size,
         fragile,
-        ...(pickup
-          ? { labelName: labelName.trim(), tracking: tracking.trim() || undefined, carrier: carrier || undefined, cod: codNum || undefined }
-          : { receiverName: receiver.trim() || undefined }),
+        ...(pickup ? { labelName: labelName.trim(), tracking: tracking.trim() || undefined, carrier: carrier || undefined, cod: codNum || undefined } : { receiverName: receiver.trim() || undefined }),
         toDoor: toRoom || undefined,
+        photo: photo || undefined,
       },
     });
     if (res.ok) router.push(`/tasks/${res.value.id}`);
@@ -119,7 +123,7 @@ export function ParcelScreen() {
       intro={
         <>
           <span className="block font-bold text-ink">ไปรับพัสดุให้ หรือส่งของในรั้วมหาลัย</span>
-          คนรับงานเสนอค่าหิ้วมาให้เลือก (หรือตั้งราคาเองก็ได้) · เลือกคนรับงานแล้วค่อยจ่าย (ระบบถือเงินไว้)
+          ตั้งค่าหิ้วเอง · คนแรกที่กดรับได้งาน แล้วค่อยจ่าย (ระบบถือเงินไว้)
         </>
       }
       action={
@@ -131,69 +135,71 @@ export function ParcelScreen() {
       }
     >
       <div role="radiogroup" aria-label="ให้ช่วยแบบไหน" className="grid grid-cols-2 gap-2">
-        <Chip role="radio" selected={mode === "pickup"} onClick={() => setMode("pickup")} className="h-auto flex-col gap-0 whitespace-normal py-2.5 text-center">
-          <span className="text-base font-bold">รับพัสดุของฉัน</span>
-          <span className="text-xs font-medium text-ink-muted">ที่ป้อม รปภ./ห้องพัสดุหอ</span>
-        </Chip>
-        <Chip role="radio" selected={mode === "send"} onClick={() => setMode("send")} className="h-auto flex-col gap-0 whitespace-normal py-2.5 text-center">
-          <span className="text-base font-bold">ส่งของของฉัน</span>
-          <span className="text-xs font-medium text-ink-muted">จากจุดหนึ่งไปอีกจุด</span>
-        </Chip>
+        {[
+          { key: "pickup" as const, emoji: "📥", title: "รับพัสดุของฉัน", sub: "ที่ป้อม รปภ./ห้องพัสดุหอ" },
+          { key: "send" as const, emoji: "📤", title: "ส่งของของฉัน", sub: "ส่งจากจุดหนึ่งไปอีกจุด" },
+        ].map((o) => {
+          const on = mode === o.key;
+          return (
+            <button
+              key={o.key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setMode(o.key)}
+              className={cn(
+                "press relative flex items-center gap-2.5 rounded-2xl p-2.5 text-left outline-none transition-colors focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                on ? "bg-orange-50 ring-2 ring-orange-500" : "bg-white shadow-soft",
+              )}
+            >
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", on ? "bg-white" : "bg-cream")}>
+                <ArtGlyph emoji={o.emoji} className="text-[20px]" />
+              </span>
+              <span>
+                <span className={cn("block text-sm font-bold leading-tight", on ? "text-orange-800" : "text-ink")}>{o.title}</span>
+                <span className="block text-[11px] leading-snug text-ink-muted">{o.sub}</span>
+              </span>
+              {on ? <Check className="absolute right-2 top-2 size-4 rounded-full bg-orange-500 p-0.5 text-white" aria-hidden /> : null}
+            </button>
+          );
+        })}
       </div>
 
       <FormSection title="พัสดุ">
+        <PosterPicker id="pc-photo" buttonLabel="ถ่าย / เลือกรูปพัสดุ" label="รูปพัสดุ / ของที่ฝาก" value={photo} onChange={setPhoto} hint="ถ่ายให้เห็นกล่อง/ของ ช่วยให้คนรับงานหาเจอไว" />
         <Field label={pickup ? "พัสดุหน้าตาแบบไหน" : "ส่งอะไร"} htmlFor="pc-what" error={errors.what}>
           <Input
             id="pc-what"
             value={what}
             onChange={(e) => setWhat(e.target.value)}
-            placeholder={pickup ? "เช่น กล่อง Shopee สีขาว / ซองไปรษณีย์สีน้ำตาล" : "เช่น ชีทเลกเชอร์ / กล่องหนังสือคืนเพื่อน"}
+            placeholder={pickup ? "เช่น กล่อง Shopee สีขาว" : "เช่น ชีทเลกเชอร์ / กล่องขนม"}
             aria-invalid={Boolean(errors.what)}
             maxLength={60}
           />
         </Field>
         {pickup ? (
-          <>
-            <Field label="ชื่อผู้รับหน้ากล่อง" htmlFor="pc-label" error={errors.labelName} hint="ชื่อ–นามสกุลตามที่เขียนบนกล่อง · คนรับงานเห็นหลังคุณชำระเงินเท่านั้น">
-              <Input id="pc-label" value={labelName} onChange={(e) => setLabelName(e.target.value)} placeholder="เช่น สมชาย ใจดี" aria-invalid={Boolean(errors.labelName)} maxLength={60} />
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="เลขพัสดุ" htmlFor="pc-track" optional hint="4–6 ตัวท้ายก็พอ">
-                <Input id="pc-track" value={tracking} onChange={(e) => setTracking(e.target.value.toUpperCase())} placeholder="เช่น 4821" maxLength={24} />
-              </Field>
-              <Field label="ขนส่ง" htmlFor="pc-carrier" optional>
-                <Select id="pc-carrier" value={carrier} onChange={(e) => setCarrier(e.target.value)}>
-                  <option value="">ไม่แน่ใจ</option>
-                  {CARRIERS.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-          </>
+          <Field label="ชื่อบนกล่อง" htmlFor="pc-label" error={errors.labelName} hint="ชื่อที่เขียนบนพัสดุ คนรับงานใช้ตอนไปรับ">
+            <Input id="pc-label" value={labelName} onChange={(e) => setLabelName(e.target.value)} placeholder="เช่น สมชาย ใจดี" aria-invalid={Boolean(errors.labelName)} maxLength={60} />
+          </Field>
         ) : null}
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <span id="pc-size" className="text-sm font-semibold text-ink">
-            ขนาด (ดูจากวิธีถือ)
+            ขนาด
           </span>
-          <RadioGroup value={size} onValueChange={(v) => setSize(v as ParcelMeta["size"])} aria-labelledby="pc-size">
-            {SIZES.map((s) => (
-              <RadioRow
-                key={s.key}
-                id={`pc-size-${s.key}`}
-                value={s.key}
-                title={`${s.key} · ${s.carry}`}
-                description={`${s.limit} · เช่น ${s.example}`}
-              />
+          <div role="radiogroup" aria-labelledby="pc-size" className="grid grid-cols-3 gap-2">
+            {SIZES.map((x) => (
+              <Chip key={x.key} role="radio" selected={size === x.key} onClick={() => setSize(x.key)} className="h-auto flex-col gap-0 whitespace-normal py-2 text-center">
+                <span className="text-base font-bold">{x.key === "S" ? "เล็ก" : x.key === "M" ? "กลาง" : "ใหญ่"}</span>
+                <span className="text-[11px] font-medium text-ink-muted">{x.carry}</span>
+              </Chip>
             ))}
-          </RadioGroup>
-          <p className="text-sm text-ink-muted">
-            ใหญ่/หนักกว่านี้ (ตู้เย็นเล็ก ย้ายหอ) ใช้{" "}
+          </div>
+          <p className="text-xs text-ink-muted">
+            {SIZES.find((x) => x.key === size)?.limit} · เช่น {SIZES.find((x) => x.key === size)?.example} · ของใหญ่กว่านี้ใช้{" "}
             <Link href="/request/new?category=carry" className="font-semibold text-orange-700 underline">
               ช่วยยกของ
-            </Link>{" "}
-            แทน
+            </Link>
           </p>
         </div>
         <label htmlFor="pc-fragile" className="flex items-center gap-3 text-base">
@@ -203,17 +209,37 @@ export function ParcelScreen() {
 
         {pickup ? (
           <>
-            <label htmlFor="pc-cod" className="flex items-center justify-between gap-3 text-base">
-              <span>
-                มีเก็บเงินปลายทาง (COD)
-                <span className="block text-sm text-ink-muted">คนรับงานสำรองจ่ายให้ขนส่งก่อน รวมในยอดที่คุณจ่าย</span>
-              </span>
-              <Switch id="pc-cod" checked={codOn} onCheckedChange={setCodOn} />
-            </label>
-            {codOn ? (
-              <Field label="ยอดที่ต้องจ่ายขนส่ง (บาท)" htmlFor="pc-cod-amt" error={errors.cod} hint="จำนวนเต็มบาท ตามที่เขียนบนกล่อง">
-                <BahtInput id="pc-cod-amt" value={cod} onChange={setCod} placeholder="เช่น 259" aria-invalid={Boolean(errors.cod) || undefined} />
-              </Field>
+            <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="w-fit text-sm font-semibold text-orange-700 underline-offset-2 hover:underline">
+              {more ? "ซ่อนข้อมูลเพิ่มเติม" : "+ เลขพัสดุ / ขนส่ง / เก็บเงินปลายทาง (ถ้ามี)"}
+            </button>
+            {more || codOn || tracking || carrier ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="เลขพัสดุ" htmlFor="pc-track" optional hint="4–6 ตัวท้ายก็พอ">
+                    <Input id="pc-track" value={tracking} onChange={(e) => setTracking(e.target.value.toUpperCase())} placeholder="เช่น 4821" maxLength={24} />
+                  </Field>
+                  <Field label="ขนส่ง" htmlFor="pc-carrier" optional>
+                    <Select id="pc-carrier" value={carrier} onChange={(e) => setCarrier(e.target.value)}>
+                      <option value="">ไม่แน่ใจ</option>
+                      {CARRIERS.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <label htmlFor="pc-cod" className="flex items-center justify-between gap-3 text-base">
+                  <span>
+                    เก็บเงินปลายทาง (COD)
+                    <span className="block text-sm text-ink-muted">คนรับงานสำรองจ่ายให้ขนส่งก่อน</span>
+                  </span>
+                  <Switch id="pc-cod" checked={codOn} onCheckedChange={setCodOn} />
+                </label>
+                {codOn ? (
+                  <Field label="ยอดที่ต้องจ่ายขนส่ง (บาท)" htmlFor="pc-cod-amt" error={errors.cod} hint="จำนวนเต็มบาท ตามที่เขียนบนกล่อง">
+                    <BahtInput id="pc-cod-amt" value={cod} onChange={setCod} placeholder="เช่น 259" aria-invalid={Boolean(errors.cod) || undefined} />
+                  </Field>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}
@@ -229,8 +255,7 @@ export function ParcelScreen() {
         ) : null}
         <label htmlFor="pc-room" className="flex items-center justify-between gap-3 text-base">
           <span>
-            ส่งถึงหน้าห้องแทน (แนะนำค่าหิ้ว +{baht(PRICING.parcelToDoor)})
-            <span className="block text-sm text-ink-muted">หอที่ต้องแตะคีย์การ์ด คนรับงานอาจขึ้นไม่ได้ · เลขห้องแสดงหลังรับงานเท่านั้น</span>
+            ส่งถึงหน้าห้องแทน (แนะนำค่าหิ้ว +{baht(PRICING.parcelToDoor)})<span className="block text-sm text-ink-muted">หอที่ต้องแตะคีย์การ์ด คนรับงานอาจขึ้นไม่ได้ · เลขห้องแสดงหลังรับงานเท่านั้น</span>
           </span>
           <Switch id="pc-room" checked={toRoom} onCheckedChange={setToRoom} />
         </label>
@@ -247,13 +272,7 @@ export function ParcelScreen() {
       </FormSection>
 
       <Field label="หมายเหตุถึงคนรับงาน" htmlFor="pc-note" optional>
-        <Textarea
-          id="pc-note"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={pickup ? "เช่น พัสดุอยู่ชั้นวางหลังเคาน์เตอร์ แจ้งเลขห้อง 512" : "เช่น ฝากไว้กับ รปภ. ชื่อ ..."}
-          maxLength={160}
-        />
+        <Textarea id="pc-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={pickup ? "เช่น พัสดุอยู่ชั้นวางหลังเคาน์เตอร์ แจ้งเลขห้อง 512" : "เช่น ฝากไว้กับ รปภ. ชื่อ ..."} maxLength={160} />
       </Field>
 
       <FormSection title="ค่าหิ้ว">
@@ -275,7 +294,7 @@ export function ParcelScreen() {
       </Notice>
       <Notice tone="info" title="หลังกดโพสต์">
         <ol className="mt-1 list-decimal space-y-0.5 pl-4">
-          <li>คนรับงานเสนอค่าหิ้ว → คุณเลือกข้อเสนอแล้วชำระผ่านแอป (ระบบถือเงินไว้ก่อน)</li>
+          <li>ตั้งค่าหิ้วเอง → คนแรกที่กดรับได้งาน แล้วชำระผ่านแอป (ระบบถือเงินไว้ก่อน)</li>
           <li>{pickup ? "คนรับงานเห็นชื่อหน้ากล่อง/เลขพัสดุ แล้วไปรับให้" : "คนรับงานไปรับของตามจุดที่นัด"} ส่งรูปตอนส่งถึง</li>
           <li>ได้ของแล้วกด “ได้รับของแล้ว” เงินจึงโอนให้คนรับงาน</li>
         </ol>
@@ -283,13 +302,7 @@ export function ParcelScreen() {
       <RuleAck id="pc-ack" checked={ack} onChange={setAck} error={errors.ack}>
         พัสดุนี้ไม่ใช่สินค้าต้องห้าม และไม่เกี่ยวกับการทุจริตการศึกษา
       </RuleAck>
-      <FeeSummary
-        rows={[
-          [toRoom ? "ค่าหิ้ว (ส่งถึงหน้าห้อง)" : "ค่าหิ้ว", runner.row],
-          ...(codNum ? [["เก็บเงินปลายทาง (สำรองจ่าย)", codNum] as [string, number]] : []),
-        ]}
-        total={runner.total(codNum)}
-      />
+      <FeeSummary rows={[[toRoom ? "ค่าหิ้ว (ส่งถึงหน้าห้อง)" : "ค่าหิ้ว", runner.row], ...(codNum ? [["เก็บเงินปลายทาง (สำรองจ่าย)", codNum] as [string, number]] : [])]} total={runner.total(codNum)} />
     </FlowPage>
   );
 }

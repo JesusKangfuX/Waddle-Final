@@ -30,10 +30,10 @@ import { ShopProducts } from "./shop-products";
 import { isOpenOrder } from "./shop-insights";
 
 const SHOP_CATEGORIES: { key: StoreCategory; label: string }[] = [
-  { key: "dessert", label: "ขนม / เบเกอรี่" },
+  { key: "dessert", label: "ของหวาน" },
   { key: "snack", label: "ของว่าง" },
   { key: "drink", label: "เครื่องดื่ม" },
-  { key: "rice", label: "อาหาร" },
+  { key: "rice", label: "ข้าว" },
   { key: "healthy", label: "สุขภาพ" },
   { key: "noodle", label: "เส้น" },
 ];
@@ -53,6 +53,7 @@ export function ShopNewScreen() {
   const [hours, setHours] = useState("สั่งล่วงหน้าได้ถึง 20:00 น.");
   const [ack, setAck] = useState(false);
   const [ackError, setAckError] = useState<string>();
+  const [tried, setTried] = useState(false);
   const create = useMutation(data.createShop);
 
   useEffect(() => {
@@ -60,7 +61,14 @@ export function ShopNewScreen() {
   }, [shop, router]);
   if (loading && shop === undefined) return <PageSkeleton />;
 
+  const allergensMissing = homemade && !allergens.trim();
   const submit = async () => {
+    setTried(true);
+    if (allergensMissing) {
+      document.getElementById("allergens")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      document.getElementById("allergens")?.focus();
+      return;
+    }
     if (!ack) {
       setAckError("ติ๊กยืนยันกฎก่อนเปิดร้าน");
       return;
@@ -122,8 +130,8 @@ export function ShopNewScreen() {
           <Switch id="sw-home" checked={homemade} onCheckedChange={setHomemade} />
         </label>
         {homemade ? (
-          <Field label="ส่วนผสมที่อาจแพ้" htmlFor="allergens" hint="เช่น แป้งสาลี นม ไข่ ถั่ว">
-            <Textarea id="allergens" className="min-h-16" value={allergens} onChange={(e) => setAllergens(e.target.value)} />
+          <Field label="ส่วนผสมที่อาจแพ้" htmlFor="allergens" hint="เช่น แป้งสาลี นม ไข่ ถั่ว" error={tried && allergensMissing ? "กรอกส่วนผสมที่อาจแพ้ (ถ้าไม่มี ให้ปิดสวิตช์ของกินทำเอง)" : undefined}>
+            <Textarea id="allergens" className="min-h-16" aria-invalid={(tried && allergensMissing) || undefined} value={allergens} onChange={(e) => setAllergens(e.target.value)} />
           </Field>
         ) : null}
         <label htmlFor="sw-pre" className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3">
@@ -158,12 +166,12 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "products", label: "สินค้า" },
 ];
 
-export function ShopManageScreen() {
+export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab }) {
   const { data: shop, loading } = useQuery("my-shop", () => data.getMyShop());
   const { data: me } = useQuery("me", () => data.getMe());
   const { data: orders } = useQuery("shop-orders", () => data.listShopOrders());
   const update = useMutation(data.updateShop);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [ofilter, setOfilter] = useState<OrderFilter>("all");
 
   if (loading && shop === undefined) return <PageSkeleton />;
@@ -192,7 +200,7 @@ export function ShopManageScreen() {
 
   return (
     <>
-      <TopBar title="ร้านของฉัน" subtitle={shop.name} backHref="/profile" />
+      <TopBar title="ร้านของฉัน" backHref="/profile" />
       <div className="flex flex-col gap-4 px-4 pb-10 pt-1">
         <Card className="flex flex-col gap-3 p-4">
           <div className="flex items-center gap-3">
@@ -206,17 +214,29 @@ export function ShopManageScreen() {
                     <StarGlyph className="text-[13px]" />
                     <b className="text-ink">{shop.rating.toFixed(1)}</b> ({shop.ratingCount} รีวิว)
                   </>
+                ) : (orders ?? []).some((o) => o.status === "released") ? (
+                  `ขายแล้ว ${(orders ?? []).filter((o) => o.status === "released").length} ออเดอร์ · ยังไม่มีรีวิว`
                 ) : (
                   "ร้านใหม่ · ยังไม่มีรีวิว"
                 )}
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
-                {shop.homemade ? <Badge tone="sun" size="sm">ทำเอง</Badge> : null}
-                {shop.preorder ? <Badge tone="sky" size="sm">รับพรีออเดอร์</Badge> : null}
+                {shop.homemade ? (
+                  <Badge tone="sun" size="sm">
+                    ทำเอง
+                  </Badge>
+                ) : null}
+                {shop.preorder ? (
+                  <Badge tone="sky" size="sm">
+                    รับพรีออเดอร์
+                  </Badge>
+                ) : null}
                 <Badge tone={shop.delivery === "pickup" ? "grass" : "orange"} size="sm">
                   {shop.delivery === "pickup" ? "ลูกค้ารับเอง" : "คนรับงานส่ง"}
                 </Badge>
-                <Badge tone={isHost ? "sun" : "neutral"} size="sm">{isHost ? "Host" : "ผู้ช่วย"}</Badge>
+                <Badge tone={isHost ? "sun" : "neutral"} size="sm">
+                  {isHost ? "เจ้าของร้าน" : "ผู้ช่วย"}
+                </Badge>
               </div>
             </div>
           </div>
@@ -239,10 +259,15 @@ export function ShopManageScreen() {
               aria-selected={tab === t.key}
               aria-controls="shop-panel"
               onClick={() => setTab(t.key)}
-              className={cn("press relative h-10 rounded-full text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", tab === t.key ? "bg-white text-ink shadow-soft" : "text-ink-muted")}
+              className={cn(
+                "press relative h-10 rounded-full text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                tab === t.key ? "bg-white text-ink shadow-soft" : "text-ink-muted",
+              )}
             >
               {t.label}
-              {t.key === "orders" && waiting ? <span className="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-orange-500 px-1 text-[11px] font-bold leading-5 text-ink">{waiting}</span> : null}
+              {t.key === "orders" && waiting ? (
+                <span className="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-orange-500 px-1 text-[11px] font-bold leading-5 text-ink">{waiting}</span>
+              ) : null}
             </button>
           ))}
         </div>

@@ -9,7 +9,7 @@ import { TopBar } from "@/components/ui/top-bar";
 import { ArtIcon } from "@/components/ui/art-icon";
 import { BoardEntry } from "@/features/freelance/board-entry";
 
-const STEPS = ["บอกว่าฝากอะไร ไม่ต้องตั้งราคา", "คนรับงานเสนอค่าหิ้ว → คุณเลือก แล้วจ่ายให้ระบบถือไว้", "ได้ของแล้วกดยืนยัน → ระบบโอนให้คนรับงาน"];
+const STEPS = ["บอกว่าฝากอะไร พร้อมตั้งค่าหิ้ว", "คนแรกที่กดรับได้งาน → จ่ายให้ระบบถือไว้", "ได้ของแล้วกดยืนยัน → ระบบโอนให้คนรับงาน"];
 
 /** ฝากงานด่วนในมอทั้งหมด (เฉพาะงานในมอ — ฟรีแลนซ์และตลาดแยกหน้า) */
 export function CampusScreen() {
@@ -17,7 +17,7 @@ export function CampusScreen() {
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
   return (
     <>
-      <TopBar title="ฝากงานด่วนในมอ" subtitle="คนรับงานเสนอราคา คุณเลือกข้อเสนอ" backHref="/" />
+      <TopBar title="ฝากงานด่วนในมอ" subtitle="ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน" backHref="/" />
       <div className="flex flex-col gap-5 px-4 pb-10">
         <ol className="flex flex-col gap-1.5 rounded-[22px] bg-orange-50 p-3.5 text-sm text-ink-soft" aria-label="ฝากงานยังไง">
           {STEPS.map((s, i) => (

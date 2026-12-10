@@ -47,12 +47,18 @@ export function FoodListScreen() {
   const cur = CANTEENS.find((c) => c.key === canteen);
   // ค้นหา = ค้นทุกโรงอาหาร · ไม่ค้นหา = เฉพาะโรงอาหารที่เลือก
   const stores = (all ?? []).filter((s) => (q ? s.canteen && `${s.name} ${s.tagline}`.toLowerCase().includes(q) : s.canteen === canteen));
+  const shown = stores;
   const place = q ? "ผลการค้นหา" : (cur?.place ?? "");
 
   return (
     <>
       <header className="sticky top-0 z-30 flex items-center gap-1 bg-cream/95 px-2 py-2 backdrop-blur">
-        <button type="button" aria-label="ย้อนกลับ" onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} className="press grid size-11 place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+        <button
+          type="button"
+          aria-label="ย้อนกลับ"
+          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+          className="press grid size-11 place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+        >
           <ChevronLeft className="size-6" aria-hidden />
         </button>
         <div className="min-w-0 flex-1">
@@ -98,7 +104,7 @@ export function FoodListScreen() {
             <ArtTile emoji="🛵" className="rounded-full bg-white" />
             <span className="flex-1 text-sm text-ink-soft">
               <span className="block font-semibold text-ink">สั่งรวมรอบ {rounds.length} รอบกำลังจะออก</span>
-              ฝากไปกับไรเดอร์ที่ไปร้านอยู่แล้ว ค่าหิ้วถูกลง
+              ฝากไปกับคนรับงานที่ไปร้านอยู่แล้ว ค่าหิ้วถูกลง
             </span>
             <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
           </Link>
@@ -126,14 +132,14 @@ export function FoodListScreen() {
             ))}
           </div>
           <p className="text-sm text-ink-muted">
-            {place} · {stores.length} ร้าน
+            {place} · {shown.length} ร้าน
             {!q && cur?.same ? <> · สั่งหลายร้านในที่เดียวกันรวมตะกร้า ค่าหิ้วครั้งเดียว</> : null}
           </p>
           {loading && !all ? (
             <ListSkeleton rows={4} />
-          ) : stores.length ? (
+          ) : shown.length ? (
             <div className="grid grid-cols-2 gap-3">
-              {stores.map((s) => (
+              {shown.map((s) => (
                 <StoreCard key={s.id} store={s} variant="tile" />
               ))}
             </div>

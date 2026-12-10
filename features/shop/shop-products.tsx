@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Minus, PackagePlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ImagePlus, Minus, PackagePlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { data, useMutation, useQuery, type MenuItem, type Task } from "@/lib/data";
 import { baht } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -198,7 +198,7 @@ export function ShopProducts({ shopId, orders, homemade, defaultAllergens }: { s
           })}
         </ul>
       ) : (
-        <p className="rounded-2xl border border-dashed border-line-strong p-4 text-center text-sm text-ink-muted">{all.length ? "ไม่พบสินค้าที่ตรงกับตัวกรอง" : "ยังไม่มีสินค้า กด “เพิ่ม” เพื่อเริ่มขาย"}</p>
+        <p className="rounded-2xl border border-dashed border-line-strong p-4 text-center text-sm text-ink-muted">{all.length ? "ไม่พบสินค้าที่ตรงกับตัวกรอง" : "ยังไม่มีสินค้า กด “เพิ่มสินค้า” เพื่อเริ่มขาย"}</p>
       )}
       <p className="text-center text-xs text-ink-muted">{`แจ้งเตือน “เหลือน้อย” เมื่อสต็อก ≤ ${LOW_STOCK} ชิ้น`}</p>
 
@@ -284,14 +284,50 @@ export function AddProductSheet({ open, onOpenChange, defaultAllergens, homemade
   const [price, setPrice] = useState("");
   const [stock, setStock] = useState("10");
   const [allergens, setAllergens] = useState(defaultAllergens ?? "");
+  const [section, setSection] = useState("");
+  const [photo, setPhoto] = useState("");
+  const [optName, setOptName] = useState("");
+  const [optList, setOptList] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // ย่อรูปก่อนเก็บ (ด้านยาวสุด 480px) ไม่ให้พื้นที่เก็บข้อมูลเดโมเต็ม
+  const pick = (file?: File) => {
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 480 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+      setPhoto(c.toDataURL("image/jpeg", 0.75));
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
 
   const submit = async () => {
-    const res = await add.mutate({ name, description: desc, price: Number(price), stock: Number(stock), allergens });
+    const res = await add.mutate({
+      name,
+      description: desc,
+      price: Number(price),
+      stock: Number(stock),
+      allergens,
+      section,
+      photo: photo || undefined,
+      optionGroupName: optName,
+      optionNames: optList.split(/[,，\n]/),
+    });
     if (!res.ok) return;
     toast("เพิ่มสินค้าแล้ว", "success");
     setName("");
     setDesc("");
     setPrice("");
+    setSection("");
+    setPhoto("");
+    setOptName("");
+    setOptList("");
     onOpenChange(false);
   };
 
@@ -303,11 +339,30 @@ export function AddProductSheet({ open, onOpenChange, defaultAllergens, homemade
             <SheetTitle>เพิ่มสินค้า</SheetTitle>
             <SheetDescription>ทุกสินค้าผ่านการตรวจอัตโนมัติก่อนขึ้นหน้าร้าน</SheetDescription>
           </div>
+          <div className="flex items-center gap-3">
+            <input ref={fileRef} id="p-photo" type="file" accept="image/*" className="sr-only" aria-label="รูปสินค้า" onChange={(e) => pick(e.target.files?.[0])} />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="press grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-line-strong bg-cream text-ink-muted"
+            >
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="" className="size-full object-cover" />
+              ) : (
+                <ImagePlus className="size-6" aria-hidden />
+              )}
+            </button>
+            <p className="text-sm text-ink-muted">{photo ? "แตะรูปเพื่อเปลี่ยน" : "เพิ่มรูปสินค้า (ไม่บังคับ) · ร้านที่มีรูปขายดีกว่า"}</p>
+          </div>
           <Field label="ชื่อสินค้า" htmlFor="p-name">
             <Input id="p-name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} placeholder="เช่น คุกกี้ช็อกชิป (กล่อง 6 ชิ้น)" />
           </Field>
           <Field label="รายละเอียด" htmlFor="p-desc" optional>
             <Input id="p-desc" value={desc} maxLength={80} onChange={(e) => setDesc(e.target.value)} />
+          </Field>
+          <Field label="หมวดสินค้า" htmlFor="p-section" optional hint="เช่น ขนม เครื่องดื่ม ของใช้ — สินค้าหมวดเดียวกันจะจัดกลุ่มในหน้าร้าน">
+            <Input id="p-section" value={section} maxLength={20} onChange={(e) => setSection(e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="ราคา (฿)" htmlFor="p-price">
@@ -317,6 +372,12 @@ export function AddProductSheet({ open, onOpenChange, defaultAllergens, homemade
               <Input id="p-stock" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))} />
             </Field>
           </div>
+          <Field label="ตัวเลือกให้ลูกค้าเลือก" htmlFor="p-opts" optional hint="เช่น ขนาด: S, M, L หรือ รส: ช็อก, วานิลลา — คั่นด้วยเครื่องหมายจุลภาค (อย่างน้อย 2 ตัวเลือก)">
+            <div className="flex flex-col gap-2">
+              <Input id="p-opt-name" aria-label="ชื่อกลุ่มตัวเลือก" value={optName} maxLength={20} onChange={(e) => setOptName(e.target.value)} placeholder="ชื่อกลุ่ม เช่น ขนาด หรือ รส" />
+              <Input id="p-opts" value={optList} onChange={(e) => setOptList(e.target.value)} placeholder="S, M, L" />
+            </div>
+          </Field>
           {homemade ? (
             <Field label="ส่วนผสมที่อาจแพ้" htmlFor="p-all">
               <Input id="p-all" value={allergens} onChange={(e) => setAllergens(e.target.value)} />

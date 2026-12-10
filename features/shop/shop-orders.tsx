@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-tracker";
 import { Thumb } from "@/components/ui/thumb-art";
@@ -40,9 +41,12 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
   const remind = useMutation(data.remindShopCustomer);
   const start = useMutation(data.startJob);
   const deliver = useMutation(data.deliverJob);
+  const ready = useMutation(data.markOrderReady);
   const [view, setView] = useState<View>("product");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [confirmDeliver, setConfirmDeliver] = useState<Task | null>(null);
+  const receive = useMutation(data.simulateNext);
 
   const userOf = (id: string) => users?.find((u) => u.id === id);
   const nameOf = (id: string) => userOf(id)?.name ?? "ลูกค้า";
@@ -64,10 +68,14 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
     if (o.status === "paid") {
       const r = await start.mutate(o.id);
       if (r.ok) toast("เริ่มเตรียมของแล้ว", "success");
-    } else if (o.status === "in_progress") {
-      const r = await deliver.mutate(o.id, undefined, "hand");
-      if (r.ok) toast("แจ้งส่งมอบแล้ว รอลูกค้ากดรับของ", "success");
-    }
+    } else if (o.status === "in_progress" && !o.readyAt) {
+      const r = await ready.mutate(o.id);
+      if (r.ok) toast("แจ้งลูกค้าแล้วว่าของพร้อมให้รับ", "success");
+    } else if (o.status === "in_progress") setConfirmDeliver(o);
+  };
+  const doDeliver = async (o: Task) => {
+    const r = await deliver.mutate(o.id, undefined, "hand");
+    if (r.ok) toast("แจ้งส่งมอบแล้ว รอลูกค้ากดรับของ", "success");
   };
   const nudge = async (o: Task) => {
     const r = await remind.mutate(o.id);
@@ -96,6 +104,7 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
 
   const actionFor = (o: Task) => {
     if (o.status === "paid") return { label: "เริ่มเตรียมของ", icon: PackageCheck, run: () => advance(o), primary: true };
+    if (o.status === "in_progress" && !o.readyAt) return { label: "แจ้งพร้อมให้รับ", icon: BellRing, run: () => advance(o), primary: true };
     if (o.status === "in_progress") return { label: "แจ้งส่งมอบ", icon: Send, run: () => advance(o), primary: true };
     if (isUnpaid(o)) return { label: "เตือนจ่าย", icon: BellRing, run: () => nudge(o), primary: false };
     if (isWaitingReceipt(o)) return { label: "เตือนให้กดรับ", icon: BellRing, run: () => nudge(o), primary: false };
@@ -111,11 +120,11 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
         <Sum label="ต้องเตรียม (ชิ้น)" value={toPrepareQty} />
       </dl>
 
-      {notReceived.length || orders.some(isUnpaid) ? (
+      {orders.some((o) => isUnpaid(o) || isWaitingReceipt(o)) ? (
         <div className="flex items-center gap-3 rounded-2xl bg-orange-50 p-3">
           <HandCoins className="size-6 shrink-0 text-orange-600" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-ink-soft">
-            <b className="text-ink">{`มี ${waitingBuyers + new Set(orders.filter(isUnpaid).map((o) => o.requesterId)).size} คนที่ยังไม่ได้ของ/ยังไม่จ่าย`}</b>
+            <b className="text-ink">{`มี ${new Set(orders.filter((o) => isUnpaid(o) || isWaitingReceipt(o)).map((o) => o.requesterId)).size} คนที่ยังไม่ได้ของ/ยังไม่จ่าย`}</b>
             <br />
             กดเตือนทุกคนในครั้งเดียวได้
           </p>
@@ -265,6 +274,30 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
       >
         DEMO: จำลองออเดอร์ใหม่
       </Button>
+      {orders.some(isWaitingReceipt) ? (
+        <Button
+          variant="soft"
+          loading={receive.pending}
+          onClick={async () => {
+            const o = orders.find(isWaitingReceipt);
+            if (o && (await receive.mutate(o.id)).ok) toast("ลูกค้ากดรับของแล้ว ยอดขายเข้ากระเป๋า", "success");
+          }}
+        >
+          DEMO: ลูกค้ากดรับของ
+        </Button>
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(confirmDeliver)}
+        onOpenChange={(v) => !v && setConfirmDeliver(null)}
+        tone="primary"
+        title="ส่งมอบของให้ลูกค้าแล้วใช่ไหม?"
+        description="ลูกค้าจะได้รับแจ้งให้ตรวจรับของ · เงินจะเข้ากระเป๋าร้านเมื่อลูกค้ากดรับ"
+        confirmLabel="ส่งมอบแล้ว"
+        cancelLabel="ยังไม่ส่ง"
+        onConfirm={async () => {
+          if (confirmDeliver) await doDeliver(confirmDeliver);
+        }}
+      />
     </div>
   );
 }

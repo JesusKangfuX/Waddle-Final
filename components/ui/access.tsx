@@ -60,13 +60,7 @@ export function withNext(target: string, here?: string, need?: Capability) {
 }
 
 /** ลิงก์ไป /login หรือ /verify ที่จำหน้าปัจจุบันไว้ (href ตอนเรนเดอร์ใช้ pathname · ตอนกดใช้ URL เต็ม) */
-function NextLink({
-  to,
-  need,
-  onGo,
-  onClick,
-  ...props
-}: Omit<React.ComponentProps<typeof Link>, "href"> & { to: "/login" | "/verify"; need?: Capability; onGo?: () => void }) {
+function NextLink({ to, need, onGo, onClick, ...props }: Omit<React.ComponentProps<typeof Link>, "href"> & { to: "/login" | "/verify"; need?: Capability; onGo?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   return (
@@ -240,7 +234,7 @@ export function ModeSwitch({ className, size = "md" }: { className?: string; siz
         title="คุณแน่ใจไหมที่จะเปลี่ยนโหมด?"
         description={
           confirm === "ant"
-            ? "เปลี่ยนเป็นโหมดรับงาน: หน้าหลักและเมนูจะเป็นงานที่รับ บริการของฉัน และรายได้ · เปลี่ยนกลับได้ที่ ตั้งค่า"
+            ? "เปลี่ยนเป็นโหมดรับงาน: หน้าหลักและเมนูจะเป็นงานที่รับ รายได้ และแชทกับลูกค้า · เปลี่ยนกลับได้ที่ ตั้งค่า"
             : confirm === "shop"
               ? "เปลี่ยนเป็นโหมดร้านค้า: หน้าหลักและเมนูจะเป็นออเดอร์ สินค้า การเงินร้าน และแชทกับลูกค้า · เปลี่ยนกลับได้ที่ ตั้งค่า"
               : "เปลี่ยนเป็นโหมดจ้าง/ฝากงาน: หน้าหลักและเมนูจะกลับเป็นการจ้างฟรีแลนซ์และฝากงาน · เปลี่ยนกลับได้ที่ ตั้งค่า"
@@ -282,9 +276,7 @@ export function CampusOnly() {
       <div className="flex flex-col items-center gap-2 px-6 pb-10 pt-6 text-center">
         <Goose state="serious" size={130} decorative />
         <h2 className="text-lg font-semibold">งานในมอใช้ได้เฉพาะคน มจธ.</h2>
-        <p className="max-w-[32ch] text-sm text-ink-muted">
-          ฝากงานในมอ สั่งอาหาร และซื้อขายในตลาดนักศึกษา ใช้ได้เฉพาะนักศึกษา/บุคลากร มจธ. · บุคคลทั่วไปจ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด
-        </p>
+        <p className="max-w-[32ch] text-sm text-ink-muted">ฝากงานในมอ สั่งอาหาร และซื้อขายในตลาดนักศึกษา ใช้ได้เฉพาะนักศึกษา/บุคลากร มจธ. · บุคคลทั่วไปจ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด</p>
         <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
           <Button asChild size="lg">
             <Link href="/freelance">

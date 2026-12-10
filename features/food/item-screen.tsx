@@ -1,8 +1,9 @@
 "use client";
 
+import { kindOfStore, menuKindOf, NOTE_PLACEHOLDER, QUICK_NOTES } from "@/lib/menu-kind";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Check, TriangleAlert } from "lucide-react";
+import { Check, Flame, Package, TriangleAlert } from "lucide-react";
 import { data, useMutation, useQuery, type CartLineOption, type MenuOptionGroup } from "@/lib/data";
 import { baht } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -22,19 +23,8 @@ import { EmojiArt } from "@/components/ui/market-art";
 import { TopBar } from "@/components/ui/top-bar";
 import { cn } from "@/lib/utils";
 import { FavoriteButton } from "@/features/food/favorite-button";
-import { storeGroup } from "@/lib/store-group";
 
-function OptionGroup({
-  group,
-  selected,
-  onToggle,
-  error,
-}: {
-  group: MenuOptionGroup;
-  selected: string[];
-  onToggle: (optionId: string) => void;
-  error?: boolean;
-}) {
+function OptionGroup({ group, selected, onToggle, error }: { group: MenuOptionGroup; selected: string[]; onToggle: (optionId: string) => void; error?: boolean }) {
   const single = group.max === 1;
   return (
     <fieldset className="flex flex-col gap-2" aria-describedby={error ? `${group.id}-err` : undefined}>
@@ -53,19 +43,9 @@ function OptionGroup({
             role={single ? "radio" : "checkbox"}
             aria-checked={on}
             onClick={() => onToggle(o.id)}
-            className={cn(
-              "flex min-h-13 items-center gap-3 rounded-lg border px-4 py-2 text-left",
-              on ? "border-orange-500 bg-orange-50" : "border-line bg-white",
-            )}
+            className={cn("flex min-h-13 items-center gap-3 rounded-lg border px-4 py-2 text-left", on ? "border-orange-500 bg-orange-50" : "border-line bg-white")}
           >
-            <span
-              aria-hidden
-              className={cn(
-                "grid size-6 shrink-0 place-items-center border border-line",
-                single ? "rounded-full" : "rounded-[8px]",
-                on ? "bg-orange-500" : "bg-white",
-              )}
-            >
+            <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center border border-line", single ? "rounded-full" : "rounded-[8px]", on ? "bg-orange-500" : "bg-white")}>
               {on ? single ? <span className="size-2.5 rounded-full bg-ink" /> : <Check className="size-4" strokeWidth={3.5} /> : null}
             </span>
             <span className="flex-1 font-medium text-ink">{o.name}</span>
@@ -82,26 +62,48 @@ function OptionGroup({
   );
 }
 
-/**
- * ปุ่มลัดสั่งพิเศษ — กดแล้วเติมลงในช่องรายละเอียด (กดซ้ำ = เอาออก) · ชุดปุ่มตามประเภทเมนู
- * ไม่มีปุ่มที่ร้านต้องคิดเงินเพิ่ม (เช่น เพิ่มไข่) — ของที่มีราคาเพิ่มต้องเป็นตัวเลือกของเมนู ราคาจะได้ถูก
- */
-const SPECIAL_REQUESTS = {
-  food: ["ไม่ใส่ผัก", "เผ็ดน้อย", "ไม่เผ็ด", "แยกน้ำ", "ไม่ใส่ต้นหอม", "ขอช้อนส้อม"],
-  drink: ["หวานน้อย", "ไม่หวาน", "น้ำแข็งน้อย", "ไม่ใส่น้ำแข็ง", "แยกน้ำแข็ง"],
-  snack: ["แยกถุง", "ไม่ต้องใส่ช้อน"],
-} as const;
-type RequestKind = keyof typeof SPECIAL_REQUESTS;
-
-// ชื่อเมนูที่เป็นเครื่องดื่มแน่ ๆ (กันเมนูอาหารที่ข้อมูลภาพวาดผิดเป็น drink เช่น ก๋วยเตี๋ยวน้ำตก)
-const DRINK_WORD = /ชา(?!บู)|กาแฟ|โกโก้|นม(?!ปัง)|ปั่น|โซดา|น้ำ(?!ตก|พริก|ซุป|ใส|ข้น|แกง|ปลา|มัน|จิ้ม|ราด)|ลาเต้|มัทฉะ|เอสเปรสโซ|อเมริกาโน|คาปูชิโน|มอคค่า|แฟรปป|สมูท|latte|tea|coffee|frapp|soda|juice/i;
-
-/** เมนูนี้เป็นเครื่องดื่ม/ของว่าง/อาหาร — ใช้เลือกชุดปุ่มสั่งพิเศษ */
-function requestKind(item: { name: string; art: string }, storeCategory?: string): RequestKind {
-  if (item.art === "drink" && (storeCategory === "drink" || DRINK_WORD.test(item.name))) return "drink";
-  if (item.art === "dessert" || item.art === "snack") return "snack";
-  return "food";
+/** ตัวเลือกแบบชิปกลม (หน้าสินค้าของร้านนักศึกษา) */
+function ChipGroup({ group, selected, onToggle, error }: { group: MenuOptionGroup; selected: string[]; onToggle: (optionId: string) => void; error?: boolean }) {
+  const single = group.max === 1;
+  return (
+    <fieldset className="flex flex-col gap-2.5" aria-describedby={error ? `${group.id}-err` : undefined}>
+      <legend className="mb-2 flex w-full items-baseline justify-between gap-2">
+        <span className="text-base font-bold text-ink">{group.name}</span>
+        <span className={cn("text-xs font-medium", error ? "text-red-700" : "text-ink-muted")}>
+          {group.required ? (group.max > 1 ? `ต้องเลือก · สูงสุด ${group.max}` : "ต้องเลือก 1") : `เลือกได้สูงสุด ${group.max}`}
+        </span>
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {group.options.map((o) => {
+          const on = selected.includes(o.id);
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role={single ? "radio" : "checkbox"}
+              aria-checked={on}
+              onClick={() => onToggle(o.id)}
+              className={cn(
+                "press min-h-11 rounded-full border-2 px-4 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink",
+              )}
+            >
+              {o.name}
+              {o.price ? <span className={cn("ml-1.5 text-xs font-medium", on ? "text-white/75" : "text-ink-muted")}>+{baht(o.price)}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {error ? (
+        <p id={`${group.id}-err`} role="alert" className="text-sm font-medium text-red-700">
+          กรุณาเลือก{group.name}
+        </p>
+      ) : null}
+    </fieldset>
+  );
 }
+
+/** ปุ่มลัดสั่งพิเศษ — กดแล้วเติมลงในช่องรายละเอียด (กดซ้ำ = เอาออก) */
 
 export function ItemScreen() {
   const router = useRouter();
@@ -117,6 +119,8 @@ export function ItemScreen() {
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [more, setMore] = useState(false);
+  const [extras, setExtras] = useState<string[]>([]);
   const add = useMutation(data.addToCart);
 
   if (loading && !item) return <PageSkeleton />;
@@ -128,8 +132,15 @@ export function ItemScreen() {
       return { groupId: g.id, optionId: o.id, name: o.name, price: o.price };
     }),
   );
-  const unit = item.price + options.reduce((s, o) => s + o.price, 0);
-  const missing = item.optionGroups.filter((g) => g.required && !(selected[g.id]?.length));
+  // ของเพิ่มจากปุ่มสั่งพิเศษที่คิดเงิน → นับเป็นตัวเลือกของรายการ (ราคาเพิ่มต่อชิ้น)
+  const extraOptions: CartLineOption[] = item.custom
+    ? []
+    : QUICK_NOTES[menuKindOf(item.name, item.art, item.section)]
+        .filter((c) => c.price && extras.includes(c.label))
+        .map((c) => ({ groupId: "extra", optionId: c.label, name: c.label, price: c.price ?? 0 }));
+  const allOptions = [...options, ...extraOptions];
+  const unit = item.price + allOptions.reduce((s, o) => s + o.price, 0);
+  const missing = item.optionGroups.filter((g) => g.required && !selected[g.id]?.length);
   // "เมนูอื่น ๆ (เขียนเอง)" ต้องบอกว่าอยากได้อะไร (D-090)
   const needNote = Boolean(item.custom) && note.trim().length < 3;
 
@@ -142,10 +153,12 @@ export function ItemScreen() {
       return { ...prev, [g.id]: [...cur, oid] };
     });
 
+  // ปุ่มลัด/ตัวอย่างข้อความให้ตรงกับประเภทเมนู (เครื่องดื่มไม่ควรเจอ “ไม่ใส่ผัก”)
+  const kind = item.custom && store ? kindOfStore(store.category) : menuKindOf(item.name, item.art, item.section);
+  const shop = Boolean(store?.ownerId);
   const unavailable = item.soldOut || (store ? !store.isOpen : false);
   const maxQty = Math.max(1, Math.min(20, item.stock ?? 20));
   // ร้านในศูนย์อาหารเดียวกันรวมตะกร้าได้ · คนละที่ = แยกออเดอร์ ไรเดอร์คนละคน → ป๊อปอัปแจ้งก่อน (D-114)
-  const otherStoreInCart = Boolean(cart && cart.storeId && cart.storeId !== storeId && cart.lines.length > 0 && cartStore && store && storeGroup(cartStore) !== storeGroup(store));
 
   const submit = async () => {
     setTried(true);
@@ -157,15 +170,11 @@ export function ItemScreen() {
       toast(`ยังไม่ได้เลือก${missing[0].name}`, "error");
       return;
     }
-    if (otherStoreInCart && !confirmReplace) {
-      setConfirmReplace(true);
-      return;
-    }
     await addToCart();
   };
 
   const addToCart = async (replace = false) => {
-    const res = await add.mutate(storeId, { itemId: item.id, name: item.name, art: item.art, photo: item.photo, basePrice: item.price, options, qty, note: note.trim() }, { replace });
+    const res = await add.mutate(storeId, { itemId: item.id, name: item.name, art: item.art, photo: item.photo, basePrice: item.price, options: allOptions, qty, note: note.trim() }, { replace });
     if (!res.ok) return;
     if (res.value.split) {
       setConfirmReplace(true);
@@ -178,19 +187,78 @@ export function ItemScreen() {
 
   return (
     <>
-      <TopBar title={item.name} subtitle={store?.name} backHref={`/food/${storeId}`} />
-      <div className="flex flex-col gap-6 px-4 pb-action">
-        <div className={cn("relative grid h-44 place-items-center rounded-xl border border-line", TONE_SOFT_BG[store?.tone ?? "orange"])}>
+      <TopBar title={shop ? "รายละเอียดสินค้า" : item.name} subtitle={shop ? undefined : store?.name} backHref={`/food/${storeId}`} />
+      <div className={cn("flex flex-col px-4 pb-action", shop ? "gap-5" : "gap-6")}>
+        {shop ? (
+          <div className="relative overflow-hidden rounded-[26px] bg-white shadow-soft">
+            <div className="relative aspect-[4/3] bg-cream">
+              {item.photo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าของร้าน
+                <img src={item.photo} alt={item.name} className="size-full object-cover" />
+              ) : (
+                <span className="grid size-full place-items-center">{item.custom ? <EmojiArt emoji="📝" className="size-32" /> : <FoodArt kind={item.art} className="size-36" />}</span>
+              )}
+              <FavoriteButton itemId={item.id} name={item.name} className="absolute right-3 top-3 size-10" />
+              {item.popular ? <span className="absolute left-3 top-3 rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white shadow-soft">ขายดี</span> : null}
+            </div>
+            <div className="flex flex-col gap-1 p-4">
+              <h1 className="text-2xl font-bold leading-tight text-ink">{item.name}</h1>
+              <p className="text-sm text-ink-muted">
+                {store?.name}
+                {item.section ? ` · ${item.section}` : ""}
+              </p>
+              <p className="mt-1 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-orange-600">{item.custom ? "ตามงบที่เลือก" : baht(item.price)}</span>
+                {item.stock !== undefined && !item.soldOut ? <span className="text-sm font-medium text-ink-muted">เหลือ {item.stock} ชิ้น</span> : null}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+                <span className="inline-flex items-center gap-1 rounded-full bg-cream-deep px-2.5 py-1 text-ink-soft">
+                  <Package className="size-3.5" aria-hidden />
+                  {store?.delivery === "pickup" ? "รับเองที่จุดนัด" : "มีคนหิ้วส่ง"}
+                </span>
+                {store?.homemade ? <span className="rounded-full bg-sun-100 px-2.5 py-1 text-sun-800">ทำเอง</span> : null}
+                {store?.preorder ? <span className="rounded-full bg-sky-100 px-2.5 py-1 text-sky-800">รับพรีออเดอร์</span> : null}
+                {item.popular ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-red-700">
+                    <Flame className="size-3.5" aria-hidden />
+                    คนสั่งเยอะ
+                  </span>
+                ) : null}
+              </div>
+              {item.description ? (
+                <div className="mt-2 text-sm leading-relaxed text-ink-soft">
+                  <p className={more ? undefined : "line-clamp-2"}>{item.description}</p>
+                  {item.description.length > 60 ? (
+                    <button type="button" onClick={() => setMore(!more)} className="mt-0.5 font-semibold text-orange-700 underline-offset-2 hover:underline">
+                      {more ? "ย่อลง" : "อ่านเพิ่มเติม"}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {item.allergens ?? store?.allergens ? (
+                <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
+                  <span>
+                    <b>สารก่อภูมิแพ้:</b> อาจมีส่วนผสมของ {item.allergens ?? store?.allergens}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        <div hidden={shop} className={cn("relative grid h-44 place-items-center rounded-xl border border-line", TONE_SOFT_BG[store?.tone ?? "orange"])}>
           {item.photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าตัวอย่าง
             <img src={item.photo} alt="" className="size-44 rounded-full object-cover shadow-soft ring-4 ring-white" />
+          ) : item.custom ? (
+            <EmojiArt emoji="📝" className="size-32" />
           ) : (
-            item.custom ? <EmojiArt emoji="📝" className="size-32" /> : <FoodArt kind={item.art} className="size-32" />
+            <FoodArt kind={item.art} className="size-32" />
           )}
           <ExampleTag className="absolute left-3 top-3" />
           <FavoriteButton itemId={item.id} name={item.name} className="absolute right-3 top-3" />
         </div>
-        <div>
+        <div hidden={shop}>
           <p className="text-ink-soft">{item.description}</p>
           <p className="mt-1 font-display text-2xl font-bold">{item.custom ? "ตามงบที่เลือก" : baht(item.price)}</p>
           {/* ร้านกรอกไว้ตอนเปิดร้าน/ลงเมนู แต่เดิมไม่ขึ้นในหน้าสินค้า → คนแพ้อาหารต้องรู้ก่อนกดสั่ง */}
@@ -208,43 +276,50 @@ export function ItemScreen() {
             </p>
           ) : null}
         </div>
-        {item.optionGroups.map((g) => (
-          <OptionGroup
-            key={g.id}
-            group={g}
-            selected={selected[g.id] ?? []}
-            onToggle={(oid) => toggle(g, oid)}
-            error={tried && missing.some((m) => m.id === g.id)}
-          />
-        ))}
+        {item.optionGroups.map((g) => {
+          const Group = shop ? ChipGroup : OptionGroup;
+          return <Group key={g.id} group={g} selected={selected[g.id] ?? []} onToggle={(oid) => toggle(g, oid)} error={tried && missing.some((m) => m.id === g.id)} />;
+        })}
         {item.custom ? (
           <Field label="อยากได้เมนูอะไร" htmlFor="item-note" error={tried && needNote ? "เขียนชื่อเมนูที่อยากได้" : undefined}>
-            <Textarea id="item-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="เช่น ข้าวผัดปลาสลิด ไม่ใส่ผัก / ชาพีชหวานน้อย" />
-          </Field>
-        ) : (
-          <Field label="รายละเอียดเพิ่มเติม / สั่งพิเศษ" htmlFor="item-note" optional hint="บอกร้านได้เลย ร้านจะเห็นพร้อมออเดอร์">
-            <div role="group" aria-label="ตัวเลือกสั่งพิเศษ" className="no-scrollbar -mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-1">
-              {SPECIAL_REQUESTS[requestKind(item, store?.category)].map((r) => {
-                const on = note.split(" · ").includes(r);
-                return (
-                  <Chip key={r} selected={on} className="h-9 px-3.5" onClick={() => setNote((cur) => {
-                    const parts = cur.split(" · ").map((x) => x.trim()).filter(Boolean);
-                    const next = parts.includes(r) ? parts.filter((x) => x !== r) : [...parts, r];
-                    return next.join(" · ").slice(0, 120);
-                  })}>
-                    {r}
-                  </Chip>
-                );
-              })}
-            </div>
             <Textarea
               id="item-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={120}
-              placeholder={{ food: "เช่น ไม่ใส่ผัก แยกน้ำ", drink: "เช่น หวานน้อย น้ำแข็งน้อย", snack: "เช่น แยกถุงให้ 2 ถุง" }[requestKind(item, store?.category)]}
+              placeholder={kind === "drink" ? "เช่น ชาพีชหวานน้อย ไม่ใส่วิป" : kind === "noodle" ? "เช่น ก๋วยเตี๋ยวต้มยำหมู ไม่ใส่ผัก" : kind === "rice" ? "เช่น ข้าวผัดปลาสลิด ไม่ใส่ผัก" : "เช่น ขนมที่อยากได้ + รายละเอียด"}
             />
-            <p className="mt-1.5 text-xs text-ink-muted">ของที่ร้านคิดเงินเพิ่ม (เช่น เพิ่มไข่ดาว) เลือกได้จากตัวเลือกด้านบนเท่านั้น · ราคาจะได้ตรงกับที่จ่าย</p>
+          </Field>
+        ) : (
+          <Field label="รายละเอียดเพิ่มเติม / สั่งพิเศษ" htmlFor="item-note" optional hint="บอกร้านได้เลย ร้านจะเห็นพร้อมออเดอร์">
+            <div role="group" aria-label="ตัวเลือกสั่งพิเศษ" className="mb-2 flex flex-wrap gap-2">
+              {QUICK_NOTES[kind].map((c) => {
+                const paid = Boolean(c.price);
+                const on = paid ? extras.includes(c.label) : note.split(" · ").includes(c.label);
+                return (
+                  <Chip
+                    key={c.label}
+                    selected={on}
+                    className="h-9 px-3.5"
+                    onClick={() => {
+                      if (paid) return setExtras((cur) => (cur.includes(c.label) ? cur.filter((x) => x !== c.label) : [...cur, c.label]));
+                      setNote((cur) => {
+                        const parts = cur
+                          .split(" · ")
+                          .map((x) => x.trim())
+                          .filter(Boolean);
+                        const next = parts.includes(c.label) ? parts.filter((x) => x !== c.label) : [...parts, c.label];
+                        return next.join(" · ").slice(0, 120);
+                      });
+                    }}
+                  >
+                    {c.label}
+                    {paid ? <span className="ml-1 font-semibold text-orange-700">{`+${baht(c.price ?? 0)}`}</span> : null}
+                  </Chip>
+                );
+              })}
+            </div>
+            <Textarea id="item-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder={NOTE_PLACEHOLDER[kind]} />
           </Field>
         )}
       </div>
@@ -258,8 +333,8 @@ export function ItemScreen() {
         open={confirmReplace}
         onOpenChange={setConfirmReplace}
         tone="primary"
-        title="ร้านนี้อยู่คนละที่กับของในตะกร้า"
-        description={`“${store?.name ?? "ร้านนี้"}” อยู่คนละโรงอาหารกับ${cartStore?.name ? ` “${cartStore.name}”` : "ร้านเดิม"} ต้องแยกเป็นอีกออเดอร์ และอาจต้องจ่ายค่าหิ้วให้ไรเดอร์อีกคน (ร้านในโรงอาหารเดียวกันรวมตะกร้าได้ ไม่เสียเพิ่ม) · ไปจ่ายตะกร้าเดิมก่อน แล้วค่อยกลับมาสั่งร้านนี้ หรือเริ่มตะกร้าใหม่ (ของเดิมถูกล้าง)`}
+        title="สั่งได้ทีละสถานที่"
+        description={`“${store?.name ?? "ร้านนี้"}” อยู่คนละที่กับ${cartStore?.name ? ` “${cartStore.name}”` : "ของในตะกร้า"} สั่งได้ทีละสถานที่ · ไปสั่งตะกร้าเดิมให้เสร็จก่อน หรือเริ่มตะกร้าใหม่ (ของเดิมในตะกร้าจะถูกล้าง)`}
         confirmLabel="เริ่มตะกร้าใหม่"
         cancelLabel="เก็บตะกร้าเดิม"
         onConfirm={() => addToCart(true)}

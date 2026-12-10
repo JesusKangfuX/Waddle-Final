@@ -115,7 +115,7 @@ function waveform(seed: string, n: number) {
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return Array.from({ length: n }, (_, i) => {
     h = (h * 1103515245 + 12345) >>> 0;
-    const base = 0.35 + ((h >>> 8) % 1000) / 1000 * 0.65;
+    const base = 0.35 + (((h >>> 8) % 1000) / 1000) * 0.65;
     // ค่อย ๆ เบาลงที่หัวท้าย ให้ดูเป็นประโยค
     const edge = Math.min(1, (i + 1) / 4, (n - i) / 4);
     return Math.max(0.2, base * edge);
@@ -153,20 +153,13 @@ export function VoiceMessage({ id, voice, mine }: { id: string; voice: { duratio
         type="button"
         onClick={() => void toggle()}
         aria-label={playing ? `หยุดข้อความเสียง ${length}` : `เล่นข้อความเสียง ${length}`}
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-          mine ? "bg-white text-ink" : "bg-orange-500 text-ink",
-        )}
+        className={cn("grid size-9 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", mine ? "bg-white text-ink" : "bg-orange-500 text-ink")}
       >
         {playing ? <Pause className="size-4 fill-current" aria-hidden /> : <Play className="ml-0.5 size-4 fill-current" aria-hidden />}
       </button>
       <span className="flex h-7 items-center gap-[3px]" aria-hidden>
         {bars.map((b, i) => (
-          <span
-            key={i}
-            className={cn("w-[3px] rounded-full", i / bars.length < progress ? "bg-ink" : mine ? "bg-ink/30" : "bg-ink/25")}
-            style={{ height: `${Math.round(b * 100)}%` }}
-          />
+          <span key={i} className={cn("w-[3px] rounded-full", i / bars.length < progress ? "bg-ink" : mine ? "bg-ink/30" : "bg-ink/25")} style={{ height: `${Math.round(b * 100)}%` }} />
         ))}
       </span>
       <span className="min-w-9 text-sm font-semibold tabular-nums text-ink-soft">{length}</span>

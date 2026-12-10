@@ -132,23 +132,16 @@ export function MyJobPostsAll({ scope }: { scope: "freelance" | "campus" }) {
 
 /** งานในมอของฉันที่ยังไม่มีคนรับ — บอกจำนวนข้อเสนอค่าหิ้วที่รอเลือก */
 function CampusRow({ task }: { task: Task }) {
-  const bids = task.bids?.filter((b) => b.status === "active").length ?? 0;
   return (
     <Link href={`/tasks/${task.id}`} className="press flex items-center gap-3 rounded-[22px] bg-white p-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
       <TaskArt task={task} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold text-ink">{task.title}</span>
         <span className="block truncate text-xs text-ink-muted">
-          {taskKindLabel(task)} · ค่าหิ้ว {task.openPrice ? "รอข้อเสนอ" : baht(task.fee)} · {timeAgo(task.createdAt)}
+          {taskKindLabel(task)} · ค่าหิ้ว {baht(task.fee)} · {timeAgo(task.createdAt)}
         </span>
       </span>
-      {bids ? (
-        <Badge tone="orange" size="sm">
-          {bids} ข้อเสนอ
-        </Badge>
-      ) : (
-        <Badge size="sm">รอคนรับ</Badge>
-      )}
+      <Badge size="sm">รอคนรับ</Badge>
       <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
     </Link>
   );

@@ -3,23 +3,23 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { CalendarDays, Flag, HeartHandshake, MapPin, MessagesSquare, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { ArrowDownUp, CalendarDays, ChevronRight, Clock, Flag, HeartHandshake, ExternalLink, MapPin, MessagesSquare, Plus, Search, Share2, SlidersHorizontal, Users, X } from "lucide-react";
 import { ArtGlyph } from "@/components/ui/task-art";
-import { data, useMutation, useQuery, type Activity, type ActivityCategory } from "@/lib/data";
-import { dateTime } from "@/lib/format";
+import { data, useMutation, useQuery, type Activity, type ActivityCategory, type ActivityLevel } from "@/lib/data";
+import { clock, dateTime, shortDate } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ExampleTag } from "@/components/ui/example-tag";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Textarea } from "@/components/ui/field";
 import { FlowPage, FormSection } from "@/components/ui/flow-page";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { Notice } from "@/components/ui/notice";
+import { PosterPicker } from "@/components/ui/poster-picker";
 import { QtyStepper } from "@/components/ui/qty-stepper";
 import { RuleAck } from "@/components/ui/rule-ack";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
@@ -37,76 +37,230 @@ function Capacity({ a }: { a: Activity }) {
       <span className="h-2 flex-1 overflow-hidden rounded-full bg-cream-deep" aria-hidden>
         <span className={cn("block h-full rounded-full", full ? "bg-red-600" : "bg-grass-500")} style={{ width: `${Math.min(100, (n / a.capacity) * 100)}%` }} />
       </span>
-      <span className={cn("text-sm font-semibold", full ? "text-red-700" : "text-ink")}>
-        {full ? "เต็มแล้ว" : `${n}/${a.capacity} คน`}
-      </span>
+      <span className={cn("text-sm font-semibold", full ? "text-red-700" : "text-ink")}>{full ? "เต็มแล้ว" : `${n}/${a.capacity} คน`}</span>
     </div>
   );
 }
 
-function ActivityCard({ a, joined }: { a: Activity; joined: boolean }) {
-  const cat = activityCategory(a.category);
+const LEVELS: { key: ActivityLevel; label: string }[] = [
+  { key: "all", label: "ทุกระดับ" },
+  { key: "beginner", label: "มือใหม่" },
+  { key: "mid", label: "ปานกลาง" },
+  { key: "pro", label: "เก่ง/จริงจัง" },
+];
+const levelLabel = (k?: ActivityLevel) => LEVELS.find((l) => l.key === k)?.label;
+
+/** รายการข้อมูลเพิ่มเติมของกิจกรรม ตามประเภท */
+function extraRows(a: Activity): { label: string; value: string }[] {
+  const rows: { label: string; value: string | undefined }[] = [
+    { label: "ปิดรับสมัคร", value: a.deadline ? dateTime(a.deadline) : undefined },
+    { label: "ระยะเวลา", value: a.days ? `${a.days} วัน` : undefined },
+    { label: "ขนาดทีม", value: a.teamSize ? `ทีมละ ${a.teamSize} คน` : undefined },
+    { label: "รางวัล", value: a.prize },
+    { label: "วิชา", value: a.subject },
+    { label: "ระดับ", value: levelLabel(a.level) },
+    { label: "ของที่ต้องเตรียม", value: a.bring },
+  ];
+  return rows.filter((r): r is { label: string; value: string } => Boolean(r.value));
+}
+
+/** เวลาเริ่มแบบนับถอยหลัง (ภายใน 24 ชม.) */
+function startsIn(iso: string): string | null {
+  const m = Math.round((new Date(iso).getTime() - Date.now()) / 60000);
+  if (m < 0) return "เริ่มแล้ว";
+  if (m < 60) return `เริ่มใน ${Math.max(m, 1)} นาที`;
+  if (m < 24 * 60) return `เริ่มใน ${Math.floor(m / 60)} ชม.`;
+  return null;
+}
+
+type DayGroup = "วันนี้" | "พรุ่งนี้" | "สัปดาห์นี้" | "ถัดไป" | "ผ่านมาแล้ว";
+const GROUP_ORDER: DayGroup[] = ["วันนี้", "พรุ่งนี้", "สัปดาห์นี้", "ถัดไป", "ผ่านมาแล้ว"];
+
+function dayGroupOf(iso: string): DayGroup {
+  const now = new Date();
+  const d = new Date(iso);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const diff = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start) / 86400000);
+  if (diff < 0) return "ผ่านมาแล้ว";
+  if (diff === 0) return "วันนี้";
+  if (diff === 1) return "พรุ่งนี้";
+  if (diff <= 7) return "สัปดาห์นี้";
+  return "ถัดไป";
+}
+
+/** ดาวน์โหลดไฟล์ .ics ของกิจกรรมนี้ (สร้างในเครื่อง) */
+function addToCalendar(a: Activity) {
+  const f = (d: Date) =>
+    d
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}/, "");
+  const start = new Date(a.startAt);
+  const end = new Date(start.getTime() + 2 * 3600_000);
+  const esc = (t: string) => t.replace(/[,;\\]/g, (c) => `\\${c}`).replace(/\n/g, " ");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Waddle//TH",
+    "BEGIN:VEVENT",
+    `UID:${a.id}@waddle`,
+    `DTSTAMP:${f(new Date())}`,
+    `DTSTART:${f(start)}`,
+    `DTEND:${f(end)}`,
+    `SUMMARY:${esc(a.title)}`,
+    `LOCATION:${esc(a.place)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  const el = document.createElement("a");
+  el.href = url;
+  el.download = `${a.id}.ics`;
+  el.click();
+  URL.revokeObjectURL(url);
+  toast("บันทึกไฟล์ปฏิทินแล้ว", "success");
+}
+
+/** กลุ่มรูปคนที่เข้าร่วม (ซ้อนกัน) */
+function AvatarStack({ ids, users }: { ids: string[]; users?: { id: string; name: string; tone: import("@/lib/data").Tone; avatar?: string }[] }) {
+  const shown = ids.slice(0, 3);
   return (
-    <Card asChild interactive>
-      <Link href={`/activities/${a.id}`} className="flex flex-col gap-3 p-4">
-        <div className="flex items-start gap-3">
-          <Thumb emoji={cat.emoji} tone={cat.tone} size="md" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap gap-1.5">
-              <Badge tone="sky" size="sm">
-                {cat.label}
-              </Badge>
-              {joined ? (
-                <Badge tone="grass" size="sm">
-                  เข้าร่วมแล้ว
-                </Badge>
-              ) : null}
-            </div>
-            <p className="mt-1 font-bold text-ink">{a.title}</p>
-            <p className="flex items-center gap-1 text-sm text-ink-muted">
-              <CalendarDays className="size-4 shrink-0" aria-hidden /> {dateTime(a.startAt)}
-            </p>
-            <p className="flex items-center gap-1 text-sm text-ink-muted">
-              <MapPin className="size-4 shrink-0" aria-hidden /> <span className="truncate">{a.place}</span>
-            </p>
-          </div>
+    <span className="flex -space-x-1.5" aria-hidden>
+      {shown.map((id) => {
+        const u = users?.find((x) => x.id === id);
+        return (
+          <span key={id} className="size-5 shrink-0 overflow-hidden rounded-full ring-2 ring-white [&>*]:size-5 [&_img]:size-5 [&_svg]:size-5 [&>*]:text-[9px]">
+            <Avatar name={u?.name ?? "?"} tone={u?.tone ?? "sky"} src={u?.avatar} size="xs" />
+          </span>
+        );
+      })}
+      {ids.length > shown.length ? (
+        <span className="grid size-5 place-items-center rounded-full bg-cream-deep text-[9px] font-bold text-ink-soft ring-2 ring-white">+{ids.length - shown.length}</span>
+      ) : null}
+    </span>
+  );
+}
+
+function ActivityCard({
+  a,
+  me,
+  users,
+  onJoin,
+  joining,
+}: {
+  a: Activity;
+  me?: { id: string };
+  users?: { id: string; name: string; tone: import("@/lib/data").Tone; avatar?: string }[];
+  onJoin: (a: Activity) => Promise<void>;
+  joining: boolean;
+}) {
+  const cat = activityCategory(a.category);
+  const n = a.participantIds.length;
+  const left = a.capacity - n;
+  const full = left <= 0;
+  const joined = Boolean(me && a.participantIds.includes(me.id));
+  const isHost = me?.id === a.hostId;
+  const soon = startsIn(a.startAt);
+  const [dow, day, month] = shortDate(a.startAt).split(" ");
+  return (
+    <Card className="relative flex flex-col gap-2 p-3">
+      <div className="flex items-start gap-2.5">
+        <div className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-orange-50 py-1.5 text-orange-800">
+          <span className="text-[11px] font-semibold leading-none">{dow}</span>
+          <span className="font-display text-xl font-bold leading-tight">{day}</span>
+          <span className="text-[11px] font-semibold leading-none">{month}</span>
         </div>
-        <Capacity a={a} />
-      </Link>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+              <ArtGlyph emoji={cat.emoji} className="text-[12px]" /> {cat.label}
+            </span>
+            {soon ? <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">{soon}</span> : null}
+            {joined ? <span className="rounded-full bg-grass-100 px-2 py-0.5 text-xs font-semibold text-grass-700">{isHost ? "ฉันเป็นผู้ชวน" : "เข้าร่วมแล้ว"}</span> : null}
+          </div>
+          <Link
+            href={`/activities/${a.id}`}
+            className="mt-0.5 block text-[15px] font-bold leading-snug text-ink outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-orange-500/30"
+          >
+            {a.title}
+          </Link>
+          <p className="flex items-center gap-1 text-xs text-ink-muted">
+            <Clock className="size-3.5 shrink-0" aria-hidden /> {clock(a.startAt)}
+            <span aria-hidden>·</span>
+            <MapPin className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{a.place}</span>
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <AvatarStack ids={a.participantIds} users={users} />
+        <span className="min-w-0 flex-1">
+          <span className="block h-1.5 overflow-hidden rounded-full bg-cream-deep" aria-hidden>
+            <span className={cn("block h-full rounded-full", full ? "bg-red-600" : left <= 2 ? "bg-orange-500" : "bg-grass-500")} style={{ width: `${Math.min(100, (n / a.capacity) * 100)}%` }} />
+          </span>
+          <span className={cn("mt-1 block text-xs font-semibold", full ? "text-red-700" : left <= 2 ? "text-orange-700" : "text-ink-muted")}>
+            {full ? "เต็มแล้ว" : left <= 2 ? `เหลืออีก ${left} ที่` : `${n}/${a.capacity} คน`}
+          </span>
+        </span>
+        {joined || isHost ? (
+          <span className="relative z-10 rounded-full bg-grass-100 px-3.5 py-1 text-xs font-semibold text-grass-700">{isHost ? "ผู้ชวน" : "เข้าร่วมแล้ว"}</span>
+        ) : (
+          <ConfirmButton
+            size="sm"
+
+            tone="primary"
+            className="relative z-10 shrink-0"
+            disabled={full}
+            loading={joining}
+            title="เข้าร่วมกิจกรรมนี้?"
+            description={`“${a.title}” · ${dateTime(a.startAt)} · ${a.place} · เข้าร่วมแล้วระบบจะสร้างแชทกลุ่มให้`}
+            confirmLabel="ยืนยันเข้าร่วม"
+            cancelLabel="ยังไม่เข้าร่วม"
+            onConfirm={() => onJoin(a)}
+          >
+            {full ? "เต็มแล้ว" : "เข้าร่วม"}
+          </ConfirmButton>
+        )}
+      </div>
     </Card>
   );
 }
 
 /** A1 บอร์ดหาเพื่อนทำกิจกรรม (ไม่เกี่ยวกับเงิน) */
 export function ActivitiesScreen() {
-  // คัดกรอง: หมวด (เลือกได้หลายหมวด) + สถานะที่นั่ง (ทั้งหมด / ยังไม่เต็ม / เต็มแล้ว)
-  const [cats, setCats] = useState<ActivityCategory[]>([]);
+  const [cat, setCat] = useState<ActivityCategory | "all">("all");
+  const [mineOnly, setMineOnly] = useState(false);
   const [seat, setSeat] = useState<"all" | "open" | "full">("all");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(false);
+  const [sort, setSort] = useState<"soon" | "seats">("soon");
   const { data: activities, loading } = useQuery("activities:all", () => data.listActivities("all"));
   const { data: me } = useQuery("me", () => data.getMe());
+  const { data: users } = useQuery("users", () => data.listUsers());
+  const join = useMutation(data.joinActivity);
   const [query, setQuery] = useState("");
   const q = useDeferredValue(query).trim().toLowerCase();
-  // ค้นจากชื่อกิจกรรม รายละเอียด สถานที่ และชื่อหมวด
+
   const isFull = (x: Activity) => x.participantIds.length >= x.capacity;
-  const filterCount = cats.length + (seat === "all" ? 0 : 1);
-  const toggleCat = (k: ActivityCategory) => setCats((cur) => (cur.includes(k) ? cur.filter((c) => c !== k) : [...cur, k]));
-  const shown = (activities ?? [])
-    .filter((x) => !cats.length || cats.includes(x.category))
+  const isMine = (x: Activity) => Boolean(me && (x.hostId === me.id || x.participantIds.includes(me.id)));
+  const upcoming = (activities ?? []).filter((x) => dayGroupOf(x.startAt) !== "ผ่านมาแล้ว");
+  const shown = upcoming
+    .filter((x) => cat === "all" || x.category === cat)
+    .filter((x) => !mineOnly || isMine(x))
     .filter((x) => seat === "all" || (seat === "full") === isFull(x))
-    .filter((x) => !q || [x.title, x.description, x.place, activityCategory(x.category).label].some((t) => t.toLowerCase().includes(q)));
+    .filter((x) => !q || [x.title, x.description, x.place, activityCategory(x.category).label].some((t) => t.toLowerCase().includes(q)))
+    .sort((x, y) => (sort === "seats" ? y.capacity - y.participantIds.length - (x.capacity - x.participantIds.length) : new Date(x.startAt).getTime() - new Date(y.startAt).getTime()));
+  const filterCount = (seat !== "all" ? 1 : 0) + (mineOnly ? 1 : 0);
+  const myNext = upcoming.filter(isMine).sort((x, y) => new Date(x.startAt).getTime() - new Date(y.startAt).getTime())[0];
+  const counts = (k: ActivityCategory) => upcoming.filter((x) => x.category === k).length;
+  const groups = sort === "soon" ? GROUP_ORDER.map((g) => ({ g, list: shown.filter((x) => dayGroupOf(x.startAt) === g) })).filter((x) => x.list.length) : [{ g: null, list: shown }];
+
+  const doJoin = async (a: Activity) => {
+    if ((await join.mutate(a.id)).ok) toast("เข้าร่วมแล้ว · สร้างแชทกลุ่มให้แล้ว เจอกันนะ", "success");
+  };
 
   return (
     <FlowPage
       title="หาเพื่อนทำกิจกรรม"
       subtitle={<ExampleTag label="กิจกรรมตัวอย่าง" className="mt-0.5" />}
-      goose="activity"
-      intro={
-        <>
-          <span className="block font-bold text-ink">ชวนกันไปค่าย แข่ง เล่นกีฬา อ่านหนังสือ</span>
-          บอร์ดนี้ไม่มีการเก็บเงิน
-        </>
-      }
       action={
         <StickyAction>
           <Button asChild size="lg" className="w-full">
@@ -117,73 +271,127 @@ export function ActivitiesScreen() {
         </StickyAction>
       }
     >
+      {myNext ? (
+        <Link
+          href={`/activities/${myNext.id}`}
+          className="press flex items-center gap-3 rounded-[22px] bg-gradient-to-br from-orange-500 to-orange-400 p-3.5 text-white shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/25">
+            <ArtGlyph emoji={activityCategory(myNext.category).emoji} className="text-[26px]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold text-white/85">กิจกรรมถัดไปของฉัน{startsIn(myNext.startAt) ? ` · ${startsIn(myNext.startAt)}` : ""}</span>
+            <span className="block truncate text-base font-bold">{myNext.title}</span>
+            <span className="block truncate text-xs text-white/85">
+              {dateTime(myNext.startAt)} · {myNext.place}
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0" aria-hidden />
+        </Link>
+      ) : (
+        <p className="flex items-center gap-2 rounded-2xl bg-orange-50 px-3.5 py-2.5 text-sm text-ink-soft">
+          <HeartHandshake className="size-4 shrink-0 text-orange-700" aria-hidden />
+          ชวนกันไปค่าย แข่ง เล่นกีฬา อ่านหนังสือ · บอร์ดนี้ไม่มีการเก็บเงิน
+        </p>
+      )}
+
       <div className="flex items-center gap-2">
         <label className="relative block min-w-0 flex-1">
           <span className="sr-only">ค้นหากิจกรรม</span>
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink" aria-hidden />
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
           <Input
             id="activity-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="หากิจกรรม ค่าย แข่งขัน สถานที่…"
-            className="rounded-2xl border-ink/5 pl-12 shadow-soft"
+            className="h-11 rounded-full border-ink/5 pl-11 text-sm shadow-soft"
           />
         </label>
         <button
           type="button"
-          onClick={() => setFilterOpen(true)}
+          onClick={() => setCatOpen(true)}
           aria-label={filterCount ? `คัดกรอง (${filterCount})` : "คัดกรอง"}
-          className={cn("press relative grid size-12 shrink-0 place-items-center rounded-2xl shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", filterCount ? "bg-orange-500 text-white" : "bg-white text-ink")}
+          className={cn(
+            "press relative grid size-11 shrink-0 place-items-center rounded-full shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+            filterCount ? "bg-orange-500 text-white" : "bg-white text-ink",
+          )}
         >
           <SlidersHorizontal className="size-5" aria-hidden />
-          {filterCount ? <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-red-600 text-[11px] font-bold text-white">{filterCount}</span> : null}
+          {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-red-600 text-[11px] font-bold text-white">{filterCount}</span> : null}
         </button>
       </div>
-      {filterCount ? (
-        <div role="group" aria-label="ตัวกรองที่ใช้อยู่" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-          {seat !== "all" ? (
-            <Chip selected className="h-8 px-3" icon={<X />} onClick={() => setSeat("all")}>
-              {seat === "full" ? "เต็มแล้ว" : "ยังไม่เต็ม"}
-            </Chip>
-          ) : null}
-          {cats.map((k) => (
-            <Chip key={k} selected className="h-8 px-3" icon={<X />} onClick={() => toggleCat(k)}>
-              {activityCategory(k).label}
-            </Chip>
-          ))}
-        </div>
-      ) : null}
-      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
+
+      <div role="radiogroup" aria-label="หมวดกิจกรรม" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <Chip role="radio" selected={cat === "all"} onClick={() => setCat("all")} className="h-8 shrink-0 px-3 text-[13px]">
+          ทั้งหมด {upcoming.length}
+        </Chip>
+        {ACTIVITY_CATEGORIES.map((c) => (
+          <Chip key={c.key} role="radio" selected={cat === c.key} onClick={() => setCat(c.key)} icon={<ArtGlyph emoji={c.emoji} />} className="h-8 shrink-0 px-3 text-[13px]">
+            {c.label} {counts(c.key)}
+          </Chip>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {filterCount ? (
+          <div role="group" aria-label="ตัวกรองที่ใช้อยู่" className="no-scrollbar -mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1">
+            {seat !== "all" ? (
+              <Chip selected className="h-8 shrink-0 px-3 text-sm" icon={<X />} onClick={() => setSeat("all")}>
+                {seat === "open" ? "ยังไม่เต็ม" : "เต็มแล้ว"}
+              </Chip>
+            ) : null}
+            {mineOnly ? (
+              <Chip selected className="h-8 shrink-0 px-3 text-sm" icon={<X />} onClick={() => setMineOnly(false)}>
+                ของฉัน
+              </Chip>
+            ) : null}
+          </div>
+        ) : (
+          <span className="flex-1 text-xs text-ink-muted">{shown.length} กิจกรรม</span>
+        )}
+        <span className="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
+          <ArrowDownUp className="size-3.5" aria-hidden />
+          <button type="button" onClick={() => setSort((v) => (v === "soon" ? "seats" : "soon"))} className="font-semibold text-ink-soft underline-offset-2 hover:underline">
+            {sort === "soon" ? "เรียงตามเวลา" : "เรียงตามที่ว่าง"}
+          </button>
+        </span>
+      </div>
+
+      <Sheet open={catOpen} onOpenChange={setCatOpen}>
         <SheetContent>
           <div className="flex flex-col gap-4 px-1 pb-2">
             <div>
               <SheetTitle>คัดกรองกิจกรรม</SheetTitle>
-              <SheetDescription>เลือกสถานะที่นั่ง และหมวดที่สนใจ (เลือกได้หลายหมวด)</SheetDescription>
+              <SheetDescription>เลือกสถานะที่นั่งและกิจกรรมที่อยากเห็น</SheetDescription>
             </div>
             <div className="flex flex-col gap-2">
               <p className="text-sm font-semibold text-ink">สถานะที่นั่ง</p>
               <div role="radiogroup" aria-label="สถานะที่นั่ง" className="flex flex-wrap gap-2">
-                <Chip role="radio" selected={seat === "all"} onClick={() => setSeat("all")}>ทั้งหมด</Chip>
-                <Chip role="radio" selected={seat === "open"} onClick={() => setSeat("open")}>กลุ่มที่ยังไม่เต็ม</Chip>
-                <Chip role="radio" selected={seat === "full"} onClick={() => setSeat("full")}>กลุ่มที่เต็มแล้ว</Chip>
+                <Chip role="radio" selected={seat === "all"} onClick={() => setSeat("all")}>
+                  ทั้งหมด
+                </Chip>
+                <Chip role="radio" selected={seat === "open"} onClick={() => setSeat("open")}>
+                  ยังไม่เต็ม
+                </Chip>
+                <Chip role="radio" selected={seat === "full"} onClick={() => setSeat("full")}>
+                  เต็มแล้ว
+                </Chip>
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-ink">หมวดหมู่</p>
-              <div role="group" aria-label="หมวดกิจกรรม" className="flex flex-wrap gap-2">
-                {ACTIVITY_CATEGORIES.map((c) => (
-                  <Chip key={c.key} selected={cats.includes(c.key)} onClick={() => toggleCat(c.key)} icon={<ArtGlyph emoji={c.emoji} />}>
-                    {c.label}
-                  </Chip>
-                ))}
+              <p className="text-sm font-semibold text-ink">อื่นๆ</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip selected={mineOnly} onClick={() => setMineOnly((v) => !v)}>
+                  เฉพาะกิจกรรมของฉัน
+                </Chip>
               </div>
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="secondary" className="flex-1" disabled={!filterCount} onClick={() => (setCats([]), setSeat("all"))}>
+              <Button type="button" variant="secondary" className="flex-1" disabled={!filterCount} onClick={() => (setSeat("all"), setMineOnly(false))}>
                 ล้างตัวกรอง
               </Button>
-              <Button type="button" className="flex-1" onClick={() => setFilterOpen(false)}>
+              <Button type="button" className="flex-1" onClick={() => setCatOpen(false)}>
                 ดู {shown.length} กิจกรรม
               </Button>
             </div>
@@ -194,12 +402,21 @@ export function ActivitiesScreen() {
         <ListSkeleton rows={3} />
       ) : shown.length > 0 ? (
         <div className="flex flex-col gap-3">
-          {shown.map((a) => (
-            <ActivityCard key={a.id} a={a} joined={Boolean(me && a.participantIds.includes(me.id))} />
+          {groups.map(({ g, list }) => (
+            <section key={g ?? "all"} aria-label={g ?? "กิจกรรมทั้งหมด"} className="flex flex-col gap-2">
+              {g ? <h2 className="text-sm font-bold text-ink-soft">{g}</h2> : null}
+              {list.map((a) => (
+                <ActivityCard key={a.id} a={a} me={me ?? undefined} users={users} onJoin={doJoin} joining={join.pending} />
+              ))}
+            </section>
           ))}
         </div>
       ) : (
-        <EmptyState goose="empty" title={q || filterCount ? "ไม่พบกิจกรรมที่ตรงกัน" : "ยังไม่มีกิจกรรม"} description={q || filterCount ? "ลองคำค้นอื่น หรือล้างตัวกรอง" : "เป็นคนแรกที่ชวนเพื่อนเลย"} />
+        <EmptyState
+          goose="empty"
+          title={q || filterCount > 0 || cat !== "all" ? "ไม่พบกิจกรรมที่ตรงกัน" : "ยังไม่มีกิจกรรม"}
+          description={q || filterCount > 0 ? "ลองเปลี่ยนคำค้น หรือล้างตัวกรอง" : "เป็นคนแรกที่ชวนเพื่อนทำกิจกรรม"}
+        />
       )}
     </FlowPage>
   );
@@ -236,8 +453,37 @@ export function ActivityScreen() {
       />
       <div className="flex flex-col gap-4 px-4 pb-action">
         <div className="relative">
-          <Thumb emoji={cat.emoji} tone={cat.tone} className="aspect-[16/9] h-auto w-full rounded-xl p-10" />
+          {a.poster ? (
+            <div className="overflow-hidden rounded-xl bg-cream-deep">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={a.poster} alt={`โปสเตอร์ ${a.title}`} className="max-h-96 w-full object-contain" />
+            </div>
+          ) : (
+            <Thumb emoji={cat.emoji} tone={cat.tone} className="aspect-[16/9] h-auto w-full rounded-xl p-10" />
+          )}
           <ExampleTag className="absolute left-3 top-3" />
+        </div>
+        <div className="flex items-center gap-2">
+          {startsIn(a.startAt) ? <span className="rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-700">{startsIn(a.startAt)}</span> : null}
+          <span className="flex-1" />
+          <Button type="button" variant="secondary" size="sm" onClick={() => addToCalendar(a)}>
+            <CalendarDays aria-hidden /> เพิ่มลงปฏิทิน
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(`${location.origin}/activities/${a.id}`);
+                toast("คัดลอกลิงก์กิจกรรมแล้ว", "success");
+              } catch {
+                toast("คัดลอกลิงก์ไม่สำเร็จ", "error");
+              }
+            }}
+          >
+            <Share2 aria-hidden /> แชร์
+          </Button>
         </div>
         <Card className="flex flex-col gap-2 p-4 text-sm">
           <p className="flex items-center gap-2">
@@ -251,7 +497,24 @@ export function ActivityScreen() {
           </p>
           <Capacity a={a} />
         </Card>
+        {extraRows(a).length ? (
+          <Card className="flex flex-col divide-y divide-line p-0 text-sm">
+            {extraRows(a).map((r) => (
+              <p key={r.label} className="flex items-start justify-between gap-4 px-4 py-2.5">
+                <span className="shrink-0 text-ink-muted">{r.label}</span>
+                <span className="text-right font-semibold text-ink">{r.value}</span>
+              </p>
+            ))}
+          </Card>
+        ) : null}
         <p className="text-ink">{a.description}</p>
+        {a.link ? (
+          <Button asChild variant="secondary" size="lg" className="w-full">
+            <a href={a.link} target="_blank" rel="noopener noreferrer nofollow">
+              <ExternalLink aria-hidden /> {a.category === "competition" || a.category === "camp" ? "ดูรายละเอียด / สมัครที่เว็บผู้จัด" : "เปิดลิงก์"}
+            </a>
+          </Button>
+        ) : null}
         {host ? (
           <Card asChild interactive>
             <Link href={`/users/${host.id}`} className="flex items-center gap-3 p-3">
@@ -269,7 +532,11 @@ export function ActivityScreen() {
           </h2>
           <div className="flex flex-wrap gap-2">
             {people.map((p) => (
-              <Link key={p.id} href={`/users/${p.id}`} className="flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pl-1 pr-3 text-sm outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+              <Link
+                key={p.id}
+                href={`/users/${p.id}`}
+                className="flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pl-1 pr-3 text-sm outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+              >
                 <Avatar name={p.name} tone={p.tone} src={"avatar" in p ? p.avatar : undefined} size="xs" />
                 {p.name}
               </Link>
@@ -333,6 +600,7 @@ export function ActivityScreen() {
 /** A3 สร้างกิจกรรม */
 export function NewActivityScreen() {
   const router = useRouter();
+  const [nowMs] = useState(() => Date.now());
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<ActivityCategory>("sport");
   const [date, setDate] = useState("");
@@ -340,6 +608,15 @@ export function NewActivityScreen() {
   const [place, setPlace] = useState("");
   const [capacity, setCapacity] = useState(6);
   const [description, setDescription] = useState("");
+  const [poster, setPoster] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [days, setDays] = useState(2);
+  const [teamSize, setTeamSize] = useState(3);
+  const [prize, setPrize] = useState("");
+  const [link, setLink] = useState("");
+  const [level, setLevel] = useState<ActivityLevel>("all");
+  const [subject, setSubject] = useState("");
+  const [bring, setBring] = useState("");
   const [ack, setAck] = useState(false);
   const [tried, setTried] = useState(false);
   const create = useMutation(data.createActivity);
@@ -348,12 +625,16 @@ export function NewActivityScreen() {
     title: tried && title.trim().length < 4 ? "ตั้งชื่อกิจกรรมอย่างน้อย 4 ตัวอักษร" : undefined,
     date: tried && !date ? "เลือกวันที่" : undefined,
     place: tried && !place.trim() ? "ระบุสถานที่" : undefined,
+    deadline: tried && deadline && date && deadline > date ? "ปิดรับสมัครต้องไม่เกินวันเริ่มกิจกรรม" : undefined,
+    link: tried && link.trim() && !/^https?:\/\//i.test(link.trim()) ? "ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://" : undefined,
+    subject: tried && category === "study_buddy" && !subject.trim() ? "ระบุวิชาที่จะอ่าน" : undefined,
     ack: tried && !ack ? "ยืนยันก่อนสร้างกิจกรรม" : undefined,
   };
 
+  const isEvent = category === "camp" || category === "competition";
   const submit = async () => {
     setTried(true);
-    if (title.trim().length < 4 || !date || !place.trim() || !ack) return;
+    if (title.trim().length < 4 || !date || !place.trim() || !ack || errors.deadline || errors.link || errors.subject) return;
     const res = await create.mutate({
       title: title.trim(),
       category,
@@ -361,6 +642,15 @@ export function NewActivityScreen() {
       place: place.trim(),
       capacity,
       description: description.trim(),
+      poster: (isEvent && poster) || undefined,
+      deadline: isEvent && deadline ? new Date(`${deadline}T23:59:00`).toISOString() : undefined,
+      days: category === "camp" ? days : undefined,
+      teamSize: category === "competition" ? teamSize : undefined,
+      prize: category === "competition" ? prize.trim() || undefined : undefined,
+      link: isEvent ? link.trim() || undefined : undefined,
+      level: category === "sport" || category === "exercise" || category === "study_buddy" ? level : undefined,
+      subject: category === "study_buddy" ? subject.trim() : undefined,
+      bring: category === "study_buddy" ? undefined : bring.trim() || undefined,
     });
     if (res.ok) {
       toast("สร้างกิจกรรมแล้ว", "success");
@@ -384,15 +674,27 @@ export function NewActivityScreen() {
         <Field label="ชื่อกิจกรรม" htmlFor="ac-title" error={errors.title}>
           <Input id="ac-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น แบดมินตันเย็นวันศุกร์" aria-invalid={Boolean(errors.title)} maxLength={60} />
         </Field>
-        <Field label="หมวด" htmlFor="ac-cat">
-          <Select id="ac-cat" value={category} onChange={(e) => setCategory(e.target.value as ActivityCategory)}>
+        <div className="flex flex-col gap-2">
+          <span className="text-base font-semibold">หมวด</span>
+          <div role="radiogroup" aria-label="หมวดกิจกรรม" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
             {ACTIVITY_CATEGORIES.map((c) => (
-              <option key={c.key} value={c.key}>
+              <Chip key={c.key} role="radio" selected={category === c.key} onClick={() => setCategory(c.key)} icon={<ArtGlyph emoji={c.emoji} />} className="h-10 shrink-0 px-3.5">
                 {c.label}
-              </option>
+              </Chip>
             ))}
-          </Select>
-        </Field>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="เลือกวันที่เร็วๆ">
+          {[0, 1, 2, 7].map((n) => {
+            const d = new Date(nowMs + n * 86400000);
+            const v = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            return (
+              <Chip key={n} selected={date === v} onClick={() => setDate(v)} className="h-8 px-3 text-sm">
+                {n === 0 ? "วันนี้" : n === 1 ? "พรุ่งนี้" : n === 2 ? "มะรืนนี้" : "สัปดาห์หน้า"}
+              </Chip>
+            );
+          })}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="วันที่" htmlFor="ac-date" error={errors.date}>
             <Input id="ac-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={Boolean(errors.date)} />
@@ -408,6 +710,63 @@ export function NewActivityScreen() {
           <span className="text-base font-semibold">จำนวนคนที่รับ</span>
           <QtyStepper value={capacity} onChange={setCapacity} min={2} max={50} label="จำนวนคน" />
         </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="จำนวนคนยอดนิยม">
+          {[4, 6, 10, 20].map((n) => (
+            <Chip key={n} selected={capacity === n} onClick={() => setCapacity(n)} className="h-8 px-3 text-sm">
+              {n} คน
+            </Chip>
+          ))}
+        </div>
+        {isEvent ? <PosterPicker id="ac-poster" label={category === "camp" ? "โปสเตอร์ค่าย" : "โปสเตอร์รายการแข่งขัน"} value={poster} onChange={setPoster} hint="ภาพแนวตั้งหรือแนวนอนก็ได้" /> : null}
+        {isEvent ? (
+          <Field label="ปิดรับสมัคร" htmlFor="ac-deadline" optional error={errors.deadline}>
+            <Input id="ac-deadline" type="date" value={deadline} max={date || undefined} onChange={(e) => setDeadline(e.target.value)} aria-invalid={Boolean(errors.deadline)} />
+          </Field>
+        ) : null}
+        {category === "camp" ? (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-base font-semibold">ระยะเวลา (วัน)</span>
+            <QtyStepper value={days} onChange={setDays} min={1} max={30} label="จำนวนวัน" />
+          </div>
+        ) : null}
+        {category === "competition" ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-semibold">คนต่อทีม</span>
+              <QtyStepper value={teamSize} onChange={setTeamSize} min={1} max={10} label="คนต่อทีม" />
+            </div>
+            <Field label="รางวัล" htmlFor="ac-prize" optional>
+              <Input id="ac-prize" value={prize} onChange={(e) => setPrize(e.target.value)} placeholder="เช่น เงินรางวัล 10,000 บาท + เกียรติบัตร" />
+            </Field>
+          </>
+        ) : null}
+        {isEvent ? (
+          <Field label="ลิงก์สมัคร / รายละเอียด" htmlFor="ac-link" optional error={errors.link}>
+            <Input id="ac-link" type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" aria-invalid={Boolean(errors.link)} />
+          </Field>
+        ) : null}
+        {category === "study_buddy" ? (
+          <Field label="วิชา / เนื้อหาที่จะอ่าน" htmlFor="ac-subject" error={errors.subject}>
+            <Input id="ac-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="เช่น Calculus 2 บทที่ 5–8" aria-invalid={Boolean(errors.subject)} />
+          </Field>
+        ) : null}
+        {category === "sport" || category === "exercise" || category === "study_buddy" ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-base font-semibold">ระดับ</span>
+            <div role="radiogroup" aria-label="ระดับ" className="flex flex-wrap gap-2">
+              {LEVELS.map((l) => (
+                <Chip key={l.key} role="radio" selected={level === l.key} onClick={() => setLevel(l.key)} className="h-9 px-3.5">
+                  {l.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {category !== "study_buddy" ? (
+          <Field label={category === "sport" || category === "exercise" ? "อุปกรณ์ที่ต้องเตรียม" : "ของที่ต้องเตรียม"} htmlFor="ac-bring" optional>
+            <Input id="ac-bring" value={bring} onChange={(e) => setBring(e.target.value)} placeholder={category === "camp" ? "เช่น ชุดลำลอง ถุงนอน ขวดน้ำ" : "เช่น รองเท้า ผ้าเช็ดตัว"} />
+          </Field>
+        ) : null}
         <Field label="รายละเอียด" htmlFor="ac-desc" optional>
           <Textarea id="ac-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="ต้องเตรียมอะไร ระดับฝีมือ" maxLength={300} />
         </Field>

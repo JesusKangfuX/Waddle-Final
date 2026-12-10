@@ -9,30 +9,16 @@ function Input({ className, ...props }: React.ComponentProps<"input">) {
 }
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
-  return (
-    <textarea
-      data-slot="textarea"
-      className={cn(controlBase, "min-h-28 resize-none py-3 leading-relaxed", className)}
-      {...props}
-    />
-  );
+  return <textarea data-slot="textarea" className={cn(controlBase, "min-h-28 resize-none py-3 leading-relaxed", className)} {...props} />;
 }
 
 function Select({ className, children, ...props }: React.ComponentProps<"select">) {
   return (
     <div className="relative">
-      <select
-        data-slot="select"
-        className={cn(controlBase, "h-12 appearance-none pr-11", className)}
-        {...props}
-      >
+      <select data-slot="select" className={cn(controlBase, "h-12 appearance-none pr-11", className)} {...props}>
         {children}
       </select>
-      <svg
-        aria-hidden
-        viewBox="0 0 20 20"
-        className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink"
-      >
+      <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-ink">
         <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>

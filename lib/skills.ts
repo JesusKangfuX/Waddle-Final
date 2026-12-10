@@ -171,8 +171,21 @@ export const jobPriceShort = (p: { fixedPrice?: number; budgetRange: BudgetRange
 /** แบบแบ่งงวด (ฟรีแลนซ์เลือกตอนเสนอราคา) — ผู้จ้างจ่ายครั้งเดียว ระบบโอนทีละงวดเมื่ออนุมัติ */
 export const MILESTONE_PRESETS: Record<1 | 2 | 3, { label: string; plan: MilestonePlan[] }> = {
   1: { label: "งวดเดียว", plan: [{ title: "งานเสร็จ", percent: 100 }] },
-  2: { label: "2 งวด", plan: [{ title: "แบบร่าง / ส่วนแรก", percent: 30 }, { title: "งานเสร็จ", percent: 70 }] },
-  3: { label: "3 งวด", plan: [{ title: "แบบร่าง", percent: 30 }, { title: "งานหลัก", percent: 40 }, { title: "ส่งมอบครบ", percent: 30 }] },
+  2: {
+    label: "2 งวด",
+    plan: [
+      { title: "แบบร่าง / ส่วนแรก", percent: 30 },
+      { title: "งานเสร็จ", percent: 70 },
+    ],
+  },
+  3: {
+    label: "3 งวด",
+    plan: [
+      { title: "แบบร่าง", percent: 30 },
+      { title: "งานหลัก", percent: 40 },
+      { title: "ส่งมอบครบ", percent: 30 },
+    ],
+  },
 };
 
 /** งานตั้งแต่ราคานี้แบ่งจ่าย 2 งวดอัตโนมัติ (จ้างตามแพ็กเกจ) */
@@ -238,3 +251,6 @@ export const BRIEF_QUESTIONS: Record<SkillCategory, BriefQuestion[]> = {
     { q: "มีตัวอย่างที่ชอบไหม", options: ["มี (ใส่ลิงก์ด้านล่าง)", "ยังไม่มี ให้ช่วยคิด"] },
   ],
 };
+
+/** จำนวนผลงาน/รูปประกอบสูงสุดต่อบริการ */
+export const PORTFOLIO_MAX = 20;

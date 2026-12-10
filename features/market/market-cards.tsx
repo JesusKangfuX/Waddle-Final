@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Store } from "lucide-react";
+import { Store, User } from "lucide-react";
 import type { MarketItem, UserSummary } from "@/lib/data/types";
 import { baht } from "@/lib/format";
 import { marketCategoryOf } from "@/lib/market";
@@ -11,7 +11,6 @@ const sellerLabel = (item: MarketItem, seller?: UserSummary) => item.shopName ??
 
 function StatusTag({ item }: { item: MarketItem }) {
   if (item.status === "soldout") return <span className="absolute bottom-2 left-2 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white">หมดแล้ว</span>;
-  if (item.status === "reserved") return <span className="absolute bottom-2 left-2 rounded-full bg-sun-300 px-2.5 py-0.5 text-[11px] font-semibold text-ink">ติดจอง</span>;
   return null;
 }
 
@@ -56,7 +55,9 @@ export function PopularCard({ item, rank, seller, clone = false }: { item: Marke
           category={item.category}
           className={cn(
             "transition-transform duration-700 ease-out group-hover:scale-[1.04]",
-            item.photo ? "size-[116px] rounded-full shadow-[0_14px_22px_-10px_rgb(31_42_74/0.45)] ring-4 ring-white" : "size-[100px] drop-shadow-[0_12px_10px_rgb(31_42_74/0.16)] group-hover:-rotate-3",
+            item.photo
+              ? "size-[116px] rounded-full shadow-[0_14px_22px_-10px_rgb(31_42_74/0.45)] ring-4 ring-white"
+              : "size-[100px] drop-shadow-[0_12px_10px_rgb(31_42_74/0.16)] group-hover:-rotate-3",
           )}
         />
       </span>
@@ -76,36 +77,73 @@ export function PopularCard({ item, rank, seller, clone = false }: { item: Marke
 }
 
 /** การ์ดสินค้าแบบตาราง (New Product / ดูทั้งหมด) */
-export function ProductCard({ item, seller, highlightNew = true }: { item: MarketItem; seller?: UserSummary; highlightNew?: boolean }) {
+export function ProductCard({ item, seller, highlightNew = true, compact = false }: { item: MarketItem; seller?: UserSummary; highlightNew?: boolean; compact?: boolean }) {
   const cat = marketCategoryOf(item.category);
+  if (compact) {
+    return (
+      <Link
+        href={item.href}
+        className={cn(
+          "press group relative flex items-center gap-3 rounded-[20px] bg-white p-2 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
+          item.status === "soldout" && "opacity-75",
+        )}
+      >
+        <span className={cn("relative grid size-[78px] shrink-0 place-items-center overflow-hidden rounded-[14px]", cat.bg)}>
+          <ProductArt photo={item.photo} category={item.category} className={cn(item.photo ? "absolute inset-0 size-full rounded-none" : "size-11")} />
+          <StatusTag item={item} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
+          <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{item.title}</span>
+          <span className="flex items-center gap-1 truncate text-xs text-ink-muted">
+            <Store className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{sellerLabel(item, seller)}</span>
+          </span>
+          <span className="flex items-center gap-3">
+            <span className="text-base font-bold text-ink">{baht(item.price)}</span>
+            {item.soldCount ? (
+              <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
+                <FireIcon />
+                {item.soldCount}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        <FavoriteButton itemId={item.id} name={item.title} className="size-7 shrink-0 [&_svg]:size-3.5" />
+        <span className="sr-only">
+          {cat.label}
+          {item.soldCount ? ` · ขายแล้ว ${item.soldCount}` : ""}
+        </span>
+      </Link>
+    );
+  }
   return (
     <Link
       href={item.href}
       className={cn(
-        "press group relative flex h-full flex-col rounded-[26px] bg-white p-2.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
+        "press group relative flex h-full flex-col bg-white shadow-soft",
+        compact ? "rounded-[22px] p-2" : "rounded-[26px] p-2.5",
+        " outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
         item.status === "soldout" && "opacity-75",
       )}
     >
-      <span className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-[20px]", cat.bg)}>
+      <span className={cn("relative grid place-items-center overflow-hidden", compact ? "aspect-square rounded-[16px]" : "aspect-square rounded-[20px]", cat.bg)}>
         <ProductArt
           photo={item.photo}
           category={item.category}
-          className={cn("transition-transform duration-700 ease-out group-hover:scale-[1.05]", item.photo ? "absolute inset-0 size-full rounded-none" : "size-20")}
+          className={cn("transition-transform duration-700 ease-out group-hover:scale-[1.05]", item.photo ? "absolute inset-0 size-full rounded-none" : compact ? "size-16" : "size-20")}
         />
-        {highlightNew && item.newSeller ? (
-          <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span>
-        ) : null}
-        <FavoriteButton itemId={item.id} name={item.title} className="absolute right-2 top-2 size-9" />
+        {highlightNew && item.newSeller ? <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span> : null}
+        <FavoriteButton itemId={item.id} name={item.title} className={cn("absolute right-2 top-2", compact ? "size-7 [&_svg]:size-3.5" : "size-9")} />
         <StatusTag item={item} />
       </span>
-      <span className="flex flex-1 flex-col gap-0.5 px-1 pt-2.5">
-        <span className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-snug text-ink">{item.title}</span>
-        <span className="flex items-center gap-1 truncate text-xs text-ink-muted">
+      <span className={cn("flex flex-1 flex-col gap-0.5 px-1", compact ? "pt-2" : "pt-2.5")}>
+        <span className={cn("line-clamp-2 font-semibold leading-snug text-ink", compact ? "min-h-9 text-sm" : "min-h-10 text-[15px]")}>{item.title}</span>
+        <span className={cn("flex items-center gap-1 truncate text-ink-muted", compact ? "text-[11px]" : "text-xs")}>
           <Store className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{sellerLabel(item, seller)}</span>
         </span>
-        <span className="mt-auto flex items-center justify-between pt-2">
-          <span className="text-lg font-bold text-ink">{baht(item.price)}</span>
+        <span className={cn("mt-auto flex items-center justify-between", compact ? "pt-1" : "pt-2")}>
+          <span className={cn("font-bold text-ink", compact ? "text-base" : "text-lg")}>{baht(item.price)}</span>
           {item.soldCount ? (
             // เดิมเป็นไฟ + ตัวเลขเฉย ๆ ผู้ใช้ไม่รู้ว่าคืออะไร → เขียนบอกว่าขายไปแล้วกี่ชิ้น
             <span aria-hidden className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
@@ -118,6 +156,40 @@ export function ProductCard({ item, seller, highlightNew = true }: { item: Marke
       <span className="sr-only">
         {cat.label}
         {item.soldCount ? ` · ขายแล้ว ${item.soldCount}` : ""}
+      </span>
+    </Link>
+  );
+}
+
+/** การ์ดสินค้าแบบเล็ก (แถบเลื่อนบนหน้าแรก): รูปจัตุรัส ชื่อ 2 บรรทัด ราคา + ยอดขาย */
+export function CompactProductCard({ item, seller }: { item: MarketItem; seller?: UserSummary }) {
+  const cat = marketCategoryOf(item.category);
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        "press group relative flex w-[164px] shrink-0 snap-start flex-col rounded-[20px] bg-white p-2 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
+        item.status === "soldout" && "opacity-75",
+      )}
+    >
+      <span className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-[14px]", cat.bg)}>
+        <ProductArt photo={item.photo} category={item.category} className={cn(item.photo ? "absolute inset-0 size-full rounded-none" : "size-16")} />
+        <FavoriteButton itemId={item.id} name={item.title} className="absolute right-1.5 top-1.5 size-7 [&_svg]:size-3.5" />
+        <StatusTag item={item} />
+      </span>
+      <span className="mt-2 line-clamp-2 min-h-[2.6rem] px-0.5 text-sm font-semibold leading-snug text-ink">{item.title}</span>
+      <span className="mt-0.5 flex items-center gap-1 px-0.5 text-xs text-ink-muted">
+        <User className="size-3 shrink-0" aria-hidden />
+        <span className="truncate">{seller?.name ?? item.shopName ?? "นักศึกษา มจธ."}</span>
+      </span>
+      <span className="mt-1 flex items-center justify-between px-0.5">
+        <span className="text-base font-bold text-ink">{baht(item.price)}</span>
+        {item.soldCount ? (
+          <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
+            <FireIcon />
+            {item.soldCount}
+          </span>
+        ) : null}
       </span>
     </Link>
   );

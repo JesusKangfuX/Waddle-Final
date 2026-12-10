@@ -35,7 +35,14 @@ export function PicArt({ pic, className }: { pic: ProductPic; className?: string
         <g>
           <circle cx="32" cy="33" r="22" fill="var(--color-sun-400)" {...s} />
           <path d="M16 26 q4 -9 13 -11" fill="none" stroke="var(--color-white)" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
-          {[[24, 27], [38, 24], [43, 37], [29, 41], [35, 33], [22, 38]].map(([x, y]) => (
+          {[
+            [24, 27],
+            [38, 24],
+            [43, 37],
+            [29, 41],
+            [35, 33],
+            [22, 38],
+          ].map(([x, y]) => (
             <ellipse key={`${x}-${y}`} cx={x} cy={y} rx="3.2" ry="2.8" fill="var(--color-orange-700)" />
           ))}
         </g>
@@ -85,7 +92,12 @@ export function PicArt({ pic, className }: { pic: ProductPic; className?: string
       )}
       {pic === "gear-sticker" && (
         <g>
-          <path d="M28 6 h8 l2 7 6 3 6 -4 6 6 -4 6 3 6 7 2 v8 l-7 2 -3 6 4 6 -6 6 -6 -4 -6 3 -2 7 h-8 l-2 -7 -6 -3 -6 4 -6 -6 4 -6 -3 -6 -7 -2 v-8 l7 -2 3 -6 -4 -6 6 -6 6 4 6 -3 Z" fill="var(--color-sky-300)" {...s} transform="translate(4 4) scale(0.875)" />
+          <path
+            d="M28 6 h8 l2 7 6 3 6 -4 6 6 -4 6 3 6 7 2 v8 l-7 2 -3 6 4 6 -6 6 -6 -4 -6 3 -2 7 h-8 l-2 -7 -6 -3 -6 4 -6 -6 4 -6 -3 -6 -7 -2 v-8 l7 -2 3 -6 -4 -6 6 -6 6 4 6 -3 Z"
+            fill="var(--color-sky-300)"
+            {...s}
+            transform="translate(4 4) scale(0.875)"
+          />
           <circle cx="32" cy="32" r="9" fill="var(--color-white)" {...s} />
           <circle cx="32" cy="32" r="3" fill="var(--color-orange-500)" {...s} strokeWidth={2} />
         </g>

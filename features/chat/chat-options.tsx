@@ -1,5 +1,6 @@
 "use client";
 
+import { presenceOf } from "@/lib/presence";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, PencilLine, Pin, PinOff, ShieldAlert, UserRound, Users } from "lucide-react";
@@ -20,6 +21,7 @@ export function ChatOptionsSheet({
   thread,
   other,
   nickname,
+  role,
   open,
   onOpenChange,
   onSafety,
@@ -28,6 +30,8 @@ export function ChatOptionsSheet({
   thread: ChatThread;
   other: UserSummary | undefined;
   nickname: string | undefined;
+  /** บทบาทของอีกฝ่าย + เรื่องที่คุยอยู่ */
+  role?: { role: string; topic: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** แสดงเมนู "ความปลอดภัย" (ใช้ในห้องแชท) */
@@ -78,8 +82,17 @@ export function ChatOptionsSheet({
               {!thread.group && nickname ? `ชื่อจริง ${other?.name} · ` : ""}
               {thread.group ? "" : thread.title}
             </SheetDescription>
+            {other && !thread.group ? (
+              <span className={`mt-1 mr-1.5 inline-flex items-center gap-1 text-xs ${presenceOf(other.id).online ? "font-semibold text-[#15803d]" : "text-ink-muted"}`}>
+                <span aria-hidden className={`size-2 rounded-full ${presenceOf(other.id).online ? "bg-[#22c55e]" : "bg-ink/25"}`} />
+                {presenceOf(other.id).label}
+              </span>
+            ) : null}
+            {role && !thread.group ? <span className="mt-1 inline-block rounded-md bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">{role.role}</span> : null}
           </div>
         </div>
+
+        {role && !thread.group ? <p className="rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink-soft">{role.topic}</p> : null}
 
         {editing ? (
           <form
@@ -123,16 +136,18 @@ export function ChatOptionsSheet({
                 }}
               />
             ) : null}
-            {thread.group ? null : <OptionRow
-              icon={<PencilLine />}
-              label={nickname ? "แก้ชื่อเล่น" : "ตั้งชื่อเล่น"}
-              hint={nickname ? `ตอนนี้: ${nickname}` : "จำลูกค้าประจำได้ง่ายขึ้น เห็นเฉพาะคุณ"}
-              onClick={() => {
-                setDraft(nickname ?? "");
-                setEditing(true);
-              }}
-              disabled={!other}
-            />}
+            {thread.group ? null : (
+              <OptionRow
+                icon={<PencilLine />}
+                label={nickname ? "แก้ชื่อเล่น" : "ตั้งชื่อเล่น"}
+                hint={nickname ? `ตอนนี้: ${nickname}` : "จำลูกค้าประจำได้ง่ายขึ้น เห็นเฉพาะคุณ"}
+                onClick={() => {
+                  setDraft(nickname ?? "");
+                  setEditing(true);
+                }}
+                disabled={!other}
+              />
+            )}
             {other && !thread.group ? <OptionRow icon={<UserRound />} label="ดูโปรไฟล์" href={`/users/${other.id}`} /> : null}
             {onSafety ? (
               <OptionRow
@@ -151,21 +166,7 @@ export function ChatOptionsSheet({
   );
 }
 
-function OptionRow({
-  icon,
-  label,
-  hint,
-  href,
-  onClick,
-  disabled,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  hint?: string;
-  href?: string;
-  onClick?: () => void;
-  disabled?: boolean;
-}) {
+function OptionRow({ icon, label, hint, href, onClick, disabled }: { icon: React.ReactNode; label: string; hint?: string; href?: string; onClick?: () => void; disabled?: boolean }) {
   const body = (
     <>
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-cream-deep text-ink-soft [&_svg]:size-5" aria-hidden>

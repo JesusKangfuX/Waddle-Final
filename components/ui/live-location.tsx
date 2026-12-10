@@ -72,14 +72,7 @@ export function LiveLocation({ task, runnerName, className }: { task: Task; runn
         <rect x="200" y="14" width="56" height="26" rx="6" className="fill-cream-deep" />
         <rect x="16" y="20" width="62" height="40" rx="8" className="fill-cream-deep" />
         <path d={`M${P0.x} ${P0.y} Q${P1.x} ${P1.y} ${P2.x} ${P2.y}`} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-white" />
-        <path
-          d={`M${P0.x} ${P0.y} Q${P1.x} ${P1.y} ${P2.x} ${P2.y}`}
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray="1 8"
-          className="stroke-ink/30"
-        />
+        <path d={`M${P0.x} ${P0.y} Q${P1.x} ${P1.y} ${P2.x} ${P2.y}`} fill="none" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 8" className="stroke-ink/30" />
         {/* จุดรับ (ส้ม) · จุดส่ง (เขียว) */}
         <circle cx={P0.x} cy={P0.y} r="8" className="fill-white stroke-orange-500" strokeWidth="4" />
         <circle cx={P2.x} cy={P2.y} r="9" className="fill-grass-500 stroke-white" strokeWidth="3" />

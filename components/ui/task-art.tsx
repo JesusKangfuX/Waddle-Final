@@ -12,8 +12,7 @@ import { emoji3d } from "@/lib/emoji3d";
  */
 export function useTaskEmoji() {
   const { data: gigs } = useQuery("gigs:all:", () => data.listGigs({ category: "all" }));
-  return (t: Pick<Task, "kind" | "requestCategory" | "freelance">) =>
-    taskEmoji(t, t.kind === "freelance" ? gigs?.find((g) => g.id === t.freelance?.gigId)?.category : undefined);
+  return (t: Pick<Task, "kind" | "requestCategory" | "freelance">) => taskEmoji(t, t.kind === "freelance" ? gigs?.find((g) => g.id === t.freelance?.gigId)?.category : undefined);
 }
 
 /** กล่องภาพวัตถุข้างชื่องาน/หัวการ์ด (แทนไอคอนเส้นในกล่องสี · D-060) */

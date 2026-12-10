@@ -33,12 +33,12 @@ export function ServiceGrid({ services = HOME_SERVICES }: { services?: HomeServi
             href={s.href}
             className={cn("press relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-[22px] bg-white p-3.5 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", s.key === "other" && "h-full min-h-[112px]")}
           >
-            <span className={cn("relative z-10 flex flex-col gap-0.5", s.key === "other" ? "max-w-[64%]" : "max-w-[68%]")}>
-              <span className="text-lg font-semibold leading-tight text-ink">{s.title}</span>
-              <span className="text-xs leading-snug text-ink-muted"><KeepWords text={s.sub} /></span>
+            <span className={cn("relative z-10 flex flex-col gap-0.5")}>
+              <span className="text-[17px] font-semibold leading-tight tracking-tight text-ink">{s.title}</span>
+              <span className="block max-w-[62%] text-xs leading-snug text-ink-muted"><KeepWords text={s.sub} /></span>
             </span>
             {s.tag ? <span className={cn("relative z-10 mt-2 w-fit rounded-md px-1.5 py-0.5 text-[11px] font-semibold", TAG_TONE[s.tone])}>{s.tag}</span> : null}
-            <ArtIcon emoji={s.emoji} className={s.key === "other" ? "absolute bottom-2.5 right-3 size-[58px] drop-shadow-[0_5px_6px_rgba(31,42,74,0.18)]" : "absolute -bottom-1 -right-1 size-[68px]"} />
+            <ArtIcon emoji={s.emoji} className={s.key === "other" ? "absolute bottom-2 right-2.5 size-[52px] drop-shadow-[0_5px_6px_rgba(31,42,74,0.18)]" : "absolute -bottom-2 -right-2 size-[60px] opacity-95"} />
           </Link>
         </li>
       ))}

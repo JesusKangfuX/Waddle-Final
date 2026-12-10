@@ -37,7 +37,7 @@ export function PromoCarousel() {
   };
   return (
     <section aria-roledescription="ภาพหมุน" aria-label="โฆษณาและข่าวใน Waddle" className="flex flex-col gap-1.5">
-      <ul ref={ref} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
+      <ul ref={ref} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
         {SLIDES.map((s, i) => (
           <li key={s.id} aria-label={`${i + 1} จาก ${SLIDES.length}: ${s.title.replace("\n", " ")}`} className="w-[86%] shrink-0 snap-center first:ml-0">
             <Link href={s.href} className={cn("relative flex h-[196px] overflow-hidden rounded-[24px] bg-gradient-to-br p-4 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", s.bg)}>

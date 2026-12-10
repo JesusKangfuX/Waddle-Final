@@ -15,16 +15,7 @@ export type Role = "user" | "ant" | "shop";
  */
 export type TaskBid = { id: string; antId: string; fee: number; message?: string; at: string; status: "active" | "accepted" | "declined" | "withdrawn" | "closed" };
 
-export type TaskStatus =
-  | "open"
-  | "awaiting_payment"
-  | "paid"
-  | "in_progress"
-  | "delivered"
-  | "released"
-  | "disputed"
-  | "cancelled"
-  | "expired";
+export type TaskStatus = "open" | "awaiting_payment" | "paid" | "in_progress" | "delivered" | "released" | "disputed" | "cancelled" | "expired";
 
 /** freelance = จ้างฟรีแลนซ์ (เลือกคนตามฝีมือ ตกลงราคาก่อน) — ทำออนไลน์หรือนัดเจอก็ได้ */
 export type ServiceKind = "food" | "parcel" | "gift" | "laundry" | "library" | "market" | "custom" | "freelance";
@@ -284,6 +275,8 @@ export type ParcelMeta = {
   toDoor?: boolean;
   /** ผู้รับปลายทาง ถ้าไม่ใช่คนฝาก (โหมด send) */
   receiverName?: string;
+  /** รูปพัสดุ/ของที่ฝาก (data URL) */
+  photo?: string;
 };
 export type GiftMeta = {
   recipientName: string;
@@ -297,6 +290,12 @@ export type GiftMeta = {
 };
 /** ฝากปริ้นงาน (คำขอหมวด print) — ใช้คำนวณค่าปริ้นโดยประมาณ */
 export type PrintMeta = {
+  /** ชนิดงานพิมพ์ (ไม่ระบุ = เอกสาร) */
+  product?: "doc" | "photo" | "poster" | "standee" | "banner" | "sticker" | "flyer" | "card" | "laminate" | "other";
+  /** เอกสาร: ขนาดกระดาษ (ไม่ระบุ = A4) */
+  paper?: "a4" | "a3";
+  /** งานแบบชิ้น: ขนาด (ข้อความที่แสดง) */
+  size?: string;
   /** จำนวนหน้าในไฟล์ */
   pages: number;
   /** จำนวนสไลด์ต่อหน้ากระดาษ (1 = ปกติ) */
@@ -339,6 +338,8 @@ export type Task = {
   itemsTotal: number;
   fee: number;
   total: number;
+  /** คูปองที่ใช้ตอนชำระ (ส่วนลดจากเหรียญ — ระบบออกส่วนต่างให้ คนรับงานยังได้เต็มจำนวน) */
+  coupon?: { label: string; amount: number };
   /** รูปตอนส่งของ — บังคับเมื่อวางของไว้ให้ (ไม่ได้ส่งถึงมือ · D-101) · ไม่มีรหัสยืนยันแล้ว คนฝากกด "ได้รับของแล้ว" เอง */
   handoffPhoto?: string;
   /** ส่งถึงมือ หรือวางไว้ให้ (หน้าห้อง/จุดนัด) */
@@ -351,6 +352,8 @@ export type Task = {
   expiresAt?: string;
   /** เหตุผลที่งานปิด/ยกเลิก (แสดงในใบสรุป) */
   closedReason?: string;
+  /** ออเดอร์ร้าน: ร้านแจ้ง "พร้อมให้รับ" แล้ว (ก่อนส่งมอบ) */
+  readyAt?: string;
   /** ประวัติคนรับงานที่ถอนตัว/ถูกเปลี่ยน — งานกลับขึ้นบอร์ดให้คนอื่นรับต่อ */
   runnerHistory?: RunnerChange[];
   contactPhone: string;
@@ -368,13 +371,22 @@ export type Task = {
   print?: PrintMeta;
   /** งานจ้างฟรีแลนซ์ */
   freelance?: FreelanceMeta;
+  /** ใบเสร็จค่าของที่คนรับงานสำรองจ่าย — ระบบคืนส่วนต่างจากงบให้คนฝาก */
+  receipt?: TaskReceipt;
   review?: Review;
   dispute?: Dispute;
-  /** คูปองที่ใช้ตอนชำระ (D-120) · คนฝากจ่าย total − discount · คนรับงานยังได้เต็ม total (Waddle ออกส่วนลด) */
-  voucher?: TaskVoucher;
 };
 
-export type TaskVoucher = { id: string; code: string; title?: string; discount: number };
+export type TaskReceipt = {
+  photo: string;
+  /** ค่าของที่จ่ายจริงตามใบเสร็จ */
+  amount: number;
+  /** งบค่าของที่คนฝากตั้งไว้ (ถือไว้ตอนจ่าย) */
+  budget: number;
+  /** ส่วนต่างที่คืนคนฝาก = งบ − จ่ายจริง */
+  refund: number;
+  at: string;
+};
 
 /* ---------------- จ้างฟรีแลนซ์ (เลือกคนตามฝีมือ · ทำออนไลน์หรือนัดเจอ) ---------------- */
 
@@ -389,6 +401,8 @@ export type PortfolioItem = {
   id: string;
   title: string;
   caption: string;
+  /** ทำให้ใคร / ลูกค้า / โปรเจกต์ (ไม่บังคับ) เช่น ชมรมดนตรี มจธ. */
+  client?: string;
   emoji: string;
   tone: Tone;
   /** รูปผลงาน (ตัวอย่าง: public/freelance · CC0) */
@@ -572,25 +586,13 @@ export type RunnerChange = {
   antId: string;
   at: string;
   by: "ant" | "requester";
-  reason: WithdrawReason | "replaced";
+  reason: WithdrawReason | "replaced" | "unpaid";
   note?: string;
 };
 
 export type ListingCondition = "new" | "like_new" | "good" | "fair";
 /** หมวดตลาดนักศึกษา — 7 หมวดแรกขึ้นหน้าแรก ที่เหลือดูได้ใน "Other / ดูทั้งหมด" */
-export type ListingCategory =
-  | "food"
-  | "snack"
-  | "drink"
-  | "dorm"
-  | "sticker"
-  | "stationery"
-  | "craft"
-  | "book"
-  | "electronics"
-  | "fashion"
-  | "sport"
-  | "other";
+export type ListingCategory = "food" | "snack" | "drink" | "dorm" | "sticker" | "stationery" | "craft" | "book" | "electronics" | "fashion" | "sport" | "other";
 
 export type Listing = {
   id: string;
@@ -718,8 +720,28 @@ export type Activity = {
   capacity: number;
   participantIds: string[];
   description: string;
+  /** โปสเตอร์/รูปรายการ (ค่าย แข่งขัน) — data URL หรือ path */
+  poster?: string;
+  /** ปิดรับสมัคร (ISO) */
+  deadline?: string;
+  /** แข่งขัน: จำนวนคนต่อทีม */
+  teamSize?: number;
+  /** แข่งขัน: รางวัล */
+  prize?: string;
+  /** ค่าย: จำนวนวัน */
+  days?: number;
+  /** ลิงก์สมัคร/รายละเอียด (http/https) */
+  link?: string;
+  /** กีฬา/ออกกำลังกาย: ระดับ */
+  level?: ActivityLevel;
+  /** บัดดี้อ่านหนังสือ: วิชา */
+  subject?: string;
+  /** ของที่ต้องเตรียม */
+  bring?: string;
   isExample: true;
 };
+
+export type ActivityLevel = "all" | "beginner" | "mid" | "pro";
 
 export type LostFoundPost = {
   id: string;
@@ -798,58 +820,26 @@ export type Report = {
   status: "open" | "reviewing" | "closed";
 };
 
-/* ---------------- คูปองส่วนลด (D-120) ---------------- */
-
-/**
- * สถานะคูปองของผู้ใช้
- * ready = เก็บแล้ว ใช้ได้ · claimable = ยังไม่เก็บ กดเก็บได้ · upcoming = ยังไม่ถึงวันเริ่ม
- * used = ใช้ครบสิทธิ์แล้ว · sold_out = คนใช้ครบจำนวนแล้ว · expired = หมดอายุ/ปิดใช้
- */
-export type VoucherState = "ready" | "claimable" | "upcoming" | "used" | "sold_out" | "expired";
-
-/** ข้อมูลตั้งต้นของคูปอง (ตาราง vouchers) */
-export type VoucherDef = {
-  id: string;
-  /** ตัวพิมพ์ใหญ่ A–Z 0–9 _ - ยาว 3–24 */
-  code: string;
-  title: string;
-  description?: string;
-  /** fixed = ลดเป็นบาท · percent = ลดเป็น % ของยอดรวม (มีเพดาน maxDiscount ได้) */
-  discountType: "fixed" | "percent";
-  amount: number;
-  maxDiscount?: number;
-  /** ยอดรวมขั้นต่ำ (ค่าของ + ค่าหิ้ว/ค่าจ้าง) */
-  minSpend: number;
-  /** ไม่มี = ใช้ได้ทุกบริการ */
-  kinds?: ServiceKind[];
-  /** true = แสดงในรายการให้กดเก็บ · false = ต้องกรอกโค้ด */
-  listed: boolean;
-  startsAt: string;
-  endsAt?: string;
-  /** จำนวนครั้งที่ใช้ได้ทั้งหมด (ทุกคนรวมกัน) */
-  totalLimit?: number;
-  /** ใช้ได้กี่ครั้งต่อคน */
-  perUserLimit: number;
-};
-
-/** คูปองที่หน้าจอใช้ (listVouchers / claimVoucher) */
-export type Voucher = Omit<VoucherDef, "listed" | "totalLimit"> & {
-  claimed: boolean;
-  /** ฉันใช้ไปแล้วกี่ครั้ง */
-  usedCount: number;
-  /** เหลือให้ทุกคนใช้อีกกี่ครั้ง (มีเมื่อคูปองจำกัดจำนวน) */
-  remaining?: number;
-  state: VoucherState;
-  /** มีเมื่อเรียก listVouchers(taskId): ส่วนลดของงานนั้น · ใช้ได้ไหม · ถ้าไม่ได้เพราะอะไร */
-  discount?: number;
-  usable?: boolean;
-  reason?: string;
-};
-
-/** ผลคำนวณส่วนลดก่อนกดจ่าย (quoteVoucher) */
-export type VoucherQuote = { voucherId: string; code: string; title: string; discount: number; total: number; payable: number };
-
 /** รายการเงินในกระเป๋า Waddle ของผู้ซื้อ (เติมเงิน/จ่าย · D-114) */
+/** เหรียญ Waddle (ภารกิจรายวัน · ดูโฆษณา · แลกคูปอง) */
+export type CoinEntry = { id: string; label: string; amount: number; at: string };
+export type CouponKind = "discount" | "freeship";
+export type Coupon = { id: string; kind: CouponKind; amount: number; label: string; cost: number; at: string; expiresAt: string; usedAt?: string };
+export type QuestId = "order" | "review" | "listing";
+export type QuestView = { id: QuestId; title: string; hint: string; reward: number; progress: number; goal: number; claimed: boolean; href: string };
+export type RewardsView = {
+  coins: number;
+  /** เช็กอินติดกันกี่วัน (นับรวมวันนี้ถ้าเช็กอินแล้ว) */
+  streak: number;
+  checkedInToday: boolean;
+  /** เช็กอินไปแล้วกี่วันในรอบ 7 วันปัจจุบัน (0-7) */
+  cycleDone: number;
+  adsWatched: number;
+  quests: QuestView[];
+  coupons: Coupon[];
+  log: CoinEntry[];
+};
+
 export type CreditEntry = { id: string; label: string; amount: number; at: string; bank?: string };
 
 /** การถอนเงิน (DEMO): ไรเดอร์ถอนเข้าบัญชีตัวเอง · ร้านค้าถอนเข้าบัญชี Host เท่านั้น (D-115) */
@@ -894,21 +884,7 @@ export type RequestStatus = "open" | "matched" | "expired" | "removed";
 
 /** หมวดที่ระบบคัดกรองอัตโนมัติจับได้ (lib/moderation.ts) */
 export type ModerationCategory =
-  | "profanity"
-  | "sexual"
-  | "companionship"
-  | "sex_work"
-  | "private_room"
-  | "violence"
-  | "self_harm"
-  | "academic"
-  | "substance"
-  | "weapon"
-  | "gamble"
-  | "account"
-  | "money"
-  | "contact"
-  | "price";
+  "profanity" | "sexual" | "companionship" | "sex_work" | "private_room" | "violence" | "self_harm" | "academic" | "substance" | "weapon" | "gamble" | "account" | "money" | "contact" | "price";
 
 /** ผลคัดกรองอัตโนมัติ — ผ่าน หรือ ไม่ผ่าน เท่านั้น (ไม่มีคิวรอแอดมินอนุมัติ) */
 export type ModerationVerdict = {

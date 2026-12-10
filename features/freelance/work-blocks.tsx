@@ -7,6 +7,7 @@ import { baht, dateTime } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
@@ -129,10 +130,9 @@ export function FreelanceBrief({ task }: { task: Task }) {
 export function DeliveryHistory({ task }: { task: Task }) {
   const f = task.freelance;
   if (!f || (!f.deliveries.length && !f.revisionNotes.length)) return null;
-  const rows = [
-    ...f.deliveries.map((d, i) => ({ kind: "deliver" as const, n: i + 1, ...d })),
-    ...f.revisionNotes.map((d, i) => ({ kind: "revise" as const, n: i + 1, ...d })),
-  ].sort((a, b) => a.at.localeCompare(b.at));
+  const rows = [...f.deliveries.map((d, i) => ({ kind: "deliver" as const, n: i + 1, ...d })), ...f.revisionNotes.map((d, i) => ({ kind: "revise" as const, n: i + 1, ...d }))].sort((a, b) =>
+    a.at.localeCompare(b.at),
+  );
   return (
     <Card className="flex flex-col gap-3 p-4">
       <h2 className="text-lg font-bold">ส่งงานและขอแก้</h2>
@@ -160,6 +160,7 @@ export function DeliverWorkCard({ task }: { task: Task }) {
   const deliver = useMutation(data.deliverWork);
   const [note, setNote] = useState("");
   const [link, setLink] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const round = (task.freelance?.deliveries.length ?? 0) + 1;
   const cur = currentMilestone(task);
   // ลิงก์ต้องเปิดได้ (http/https) ผู้จ้างจึงแตะดูงานได้ทันที
@@ -184,16 +185,26 @@ export function DeliverWorkCard({ task }: { task: Task }) {
         variant="grass"
         disabled={!note.trim() || Boolean(linkError)}
         loading={deliver.pending}
-        onClick={async () => {
+        onClick={() => setConfirmOpen(true)}
+      >
+        ส่งงานให้ผู้จ้างตรวจ
+      </Button>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        tone="primary"
+        title="ส่งงานให้ผู้จ้างตรวจเลยไหม?"
+        description={link.trim() ? `ลิงก์ที่ส่ง: ${link.trim()} · ส่งแล้วแก้ไม่ได้ ตรวจลิงก์ให้เปิดได้ก่อน` : "ไม่ได้แนบลิงก์ไฟล์ · ส่งแล้วแก้ไม่ได้"}
+        confirmLabel="ส่งงาน"
+        cancelLabel="กลับไปแก้"
+        onConfirm={async () => {
           if ((await deliver.mutate(task.id, { note, link })).ok) {
             toast("ส่งงานแล้ว รอผู้จ้างตรวจ", "success");
             setNote("");
             setLink("");
           }
         }}
-      >
-        ส่งงานให้ผู้จ้างตรวจ
-      </Button>
+      />
     </Card>
   );
 }

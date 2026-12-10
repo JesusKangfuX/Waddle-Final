@@ -39,21 +39,19 @@ export function CartFab() {
     <>
       {/* ที่ว่างท้ายหน้า ให้รายการสุดท้าย (เช่น ปุ่ม + ของเมนูแถวล่าง) ไม่ถูกตะกร้าลอยบัง */}
       <div aria-hidden className="h-20" />
-      <div
-        className={`pointer-events-none fixed inset-x-0 z-40 mx-auto flex w-full max-w-[430px] justify-end px-4 ${nav ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(20px+env(safe-area-inset-bottom))]"}`}
+    <div
+      className={`pointer-events-none fixed inset-x-0 z-40 mx-auto flex w-full max-w-[430px] justify-end px-4 ${nav ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(20px+env(safe-area-inset-bottom))]"}`}
+    >
+      <Link
+        href="/cart"
+        aria-label={`ตะกร้า ${count} ชิ้น ${baht(itemsTotal)}`}
+        className="press pointer-events-auto relative flex h-12 items-center gap-2 rounded-full bg-orange-500 pl-3.5 pr-4 text-white shadow-float outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
       >
-        <Link
-          href="/cart"
-          aria-label={`ตะกร้า ${count} ชิ้น ${baht(itemsTotal)}`}
-          className="press pointer-events-auto relative flex h-14 items-center gap-2 rounded-full bg-orange-500 pl-4 pr-5 text-white shadow-float outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
-        >
-          <ShoppingBasket className="size-6" aria-hidden />
-          <span className="text-base font-semibold">{baht(itemsTotal)}</span>
-          <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1 text-xs font-bold text-white ring-2 ring-cream">
-            {count}
-          </span>
-        </Link>
-      </div>
+        <ShoppingBasket className="size-[22px]" aria-hidden />
+        <span className="text-[15px] font-semibold">{baht(itemsTotal)}</span>
+        <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-[11px] font-bold text-white ring-2 ring-cream">{count}</span>
+      </Link>
+    </div>
     </>
   );
 }
