@@ -617,6 +617,10 @@ begin
   end if;
 end $gotrue$;`);
 
+// บัญชีแอดมินเดโมเห็นได้ทั้งฝั่งผู้จ้างและผู้ขาย (migration 20261210002700) — สร้างผ่าน RPC จริง
+emit(`-- แอดมินเดโม: งานทั้งฝั่งผู้จ้างและผู้ขาย
+${AS_FUNCTION ? "perform" : "select"} public.demo_admin_both_sides();`);
+
 emit("commit;");
 
 if (missingUsers.size) problems.push(`user ids without uuid mapping: ${[...missingUsers].join(", ")}`);

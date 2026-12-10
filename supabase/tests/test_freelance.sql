@@ -105,7 +105,7 @@ select pg_temp.fails(format('select open_gig_thread(%L, %L)', :FAH, 'g-nope'), '
 select pg_temp.ok(request_quote(:FAH, 'g-logo', jsonb_build_object('detail', 'โลโก้ร้านกาแฟโทนอบอุ่น มีรูปเมล็ดกาแฟ', 'dueDays', 7, 'budget', 1500, 'mode', 'onsite', 'place', 'หอสมุด',
   'answers', jsonb_build_array(jsonb_build_object('q', 'ใช้ที่ไหน', 'a', 'ป้ายหน้าร้าน'), jsonb_build_object('q', 'สี', 'a', ' ')))) = (select v from ids where k = 'room'), 'quote request uses gig room');
 select pg_temp.ok((select buyer_id = :FAH and seller_id = :TON and due_days = 7 and budget = 1500 and mode = 'online' and place is null
-  and jsonb_array_length(answers) = 1 from quote_requests where gig_id = 'g-logo'), 'online gig forces online mode, blank answers dropped');
+  and jsonb_array_length(answers) = 1 from quote_requests where gig_id = 'g-logo' and buyer_id = :FAH), 'online gig forces online mode, blank answers dropped');
 select pg_temp.ok(exists (select 1 from messages m join quote_requests r on r.id = m.quote_request_id
   where m.thread_id = (select v from ids where k = 'room') and m.sender_id = :FAH and m.text = 'ขอใบเสนอราคา · อยากได้ภายใน 7 วัน · งบ ฿1,500'), 'quote request card in chat');
 select pg_temp.ok((select last_message like 'ขอใบเสนอราคา%' from chat_threads where id = (select v from ids where k = 'room')), 'room last message');
@@ -120,12 +120,12 @@ select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :X9, 'g-l
 -- เห็นเฉพาะคู่สนทนา
 select set_config('request.jwt.claim.sub', :MAY, true);
 set local role authenticated;
-select pg_temp.ok((select count(*) = 1 from quote_requests), 'may sees only her request');
+select pg_temp.ok((select count(*) >= 1 from quote_requests) and not exists (select 1 from quote_requests where buyer_id <> :MAY and seller_id <> :MAY), 'may sees only her requests');
 select pg_temp.ok((select count(*) = 0 from thread_view where id = (select v from ids where k = 'room')), 'may cannot see fah room');
 reset role;
 select set_config('request.jwt.claim.sub', :TON, true);
 set local role authenticated;
-select pg_temp.ok((select count(*) = 1 from quote_requests where gig_id = 'g-logo'), 'seller sees request');
+select pg_temp.ok((select count(*) = 1 from quote_requests where gig_id = 'g-logo' and buyer_id = :FAH), 'seller sees request');
 select pg_temp.ok((select gig_id = 'g-logo' from thread_view where id = (select v from ids where k = 'room')), 'thread_view.gig_id');
 select pg_temp.fails(format('select request_quote(%L, %L, %L::jsonb)', :TON, 'g-photo', '{}'), 'permission denied');
 reset role;
@@ -180,7 +180,7 @@ select pg_temp.ok((select freelance->>'mode' = 'onsite' and freelance->>'place' 
 -- เห็นเฉพาะคู่สัญญา
 select set_config('request.jwt.claim.sub', :MAY, true);
 set local role authenticated;
-select pg_temp.ok((select count(*) = 1 from quotes), 'may sees only her quote');
+select pg_temp.ok((select count(*) >= 1 from quotes) and not exists (select 1 from quotes where buyer_id <> :MAY and seller_id <> :MAY), 'may sees only her quotes');
 select pg_temp.ok((select freelance->>'gigId' = 'g-photo' from task_view where id = (select v from ids where k = 'pt')), 'task_view.freelance');
 select pg_temp.fails(format('select accept_quote(%L, %L)', :MAY, (select v from ids where k = 'pq')), 'permission denied');
 reset role;

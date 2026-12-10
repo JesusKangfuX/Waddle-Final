@@ -1667,6 +1667,8 @@ begin
     on conflict do nothing;
   end if;
 end $gotrue$;
+-- แอดมินเดโม: งานทั้งฝั่งผู้จ้างและผู้ขาย
+perform public.demo_admin_both_sides();
 end
 $demo_reset$;
 

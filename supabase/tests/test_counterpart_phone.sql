@@ -28,7 +28,7 @@ select pg_temp.ok(pg_temp.phone_of(:TON) like '08x-xxx-1123%', 'ผู้ฝา�
 -- 2) ไม่มีงานที่จ่ายแล้วด้วยกัน → ไม่เห็น · เบอร์ตัวเองไม่อยู่ในวิวนี้
 select pg_temp.ok(pg_temp.phone_of(:MAY) is null, 'ไม่ใช่คู่งาน → ไม่เห็นเบอร์');
 select pg_temp.ok(pg_temp.phone_of(:FAH) is null, 'เบอร์ตัวเองไม่อยู่ในวิว (อ่านจาก accounts แทน)');
-select pg_temp.ok((select count(*) from public.user_summary_view where phone is not null) between 1 and 5, 'เห็นเบอร์แค่คู่งานไม่กี่คน ไม่ใช่ทุกคน');
+select pg_temp.ok((select count(*) from public.user_summary_view where phone is not null) between 1 and 6, 'เห็นเบอร์แค่คู่งานไม่กี่คน ไม่ใช่ทุกคน');
 select pg_temp.as_user(:TON);
 select pg_temp.ok(pg_temp.phone_of(:FAH) like '08x-xxx-2468%', 'มดเห็นเบอร์ผู้ฝากของงานที่จ่ายแล้ว');
 -- 3) คนนอกที่ไม่ได้ล็อกอิน: อ่านวิวได้ แต่ไม่มีเบอร์ใครเลย
