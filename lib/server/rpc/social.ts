@@ -55,7 +55,7 @@ export const SOCIAL_RPC: Record<string, SocialSpec> = {
   demo_runner_withdraw: { where: "จำลองมดถอนตัว (เดโม)", demo: true },
   demo_expire: { where: "จำลองหมดเวลา (เดโม)", demo: true },
   demo_tick_request: { where: "จำลองข้อเสนอ (เดโม)", demo: true },
-  demo_simulate_requester_accept: { where: "จำลองผู้ฝากยอมรับ (เดโม)", demo: true },
+  demo_simulate_requester_accept: { where: "จำลองคนฝากยอมรับ (เดโม)", demo: true },
   demo_simulate_shop_order: { where: "จำลองออเดอร์ (เดโม)", demo: true },
   demo_seller_post_new: { where: "จำลองร้านลงของใหม่ (เดโม)", demo: true },
 };

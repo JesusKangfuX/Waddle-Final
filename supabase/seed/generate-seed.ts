@@ -378,7 +378,7 @@ for (const [id, p] of placeholders) {
   taskRows.push([
     str(id), str(p.kind), str(p.title), str(p.status), ts(created), ts(phEvents[id].at(-1)!.at), uid(p.requester), uid(p.ant), "null", "null", "null",
     str(pointName(p.point)), str(p.point), str(pointName(p.point)), str(p.point), "0", num(p.fee), p.status === "released" ? "'demo-photo'" : "null",
-    "null", p.status === "cancelled" ? "'ผู้ฝากยกเลิก · คืนเงินเต็มจำนวน (DEMO)'" : "null", "null", "null", "null", "null",
+    "null", p.status === "cancelled" ? "'คนฝากยกเลิก · คืนเงินเต็มจำนวน (DEMO)'" : "null", "null", "null", "null", "null",
     p.kind === "parcel" ? metaJson({ size: "M", fragile: false }) : "null", "null",
     "false", "false", "null", "null", "null", "null", "null", "null", "false",
   ]);

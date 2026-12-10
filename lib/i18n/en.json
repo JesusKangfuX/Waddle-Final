@@ -6047,7 +6047,9 @@
     "ร้านในแอปเป็นร้านอาหาร เครื่องดื่ม และขนม · ขายเสื้อผ้า หนังสือ ของมือสอง หรืองานฝีมือ": "Shops in the app are for food, drinks and snacks · selling clothes, books, second-hand items or crafts?",
     "ลงในตลาด": "List them in the Market",
     "จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)": "Paid tasks can't be cancelled directly · if the runner hasn't shown up or isn't replying, tap “Change runner” for an instant full refund and the task goes back on the board (you can cancel after that)",
-    "ระบบถือเงินไว้ให้ก่อน รอฟรีแลนซ์เริ่มงาน": "We hold the payment for now · waiting for the freelancer to start"
+    "ระบบถือเงินไว้ให้ก่อน รอฟรีแลนซ์เริ่มงาน": "We hold the payment for now · waiting for the freelancer to start",
+    "งานที่กำลังทำอยู่": "Jobs in progress",
+    "ยังไม่มีงานที่กำลังทำ": "No jobs in progress yet"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",

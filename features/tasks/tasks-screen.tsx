@@ -235,7 +235,7 @@ export function TasksScreen() {
           {view === "active"
             ? part === "waiting"
               ? "กำลังหาคนรับงาน"
-              : "งานที่กำลังเดิน"
+              : "งานที่กำลังทำอยู่"
             : view === "history"
               ? histPart === "freelance"
                 ? "งานฟรีแลนซ์ที่อนุมัติและโอนเงินแล้ว"
@@ -251,7 +251,7 @@ export function TasksScreen() {
         ) : items.length === 0 ? (
           <EmptyState
             goose="empty"
-            title={view === "active" ? (part === "waiting" ? "ไม่มีงานที่กำลังหาคนรับ" : "ยังไม่มีงานที่กำลังเดิน") : view === "history" ? "ยังไม่มีงานที่สำเร็จ" : "ไม่มีงานค้างในหมวดนี้"}
+            title={view === "active" ? (part === "waiting" ? "ไม่มีงานที่กำลังหาคนรับ" : "ยังไม่มีงานที่กำลังทำ") : view === "history" ? "ยังไม่มีงานที่สำเร็จ" : "ไม่มีงานค้างในหมวดนี้"}
             description={
               view === "active"
                 ? part === "running" && waiting.length
