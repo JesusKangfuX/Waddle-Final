@@ -59,9 +59,10 @@ function QuickLink({ href, icon: Icon, label }: { href: string; icon: typeof Use
 function CustomerPanel() {
   const { data: log } = useQuery("credit-log", () => data.listCreditLog());
   const [view, setView] = useState<"spent" | "topup" | null>(null);
-  const spentRows = (log ?? []).filter((l) => l.amount < 0);
-  const topRows = (log ?? []).filter((l) => l.amount > 0);
-  const spent = spentRows.reduce((s, l) => s + -l.amount, 0);
+  // เงินเข้ามี 2 แบบ: เติมเงิน (มีธนาคาร) กับคืนเงินจากงานที่ยกเลิก (ไม่มีธนาคาร) → คืนเงินหักออกจากค่าใช้จ่าย ไม่นับเป็นเติมเงิน
+  const spentRows = (log ?? []).filter((l) => l.amount < 0 || !l.bank);
+  const topRows = (log ?? []).filter((l) => l.amount > 0 && l.bank);
+  const spent = Math.max(0, spentRows.reduce((s, l) => s - l.amount, 0));
   const topped = topRows.reduce((s, l) => s + l.amount, 0);
   const rows = view === "spent" ? spentRows : topRows;
   return (

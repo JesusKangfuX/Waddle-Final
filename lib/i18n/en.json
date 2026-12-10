@@ -6001,7 +6001,9 @@
     "ประเภทการถอนไม่ถูกต้อง": "Invalid withdrawal type",
     "เลือกบัญชีที่จะรับเงิน": "Choose the account to receive the money",
     "โหลดกระเป๋าเงินไม่สำเร็จ ลองอีกครั้ง": "Couldn't load your wallet. Try again",
-    "โหลดประวัติถอนเงินไม่สำเร็จ ลองอีกครั้ง": "Couldn't load your withdrawal history. Try again"
+    "โหลดประวัติถอนเงินไม่สำเร็จ ลองอีกครั้ง": "Couldn't load your withdrawal history. Try again",
+    "ส่งงานงวดนี้แล้ว ลองดูในลิงก์ได้เลย": "Delivered this milestone — check it out at the link",
+    "ทำงานออนไลน์": "Works online"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
