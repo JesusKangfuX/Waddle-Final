@@ -310,12 +310,16 @@ alter table public.runner_changes add constraint runner_changes_reason_check
   check (reason in ('emergency', 'busy', 'requester_asked', 'unsafe', 'other', 'replaced', 'unpaid'));
 
 -- แก้เนื้อฟังก์ชันเดิมทีละจุด (ตรวจว่าเจอข้อความเดิมก่อนแทน)
+-- ตัด \r ทุกฝั่ง: วางไฟล์ผ่าน clipboard ของ Windows จะได้บรรทัดแบบ CRLF
 create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text)
 returns void language plpgsql as $$
-declare d text := replace(pg_get_functiondef(p_fn), E'\r', '');
+declare
+  d text := replace(pg_get_functiondef(p_fn), E'\r', '');
+  o text := replace(p_old, E'\r', '');
+  n text := replace(p_new, E'\r', '');
 begin
-  if position(p_old in d) = 0 then raise exception 'patch: not found in %: %', p_fn, left(p_old, 80); end if;
-  execute replace(d, p_old, p_new);
+  if position(o in d) = 0 then raise exception 'patch: not found in %: %', p_fn, left(o, 80); end if;
+  execute replace(d, o, n);
 end $$;
 
 select pg_temp.patch('public._runner_left(text,text,text,text)',
@@ -429,8 +433,8 @@ declare d text := replace(pg_get_functiondef('public.checkout_cart(uuid,text,int
   i integer;
 begin
   for i in 1 .. array_length(parts, 1) loop
-    if position(parts[i][1] in d) = 0 then raise exception 'checkout_cart patch % not found', i; end if;
-    d := replace(d, parts[i][1], parts[i][2]);
+    if position(replace(parts[i][1], E'\r', '') in d) = 0 then raise exception 'checkout_cart patch % not found', i; end if;
+    d := replace(d, replace(parts[i][1], E'\r', ''), replace(parts[i][2], E'\r', ''));
   end loop;
   drop function public.checkout_cart(uuid, text, integer);
   execute d;
