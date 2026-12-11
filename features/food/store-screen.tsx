@@ -1,5 +1,6 @@
 "use client";
 
+import { nextOpenLabel } from "@/lib/store-hours";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -97,7 +98,7 @@ export function StoreScreen() {
           <FavoriteButton storeId={store.id} name={store.name} className="absolute right-3 top-3" />
           {!store.isOpen ? (
             <span className="absolute inset-0 grid place-items-center bg-ink/55">
-              <span className="rounded-full border border-line bg-white px-4 py-1.5 font-bold text-ink">ปิดอยู่ · เปิด {store.openHours}</span>
+              <span className="rounded-full border border-line bg-white px-4 py-1.5 font-bold text-ink">{`ปิดอยู่ · ${nextOpenLabel(store.openHours) ?? `เปิด ${store.openHours}`}`}</span>
             </span>
           ) : null}
         </div>
@@ -396,7 +397,34 @@ export function StoreScreen() {
             </ul>
           </section>
         ))}
+        <StoreReviews storeId={store.id} />
       </div>
     </>
+  );
+}
+
+/** รีวิวร้าน (แยกจากรีวิวคนรับงาน) — ลูกค้าให้หลังได้รับของ */
+function StoreReviews({ storeId }: { storeId: string }) {
+  const { data: reviews } = useQuery(`store-reviews:${storeId}`, () => data.listStoreReviews(storeId));
+  const { data: users } = useQuery("users", () => data.listUsers());
+  const { data: me } = useQuery("me", () => data.getMe());
+  if (!reviews?.length) return null;
+  return (
+    <section aria-labelledby="store-reviews" className="flex flex-col gap-2">
+      <h2 id="store-reviews" className="text-lg font-semibold text-ink">
+        {`รีวิวร้าน (${reviews.length})`}
+      </h2>
+      <ul className="flex flex-col gap-2">
+        {reviews.slice(0, 5).map((r) => (
+          <li key={r.id} className="rounded-2xl bg-white p-3 shadow-soft">
+            <div className="flex items-center gap-2 text-sm">
+              <b className="text-ink">{r.fromId === me?.id ? "คุณ" : (users?.find((u) => u.id === r.fromId)?.name ?? "ลูกค้า")}</b>
+              <RatingStars value={r.rating} />
+            </div>
+            {r.comment ? <p className="mt-1 text-sm text-ink-soft">{r.comment}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

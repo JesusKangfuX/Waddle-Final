@@ -375,3 +375,86 @@ html[data-reduce-motion="true"] ::after {
   filter: none;
   opacity: 1;
 }
+
+/*
+ * ธีมมืด — <html class="dark"> (ตั้งในหน้าตั้งค่า · บูตก่อนวาดหน้าใน app/layout.tsx)
+ * utility ของ Tailwind อ้าง var(--color-*) จึงแค่สลับค่า token ทั้งแอปก็เปลี่ยนตาม
+ * white = พื้นการ์ด (bg-white) · ตัวหนังสือ/ไอคอนขาวบนปุ่มสียังขาวจริง (ดูกฎด้านล่าง)
+ */
+html.dark {
+  color-scheme: dark;
+  --color-white: #182036;
+  --color-surface: #182036;
+  --color-cream: #0e1322;
+  --color-cream-deep: #222a42;
+
+  --color-ink: #e9ecf6;
+  --color-ink-soft: #c5cbdd;
+  --color-ink-muted: #9aa3bd;
+  --color-line: rgb(233 236 246 / 0.1);
+  --color-line-strong: rgb(233 236 246 / 0.22);
+
+  --color-orange-50: #2e2013;
+  --color-orange-100: #4a2f15;
+  --color-orange-600: #ff9f45;
+  --color-orange-700: #ffb877;
+
+  --color-sky-100: #12283d;
+  --color-sky-300: #2b5c82;
+  --color-sky-700: #94cdf3;
+
+  --color-grass-100: #142b1a;
+  --color-grass-300: #2f6638;
+  --color-grass-700: #a3dcac;
+
+  --color-sun-100: #332a0e;
+  --color-sun-300: #6e5a17;
+  --color-sun-700: #f5d57e;
+
+  --color-red-100: #3b1816;
+  --color-red-600: #ff6d64;
+  --color-red-700: #ff8c85;
+
+  --color-pink-100: #3a1a2a;
+  --color-pink-600: #ff93c4;
+  --color-grape-100: #241f44;
+  --color-grape-700: #c3b3ff;
+  --color-mint-100: #10332a;
+
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px -8px rgb(0 0 0 / 0.5);
+  --shadow-pop-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 3px 10px -6px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -18px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 10px 30px -12px rgb(0 0 0 / 0.7);
+  --shadow-sticker: 0 4px 0 #05070d;
+  --shadow-sticker-sm: 0 3px 0 #05070d;
+  --shadow-chunky: 0 4px 0 rgb(0 0 0 / 0.35);
+  --shadow-chunky-sm: 0 3px 0 rgb(0 0 0 / 0.35);
+  --shadow-soft: 0 12px 28px -16px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+}
+/* ตัวหนังสือ/ไอคอนสีขาวบนปุ่มส้ม รูปภาพ หรือแถบสี = ขาวจริงเสมอ */
+html.dark .text-white {
+  color: #fff;
+}
+html.dark .fill-white {
+  fill: #fff;
+}
+html.dark .stroke-white {
+  stroke: #fff;
+}
+/* พื้น ink (ชิปที่เลือก/ปุ่มเข้ม) กลายเป็นสีอ่อนในโหมดมืด → ตัวหนังสือบนนั้นต้องเข้ม */
+html.dark .bg-ink.text-white,
+html.dark .bg-ink .text-white {
+  color: var(--color-cream);
+}
+/* ตัวหนังสือสติกเกอร์บนโปสเตอร์: ขอบเข้มเหมือนโหมดสว่าง */
+html.dark .text-sticker {
+  -webkit-text-stroke-color: #1f2a4a;
+  text-shadow: 0 0.07em 0 #1f2a4a;
+}
+html.dark .bg-dots {
+  --dot-color: rgb(233 236 246 / 0.08);
+}
+/* รูปสินค้า/ภาพประกอบ: หรี่ลงนิดให้ไม่จ้าตาบนพื้นมืด */
+html.dark img:not([data-no-dim]) {
+  filter: brightness(0.92);
+}

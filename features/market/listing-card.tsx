@@ -15,7 +15,12 @@ export function ListingCard({ listing, point, className }: { listing: Listing; p
     <Card asChild interactive className={cn("overflow-hidden", sold && "opacity-70", className)}>
       <Link href={`/market/${listing.id}`} className="flex h-full flex-col">
         <div className="relative">
-          <Thumb emoji={cat.emoji} tone={listing.tone} className="aspect-[4/3] h-auto w-full rounded-none border-0 border-b border-line p-6" />
+          {listing.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าตัวอย่างใน public/ หรือรูปที่ผู้ขายอัปโหลด
+            <img src={listing.photo} alt="" loading="lazy" className="aspect-[4/3] w-full border-b border-line object-cover" />
+          ) : (
+            <Thumb emoji={cat.emoji} tone={listing.tone} className="aspect-[4/3] h-auto w-full rounded-none border-0 border-b border-line p-6" />
+          )}
           <span className="absolute left-2 top-2 flex gap-1">
             {sold ? (
               <Badge tone="ink" size="sm">

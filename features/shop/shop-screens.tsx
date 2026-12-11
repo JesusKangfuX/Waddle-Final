@@ -212,7 +212,7 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
                 {shop.ratingCount ? (
                   <>
                     <StarGlyph className="text-[13px]" />
-                    <b className="text-ink">{shop.rating.toFixed(1)}</b> ({shop.ratingCount} รีวิว)
+                    <b className="text-ink">{shop.rating.toFixed(1)}</b> {` (${shop.ratingCount} รีวิว)`}
                   </>
                 ) : (orders ?? []).some((o) => o.status === "released") ? (
                   `ขายแล้ว ${(orders ?? []).filter((o) => o.status === "released").length} ออเดอร์ · ยังไม่มีรีวิว`

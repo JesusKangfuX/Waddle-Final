@@ -3,21 +3,10 @@
  * ตลาด ร้าน เมนู กิจกรรม ของหาย หน้าร้าน แชท · ฟังก์ชันล้วน ไม่แตะ Supabase (ทดสอบได้ใน Node)
  * (ผู้ใช้/งาน อยู่ใน ./mappers ของ D1)
  */
-import type {
-  Activity,
-  BannerTheme,
-  ChatMessage,
-  ChatThread,
-  Listing,
-  LostFoundPost,
-  MenuItem,
-  MenuOptionGroup,
-  OrderRound,
-  PickupPoint,
-  Store,
-  Storefront,
-  Tone,
-} from "@/lib/data/types";
+import type { Activity, BannerTheme, ChatMessage, ChatThread, Listing, LostFoundPost, MenuItem, MenuOptionGroup, OrderRound, PickupPoint, Store, Storefront, Tone } from "@/lib/data/types";
+
+import { SEED_LISTING_PHOTOS } from "@/lib/data/listing-photos";
+import { withLiveHours } from "@/lib/store-hours";
 
 /** เวลาจาก PostgREST ("…+00:00", ไมโครวินาที) → ISO แบบเดียวกับ mock ("…Z") */
 export function toIso(v: string | null | undefined): string {
@@ -126,16 +115,12 @@ export function mapStore(r: StoreRow): Store {
   if (r.host_id) s.hostId = r.host_id;
   if (r.logo) s.logo = r.logo;
   if (r.banner) s.banner = r.banner;
-  return s;
+  // ร้านในโรงอาหาร/แบรนด์เปิด-ปิดตามเวลาจริง (lib/store-hours.ts)
+  return withLiveHours(s);
 }
 /** ลำดับแถวเหมือนอาร์เรย์ใน mock: ข้อมูลตัวอย่างตาม seed_order แล้วร้าน/เมนูที่เพิ่มทีหลังตามเวลา */
 export function sortRowsBySeed<T extends { seed_order?: number | null; created_at: string; id: string }>(rows: T[]): T[] {
-  return [...rows].sort(
-    (a, b) =>
-      (a.seed_order ?? 1e9) - (b.seed_order ?? 1e9) ||
-      (a.created_at ?? "").localeCompare(b.created_at ?? "") ||
-      a.id.localeCompare(b.id, "en", { numeric: true }),
-  );
+  return [...rows].sort((a, b) => (a.seed_order ?? 1e9) - (b.seed_order ?? 1e9) || (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id.localeCompare(b.id, "en", { numeric: true }));
 }
 /** ร้านที่เปิดอยู่ขึ้นก่อน (เหมือน mock) — sort ของ JS เสถียร จึงคงลำดับเดิมภายในกลุ่ม (เรียงแถวด้วย sortRowsBySeed ก่อน) */
 export function sortStores(list: Store[]): Store[] {
@@ -182,8 +167,15 @@ export function mapMenuItem(r: MenuItemRow): MenuItem {
   if (r.allergens) m.allergens = r.allergens;
   if (r.pic) m.pic = r.pic;
   if (r.custom) m.custom = true;
-  if (r.photo) m.photo = r.photo;
+  if (r.photo) m.photo = fixStockPhoto(r.photo, r.name, r.id);
   return m;
+}
+/** omelet.webp เป็นรูปข้าวกะเพราไข่ข้น → เมนูไข่เจียวที่ไม่ใช่กะเพราใช้รูปไข่เจียวใบอื่นแทน (ตรงกับ seed-stock-photos ใน mock) */
+function fixStockPhoto(photo: string, name: string, id: string): string {
+  if (photo !== "/food/stock/omelet.webp" || /กะเพรา/.test(name)) return photo;
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `/food/stock/omelet_${2 + (h % 8)}.webp`;
 }
 /** เมนูเรียงตามแถว (เรียงแถวด้วย sortRowsBySeed ก่อน map) */
 export function sortMenu(list: MenuItem[]): MenuItem[] {
@@ -226,6 +218,7 @@ export type ListingRow = {
   status: Listing["status"];
   sold_count: number;
   art: Listing["art"] | null;
+  photo?: string | null;
 };
 export function mapListing(r: ListingRow): Listing {
   const l: Listing = {
@@ -244,6 +237,9 @@ export function mapListing(r: ListingRow): Listing {
     isExample: true,
   };
   if (r.art) l.art = r.art;
+  // ตาราง listings ยังไม่มีคอลัมน์ photo → ใช้รูปสินค้าตัวอย่างตาม id
+  const photo = r.photo ?? SEED_LISTING_PHOTOS[r.id];
+  if (photo) l.photo = photo;
   return l;
 }
 /** ขายแล้วไว้ท้าย แล้วใหม่สุดก่อน (เหมือน listListings ใน mock) */

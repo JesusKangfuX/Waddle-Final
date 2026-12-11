@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Mic, PencilLine, Search, MoreHorizontal, Phone, SendHorizontal, ShieldAlert, Trash2, TriangleAlert, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImagePlus, Mic, PencilLine, Search, MoreHorizontal, Phone, SendHorizontal, ShieldAlert, Trash2, TriangleAlert, Users } from "lucide-react";
 import { ArtTile, ArtGlyph } from "@/components/ui/task-art";
 import { data, useMutation, useQuery, type ChatThread, type JobPost, type Offer, type Task, type UserSummary } from "@/lib/data";
 import { canCall, displayName, groupMessages, MAX_VOICE_SEC, otherOf, voiceLength } from "@/lib/chat";
@@ -28,6 +28,9 @@ import { StatusBadge } from "@/components/ui/status-tracker";
 import { presenceOf } from "@/lib/presence";
 import { ChatOptionsSheet } from "@/features/chat/chat-options";
 import { useVoiceRecorder, VoiceMessage } from "@/features/chat/voice";
+import { toDataUrl } from "@/components/ui/photo-input";
+import { dataSourceMode } from "@/lib/supabase/env";
+import { say } from "@/lib/i18n/say";
 import { OfferCard } from "@/features/request/offer-card";
 import { QuoteCard, QuoteFormSheet } from "@/features/freelance/quote-card";
 import { QuoteRequestCard } from "@/features/freelance/quote-request";
@@ -58,18 +61,19 @@ function useThreadRole(t: ChatThread | undefined): { role: string; topic: string
   return { role: "คู่สนทนา", topic: t.title };
 }
 
-export function ChatListScreen() {
+/**
+ * แชทของโหมดที่ใช้อยู่ (D-058): จ้าง/ฝากงาน = ฝั่งที่ฉันจ้าง ฝาก ซื้อ · รับงาน = ฝั่งที่ฉันรับงาน ขาย ตอบลูกค้า · ร้านค้า = ออเดอร์/คำถามของร้านฉัน
+ * ใช้ทั้งหน้ารายการแชทและป้ายตัวเลขบนแถบเมนูล่าง (ให้ตัวเลขตรงกับรายการที่เห็น)
+ */
+export function useModeThreads() {
   const { data: threads, loading } = useQuery("threads", () => data.listThreads());
-  const { data: users } = useQuery("users", () => data.listUsers());
   const { data: me } = useQuery("me", () => data.getMe());
   const { data: session } = useQuery("session", () => data.getSession());
-  // บทบาทของฉันในห้องที่ผูกกับงาน (ฉันจ้าง / ฉันรับงาน) + ห้องคุยเรื่องโพสต์หาฟรีแลนซ์
   const { data: myTasks } = useQuery("my-tasks", () => data.listMyTasks());
   const { data: myJobs } = useQuery("my-jobs", () => data.listMyJobs());
   const { data: board } = useQuery("job-board", () => data.listJobBoard());
   const { data: myPosts } = useQuery("my-job-posts", () => data.listMyJobPosts());
   const posts = [...(board ?? []), ...(myPosts ?? [])];
-  // แยกแชทตามโหมด (D-058): จ้าง/ฝากงาน = ฝั่งที่ฉันจ้าง ฝาก ซื้อ · รับงาน = ฝั่งที่ฉันรับงาน ขาย ตอบลูกค้า
   const runnerMode = useRunnerMode();
   const shopMode = session?.role === "shop";
   const { data: myShop } = useQuery("my-shop", () => data.getMyShop());
@@ -93,6 +97,14 @@ export function ChatListScreen() {
     return Boolean(myShop && task?.storeId === myShop.id);
   };
   const mine = (threads ?? []).filter((t) => (shopMode ? isShopThread(t) : !isShopThread(t) && chatSideOf(t, sideCtx) === mySide));
+  const unread = mine.reduce((n, t) => n + t.unread, 0);
+  const otherUnread = (threads ?? []).reduce((n, t) => n + t.unread, 0) - unread;
+  return { threads, loading, me, session, myTasks, myJobs, posts, runnerMode, shopMode, mine, unread, otherUnread };
+}
+
+export function ChatListScreen() {
+  const { threads, loading, me, session, myTasks, myJobs, posts, runnerMode, shopMode, mine, otherUnread } = useModeThreads();
+  const { data: users } = useQuery("users", () => data.listUsers());
   const [menuId, setMenuId] = useState<string | null>(null);
   const menuThread = threads?.find((t) => t.id === menuId);
   const menuOther = menuThread ? otherOf(menuThread, users, me?.id) : undefined;
@@ -160,6 +172,12 @@ export function ChatListScreen() {
         <p className="mt-0.5 text-[13px] leading-5 text-ink-muted">
           {shopMode ? "โหมดร้านค้า · แชทกับลูกค้าที่สั่งของร้านและคนที่ถามสินค้า" : runnerMode ? "โหมดรับงาน · แยกแชทงานรับหิ้วกับงานฟรีแลนซ์" : "โหมดจ้าง/ฝากงาน · งานที่จ้าง ฝาก และซื้อ"}
         </p>
+        {otherUnread > 0 ? (
+          <Link href="/settings" className="mt-2 flex items-center gap-2 rounded-xl bg-sky-100 px-3 py-2 text-[13px] font-medium text-sky-700">
+            <span className="grid min-w-5 place-items-center rounded-full bg-sky-700 px-1 text-[11px] font-bold leading-5 text-white">{otherUnread}</span>
+            <span className="flex-1">{`ข้อความยังไม่อ่านในโหมดอื่น · สลับโหมดได้ที่ตั้งค่า`}</span>
+          </Link>
+        ) : null}
       </header>
       <div className="flex flex-col gap-5 px-4">
         {loading && !threads ? (
@@ -463,6 +481,22 @@ export function ChatThreadScreen() {
   const [editOffer, setEditOffer] = useState<Offer | null>(null);
   const send = useMutation(data.sendMessage);
   const sendVoice = useMutation(data.sendVoiceMessage);
+  // ส่งรูป: มีเฉพาะตัวต่อข้อมูลที่รองรับ (เดโม) · ตัวต่อที่ยังไม่รองรับ → ซ่อนปุ่ม
+  const canSendPhoto = dataSourceMode() === "mock";
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const sendPhoto = async (file: File | undefined) => {
+    if (!file || !thread) return;
+    setPhotoBusy(true);
+    try {
+      await data.sendPhotoMessage(thread.id, await toDataUrl(file));
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setPhotoBusy(false);
+      if (photoRef.current) photoRef.current.value = "";
+    }
+  };
   const block = useMutation(data.blockUser);
   const accept = useMutation(data.acceptOffer);
   const simAccept = useMutation(data.simulateRequesterAccept);
@@ -507,6 +541,18 @@ export function ChatThreadScreen() {
   // งานนี้อีกฝ่ายเป็นใคร (ใช้บอกว่าเบอร์เปิดหลังใครจ่าย)
   const payer = task?.kind === "freelance" ? "ผู้จ้าง" : task && task.kind === "food" && task.fee === 0 && task.storeId ? "ลูกค้า" : "คนฝาก";
 
+  // ข้อความด่วนระหว่างงาน: คนรับงาน (กำลังไป · ถึงแล้ว · ของหมด) / คนฝาก (ถึงไหนแล้ว · รออยู่)
+  const iRun = Boolean(task && me && task.antId === me.id);
+  const liveTask = task && (task.status === "paid" || task.status === "in_progress" || task.status === "delivered" || task.status === "awaiting_payment");
+  const quickReplies: string[] = !liveTask
+    ? []
+    : iRun
+      ? task.kind === "freelance"
+        ? ["รับทราบครับ", "กำลังทำอยู่ครับ", "ขอเวลาอีกนิดนะครับ", "ส่งงานให้ดูแล้วครับ"]
+        : ["กำลังไปครับ", "ถึงร้านแล้ว รอของอยู่", "ของหมด เปลี่ยนเป็นอะไรดีครับ?", "ถึงจุดนัดรับแล้วครับ"]
+      : task.kind === "freelance"
+        ? ["ขอบคุณครับ", "ตอนนี้ถึงไหนแล้วครับ?", "ขอแก้นิดนึงครับ"]
+        : ["ถึงไหนแล้วครับ?", "รออยู่ที่จุดนัดรับครับ", "ไม่รีบครับ ขอบคุณครับ", "ได้รับของแล้ว ขอบคุณครับ"];
   const callBlockedReason = !thread.taskId
     ? "ห้องนี้ยังไม่ได้ผูกกับงานที่ชำระเงิน คุยผ่านแชทหรือส่งข้อความเสียง แล้วนัดเจอที่จุดนัดรับเท่านั้น เพื่อความเป็นส่วนตัวของทั้งสองฝ่าย"
     : task && isClosed(task.status)
@@ -741,7 +787,7 @@ export function ChatThreadScreen() {
                   <div
                     className={cn(
                       "rounded-3xl border text-base text-ink",
-                      m.voice ? "px-2 py-1.5" : "whitespace-pre-wrap break-words px-4 py-2",
+                      m.voice ? "px-2 py-1.5" : m.photo ? "overflow-hidden p-1" : "whitespace-pre-wrap break-words px-4 py-2",
                       mine ? "border-orange-100 bg-orange-100" : "border-line bg-white",
                       mine && joinPrev && "rounded-tr-md",
                       mine && joinNext && "rounded-br-md",
@@ -749,7 +795,16 @@ export function ChatThreadScreen() {
                       !mine && joinNext && "rounded-bl-md",
                     )}
                   >
-                    {m.voice ? <VoiceMessage id={m.id} voice={m.voice} mine={mine} /> : m.text}
+                    {m.voice ? (
+                      <VoiceMessage id={m.id} voice={m.voice} mine={mine} />
+                    ) : m.photo ? (
+                      <a href={m.photo} target="_blank" rel="noreferrer" className="block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={m.photo} alt="รูปที่ส่งในแชท" className="max-h-72 w-full rounded-[20px] object-cover" />
+                      </a>
+                    ) : (
+                      m.text
+                    )}
                   </div>
                   {!joinNext ? <span className="mt-0.5 px-1 text-xs text-ink-muted">{clock(m.at)}</span> : null}
                 </div>
@@ -757,7 +812,7 @@ export function ChatThreadScreen() {
             </Fragment>
           );
         })}
-        <div ref={endRef} />
+        <div ref={endRef} className="scroll-mb-36" />
       </div>
 
       {contactKind ? (
@@ -785,37 +840,67 @@ export function ChatThreadScreen() {
           )}
         </div>
       ) : null}
-      <form onSubmit={submit} className="sticky bottom-0 flex items-center gap-2 border-t border-line bg-white px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
-        {recorder.state === "recording" ? (
-          <>
-            <IconButton type="button" aria-label="ยกเลิกข้อความเสียง" variant="secondary" icon={<Trash2 />} onClick={recorder.cancel} />
-            <div role="status" className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-red-100 px-4">
-              <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-full bg-red-600" />
-              <span className="font-bold tabular-nums text-red-700">{voiceLength(recorder.elapsed)}</span>
-              <span className="truncate text-sm text-ink-soft">กำลังอัดเสียง… สูงสุด 1 นาที</span>
-            </div>
-            <IconButton type="button" aria-label="ส่งข้อความเสียง" variant="primary" icon={<SendHorizontal />} onClick={recorder.stop} />
-          </>
-        ) : (
-          <>
-            <IconButton type="button" aria-label="อัดข้อความเสียง" variant="secondary" icon={<Mic />} loading={recorder.state === "starting" || sendVoice.pending} onClick={() => void recorder.start()} />
-            <label htmlFor="chat-input" className="sr-only">
-              พิมพ์ข้อความ
-            </label>
-            <input
-              ref={inputRef}
-              id="chat-input"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="พิมพ์ข้อความ…"
-              autoComplete="off"
-              maxLength={500}
-              className="h-12 min-w-0 flex-1 rounded-full border border-line-strong bg-white px-4 text-base outline-none focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-orange-500/30"
-            />
-            <IconButton type="submit" aria-label="ส่ง" variant="primary" icon={<SendHorizontal />} disabled={!text.trim()} />
-          </>
-        )}
-      </form>
+      <div className="sticky bottom-0 z-20">
+        {quickReplies.length && !text && recorder.state !== "recording" ? (
+          <div role="group" aria-label="ข้อความด่วน" className="no-scrollbar flex gap-2 overflow-x-auto border-t border-line bg-cream px-3 py-2">
+            {quickReplies.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={send.pending}
+                onClick={() => void send.mutate(thread.id, say(q))}
+                className="press h-9 shrink-0 whitespace-nowrap rounded-full border border-line-strong bg-white px-3.5 text-sm font-medium text-ink outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30 disabled:opacity-50"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <form onSubmit={submit} className="flex items-center gap-2 border-t border-line bg-white px-3 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+          {recorder.state === "recording" ? (
+            <>
+              <IconButton type="button" aria-label="ยกเลิกข้อความเสียง" variant="secondary" icon={<Trash2 />} onClick={recorder.cancel} />
+              <div role="status" className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-red-100 px-4">
+                <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-full bg-red-600" />
+                <span className="font-bold tabular-nums text-red-700">{voiceLength(recorder.elapsed)}</span>
+                <span className="truncate text-sm text-ink-soft">กำลังอัดเสียง… สูงสุด 1 นาที</span>
+              </div>
+              <IconButton type="button" aria-label="ส่งข้อความเสียง" variant="primary" icon={<SendHorizontal />} onClick={recorder.stop} />
+            </>
+          ) : (
+            <>
+              <IconButton
+                type="button"
+                aria-label="อัดข้อความเสียง"
+                variant="secondary"
+                icon={<Mic />}
+                loading={recorder.state === "starting" || sendVoice.pending}
+                onClick={() => void recorder.start()}
+              />
+              {canSendPhoto ? (
+                <>
+                  <IconButton type="button" aria-label="ส่งรูป" variant="secondary" icon={<ImagePlus />} loading={photoBusy} onClick={() => photoRef.current?.click()} />
+                  <input ref={photoRef} type="file" accept="image/*" className="hidden" tabIndex={-1} aria-hidden onChange={(e) => void sendPhoto(e.target.files?.[0])} />
+                </>
+              ) : null}
+              <label htmlFor="chat-input" className="sr-only">
+                พิมพ์ข้อความ
+              </label>
+              <input
+                ref={inputRef}
+                id="chat-input"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="พิมพ์ข้อความ…"
+                autoComplete="off"
+                maxLength={500}
+                className="h-12 min-w-0 flex-1 rounded-full border border-line-strong bg-white px-4 text-base outline-none focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-orange-500/30"
+              />
+              <IconButton type="submit" aria-label="ส่ง" variant="primary" icon={<SendHorizontal />} disabled={!text.trim()} />
+            </>
+          )}
+        </form>
+      </div>
 
       <Sheet open={callOpen} onOpenChange={setCallOpen}>
         <SheetContent>

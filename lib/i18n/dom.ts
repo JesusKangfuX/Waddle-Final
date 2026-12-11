@@ -200,7 +200,16 @@ function processFull(el: Element, fullText: string, max: number) {
     return;
   }
   const chars = Array.from(en.trim());
-  put(t, src, max && chars.length > max ? `${chars.slice(0, max - 1).join("").trimEnd()}…` : en.trim());
+  put(
+    t,
+    src,
+    max && chars.length > max
+      ? `${chars
+          .slice(0, max - 1)
+          .join("")
+          .trimEnd()}…`
+      : en.trim(),
+  );
 }
 
 /** อักษรย่อในรูปโปรไฟล์ (data-i18n-initial="ชื่อเต็ม") → อักษรแรกของชื่อภาษาอังกฤษ */
@@ -218,10 +227,11 @@ function processGroup(group: Element) {
   const texts: Text[] = [];
   const walker = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
-  if (!joinAndPut(texts)) texts.forEach((t) => {
-    const s = srcOf(t);
-    if (hasThai(s) && tr) put(t, s, tr.translate(s) ?? s);
-  });
+  if (!joinAndPut(texts))
+    texts.forEach((t) => {
+      const s = srcOf(t);
+      if (hasThai(s) && tr) put(t, s, tr.translate(s) ?? s);
+    });
 }
 
 function processAttrs(el: Element) {
@@ -305,12 +315,19 @@ function retryPending() {
 
 let observer: MutationObserver | null = null;
 
+/** โหลดพจนานุกรมล่วงหน้า (เริ่มตั้งแต่สคริปต์โหลด ไม่ต้องรอ hydrate) — ลดช่วงที่เห็นภาษาไทยแวบตอนเปิดหน้า */
+let dictPromise: Promise<{ default: Dict }> | null = null;
+export function preloadDict(): Promise<{ default: Dict }> {
+  dictPromise ??= import("./en.json") as unknown as Promise<{ default: Dict }>;
+  return dictPromise;
+}
+
 /** เริ่มแปลทั้งหน้า (เรียกหลัง hydrate) · write=false = โหมดตรวจ (จดคำที่ขาด ไม่เปลี่ยนหน้า) */
 export async function startTranslator(opts: { write: boolean }) {
   if (started) return;
   started = true;
   write = opts.write;
-  const mod = (await import("./en.json")) as unknown as { default: Dict };
+  const mod = await preloadDict();
   dict = mod.default;
   tr = new Translator(dict);
   tr.onMiss = (s) => window.__i18nMiss?.(s);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Ban, BriefcaseBusiness, ChevronRight, ClipboardList, LayoutDashboard, LogOut, MapPin, Palette, ShieldCheck, Smile, Users, Wallet, type LucideIcon } from "lucide-react";
 import { data, useMutation, useQuery } from "@/lib/data";
-import { setPrefs, usePrefs, type Lang } from "@/lib/prefs";
+import { setPrefs, usePrefs, type Lang, type Theme } from "@/lib/prefs";
 import { keepThai } from "@/lib/thai";
 import { ModeSwitch, useCapabilities, useRunnerMode } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
@@ -116,6 +116,39 @@ function LanguageRow() {
   );
 }
 
+const THEMES: { key: Theme; label: string }[] = [
+  { key: "system", label: "ตามเครื่อง" },
+  { key: "light", label: "สว่าง" },
+  { key: "dark", label: "มืด" },
+];
+
+/** ธีมสี: ตามเครื่อง | สว่าง | มืด — เปลี่ยนทันทีไม่ต้องโหลดหน้าใหม่ */
+function ThemeRow() {
+  const { theme } = usePrefs();
+  return (
+    <li className="flex min-h-16 flex-wrap items-center gap-3 px-4 py-3">
+      <span id="set-theme-label" className="min-w-0 flex-1">
+        <span className="block font-semibold">ธีม</span>
+        <span className="text-sm text-ink-muted">โหมดสว่างหรือโหมดมืด</span>
+      </span>
+      <div role="radiogroup" aria-labelledby="set-theme-label" className="inline-flex shrink-0 rounded-full bg-cream-deep p-1">
+        {THEMES.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="radio"
+            aria-checked={theme === t.key}
+            onClick={() => setPrefs({ theme: t.key })}
+            className={cn("press h-9 rounded-full px-3 text-sm font-semibold transition-colors", theme === t.key ? "bg-white text-ink shadow-pop-sm" : "text-ink-muted hover:text-ink")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </li>
+  );
+}
+
 /** U3 ตั้งค่า */
 export function SettingsScreen() {
   const router = useRouter();
@@ -191,6 +224,7 @@ export function SettingsScreen() {
               </label>
               <Switch id="set-motion" checked={reduceMotion} onCheckedChange={(v) => setPrefs({ reduceMotion: v })} />
             </li>
+            <ThemeRow />
             <LanguageRow />
             <li className="flex min-h-16 items-center gap-3 px-4 py-3">
               <span className="flex-1">

@@ -8,6 +8,7 @@ import { WaddleMark } from "@/components/ui/logo";
 import { ArtTile } from "@/components/ui/task-art";
 import { data, useQuery } from "@/lib/data";
 import { toast } from "@/lib/toast";
+import { baht, clock } from "@/lib/format";
 import { useCapabilities } from "@/components/ui/access";
 import { OutsiderNote } from "@/components/ui/outsider-note";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -31,6 +32,8 @@ export function HomeScreen() {
   const [q, setQ] = useState("");
   const { data: notes } = useQuery("notifications", () => data.listNotifications());
   const { data: cart } = useQuery("cart", () => data.getCart());
+  const { data: rounds } = useQuery("rounds", () => data.listRounds());
+  const nextRound = [...(rounds ?? [])].filter((r) => r.slotsLeft > 0).sort((a, b) => a.departAt.localeCompare(b.departAt))[0];
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
   const { data: favorites } = useQuery("favorites", () => data.getFavoriteStoreIds());
   const { caps, me, guest, known } = useCapabilities();
@@ -125,6 +128,18 @@ export function HomeScreen() {
       </form>
 
       <PromoCarousel />
+
+      {/* รอบสั่งรวม: ฝากไปกับคนที่ไปร้านอยู่แล้ว ค่าหิ้วหารกัน — โปรโมตบนหน้าแรกให้เห็นตั้งแต่เข้าแอป */}
+      {kmutt && !guest && nextRound ? (
+        <Link href="/food/rounds" className="press mx-4 flex items-center gap-3 rounded-2xl bg-sky-100 p-3 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+          <ArtTile emoji="🛵" className="rounded-full bg-white" />
+          <span className="min-w-0 flex-1 text-sm text-ink-soft">
+            <span className="block font-semibold text-ink">{`สั่งรวมรอบ · ค่าหิ้วเหลือ ${baht(nextRound.feeShare)}`}</span>
+            {`รอบถัดไปออก ${clock(nextRound.departAt)} · ว่างอีก ${nextRound.slotsLeft} ที่${(rounds?.length ?? 0) > 1 ? ` · ทั้งหมด ${rounds?.length} รอบ` : ""}`}
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
+        </Link>
+      ) : null}
 
       {me && !caps.canRequest ? (
         <div className="mx-4 flex items-start gap-3 rounded-2xl bg-sun-100 p-3">

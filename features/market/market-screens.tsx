@@ -587,11 +587,11 @@ export function ListingScreen() {
         </StickyAction>
       ) : !outsider && available ? (
         <StickyAction className="flex gap-3">
-          <Button variant="secondary" size="lg" className="flex-1" onClick={chat} loading={openThread.pending}>
-            <MessageCircle aria-hidden /> แชทถามผู้ขาย
+          <Button variant="secondary" size="lg" className="min-w-0 flex-1" onClick={chat} loading={openThread.pending}>
+            <MessageCircle aria-hidden /> แชทผู้ขาย
           </Button>
-          <Button size="lg" className="flex-1" onClick={antDeliver}>
-            <Truck aria-hidden /> สั่ง · คนรับงานส่งให้
+          <Button size="lg" className="min-w-0 flex-1" onClick={antDeliver}>
+            <Truck aria-hidden /> สั่งให้ไปส่ง
           </Button>
         </StickyAction>
       ) : null}

@@ -17,10 +17,28 @@ function MotionPreferenceSync() {
   return null;
 }
 
+/** sync ธีม (สว่าง/มืด/ตามเครื่อง) ไปที่ <html class="dark"> และติดตามการเปลี่ยนธีมของเครื่องเมื่อเลือก "ตามเครื่อง" */
+function ThemeSync() {
+  const { theme } = usePrefs();
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && mq.matches);
+      document.documentElement.classList.toggle("dark", dark);
+      document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [theme]);
+  return null;
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <GooseRegistryProvider>
       <MotionPreferenceSync />
+      <ThemeSync />
       <I18nRuntime />
       <ExpiryTicker />
       {children}

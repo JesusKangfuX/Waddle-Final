@@ -1,5 +1,6 @@
 "use client";
 
+import { nextOpenLabel } from "@/lib/store-hours";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -92,7 +93,9 @@ export function CartScreen() {
   const shopPickup = Boolean(store?.ownerId && store.delivery === "pickup");
   const shopPoint = points?.find((p) => p.id === store?.pickupPointId);
   const preAssigned = shopPickup || roundOn;
-  const closed = Boolean(store && !store.isOpen);
+  // ร้านไหนในตะกร้าปิดอยู่ (ตามเวลาจริง) → สั่งไม่ได้จนกว่าร้านเปิด
+  const closedStore = store && !store.isOpen ? store : allStores?.find((x) => !x.isOpen && cart.lines.some((l) => (l.storeId ?? cart.storeId) === x.id));
+  const closed = Boolean(closedStore);
   const customFee = !shopPickup && !roundOn;
   const storeCount = new Set(cart.lines.map((l) => l.storeId ?? cart.storeId)).size;
   const multi = storeCount > 1;
@@ -149,9 +152,9 @@ export function CartScreen() {
         </StickyAction>
       }
     >
-      {closed && store ? (
-        <Notice tone="warn" title="ร้านนี้ปิดอยู่ตอนนี้">
-          เปิด {store.openHours} · เก็บตะกร้าไว้ได้ แล้วกลับมาสั่งตอนร้านเปิด
+      {closedStore ? (
+        <Notice tone="warn" title={`${closedStore.name} ปิดอยู่ตอนนี้`}>
+          {`${nextOpenLabel(closedStore.openHours) ?? `เปิด ${closedStore.openHours}`} · เก็บตะกร้าไว้ได้ แล้วกลับมาสั่งตอนร้านเปิด`}
         </Notice>
       ) : null}
       <DemoBanner />

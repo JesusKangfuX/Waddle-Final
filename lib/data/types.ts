@@ -374,6 +374,8 @@ export type Task = {
   /** ใบเสร็จค่าของที่คนรับงานสำรองจ่าย — ระบบคืนส่วนต่างจากงบให้คนฝาก */
   receipt?: TaskReceipt;
   review?: Review;
+  /** รีวิวร้าน (แยกจากรีวิวคนรับงาน) — ออเดอร์ร้านที่มีคนรับงานคนอื่นไปรับให้ · toId = id ร้าน */
+  storeReview?: Review;
   dispute?: Dispute;
 };
 
@@ -771,6 +773,8 @@ export type ChatMessage = {
   quoteRequestId?: string;
   /** ข้อความเสียง (เดโมเก็บเป็น data URL ในเครื่อง) */
   voice?: { durationSec: number; src?: string };
+  /** รูปที่ส่งในแชท (เดโมเก็บเป็น data URL ในเครื่อง) */
+  photo?: string;
 };
 
 export type ChatThread = {

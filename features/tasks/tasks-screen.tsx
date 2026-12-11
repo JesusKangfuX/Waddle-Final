@@ -21,6 +21,7 @@ import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { TaskCard } from "@/components/ui/task-card";
+import { canReorder, ReorderButton } from "@/features/food/reorder-button";
 import { TaskArt } from "@/components/ui/task-art";
 import { MyRequestsList } from "@/features/request/request-screens";
 import { MyJobPostsList } from "@/features/freelance/my-job-posts";
@@ -323,7 +324,7 @@ export function TasksScreen() {
                         </Button>
                       </div>
                     ) : view === "history" ? (
-                      t.status === "released" && !t.review ? (
+                      (t.status === "released" && !t.review) || canReorder(t) ? (
                         <HistoryFooter task={t} />
                       ) : undefined
                     ) : hasActions(t) ? (
@@ -446,10 +447,16 @@ function TaskActions({ task: t, onEdit, onCancel }: { task: Task; onEdit: () => 
 
 /** ท้ายการ์ดในประวัติ: ปุ่มรีวิว (ดูผู้รับผิดชอบงานในหน้ารายละเอียด) */
 function HistoryFooter({ task: t }: { task: Task }) {
+  const review = t.status === "released" && !t.review;
   return (
-    <Button asChild size="sm" variant="soft" className="w-full">
-      <Link href={`/tasks/${t.id}/review`}>{isFreelance(t) ? "รีวิวฟรีแลนซ์" : "รีวิวคนรับงาน"}</Link>
-    </Button>
+    <div className="flex gap-2">
+      {review ? (
+        <Button asChild size="sm" variant="soft" className="min-w-0 flex-1">
+          <Link href={`/tasks/${t.id}/review`}>{isFreelance(t) ? "รีวิวฟรีแลนซ์" : "รีวิวคนรับงาน"}</Link>
+        </Button>
+      ) : null}
+      <ReorderButton task={t} size="sm" className="min-w-0 flex-1" />
+    </div>
   );
 }
 

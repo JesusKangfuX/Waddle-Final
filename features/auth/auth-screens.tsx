@@ -1,5 +1,6 @@
 "use client";
 
+import { INTRO_KEY, IntroSlides } from "@/features/auth/intro-slides";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -229,13 +230,7 @@ function ExternalLogin() {
     e.preventDefault();
     setTried(true);
     setError(null);
-    const bad =
-      (signup && !name.trim()) ||
-      !EXT_EMAIL.test(email.trim()) ||
-      (signup && KMUTT_EMAIL.test(email.trim())) ||
-      !password ||
-      (signup && passwordProblem(password)) ||
-      !ack;
+    const bad = (signup && !name.trim()) || !EXT_EMAIL.test(email.trim()) || (signup && KMUTT_EMAIL.test(email.trim())) || !password || (signup && passwordProblem(password)) || !ack;
     if (bad) return;
     const res = signup ? await signUp.mutate(email, password, name) : await signIn.mutate(email, password);
     if (res.ok) router.replace(onboardingHref());
@@ -337,13 +332,7 @@ function ExternalLogin() {
 
         <div className="flex flex-col gap-1">
           <label htmlFor="login-ack-ext" className="flex items-start gap-3 text-sm text-ink-soft">
-            <Checkbox
-              id="login-ack-ext"
-              checked={ack}
-              onCheckedChange={(v) => setAck(v === true)}
-              aria-invalid={Boolean(errors.ack) || undefined}
-              className="mt-0.5"
-            />
+            <Checkbox id="login-ack-ext" checked={ack} onCheckedChange={(v) => setAck(v === true)} aria-invalid={Boolean(errors.ack) || undefined} className="mt-0.5" />
             <span>ฉันยอมรับกฎความปลอดภัย และจะไม่จ้างทำการบ้าน รายงาน หรือโปรเจกต์ส่งอาจารย์</span>
           </label>
           <Link href="/safety" className="ml-9 w-fit text-sm font-semibold text-orange-700 underline underline-offset-2">
@@ -546,7 +535,20 @@ export function OnboardingScreen() {
   // หน้าที่ผู้ใช้ค้างไว้ก่อนเข้าสู่ระบบ (เช่น หน้าบริการที่กดทักแชท) — "ไว้ทีหลัง/เริ่มใช้งาน" พากลับไปที่นั่น
   const next = safeNext(useSearchParams().get("next"));
   const { data: me } = useQuery("me", () => data.getMe());
+  // ผู้ใช้ใหม่: แนะนำแอป 3 หน้า (สั่ง / รับงาน / ขาย) แล้วเลือกโหมดเริ่มต้น — ดูครั้งเดียวต่อเครื่อง
+  const [intro, setIntro] = useState(() => typeof window !== "undefined" && !localStorage.getItem(INTRO_KEY));
   if (!me) return <PageSkeleton />;
+  if (intro)
+    return (
+      <IntroSlides
+        kmutt={me.account.type === "kmutt"}
+        onDone={(role) => {
+          localStorage.setItem(INTRO_KEY, "1");
+          setIntro(false);
+          void data.setRole(role);
+        }}
+      />
+    );
   const caps = capabilitiesOf(me);
   const a = me.account;
   const kmutt = a.type === "kmutt";

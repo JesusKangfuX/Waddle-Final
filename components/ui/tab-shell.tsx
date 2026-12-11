@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { data, useQuery } from "@/lib/data";
+import { useModeThreads } from "@/features/chat/chat-screens";
 
 /**
  * bottom bar ตามบทบาท + จำนวนที่ยังไม่อ่าน
@@ -12,7 +13,8 @@ export function TabShell() {
   const pathname = usePathname();
   const { data: session } = useQuery("session", () => data.getSession());
   const { data: tasks } = useQuery("my-tasks", () => data.listMyTasks());
-  const { data: threads } = useQuery("threads", () => data.listThreads());
+  // ป้ายแชทนับเฉพาะห้องของโหมดที่ใช้อยู่ (ตรงกับรายการที่เห็นในหน้าแชท)
+  const { unread: chatUnread } = useModeThreads();
   const { data: notes } = useQuery("notifications", () => data.listNotifications());
   const role = pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : pathname === "/" ? "user" : (session?.role ?? "user");
   const { data: jobs } = useQuery(role === "ant" || role === "shop" ? "my-jobs" : null, () => data.listMyJobs());
@@ -29,7 +31,7 @@ export function TabShell() {
         jobs: jobs?.filter((t) => (t.status === "paid" || t.status === "in_progress") && !(shop && t.storeId === shop.id)).length ?? 0,
         // โหมดร้านค้า: ออเดอร์ที่จ่ายแล้วรอร้านเตรียมของ
         orders: jobs?.filter((t) => t.status === "paid" && shop && t.storeId === shop.id).length ?? 0,
-        chat: threads?.reduce((s, t) => s + t.unread, 0) ?? 0,
+        chat: chatUnread,
         notifications: notes?.filter((n) => !n.read).length ?? 0,
       }}
     />

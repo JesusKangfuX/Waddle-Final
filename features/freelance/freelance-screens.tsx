@@ -939,7 +939,7 @@ export function GigScreen() {
             {gig.reviews.length ? (
               <span className="flex items-center gap-1">
                 <StarGlyph className="text-[13px]" />
-                <b className="text-ink">{gig.rating.toFixed(1)}</b> ({gig.reviews.length} รีวิว)
+                <b className="text-ink">{gig.rating.toFixed(1)}</b> {` (${gig.reviews.length} รีวิว)`}
               </span>
             ) : gig.ordersDone ? null : (
               <Badge tone="sky" size="sm">
@@ -976,7 +976,7 @@ export function GigScreen() {
           <TabsList className="gap-0.5 rounded-xl p-0.5 [&>button]:h-9 [&>button]:rounded-lg [&>button]:text-[13px]">
             <TabsTrigger value="price">ราคา</TabsTrigger>
             <TabsTrigger value="detail">รายละเอียด</TabsTrigger>
-            <TabsTrigger value="reviews">รีวิว ({gig.reviews.length})</TabsTrigger>
+            <TabsTrigger value="reviews">{`รีวิว (${gig.reviews.length})`}</TabsTrigger>
             {isMine ? null : <TabsTrigger value="how">วิธีจ้าง</TabsTrigger>}
           </TabsList>
           <TabsContent value="price" className="flex flex-col gap-4">

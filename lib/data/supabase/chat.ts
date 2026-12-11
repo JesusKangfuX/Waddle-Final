@@ -18,13 +18,7 @@ import { rpc } from "@/lib/data/supabase/rpc";
 import { mapNotification, type Row } from "@/lib/data/supabase/mappers";
 import { currentUserId, myBlockedIds } from "@/lib/data/supabase/session";
 import { uploadDataUrl } from "@/lib/data/supabase/uploads";
-import {
-  mapMessage,
-  mapThread,
-  sortThreads,
-  type MessageRow,
-  type ThreadRow,
-} from "@/lib/data/supabase/market-mappers";
+import { mapMessage, mapThread, sortThreads, type MessageRow, type ThreadRow } from "@/lib/data/supabase/market-mappers";
 
 const sb = () => createClient();
 
@@ -58,6 +52,7 @@ export const chatPart: Pick<
   | "setThreadPinned"
   | "setNickname"
   | "sendVoiceMessage"
+  | "sendPhotoMessage"
   | "openThread"
   | "listNotifications"
   | "markAllNotificationsRead"
@@ -67,11 +62,7 @@ export const chatPart: Pick<
   async listThreads(): Promise<ChatThread[]> {
     const uid = await currentUserId();
     if (!uid) return [];
-    const [threads, pinned, blocked] = await Promise.all([
-      sb().from("thread_view").select(THREAD_COLS),
-      myPinnedThreadIds(uid),
-      myBlockedIds(uid),
-    ]);
+    const [threads, pinned, blocked] = await Promise.all([sb().from("thread_view").select(THREAD_COLS), myPinnedThreadIds(uid), myBlockedIds(uid)]);
     if (threads.error) throw new Error("โหลดแชทไม่สำเร็จ ลองอีกครั้ง");
     const list = ((threads.data ?? []) as ThreadRow[])
       .map((r) => mapThread(r, pinned))
@@ -83,10 +74,7 @@ export const chatPart: Pick<
   async getThread(id): Promise<ChatThread | null> {
     const uid = await currentUserId();
     if (!uid) return null;
-    const [row, pinned] = await Promise.all([
-      sb().from("thread_view").select(THREAD_COLS).eq("id", id).maybeSingle(),
-      myPinnedThreadIds(uid),
-    ]);
+    const [row, pinned] = await Promise.all([sb().from("thread_view").select(THREAD_COLS).eq("id", id).maybeSingle(), myPinnedThreadIds(uid)]);
     return row.data ? mapThread(row.data as ThreadRow, pinned) : null;
   },
 
@@ -131,6 +119,10 @@ export const chatPart: Pick<
     await rpc("send_voice_message", { p_thread: threadId, p_duration: sec, p_path: path });
   },
 
+  async sendPhotoMessage() {
+    throw new Error("ยังส่งรูปในแชทไม่ได้ในเวอร์ชันนี้");
+  },
+
   async openThread({ listingId, lostFoundId, userId, title }) {
     return rpc<string>("open_thread", {
       p_user: userId,
@@ -144,12 +136,7 @@ export const chatPart: Pick<
   async listNotifications(): Promise<AppNotification[]> {
     const uid = await currentUserId();
     if (!uid) return [];
-    const { data, error } = await sb()
-      .from("notifications")
-      .select("id, kind, title, body, at, read, href")
-      .eq("user_id", uid)
-      .order("at", { ascending: false })
-      .limit(200);
+    const { data, error } = await sb().from("notifications").select("id, kind, title, body, at, read, href").eq("user_id", uid).order("at", { ascending: false }).limit(200);
     if (error) throw new Error("โหลดการแจ้งเตือนไม่สำเร็จ");
     return ((data ?? []) as Row[]).map(mapNotification);
   },
@@ -170,7 +157,21 @@ export const chatPart: Pick<
 
 /** ตารางที่อยู่ใน publication supabase_realtime (docs/BACKEND.md ข้อ 6) — RLS กรองว่าแต่ละคนได้แถวไหน */
 // ฟรีแลนซ์ (migration 20261210001900): บอร์ดงาน ข้อเสนอ บริการ ใบเสนอราคา อัปเดตเองไม่ต้องรีเฟรช
-const REALTIME_TABLES = ["messages", "chat_threads", "tasks", "notifications", "offers", "job_posts", "proposals", "gigs", "quotes", "quote_requests", "wallet_entries", "credit_entries", "payouts"] as const;
+const REALTIME_TABLES = [
+  "messages",
+  "chat_threads",
+  "tasks",
+  "notifications",
+  "offers",
+  "job_posts",
+  "proposals",
+  "gigs",
+  "quotes",
+  "quote_requests",
+  "wallet_entries",
+  "credit_entries",
+  "payouts",
+] as const;
 const DEBOUNCE_MS = 150;
 /** หน่วงการปิดช่อง Realtime เล็กน้อย กันเปิด/ปิดถี่ ๆ ตอนเปลี่ยนหน้า (และ StrictMode) */
 const IDLE_CLOSE_MS = 1000;

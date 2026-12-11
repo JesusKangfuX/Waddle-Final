@@ -2,6 +2,7 @@
  * Mock data source (เฟส 0–5): เก็บสถานะในหน่วยความจำ + localStorage ของเครื่อง
  * ไม่มีเงินจริง ไม่มีเซิร์ฟเวอร์ — เฟส 6 สลับเป็น lib/data/supabase ผ่าน lib/data/index.ts
  */
+import { storeOpenNow, withLiveHours } from "@/lib/store-hours";
 import { walletSummary } from "@/features/provider/earnings";
 import type { DataSource, NewJobPostInput } from "@/lib/data/source";
 import type {
@@ -589,7 +590,10 @@ function markPaid(t: Task) {
   const shop = shopOrderStore(t);
   const market = marketListingOf(t);
   const payer = t.kind === "freelance" ? "ผู้จ้าง" : shop ? "ลูกค้า" : "คนฝาก";
-  systemMessage(t.threadId, `${payer}ชำระ ฿${t.total} (DEMO) แล้ว · ระบบถือเงินไว้ ${shop ? (t.antId === ME_ID ? "ร้านเตรียมของได้เลย" : "ร้านกำลังเตรียมของ") : t.antId === ME_ID ? "คุณเริ่มงานได้เลย" : "รอผู้รับงานเริ่มงาน"}`);
+  systemMessage(
+    t.threadId,
+    `${payer}ชำระ ฿${t.total} (DEMO) แล้ว · ระบบถือเงินไว้ ${shop ? (t.antId === ME_ID ? "ร้านเตรียมของได้เลย" : "ร้านกำลังเตรียมของ") : t.antId === ME_ID ? "คุณเริ่มงานได้เลย" : "รอผู้รับงานเริ่มงาน"}`,
+  );
   if (t.antId === ME_ID) {
     // ตลาด: ค่าของระบบจ่ายผู้ขายเอง คนรับงานได้เฉพาะค่าหิ้ว · งานหิ้ว: ค่าของที่สำรองจ่าย = เงินคืน ไม่ใช่รายได้
     const amount = market ? t.fee : t.total;
@@ -688,7 +692,14 @@ function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "
   const wasPaid = ["paid", "in_progress"].includes(t.status);
   t.runnerHistory = [...(t.runnerHistory ?? []), { antId, at: nowIso(), by, reason, ...(note ? { note } : {}) }];
   if (wasPaid) refundHolds(t);
-  systemMessage(t.threadId, reason === "unpaid" ? `ผู้ฝากยังไม่ได้ชำระเงินภายใน ${PAY_WINDOW_MIN} นาที · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว` : by === "ant" ? `${userName(antId)} ถอนตัวจากงานนี้ · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว` : "คนฝากขอเปลี่ยนคนรับงาน · ห้องแชทนี้ปิดแล้ว");
+  systemMessage(
+    t.threadId,
+    reason === "unpaid"
+      ? `ผู้ฝากยังไม่ได้ชำระเงินภายใน ${PAY_WINDOW_MIN} นาที · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว`
+      : by === "ant"
+        ? `${userName(antId)} ถอนตัวจากงานนี้ · งานกลับขึ้นบอร์ดให้คนอื่นรับต่อแล้ว`
+        : "คนฝากขอเปลี่ยนคนรับงาน · ห้องแชทนี้ปิดแล้ว",
+  );
   if (t.requestId) {
     // งานจากคำขอ "ฝากอื่น ๆ": ปิดงานนี้ แล้วเปิดคำขอกลับขึ้นบอร์ดรับข้อเสนอใหม่
     setStatus(t, "cancelled");
@@ -1387,9 +1398,13 @@ export const data: DataSource = {
     ok(
       load()
         .stores.filter((s) => category === "all" || s.category === category)
+        .map((s) => withLiveHours(s))
         .sort((a, b) => Number(b.isOpen) - Number(a.isOpen)),
     ),
-  getStore: (id) => ok(load().stores.find((s) => s.id === id) ?? null),
+  getStore: (id) => {
+    const st = load().stores.find((s) => s.id === id);
+    return ok(st ? withLiveHours(st) : null);
+  },
   listMenu: (storeId) =>
     ok(
       load()
@@ -1477,6 +1492,10 @@ export const data: DataSource = {
     const store = d.stores.find((s) => s.id === cart.storeId);
     if (!store || cart.lines.length === 0) throw new Error("ตะกร้าว่าง");
     if (store.ownerId === ME_ID) throw new Error("สั่งซื้อจากร้านของตัวเองไม่ได้");
+    for (const l of cart.lines) {
+      const ls = d.stores.find((s) => s.id === (l.storeId ?? cart.storeId));
+      if (ls && !storeOpenNow(ls)) throw new Error(`${ls.name} ปิดอยู่ตอนนี้ — กลับมาสั่งตอนร้านเปิด`);
+    }
     const shopPickup = store.ownerId && store.delivery === "pickup";
     const round = d.rounds.find((r) => r.id === cart.roundId);
     if (round && new Date(round.departAt).getTime() <= Date.now()) {
@@ -1713,6 +1732,25 @@ export const data: DataSource = {
     }
     commit();
   },
+  async submitStoreReview(id, rating, comment) {
+    const d = load();
+    const t = task(id);
+    if (t.requesterId !== ME_ID) throw new Error("รีวิวได้เฉพาะออเดอร์ของคุณ");
+    if (t.status !== "released" || !t.storeId) throw new Error("รีวิวร้านได้หลังได้รับของแล้ว");
+    if (t.storeReview) throw new Error("รีวิวร้านนี้ไปแล้ว");
+    if (!(rating >= 1 && rating <= 5)) throw new Error("ให้คะแนน 1–5 ดาว");
+    guard("รีวิว", [comment], { what: "ส่งรีวิว" });
+    const st = d.stores.find((s) => s.id === t.storeId);
+    if (!st) throw new Error("ไม่พบร้านนี้");
+    const review = { id: uid("rv"), taskId: t.id, fromId: ME_ID, toId: st.id, rating, comment, at: nowIso() };
+    t.storeReview = review;
+    d.reviews.unshift(review);
+    const n = st.ratingCount ?? 0;
+    st.rating = Math.round((((st.rating ?? 0) * n + rating) / (n + 1)) * 10) / 10;
+    st.ratingCount = n + 1;
+    commit();
+  },
+  listStoreReviews: (storeId) => ok(load().reviews.filter((r) => r.toId === storeId)),
   async replaceRunner(id) {
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("เปลี่ยนคนรับงานได้เฉพาะงานของคุณ");
@@ -2590,7 +2628,10 @@ export const data: DataSource = {
       ...(input.photo ? { photo: input.photo } : {}),
       art: st.category,
       optionGroups: (() => {
-        const names = (input.optionNames ?? []).map((x) => x.trim()).filter(Boolean).slice(0, 8);
+        const names = (input.optionNames ?? [])
+          .map((x) => x.trim())
+          .filter(Boolean)
+          .slice(0, 8);
         if (names.length < 2) return [];
         guard("สินค้าในร้าน", names, { what: "ลงสินค้า" });
         return [{ id: uid("og"), name: input.optionGroupName?.trim() || "ตัวเลือก", required: true, max: 1, options: names.map((n) => ({ id: uid("op"), name: n, price: 0 })) }];
@@ -3182,6 +3223,16 @@ export const data: DataSource = {
     const sec = Math.max(1, Math.min(MAX_VOICE_SEC, Math.round(voice.durationSec)));
     d.messages.push({ id: uid("msg"), threadId, senderId: ME_ID, text: "", at: nowIso(), voice: { durationSec: sec, src: voice.src } });
     th.lastMessage = `ข้อความเสียง ${voiceLength(sec)}`;
+    th.lastAt = nowIso();
+    commit();
+  },
+  async sendPhotoMessage(threadId, photo) {
+    const d = load();
+    const th = d.threads.find((t) => t.id === threadId);
+    if (!th) throw new Error("ไม่พบห้องแชทนี้");
+    if (!photo.startsWith("data:image/")) throw new Error("ไฟล์ไม่ถูกต้อง");
+    d.messages.push({ id: uid("msg"), threadId, senderId: ME_ID, text: "", at: nowIso(), photo });
+    th.lastMessage = "ส่งรูปภาพ";
     th.lastAt = nowIso();
     commit();
   },
@@ -3779,7 +3830,7 @@ export const data: DataSource = {
     if (!q) return ok({ stores: [], menuItems: [], listings: [], activities: [] });
     const has = (...s: (string | undefined)[]) => matchesQuery(s.filter(Boolean).join(" "), q);
     return ok({
-      stores: d.stores.filter((s) => has(s.name, s.tagline, s.location)),
+      stores: d.stores.filter((s) => has(s.name, s.tagline, s.location)).map((s) => withLiveHours(s)),
       menuItems: d.menu.filter((m) => has(m.name, m.description)).map((m) => ({ ...m, storeName: d.stores.find((s) => s.id === m.storeId)?.name ?? "" })),
       listings: visible(d.listings, (l) => l.sellerId).filter((l) => has(l.title, l.description)),
       activities: d.activities.filter((a) => has(a.title, a.description, a.place)),

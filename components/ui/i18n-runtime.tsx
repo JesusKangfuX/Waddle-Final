@@ -3,6 +3,15 @@
 import { useEffect } from "react";
 import { getPrefs } from "@/lib/prefs";
 
+/** โหมดอังกฤษ: เริ่มโหลดตัวแปล + พจนานุกรมทันทีที่สคริปต์นี้โหลด (ขนานกับ hydrate) แทนที่จะรอหลัง hydrate */
+const early =
+  typeof window !== "undefined" && getPrefs().lang === "en"
+    ? import("@/lib/i18n/dom").then((m) => {
+        void m.preloadDict();
+        return m;
+      })
+    : null;
+
 /**
  * เปิดตัวแปลภาษาอังกฤษหลัง hydrate (D-110) — ภาษาไทยไม่โหลดอะไรเพิ่ม
  * เปลี่ยนภาษาที่หน้า ตั้งค่า → โหลดหน้าใหม่ (lib/i18n/dom.ts ทำงานตั้งแต่ต้นหน้า)
@@ -15,7 +24,7 @@ export function I18nRuntime() {
       root.removeAttribute("data-i18n");
       return;
     }
-    import("@/lib/i18n/dom")
+    (early ?? import("@/lib/i18n/dom"))
       .then((m) => m.startTranslator({ write: en }))
       .catch(() => undefined)
       .finally(() => root.removeAttribute("data-i18n"));

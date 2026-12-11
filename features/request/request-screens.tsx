@@ -283,7 +283,7 @@ export function NewRequestScreen() {
       requestCategory: category,
       title: isPrint
         ? isDocPrint
-          ? `${/^ปริ้น/.test(name) ? name : `ปริ้น${name}`} (${pagesNum} หน้า${copies > 1 ? ` × ${copies} ชุด` : ""})`
+          ? `${/^ปริ้น/.test(name) ? name : `ปริ้น ${name}`} (${pagesNum} หน้า${copies > 1 ? ` × ${copies} ชุด` : ""})`
           : `${/^(ปริ้น|พิมพ์)/.test(name) ? name : `พิมพ์${name}`} (${prodDef.label}${size && !isOtherPrint ? ` ${size.label}` : ""}${copies > 1 ? ` × ${copies}` : ""})`
         : name,
       pickup,

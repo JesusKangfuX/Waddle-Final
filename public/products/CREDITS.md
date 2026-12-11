@@ -20,3 +20,4 @@
 | badminton.jpg | ไม้แบดมินตัน | Free badminton racket shuttlecock grass | - | CC0 1.0 | https://www.rawpixel.com/image/5912643/image-public-domain-blue-green |
 | calculator.jpg | เครื่องคิดเลข | calculator-scientific | pixellaphoto | CC0 1.0 | https://www.flickr.com/photos/137643065@N06/24218253912 |
 | books.jpg | หนังสือ | Apple Textbooks | Michal Jarmoluk | CC0 1.0 | https://stocksnap.io/photo/apple-textbooks-NAOWFGI5EF |
+| fan.jpg | พัดลมตั้งโต๊ะ | Isolated electrical fan | - | CC0 1.0 | https://www.rawpixel.com/image/5901123/photo-image-public-domain-table-free |

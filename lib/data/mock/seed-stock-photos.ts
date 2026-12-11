@@ -249,6 +249,9 @@ const POOL: Record<string, number> = {
   yogurtblend: 2,
 };
 
+/** ชนิดที่รูปแรก (ไม่มีเลขต่อท้าย) ไม่ตรงกับชื่อชนิด */
+const SKIP_FIRST = new Set(["omelet"]);
+
 export function applyStockPhotos(menu: MenuItem[]): void {
   // รูปที่คนละเมนูในร้านเดียวกันใช้ร่วมกัน → ปล่อยให้จับคู่ใหม่ตามชื่อ (ถ้าไม่มีกฎ ก็คงรูปเดิม)
   const shared = new Set<string>();
@@ -274,7 +277,9 @@ export function applyStockPhotos(menu: MenuItem[]): void {
       idx = names.length - 1;
       seen.set(key, names);
     }
-    const k = idx % (POOL[type] ?? 1);
+    // รูปแรกของบางชนิดไม่ตรงชื่อ (omelet.webp = ข้าวกะเพราไข่ข้น) → ข้ามรูปแรก ใช้ _2 เป็นต้นไป
+    const skip = SKIP_FIRST.has(type) ? 1 : 0;
+    const k = (idx % Math.max(1, (POOL[type] ?? 1) - skip)) + skip;
     m.photo = `/food/stock/${k === 0 ? type : `${type}_${k + 1}`}.webp`;
   }
 }

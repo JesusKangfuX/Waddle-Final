@@ -4,14 +4,17 @@ import { useSyncExternalStore } from "react";
 
 /** การตั้งค่าเฉพาะเครื่อง (ไม่ผ่าน lib/data เพราะไม่ใช่ข้อมูลบริการ) */
 export type Lang = "th" | "en";
+/** ธีมสี: ตามเครื่อง | สว่าง | มืด — สคริปต์ใน app/layout.tsx อ่านคีย์นี้ก่อนหน้าโหลด (กันหน้าขาวแวบ) */
+export type Theme = "system" | "light" | "dark";
 export type Prefs = {
+  theme: Theme;
   reduceMotion: boolean;
   /** ภาษาที่แสดง (D-110) — สคริปต์ใน app/layout.tsx อ่านคีย์นี้ตรง ๆ ก่อนหน้าโหลด */
   lang: Lang;
 };
 
 const KEY = "modhiw-prefs-v1";
-const DEFAULT_PREFS: Prefs = { reduceMotion: false, lang: "en" };
+const DEFAULT_PREFS: Prefs = { reduceMotion: false, lang: "en", theme: "system" };
 
 let current: Prefs = DEFAULT_PREFS;
 let loaded = false;

@@ -274,8 +274,8 @@ export function AntJobScreen() {
   const shop = Boolean(store?.ownerId && store.ownerId === task.antId);
   const market = task.kind === "market";
   const errand = !freelance && !shop;
-  // งานบริการ (ช่วยยกของ/ต่อคิว) ไม่มีของให้ส่ง → ใช้คำว่า "ทำงานเสร็จ"
-  const service = task.kind === "custom" && (task.requestCategory === "carry" || task.requestCategory === "queue");
+  // งานบริการ (ช่วยยกของ/ต่อคิว/งานอื่น ๆ ที่ไม่มีค่าของ เช่น ถ่ายรูป) ไม่มีของให้ส่ง → ใช้คำว่า "ทำงานเสร็จ"
+  const service = task.kind === "custom" && (task.requestCategory === "carry" || task.requestCategory === "queue" || (task.requestCategory === "other" && !(task.itemsTotal > 0)));
   const receiptDue = !freelance && !shop && !market && task.status === "in_progress" && !task.receipt && task.itemsTotal > 0 && ["custom", "parcel", "gift"].includes(task.kind);
   const client = freelance ? "ผู้จ้าง" : shop ? "ลูกค้า" : "คนฝาก";
   const revealed = mine && contactRevealed(task.status);
@@ -357,7 +357,7 @@ export function AntJobScreen() {
 
         {mine && task.status === "awaiting_payment" ? (
           <Notice tone="warn" title={`รอ${client}ชำระเงินก่อน`}>
-            {`${freelance ? "ยังไม่ต้องเริ่มทำ" : shop ? "ยังไม่ต้องเตรียมของ" : market ? "ยังไม่ต้องไปรับของ" : "ยังไม่ต้องออกไปซื้อของหรือรับของ"} เมื่อ${client}จ่ายแล้ว (ระบบถือเงินไว้) ปุ่ม “${shop ? "เริ่มเตรียมของ" : "เริ่มงาน"}” จะกดได้`}
+            {`${freelance || service ? "ยังไม่ต้องเริ่มทำ" : shop ? "ยังไม่ต้องเตรียมของ" : market ? "ยังไม่ต้องไปรับของ" : "ยังไม่ต้องออกไปซื้อของหรือรับของ"} เมื่อ${client}จ่ายแล้ว (ระบบถือเงินไว้) ปุ่ม “${shop ? "เริ่มเตรียมของ" : "เริ่มงาน"}” จะกดได้`}
           </Notice>
         ) : null}
         {mine && task.status === "paid" ? (

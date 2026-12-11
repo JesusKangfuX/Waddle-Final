@@ -18,6 +18,7 @@ import { StickyAction } from "@/components/ui/mobile-frame";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 import { cn } from "@/lib/utils";
+import { dataSourceMode } from "@/lib/supabase/env";
 
 /** จุดเด่นที่กดเลือกได้ — งานในมอ (ส่งของ) กับงานฟรีแลนซ์ (ส่งงาน) วัดกันคนละเรื่อง */
 const TAGS = {
@@ -37,7 +38,15 @@ export function ReviewScreen() {
   const [comment, setComment] = useState("");
   const [tried, setTried] = useState(false);
   const submit = useMutation(data.submitReview);
+  const submitStore = useMutation(data.submitStoreReview);
   const freelance = task?.kind === "freelance";
+  // ออเดอร์ร้านที่คนรับงานคนอื่นไปรับให้ → รีวิวร้านแยกจากคนรับงาน (ร้านส่งเองไม่ต้องแยก)
+  const storeId = task?.storeId;
+  const { data: store } = useQuery(storeId ? `store:${storeId}` : null, () => data.getStore(storeId ?? ""));
+  const rateStore = Boolean(dataSourceMode() === "mock" && store && task?.antId && store.ownerId !== task.antId && !task.storeReview);
+  const [storeRating, setStoreRating] = useState(0);
+  const [storeComment, setStoreComment] = useState("");
+  const storeOnly = Boolean(task?.review && rateStore);
 
   if (loading && !task) return <PageSkeleton />;
   // หน้ารีวิวไม่มีเมนูล่าง → ทุกสถานะต้องมีทางกลับ
@@ -50,39 +59,35 @@ export function ReviewScreen() {
     return (
       <>
         <TopBar title="รีวิว" backHref={task ? `/tasks/${task.id}` : "/tasks"} />
-        <EmptyState
-          goose="error"
-          title="รีวิวงานนี้ไม่ได้"
-          description={freelance ? "รีวิวได้หลังคุณกด “อนุมัติงาน” และโอนเงินให้ฟรีแลนซ์ครบแล้ว" : "รีวิวได้เมื่อคุณกด “ได้รับของแล้ว” และโอนเงินให้คนรับงานแล้ว"}
-          action={back}
-        />
+        <EmptyState goose="error" title="รีวิวงานนี้ไม่ได้" description={freelance ? "รีวิวได้หลังคุณกด “อนุมัติงาน” และโอนเงินให้ฟรีแลนซ์ครบแล้ว" : "รีวิวได้เมื่อคุณกด “ได้รับของแล้ว” และโอนเงินให้คนรับงานแล้ว"} action={back} />
       </>
     );
-  if (task.review)
+  if (task.review && !storeOnly)
     return (
       <>
         <TopBar title="รีวิว" backHref={`/tasks/${task.id}`} />
-        <EmptyState
-          goose="success"
-          title="รีวิวแล้ว ขอบคุณมาก"
-          description={freelance ? "รีวิวของคุณขึ้นบนหน้าบริการของฟรีแลนซ์แล้ว ช่วยให้คนอื่นเลือกได้มั่นใจขึ้น" : "รีวิวของคุณช่วยให้คนอื่นมั่นใจเวลาฝากงาน"}
-          action={back}
-        />
+        <EmptyState goose="success" title="รีวิวแล้ว ขอบคุณมาก" description={freelance ? "รีวิวของคุณขึ้นบนหน้าบริการของฟรีแลนซ์แล้ว ช่วยให้คนอื่นเลือกได้มั่นใจขึ้น" : "รีวิวของคุณช่วยให้คนอื่นมั่นใจเวลาฝากงาน"} action={back} />
       </>
     );
 
   const send = async () => {
     setTried(true);
-    if (!rating) return revealFirstError("แตะดาวให้คะแนนก่อนส่งรีวิว");
-    const text = [tags.join(" · "), comment.trim()].filter(Boolean).join(" — ");
-    if (!(await submit.mutate(task.id, rating, text)).ok) return;
+    if (storeOnly) {
+      if (!storeRating) return revealFirstError("แตะดาวให้คะแนนร้านก่อนส่งรีวิว");
+    } else {
+      if (!rating) return revealFirstError("แตะดาวให้คะแนนก่อนส่งรีวิว");
+      const text = [tags.join(" · "), comment.trim()].filter(Boolean).join(" — ");
+      if (!(await submit.mutate(task.id, rating, text)).ok) return;
+    }
+    // คะแนนร้านไม่บังคับ (ตอนรีวิวคนรับงานพร้อมกัน)
+    if (rateStore && storeRating && !(await submitStore.mutate(task.id, storeRating, storeComment.trim())).ok) return;
     toast("ขอบคุณสำหรับรีวิว", "success");
     router.replace(`/tasks/${task.id}`);
   };
 
   return (
     <FlowPage
-      title={freelance ? "รีวิวฟรีแลนซ์" : "รีวิวคนรับงาน"}
+      title={storeOnly ? "รีวิวร้าน" : freelance ? "รีวิวฟรีแลนซ์" : "รีวิวคนรับงาน"}
       subtitle={task.title}
       goose="success"
       intro={
@@ -93,7 +98,7 @@ export function ReviewScreen() {
       }
       action={
         <StickyAction>
-          <Button size="lg" className="w-full" onClick={send} loading={submit.pending}>
+          <Button size="lg" className="w-full" onClick={send} loading={submit.pending || submitStore.pending}>
             ส่งรีวิว
           </Button>
           <Button asChild variant="ghost" className="mt-1 w-full">
@@ -102,49 +107,74 @@ export function ReviewScreen() {
         </StickyAction>
       }
     >
-      {ant ? (
-        <div className="flex flex-col items-center gap-2 py-2">
-          <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} size="lg" verified={ant.verified} />
-          <p className="text-lg font-bold">{ant.name}</p>
-        </div>
+      {storeOnly ? null : (
+        <>
+          {ant ? (
+            <div className="flex flex-col items-center gap-2 py-2">
+              <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} size="lg" verified={ant.verified} />
+              <p className="text-lg font-bold">{ant.name}</p>
+            </div>
+          ) : null}
+          <fieldset className="flex flex-col items-center gap-2">
+            <legend className="sr-only">ให้คะแนน 1 ถึง 5 ดาว</legend>
+            <div role="radiogroup" aria-label="คะแนน" aria-invalid={tried && !rating} className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === n}
+                  aria-label={`${n} ดาว`}
+                  onClick={() => setRating(n)}
+                  className="grid size-12 place-items-center rounded-full outline-none"
+                >
+                  <StarGlyph on={n <= rating} className="text-[34px] transition-all" />
+                </button>
+              ))}
+            </div>
+            <p className={cn("min-h-6 text-sm font-semibold", tried && !rating ? "text-red-700" : "text-ink-soft")} role={tried && !rating ? "alert" : undefined}>
+              {rating ? LABELS[rating] : tried ? "แตะดาวเพื่อให้คะแนนก่อน" : "แตะดาวเพื่อให้คะแนน"}
+            </p>
+          </fieldset>
+          <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="จุดเด่น">
+            {TAGS[freelance ? "freelance" : "errand"].map((t) => (
+              <Chip key={t} selected={tags.includes(t)} onClick={() => setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]))}>
+                {t}
+              </Chip>
+            ))}
+          </div>
+          <Field label="เล่าเพิ่มเติม" htmlFor="review-text" optional>
+            <Textarea id="review-text" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={200} placeholder={freelance ? "เช่น งานตรงบรีฟ แก้ไว คุยง่าย" : "เช่น มาเร็ว ห่อดีมาก"} />
+          </Field>
+        </>
+      )}
+      {rateStore && store ? (
+        <section aria-labelledby="store-review" className={cn("flex flex-col items-center gap-2", !storeOnly && "mt-2 border-t border-line pt-5")}>
+          <h2 id="store-review" className="text-base font-bold text-ink">
+            {`ให้คะแนนร้าน ${store.name}`}
+          </h2>
+          <p className="text-center text-sm text-ink-muted">{storeOnly ? "คะแนนร้านแยกจากคนรับงาน — รสชาติ ความครบ และแพ็กเกจของร้าน" : "ไม่บังคับ · คะแนนร้านแยกจากคนรับงาน — รสชาติ ความครบ และแพ็กเกจของร้าน"}</p>
+          <div role="radiogroup" aria-label="คะแนนร้าน" aria-invalid={storeOnly && tried && !storeRating} className="flex gap-2">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={storeRating === n}
+                aria-label={`ร้าน ${n} ดาว`}
+                onClick={() => setStoreRating(n)}
+                className="grid size-11 place-items-center rounded-full outline-none"
+              >
+                <StarGlyph on={n <= storeRating} className="text-[28px] transition-all" />
+              </button>
+            ))}
+          </div>
+          <p className="min-h-5 text-sm font-semibold text-ink-soft">{storeRating ? LABELS[storeRating] : ""}</p>
+          <Field label="รีวิวร้าน" htmlFor="store-review-text" optional className="w-full">
+            <Textarea id="store-review-text" value={storeComment} onChange={(e) => setStoreComment(e.target.value)} maxLength={200} placeholder="เช่น อร่อย ให้เยอะ แพ็กดี" />
+          </Field>
+        </section>
       ) : null}
-      <fieldset className="flex flex-col items-center gap-2">
-        <legend className="sr-only">ให้คะแนน 1 ถึง 5 ดาว</legend>
-        <div role="radiogroup" aria-label="คะแนน" aria-invalid={tried && !rating} className="flex gap-2">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={rating === n}
-              aria-label={`${n} ดาว`}
-              onClick={() => setRating(n)}
-              className="grid size-12 place-items-center rounded-full outline-none"
-            >
-              <StarGlyph on={n <= rating} className="text-[34px] transition-all" />
-            </button>
-          ))}
-        </div>
-        <p className={cn("min-h-6 text-sm font-semibold", tried && !rating ? "text-red-700" : "text-ink-soft")} role={tried && !rating ? "alert" : undefined}>
-          {rating ? LABELS[rating] : tried ? "แตะดาวเพื่อให้คะแนนก่อน" : "แตะดาวเพื่อให้คะแนน"}
-        </p>
-      </fieldset>
-      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="จุดเด่น">
-        {TAGS[freelance ? "freelance" : "errand"].map((t) => (
-          <Chip key={t} selected={tags.includes(t)} onClick={() => setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]))}>
-            {t}
-          </Chip>
-        ))}
-      </div>
-      <Field label="เล่าเพิ่มเติม" htmlFor="review-text" optional>
-        <Textarea
-          id="review-text"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          maxLength={200}
-          placeholder={freelance ? "เช่น งานตรงบรีฟ แก้ไว คุยง่าย" : "เช่น มาเร็ว ห่อดีมาก"}
-        />
-      </Field>
     </FlowPage>
   );
 }

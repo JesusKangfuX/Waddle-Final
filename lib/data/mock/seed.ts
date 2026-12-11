@@ -42,6 +42,7 @@ import type {
   WalletEntry,
 } from "@/lib/data/types";
 import { createFreelanceSeed } from "@/lib/data/mock/seed-freelance";
+import { SEED_LISTING_PHOTOS } from "@/lib/data/listing-photos";
 import { createCanteenSeed } from "@/lib/data/mock/seed-canteen";
 
 export type DB = {
@@ -86,7 +87,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 70;
+export const DB_VERSION = 74;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -521,6 +522,7 @@ export function createSeed(now: number = Date.now()): DB {
       optionGroups: [],
     },
     { id: "m-14", photo: "/products/banana-cake.jpg", storeId: "st-sweet", name: "เค้กกล้วยหอม", description: "ชิ้นใหญ่ นุ่มชุ่ม", price: 35, section: "เค้ก", art: "dessert", optionGroups: [] },
+    { id: "m-14b", photo: "/products/brownie.jpg", storeId: "st-sweet", name: "บราวนี่", description: "หนึบ เข้มช็อกโกแลต", price: 35, section: "เค้ก", art: "dessert", optionGroups: [] },
     {
       id: "m-ck1",
       photo: "/products/cookie.jpg",
@@ -1081,6 +1083,9 @@ export function createSeed(now: number = Date.now()): DB {
     },
     { ...listing("l-16", "u-ploy", "เค้กกล้วยหอมชิ้นใหญ่", 30, "new", "snack", "หอมกล้วย นุ่มชุ่ม ไม่ใส่สารกันบูด", "pp-library", "sky", 60 * 9), soldCount: 23, art: "dessert", photo: "/products/banana-cake.jpg" },
   ];
+
+  // รูปสินค้าตัวอย่าง: map เดียวกับฝั่ง Supabase (lib/data/listing-photos.ts)
+  for (const l of listings) if (!l.photo && SEED_LISTING_PHOTOS[l.id]) l.photo = SEED_LISTING_PHOTOS[l.id];
 
   const activities: Activity[] = [
     {

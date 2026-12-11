@@ -40,6 +40,8 @@ export function buildMarketItems(src: MarketSource, opts: MarketQuery = {}, now:
       href: `/market/${l.id}`,
       tone: l.tone,
       art: l.art,
+      pic: l.pic,
+      photo: l.photo,
       soldCount: l.soldCount ?? 0,
       createdAt: l.createdAt,
       newSeller: isNew(l.sellerId),
@@ -64,6 +66,8 @@ export function buildMarketItems(src: MarketSource, opts: MarketQuery = {}, now:
         href: `/food/${st.id}/${m.id}`,
         tone: st.tone,
         art: m.art,
+        pic: m.pic,
+        photo: m.photo,
         soldCount: m.soldCount ?? 0,
         createdAt: m.createdAt ?? st.createdAt ?? "2000-01-01T00:00:00.000Z",
         newSeller: isNew(st.ownerId, st.createdAt),
@@ -82,10 +86,6 @@ export function buildMarketItems(src: MarketSource, opts: MarketQuery = {}, now:
     .filter((i) => !opts.sellerId || i.sellerId === opts.sellerId)
     .filter((i) => !q || i.title.toLowerCase().includes(q) || (i.shopName ?? "").toLowerCase().includes(q));
   const byNew = (a: MarketItem, b: MarketItem) => b.createdAt.localeCompare(a.createdAt);
-  items = items.sort(
-    (a, b) =>
-      Number(a.status === "soldout") - Number(b.status === "soldout") ||
-      (opts.sort === "new" ? byNew(a, b) : b.soldCount - a.soldCount || byNew(a, b)),
-  );
+  items = items.sort((a, b) => Number(a.status === "soldout") - Number(b.status === "soldout") || (opts.sort === "new" ? byNew(a, b) : b.soldCount - a.soldCount || byNew(a, b)));
   return opts.limit ? items.slice(0, opts.limit) : items;
 }

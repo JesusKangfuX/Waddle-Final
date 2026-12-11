@@ -71,6 +71,8 @@ export const tasksPart: Pick<
   | "demoRunnerWithdraw"
   | "openDispute"
   | "submitReview"
+  | "submitStoreReview"
+  | "listStoreReviews"
   | "simulateNext"
   | "listOpenJobs"
   | "listMyJobs"
@@ -88,11 +90,11 @@ export const tasksPart: Pick<
     sweepInBackground();
     const uid = await currentUserId();
     if (!uid) return [];
-    const [{ data }, blocked] = await Promise.all([
-      sb().from("task_view").select("*").eq("requester_id", uid).order("created_at", { ascending: false }),
-      myBlockedIds(uid),
-    ]);
-    return (data ?? []).map((r) => mapTask(r as Row)).filter((t) => !blocked.has(t.antId ?? "")).sort(byNewest);
+    const [{ data }, blocked] = await Promise.all([sb().from("task_view").select("*").eq("requester_id", uid).order("created_at", { ascending: false }), myBlockedIds(uid)]);
+    return (data ?? [])
+      .map((r) => mapTask(r as Row))
+      .filter((t) => !blocked.has(t.antId ?? ""))
+      .sort(byNewest);
   },
 
   async getTask(id) {
@@ -155,6 +157,14 @@ export const tasksPart: Pick<
   async openDispute(id, reason, detail) {
     await rpc("open_dispute", { p_task: id, p_reason: reason, p_detail: detail });
   },
+  // รีวิวร้านแยกจากรีวิวคนรับงาน: ฐานจริงยังไม่มีตารางรีวิวร้าน → หน้าจอซ่อนส่วนนี้ในโหมด supabase
+  async submitStoreReview() {
+    throw new Error("ยังรีวิวร้านแยกไม่ได้ในเวอร์ชันนี้");
+  },
+  async listStoreReviews() {
+    return [];
+  },
+
   async submitReview(id, rating, comment) {
     await rpc("submit_review", { p_task: id, p_rating: rating, p_comment: comment });
   },
@@ -253,13 +263,7 @@ export const requestsPart: Pick<
   async listRequestBoard() {
     sweepInBackground();
     const uid = await currentUserId();
-    let q = sb()
-      .from("service_requests")
-      .select("*")
-      .eq("status", "open")
-      .eq("category", "borrow")
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false });
+    let q = sb().from("service_requests").select("*").eq("status", "open").eq("category", "borrow").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
     if (uid) q = q.neq("requester_id", uid);
     const [{ data }, blocked] = await Promise.all([q, myBlockedIds(uid)]);
     return (data ?? []).map((r) => mapRequest(r as Row)).filter((r) => !blocked.has(r.requesterId));
@@ -345,15 +349,7 @@ function headQuery(table: string) {
   return sb().from(table).select("*", { count: "exact", head: true });
 }
 
-export const adminPart: Pick<
-  DataSource,
-  | "listModerationLog"
-  | "getAdminStats"
-  | "listDisputes"
-  | "listReports"
-  | "resolveDispute"
-  | "setReportStatus"
-> = {
+export const adminPart: Pick<DataSource, "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "setReportStatus"> = {
   async listModerationLog() {
     const { data } = await sb().from("moderation_log").select("*").order("at", { ascending: false }).limit(200);
     return (data ?? []).map((r) => mapModerationLog(r as Row));
@@ -374,9 +370,7 @@ export const adminPart: Pick<
 
   async listDisputes() {
     const { data } = await sb().from("task_view").select("*").not("dispute", "is", null);
-    return (data ?? [])
-      .map((r) => mapTask(r as Row))
-      .sort((a, b) => (b.dispute?.openedAt ?? "").localeCompare(a.dispute?.openedAt ?? ""));
+    return (data ?? []).map((r) => mapTask(r as Row)).sort((a, b) => (b.dispute?.openedAt ?? "").localeCompare(a.dispute?.openedAt ?? ""));
   },
 
   async listReports() {

@@ -30,6 +30,8 @@ import { currentMilestone, DeliveryHistory, FreelanceBrief, ReviewWorkCard } fro
 import { EditTaskSheet, useRepost } from "@/features/tasks/tasks-screen";
 import { StepTrack } from "@/components/ui/task-card";
 import { cn } from "@/lib/utils";
+import { dataSourceMode } from "@/lib/supabase/env";
+import { ReorderButton } from "@/features/food/reorder-button";
 
 type Confirm = null | "cancel" | "replace" | "received";
 
@@ -290,6 +292,17 @@ export function TrackerScreen() {
               <p className="text-sm text-ink-muted">รีวิวของคุณ</p>
               <RatingStars value={task.review.rating} size="md" />
               {task.review.comment ? <p className="text-ink">{task.review.comment}</p> : null}
+              {task.storeReview ? (
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
+                  รีวิวร้าน <RatingStars value={task.storeReview.rating} />
+                </p>
+              ) : task.storeId && mine && task.fee > 0 && dataSourceMode() === "mock" ? (
+                <Button asChild size="sm" variant="soft" className="mt-2">
+                  <Link href={`/tasks/${task.id}/review`}>
+                    <StarGlyph className="text-[16px]" /> รีวิวร้าน
+                  </Link>
+                </Button>
+              ) : null}
             </Card>
           ) : task.antId ? (
             <Button asChild size="lg">
@@ -299,6 +312,7 @@ export function TrackerScreen() {
             </Button>
           ) : null
         ) : null}
+        {mine ? <ReorderButton task={task} /> : null}
         {task.status === "disputed" && task.dispute ? (
           <Card tone="red" className="p-4 text-sm text-ink-soft">
             <p className="font-bold text-ink">แจ้งปัญหาเมื่อ {clock(task.dispute.openedAt)}</p>
@@ -340,7 +354,7 @@ export function TrackerScreen() {
             <Ban className="size-6 shrink-0 text-sun-700" aria-hidden />
             <p className="flex-1 text-sm text-ink-soft">
               <b className="block text-ink">จ่ายเงินแล้ว ยกเลิกเองไม่ได้</b>
-              ทักแชทบอก{runnerWord}ให้กดยกเลิกงานให้ {task.status === "awaiting_payment" ? "" : "ระบบคืนเงินเต็มจำนวนทันทีที่ยกเลิก"}
+              {`ทักแชทบอก${runnerWord}ให้กดยกเลิกงานให้${task.status === "awaiting_payment" ? "" : " · ระบบคืนเงินเต็มจำนวนทันทีที่ยกเลิก"}`}
             </p>
             {task.threadId ? (
               <Button size="sm" variant="secondary" onClick={() => router.push(`/chat/${task.threadId}`)}>
@@ -369,9 +383,7 @@ export function TrackerScreen() {
             ) : null}
             {canReplace && task.status === "paid" ? (
               // จ่ายแล้วยกเลิกเองไม่ได้ (D-118) → บอกทางที่ได้เงินคืน: เปลี่ยนคนรับงาน = คืนเงินเต็ม แล้วงานกลับขึ้นบอร์ด
-              <p className="col-span-2 text-xs text-ink-muted">
-                จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)
-              </p>
+              <p className="col-span-2 text-xs text-ink-muted">จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)</p>
             ) : null}
           </div>
         ) : null}

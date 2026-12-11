@@ -12,7 +12,7 @@ const MAX_SIDE = 1280;
  * โหมด supabase: ตัวต่อข้อมูลอัปโหลด data URL นี้เข้า Storage เอง · โหมด mock: เก็บไว้ตามเดิม
  * ถ้าเบราว์เซอร์เปิดไฟล์ไม่ได้ (เช่น HEIC บน Chrome) ส่งไฟล์เดิมไป — server ตรวจชนิด/ขนาดให้
  */
-async function toDataUrl(file: File): Promise<string> {
+export async function toDataUrl(file: File): Promise<string> {
   const raw = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -85,24 +85,11 @@ export function PhotoInput({
         {label}
         {optional ? <span className="ml-1 font-normal text-ink-muted">(ไม่บังคับ)</span> : null}
       </span>
-      <input
-        ref={ref}
-        id={id}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        aria-labelledby={`${id}-label`}
-        onChange={(e) => void pick(e.target.files?.[0])}
-      />
+      <input ref={ref} id={id} type="file" accept="image/*" capture="environment" className="sr-only" aria-labelledby={`${id}-label`} onChange={(e) => void pick(e.target.files?.[0])} />
       {value ? (
         <div className="flex min-h-14 items-center gap-3 rounded-md border border-grass-500 bg-grass-100 px-4">
           {isImage ? (
-            <span
-              aria-hidden
-              className="size-10 shrink-0 rounded border border-line bg-white bg-cover bg-center"
-              style={{ backgroundImage: `url("${value}")` }}
-            />
+            <span aria-hidden className="size-10 shrink-0 rounded border border-line bg-white bg-cover bg-center" style={{ backgroundImage: `url("${value}")` }} />
           ) : (
             <CheckCircle2 className="size-5 shrink-0 text-grass-700" aria-hidden />
           )}

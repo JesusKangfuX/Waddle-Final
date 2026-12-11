@@ -1,5 +1,6 @@
 "use client";
 
+import { say } from "@/lib/i18n/say";
 import { kindOfStore, menuKindOf, NOTE_PLACEHOLDER, QUICK_NOTES } from "@/lib/menu-kind";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -235,7 +236,7 @@ export function ItemScreen() {
                   ) : null}
                 </div>
               ) : null}
-              {item.allergens ?? store?.allergens ? (
+              {(item.allergens ?? store?.allergens) ? (
                 <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
                   <span>
@@ -263,11 +264,9 @@ export function ItemScreen() {
           <p className="mt-1 font-display text-2xl font-bold">{item.custom ? "ตามงบที่เลือก" : baht(item.price)}</p>
           {/* ร้านกรอกไว้ตอนเปิดร้าน/ลงเมนู แต่เดิมไม่ขึ้นในหน้าสินค้า → คนแพ้อาหารต้องรู้ก่อนกดสั่ง */}
           {item.soldOut || item.stock !== undefined ? (
-            <p className={cn("mt-1 text-sm font-semibold", item.soldOut ? "text-red-700" : "text-ink-soft")}>
-              {item.soldOut ? "หมดแล้ว" : `เหลือ ${item.stock} ชิ้น`}
-            </p>
+            <p className={cn("mt-1 text-sm font-semibold", item.soldOut ? "text-red-700" : "text-ink-soft")}>{item.soldOut ? "หมดแล้ว" : `เหลือ ${item.stock} ชิ้น`}</p>
           ) : null}
-          {item.allergens ?? store?.allergens ? (
+          {(item.allergens ?? store?.allergens) ? (
             <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
               <span>
@@ -295,7 +294,8 @@ export function ItemScreen() {
             <div role="group" aria-label="ตัวเลือกสั่งพิเศษ" className="mb-2 flex flex-wrap gap-2">
               {QUICK_NOTES[kind].map((c) => {
                 const paid = Boolean(c.price);
-                const on = paid ? extras.includes(c.label) : note.split(" · ").includes(c.label);
+                const text = say(c.label);
+                const on = paid ? extras.includes(c.label) : note.split(" · ").some((x) => x.trim() === text || x.trim() === c.label);
                 return (
                   <Chip
                     key={c.label}
@@ -308,7 +308,8 @@ export function ItemScreen() {
                           .split(" · ")
                           .map((x) => x.trim())
                           .filter(Boolean);
-                        const next = parts.includes(c.label) ? parts.filter((x) => x !== c.label) : [...parts, c.label];
+                        const has = (x: string) => x === text || x === c.label;
+                        const next = parts.some(has) ? parts.filter((x) => !has(x)) : [...parts, text];
                         return next.join(" · ").slice(0, 120);
                       });
                     }}
@@ -334,7 +335,7 @@ export function ItemScreen() {
         onOpenChange={setConfirmReplace}
         tone="primary"
         title="สั่งได้ทีละสถานที่"
-        description={`“${store?.name ?? "ร้านนี้"}” อยู่คนละที่กับ${cartStore?.name ? ` “${cartStore.name}”` : "ของในตะกร้า"} สั่งได้ทีละสถานที่ · ไปสั่งตะกร้าเดิมให้เสร็จก่อน หรือเริ่มตะกร้าใหม่ (ของเดิมในตะกร้าจะถูกล้าง)`}
+        description={`“${store?.name ?? "ร้านนี้"}” อยู่คนละที่กับ ${cartStore?.name ? `“${cartStore.name}”` : "ของในตะกร้า"} สั่งได้ทีละสถานที่ · ไปสั่งตะกร้าเดิมให้เสร็จก่อน หรือเริ่มตะกร้าใหม่ (ของเดิมในตะกร้าจะถูกล้าง)`}
         confirmLabel="เริ่มตะกร้าใหม่"
         cancelLabel="เก็บตะกร้าเดิม"
         onConfirm={() => addToCart(true)}

@@ -194,7 +194,17 @@ export type NewShopInput = {
   allergens?: string;
 };
 
-export type NewProductInput = { name: string; description: string; price: number; stock: number; allergens?: string; photo?: string; section?: string; /** ตัวเลือกให้ลูกค้าเลือก 1 อย่าง เช่น ขนาด/รส (อย่างน้อย 2 ตัวเลือก) */ optionGroupName?: string; optionNames?: string[] };
+export type NewProductInput = {
+  name: string;
+  description: string;
+  price: number;
+  stock: number;
+  allergens?: string;
+  photo?: string;
+  section?: string;
+  /** ตัวเลือกให้ลูกค้าเลือก 1 อย่าง เช่น ขนาด/รส (อย่างน้อย 2 ตัวเลือก) */ optionGroupName?: string;
+  optionNames?: string[];
+};
 
 export type NewListingInput = {
   title: string;
@@ -287,6 +297,10 @@ export interface DataSource {
   demoRunnerWithdraw(id: string): Promise<void>;
   openDispute(id: string, reason: DisputeReason, detail: string): Promise<void>;
   submitReview(id: string, rating: number, comment: string): Promise<void>;
+  /** รีวิวร้านของออเดอร์นี้ (แยกจากรีวิวคนรับงาน) · โหมด supabase ยังไม่รองรับ */
+  submitStoreReview(taskId: string, rating: number, comment: string): Promise<void>;
+  /** รีวิวของร้าน (ใหม่สุดก่อน) */
+  listStoreReviews(storeId: string): Promise<Review[]>;
   /** DEMO: เลื่อนสถานะแทนอีกฝ่าย (ผู้ทดสอบมีบัญชีเดียว) */
   simulateNext(id: string): Promise<void>;
 
@@ -482,6 +496,8 @@ export interface DataSource {
   /** ตั้งชื่อเล่นให้ผู้ใช้ (เห็นเฉพาะฉัน) — ส่งค่าว่างเพื่อลบ */
   setNickname(userId: string, nickname: string): Promise<void>;
   sendVoiceMessage(threadId: string, voice: { durationSec: number; src?: string }): Promise<void>;
+  /** ส่งรูปในแชท · โหมด supabase ยังไม่รองรับ (ยังไม่มีคอลัมน์รูปในตาราง messages) — หน้าแชทซ่อนปุ่มเอง */
+  sendPhotoMessage(threadId: string, photo: string): Promise<void>;
   openThread(target: { listingId?: string; lostFoundId?: string; userId: string; title: string }): Promise<string>;
 
   // จ้างฟรีแลนซ์ (เลือกคนตามฝีมือ · ทำออนไลน์หรือนัดเจอ)
