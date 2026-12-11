@@ -102,7 +102,7 @@ check((await visible("ยังไม่มีประวัติงานใ�
 await go("/settings");
 await page.getByRole("radio", { name: /รับงาน/ }).click();
 await wait(400);
-await dialog().getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await wait(800);
 await page.getByRole("button", { name: /จำลอง: ลูกค้าทักมาถามบริการของฉัน/ }).click();

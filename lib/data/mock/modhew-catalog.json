@@ -20,7 +20,7 @@
     { "id": "cb1-02", "name": "ร้านป้าหมี", "area": "N19", "category": "เมนูเครื่องดื่ม", "opens": "08:00", "closes": "17:00" },
     { "id": "female-dorm-01", "name": "Mr. Moustache", "area": "S6", "category": "ก๋วยเตี๋ยว", "opens": "08:00", "closes": "17:00" },
     { "id": "female-dorm-02", "name": "ร้านแม่น้องพั๊นซ์", "area": "S6", "category": "ข้าวไข่เจียว / ไข่ข้น", "opens": "08:00", "closes": "17:00" },
-    { "id": "female-dorm-04", "name": "ลุงชิคกี้", "area": "S6", "category": "ข้าวไข่ข้น / ไข่เจียว", "opens": "00:00", "closes": "02:00" },
+    { "id": "female-dorm-04", "name": "ลุงชิคกี้", "area": "S6", "category": "ข้าวไข่ข้น / ไข่เจียว", "opens": "07:00", "closes": "20:30" },
     { "id": "female-dorm-05", "name": "ร้านข้าวแกงปักษ์ใต้ ต.ปากพนัง (นครศรีฯ)", "area": "S6", "category": "จานเดียว / ของทานเล่น", "opens": "08:00", "closes": "17:00" },
     { "id": "female-dorm-07", "name": "ครัวลุงแจ๊ค", "area": "S6", "category": "ข้าว", "opens": "08:00", "closes": "17:00" },
     { "id": "female-dorm-09", "name": "ร้านน้ำหอหญิง", "area": "S6", "category": "เครื่องดื่ม", "opens": "08:00", "closes": "17:00" },

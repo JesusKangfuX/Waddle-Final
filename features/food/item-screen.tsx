@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Check, Flame, Package, TriangleAlert } from "lucide-react";
 import { data, useMutation, useQuery, type CartLineOption, type MenuOptionGroup } from "@/lib/data";
+import { nextOpenLabel } from "@/lib/store-hours";
 import { baht } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { TONE_SOFT_BG } from "@/lib/services";
@@ -327,7 +328,7 @@ export function ItemScreen() {
       <StickyAction className="flex items-center gap-3">
         <QtyStepper value={Math.min(qty, maxQty)} onChange={setQty} max={maxQty} />
         <Button size="lg" className="flex-1" onClick={submit} loading={add.pending} disabled={unavailable}>
-          {item.soldOut ? "เมนูนี้หมดแล้ว" : unavailable ? `ร้านปิดอยู่ · เปิด ${store?.openHours ?? ""}` : `ใส่ตะกร้า · ${baht(unit * Math.min(qty, maxQty))}`}
+          {item.soldOut ? "เมนูนี้หมดแล้ว" : unavailable ? `ร้านปิดอยู่ · ${nextOpenLabel(store?.openHours) ?? `เปิด ${store?.openHours ?? ""}`}` : `ใส่ตะกร้า · ${baht(unit * Math.min(qty, maxQty))}`}
         </Button>
       </StickyAction>
       <ConfirmDialog

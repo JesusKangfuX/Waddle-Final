@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Role } from "@/lib/data";
 import { Goose, type GooseState } from "@/components/goose/goose";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +53,10 @@ export function IntroSlides({ kmutt, onDone }: { kmutt: boolean; onDone: (role: 
   return (
     <div className="flex min-h-dvh flex-col px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-4">
       <div className="flex items-center justify-between">
+        {/* ย้อนกลับหน้าก่อน (เดิมไปข้างหน้าได้อย่างเดียว · D-126) */}
+        <Button variant="ghost" size="sm" onClick={() => setI(i - 1)} disabled={i === 0} aria-label="หน้าก่อน" className={cn(i === 0 && "invisible")}>
+          <ChevronLeft aria-hidden /> ย้อนกลับ
+        </Button>
         <div className="flex gap-1.5" aria-label={`หน้า ${i + 1} จาก ${SLIDES.length}`} role="img">
           {SLIDES.map((x, n) => (
             <span key={x.role} className={cn("h-2 rounded-full transition-all", n === i ? "w-6 bg-orange-500" : "w-2 bg-cream-deep")} />
@@ -95,7 +99,7 @@ export function IntroSlides({ kmutt, onDone }: { kmutt: boolean; onDone: (role: 
             ไปต่อ <ChevronRight aria-hidden />
           </Button>
         )}
-        <p className="text-center text-xs text-ink-muted">สลับโหมดได้ตลอดที่หน้าโปรไฟล์</p>
+        <p className="text-center text-xs text-ink-muted">สลับโหมดได้ตลอดที่ ฉัน › ตั้งค่า</p>
       </div>
     </div>
   );

@@ -72,7 +72,7 @@ await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await wait(500);
 await page.getByRole("radio", { name: /รับงาน/ }).click();
 await wait(400);
-await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(700);
@@ -84,7 +84,7 @@ await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await wait(500);
 await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).click();
 await wait(400);
-await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(`${base}/`, { timeout: 8000 });
 await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(700);

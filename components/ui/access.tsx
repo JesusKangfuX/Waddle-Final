@@ -9,7 +9,6 @@ import { data, useMutation, useQuery } from "@/lib/data";
 import { capabilitiesOf, capabilityTitle, CAPABILITY_TEXT, GUEST_CAPS, type Capability } from "@/lib/identity";
 import { Goose } from "@/components/goose/goose";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ArtTile } from "@/components/ui/task-art";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { TopBar } from "@/components/ui/top-bar";
@@ -167,7 +166,7 @@ export function RunnerModeNotice({ what = "รับงานหรือเส�
 
 /**
  * สลับโหมด "จ้าง/ฝากงาน | รับงาน" — อยู่ที่หน้า ตั้งค่า ที่เดียว (เฉพาะคน มจธ. · D-059)
- * กดแล้วถามยืนยันก่อนทุกครั้ง · โหมดดูจากหน้าที่อยู่ (/ant = รับงาน, / = ฝากงาน) หน้าอื่นดูจาก session.role
+ * กดแล้วสลับทันที (เดิมถามยืนยันทุกครั้ง · D-126) · โหมดดูจากหน้าที่อยู่ (/ant = รับงาน, / = ฝากงาน) หน้าอื่นดูจาก session.role
  * กดรับงานโดยไม่มีสิทธิ์ → อธิบายเหตุผล (ไม่ต้องยืนยัน เพราะสลับไม่ได้อยู่แล้ว)
  */
 export function ModeSwitch({ className, size = "md" }: { className?: string; size?: "md" | "lg" }) {
@@ -178,7 +177,6 @@ export function ModeSwitch({ className, size = "md" }: { className?: string; siz
   const setRole = useMutation(data.setRole);
   const [gate, setGate] = useState(false);
   const [gateSell, setGateSell] = useState(false);
-  const [confirm, setConfirm] = useState<Role | null>(null);
   const mode: Role = pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : pathname === "/" ? "user" : (session?.role ?? "user");
 
   const ask = (to: Role) => {
@@ -190,7 +188,8 @@ export function ModeSwitch({ className, size = "md" }: { className?: string; siz
       setGateSell(true);
       return;
     }
-    setConfirm(to);
+    // สลับทันที ไม่ถามยืนยัน (เปลี่ยนกลับได้ทันทีที่ปุ่มเดิม · toast บอกผล · D-126)
+    void go(to);
   };
   const go = async (to: Role) => {
     if (!(await setRole.mutate(to)).ok) return false;
@@ -227,22 +226,6 @@ export function ModeSwitch({ className, size = "md" }: { className?: string; siz
       </div>
       <GateSheet need="run" open={gate} onOpenChange={setGate} />
       <GateSheet need="sell" open={gateSell} onOpenChange={setGateSell} />
-      <ConfirmDialog
-        open={confirm !== null}
-        onOpenChange={(v: boolean) => (v ? undefined : setConfirm(null))}
-        tone="primary"
-        title="คุณแน่ใจไหมที่จะเปลี่ยนโหมด?"
-        description={
-          confirm === "ant"
-            ? "เปลี่ยนเป็นโหมดรับงาน: หน้าหลักและเมนูจะเป็นงานที่รับ รายได้ และแชทกับลูกค้า · เปลี่ยนกลับได้ที่ ตั้งค่า"
-            : confirm === "shop"
-              ? "เปลี่ยนเป็นโหมดร้านค้า: หน้าหลักและเมนูจะเป็นออเดอร์ สินค้า การเงินร้าน และแชทกับลูกค้า · เปลี่ยนกลับได้ที่ ตั้งค่า"
-              : "เปลี่ยนเป็นโหมดจ้าง/ฝากงาน: หน้าหลักและเมนูจะกลับเป็นการจ้างฟรีแลนซ์และฝากงาน · เปลี่ยนกลับได้ที่ ตั้งค่า"
-        }
-        confirmLabel="เปลี่ยนโหมด"
-        cancelLabel="ยังไม่เปลี่ยน"
-        onConfirm={() => (confirm ? go(confirm) : undefined)}
-      />
     </>
   );
 }

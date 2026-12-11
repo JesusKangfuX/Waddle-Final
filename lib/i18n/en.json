@@ -182,7 +182,7 @@
     "https://example.com/logo-robot-club (ตัวอย่าง)": "https://example.com/logo-robot-club (sample)",
     "https://example.com/waddle-delivery (ตัวอย่าง)": "https://example.com/waddle-delivery (sample)",
     "mode::จ้าง/ฝากงาน": "Hire",
-    "mode::รับงาน": "Work",
+    "mode::รับงาน": "Runner",
     "tile::งานฟรีแลนซ์": "Freelance",
     "tile::งานในมอ": "Campus",
     "tile::ร้านของฉัน": "My shop",
@@ -1139,7 +1139,7 @@
     "จ้าง": "Hire",
     "จ้าง/ฝาก": "Hire",
     "จ้าง/ฝากงาน": "Hire",
-    "จ้าง/ฝากงาน = หาคนช่วย · รับงาน = รับงาน ขายของ หารายได้": "Hire = find someone to help · Work = take jobs, sell things, earn money",
+    "จ้าง/ฝากงาน = หาคนช่วย · รับงาน = รับงาน ขายของ หารายได้": "Hire = get help · Runner = take jobs and earn",
     "จ้างนักศึกษา มจธ. ทำงานให้คุณ": "Hire KMUTT students to get things done",
     "จ้างฟรีแลนซ์": "Hire a freelancer",
     "จ้างฟรีแลนซ์ ฝากงานในมอ สั่งอาหาร": "Hire freelancers, post campus errands, order food",
@@ -5064,7 +5064,7 @@
     "เฉพาะ Host (เจ้าของร้าน) เท่านั้นที่ชวนผู้ช่วยได้": "Only the Host (shop owner) can invite helpers",
     "คุณเป็น Host อยู่แล้ว": "You are already the Host",
     "เฉพาะ Host เท่านั้น": "Host only",
-    "จ้าง/ฝากงาน = หาคนช่วย · รับงาน = รับงานส่งของ หารายได้ · ร้านค้า = ขายของ รับออเดอร์ จัดการร้าน": "Hire/Errand = get help · Runner = take jobs and earn · Shop = sell, take orders, manage your shop",
+    "จ้าง/ฝากงาน = หาคนช่วย · รับงาน = รับงานส่งของ หารายได้ · ร้านค้า = ขายของ รับออเดอร์ จัดการร้าน": "Hire = get help · Runner = take jobs and earn · Shop = sell, take orders, manage your shop",
     "เปลี่ยนเป็นโหมดร้านค้าแล้ว": "Switched to Shop mode",
     "เปลี่ยนเป็นโหมดร้านค้า: หน้าหลักและเมนูจะเป็นออเดอร์ สินค้า การเงินร้าน และแชทกับลูกค้า · เปลี่ยนกลับได้ที่ ตั้งค่า": "Switch to Shop mode: home and menu become orders, products, shop finance and customer chat · switch back in Settings",
     "เมนูหลักโหมดร้านค้า": "Shop mode main menu",
@@ -7062,7 +7062,13 @@
     "ฝากซื้อ ส่งของ ปริ้นงาน · ตั้งค่าหิ้วเอง หรือให้คนรับงานเสนอราคา": "Shopping, deliveries, printing · set your own runner fee or let runners make offers",
     "ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน หรือให้คนรับงานเสนอราคา": "Set your own runner fee (first to accept gets the job) or let runners make offers",
     "งานที่มีคนรับแล้วหรือคนฝากยกเลิกจะหายจากบอร์ดทันที ลองดูงานอื่นได้เลย": "Jobs that have been taken or cancelled leave the board right away — check out other jobs",
-    "ปริ้น": "Print"
+    "ปริ้น": "Print",
+    "mode::ร้านค้า": "Shop",
+    "กรอกและเข้าสู่ระบบ": "Fill in and log in",
+    "สลับโหมดได้ตลอดที่ ฉัน › ตั้งค่า": "Switch modes anytime in Me › Settings",
+    "หน้าก่อน": "Previous page",
+    "หรือใส่จำนวนเอง (บาท)": "Or enter an amount (baht)",
+    "ใส่จำนวนเงินให้ถูกต้อง": "Enter a valid amount"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8073,6 +8079,8 @@
     "อัปเดตตามที่คุณเดิน · แม่นยำ ±{0} ม.": "Updates as you walk · accurate to ±{0} m",
     "จุดที่เลือก: {0}": "Selected: {0}",
     "กำลังค้นหา “{0}”…": "Searching for “{0}”…",
-    "บอกคนรับงานว่าต้องการ{0} · โพสต์อยู่บนบอร์ดจนกว่าจะมีคนรับหรือคุณยกเลิก": "Tells runners you need it {0} · the post stays on the board until someone takes it or you cancel"
+    "บอกคนรับงานว่าต้องการ{0} · โพสต์อยู่บนบอร์ดจนกว่าจะมีคนรับหรือคุณยกเลิก": "Tells runners you need it {0} · the post stays on the board until someone takes it or you cancel",
+    "ร้านปิดอยู่ · {0}": "Shop is closed · {0}",
+    "เติมได้ครั้งละ ฿{0}–{1} จำนวนเต็มบาท": "Top up ฿{0}–{1} at a time, whole baht only"
   }
 }

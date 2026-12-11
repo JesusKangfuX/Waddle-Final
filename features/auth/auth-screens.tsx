@@ -40,6 +40,9 @@ const POINTS = [
  * หลังเข้าสู่ระบบ → หน้าตั้งค่าบัญชี โดยจำ ?next= (หน้าที่ผู้ใช้ค้างไว้ก่อนถูกชวนเข้าสู่ระบบ) ต่อไปด้วย
  * อ่านจาก URL ตอนกด จึงไม่ต้องห่อหน้าเข้าสู่ระบบด้วย Suspense
  */
+/** จำว่าบัญชีไหนผ่านหน้าตั้งค่าบัญชีแล้ว (ต่อเครื่อง) */
+const ONBOARDED_KEY = "waddle-onboarded";
+
 function onboardingHref() {
   const next = safeNext(new URLSearchParams(window.location.search).get("next"), "");
   return next && next !== "/" ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding";
@@ -432,10 +435,13 @@ function KmuttLogin() {
     const r = await request.mutate(clean);
     if (r.ok) setDemoCode(r.value);
   };
+  const confirmCode = async (value: string) => {
+    const r = await confirm.mutate(clean, value);
+    if (r.ok) router.replace(onboardingHref());
+  };
   const verify = async (e: React.FormEvent) => {
     e.preventDefault();
-    const r = await confirm.mutate(clean, code);
-    if (r.ok) router.replace(onboardingHref());
+    await confirmCode(code);
   };
 
   return step === "email" ? (
@@ -509,8 +515,14 @@ function KmuttLogin() {
           <span className="min-w-0 flex-1">
             DEMO: ยังไม่ส่งอีเมลจริง รหัสคือ <span className="font-bold tracking-widest text-ink">{demoCode}</span>
           </span>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setCode(demoCode)}>
-            กรอกให้
+          <Button type="button" size="sm" variant="secondary" onClick={() => {
+              // กรอกแล้วเข้าสู่ระบบให้เลย ไม่ต้องกดซ้ำอีกปุ่ม (D-126)
+              setCode(demoCode);
+              void confirmCode(demoCode);
+            }}
+            loading={confirm.pending}
+          >
+            กรอกและเข้าสู่ระบบ
           </Button>
         </div>
       ) : (
@@ -544,7 +556,18 @@ export function OnboardingScreen() {
   const { data: me } = useQuery("me", () => data.getMe());
   // ผู้ใช้ใหม่: แนะนำแอป 3 หน้า (สั่ง / รับงาน / ขาย) แล้วเลือกโหมดเริ่มต้น — ดูครั้งเดียวต่อเครื่อง
   const [intro, setIntro] = useState(() => typeof window !== "undefined" && !localStorage.getItem(INTRO_KEY));
-  if (!me) return <PageSkeleton />;
+  // บัญชีนี้เคยกด "เริ่มใช้งาน" บนเครื่องนี้แล้ว → ล็อกอินครั้งต่อไปข้ามหน้านี้ไปเลย (เดิมเจอทุกครั้งที่ล็อกอิน · D-126)
+  // ใส่อีเมลด้วย: โหมดข้อมูลจำลองทุกบัญชีใช้ id เดียวกัน (ME_ID)
+  const doneKey = me?.id ? `${ONBOARDED_KEY}:${me.id}:${me.account.email ?? ""}` : null;
+  const skip = Boolean(doneKey && !intro && typeof window !== "undefined" && localStorage.getItem(doneKey));
+  useEffect(() => {
+    if (skip) router.replace(next);
+  }, [skip, next, router]);
+  const finish = () => {
+    if (doneKey) localStorage.setItem(doneKey, "1");
+    router.replace(next);
+  };
+  if (!me || skip) return <PageSkeleton />;
   if (intro)
     return (
       <IntroSlides
@@ -647,7 +670,7 @@ export function OnboardingScreen() {
             </Link>
           </Button>
         ) : null}
-        <Button size="lg" variant={left ? "secondary" : "primary"} onClick={() => router.replace(next)}>
+        <Button size="lg" variant={left ? "secondary" : "primary"} onClick={finish}>
           {left ? (next === "/" ? "ไว้ทีหลัง ไปหน้าแรก" : "ไว้ทีหลัง กลับไปหน้าที่ดูอยู่") : next === "/" ? "เริ่มใช้งาน" : "เริ่มใช้งาน · กลับไปหน้าที่ดูอยู่"}
           <ChevronRight aria-hidden />
         </Button>

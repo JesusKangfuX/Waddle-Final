@@ -51,10 +51,15 @@ const kmuttLogin = async (email) => {
   await page.locator("#login-email").fill(email);
   await page.locator("#login-ack").click();
   await btn(/ส่งรหัสเข้าอีเมล/);
-  await btn(/กรอกให้/);
-  await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+  await btn(/กรอกและเข้าสู่ระบบ/);
   await page.waitForURL(/\/onboarding/, { timeout: 8000 });
   await wait(600);
+  // หน้าแนะนำแอป 3 หน้า (ครั้งแรกของเครื่อง) → ข้าม
+  const skipIntro = page.getByRole("button", { name: "ข้าม", exact: true });
+  if (await skipIntro.isVisible().catch(() => false)) {
+    await skipIntro.click();
+    await wait(500);
+  }
   // ยังไม่ครบ = "ไว้ทีหลัง" · ยืนยันครบแล้ว = "เริ่มใช้งาน"
   await btn(/ไว้ทีหลัง|เริ่มใช้งาน/);
   await page.waitForURL(/^https?:\/\/[^/]+\/(\?.*)?$/, { timeout: 8000 });

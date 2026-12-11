@@ -139,8 +139,7 @@ await go("/login");
 await page.locator("#login-email").fill("somchai.k@mail.kmutt.ac.th");
 await page.locator("#login-ack").click();
 await btn(/ส่งรหัสเข้าอีเมล/);
-await btn(/กรอกให้/);
-await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+await btn(/กรอกและเข้าสู่ระบบ/);
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
 await shot("onboarding-student");
@@ -189,8 +188,7 @@ await btn(/ยืนยันตัวตน/); // ระบบตรวจอ�
 await go("/settings");
 await page.getByRole("radio", { name: /รับงาน/ }).click();
 await wait(400);
-check(await visible("คุณแน่ใจไหมที่จะเปลี่ยนโหมด?"), "ยืนยันบัตรแล้ว → เปลี่ยนเป็นโหมดรับงานที่ ตั้งค่า ต้องกดยืนยันก่อน");
-await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(`${base}/ant`, { timeout: 8000 });
 await wait(900);
 await shot("provider-home");
@@ -351,7 +349,7 @@ try {
   if ((await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).getAttribute("aria-checked")) !== "true") {
     await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).click();
     await wait(400);
-    await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+    // D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
     await page.waitForURL(`${base}/`, { timeout: 8000 });
   }
   await go("/freelance");

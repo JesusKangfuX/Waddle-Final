@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Bike, Clock, MapPin } from "lucide-react";
 import type { Store } from "@/lib/data/types";
 import { baht } from "@/lib/format";
+import { nextOpenLabel } from "@/lib/store-hours";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { RatingStars } from "@/components/ui/task-bits";
@@ -15,11 +16,11 @@ export const isPickupShop = (store: Pick<Store, "ownerId" | "delivery">) => Bool
 /** ชื่อจุดรับของร้านนักศึกษา (location = "ร้านนักศึกษา · รับที่<จุด>") */
 export const shopPickupName = (store: Pick<Store, "location">) => store.location.split("รับที่")[1]?.trim() || "จุดนัดรับของร้าน";
 
-/** "08:00–17:00 น." → เปิดอยู่: "ถึง 17:00" · ปิดอยู่: "เปิด 08:00" (ร้านในมอส่วนใหญ่เวลาเตรียมเท่ากัน เวลาเปิด-ปิดช่วยแยกร้านได้มากกว่า) */
+/** "08:00–17:00 น." → เปิดอยู่: "ถึง 17:00" · ปิดอยู่: "เปิดวันนี้ 08:00" / "เปิดพรุ่งนี้ 08:00" (บอกให้ชัดว่าเปิดวันไหน · D-126) */
 export function hoursHint(store: Pick<Store, "openHours" | "isOpen">) {
   const m = /(\d{1,2}[:.]\d{2})\s*[–-]\s*(\d{1,2}[:.]\d{2})/.exec(store.openHours ?? "");
   if (!m) return store.openHours ?? "";
-  return store.isOpen ? `ถึง ${m[2]}` : `เปิด ${m[1]}`;
+  return store.isOpen ? `ถึง ${m[2]}` : (nextOpenLabel(store.openHours) ?? `เปิด ${m[1]}`);
 }
 
 /** การ์ดร้าน (ใช้ในหน้าแรกและหน้ารายการร้าน) */

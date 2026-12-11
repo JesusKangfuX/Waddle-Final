@@ -50,7 +50,7 @@ await wait(900);
 await go("/settings");
 await page.getByRole("radio", { name: /รับงาน/ }).click();
 await wait(400);
-await dialog().getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await wait(600);
 check((await page.getByRole("link", { name: "โปรไฟล์ของฉัน" }).count()) === 1 && (await page.getByRole("link", { name: /โหมดรับงาน/ }).count()) === 0, "หน้าแรกโหมดรับงาน: รูปโปรไฟล์ข้างกระดิ่ง ไม่มีป้ายโหมดรับงาน (D-102)");

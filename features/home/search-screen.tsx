@@ -179,7 +179,8 @@ export function SearchScreen() {
                       <Thumb art={m.art} photo={m.photo} size="sm" />
                       <span className="flex-1">
                         <span className="block font-semibold">{m.name}</span>
-                        <span className="text-sm text-ink-muted">{m.storeName}</span>
+                        {/* บอกหมวดด้วย: เมนูชื่อซ้ำกันคนละหมวด เช่น อเมซอน ร้อน ฿50 / เย็น ฿55 (D-126) */}
+                        <span className="text-sm text-ink-muted">{m.section ? `${m.storeName} · ${m.section}` : m.storeName}</span>
                       </span>
                       <span className="font-bold">{baht(m.price)}</span>
                     </Link>

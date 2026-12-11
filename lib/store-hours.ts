@@ -15,12 +15,18 @@ export function parseHours(openHours: string | undefined): { open: number; close
   return { open, close, openLabel: `${m[1].padStart(2, "0")}:${m[2]}` };
 }
 
+/** นาทีนับจากเที่ยงคืนตามเวลาไทย (UTC+7 ไม่มีเวลาออมแสง) — เดิมใช้นาฬิกาเครื่องผู้ใช้ เครื่องที่ตั้งโซนอื่นเห็นร้านเปิด/ปิดผิด (D-126) */
+function bangkokMinutes(now: Date): number {
+  const bkk = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  return bkk.getUTCHours() * 60 + bkk.getUTCMinutes();
+}
+
 /** อยู่ในช่วงเวลาเปิดไหม (รองรับร้านที่ปิดหลังเที่ยงคืน เช่น 16:00–02:00 · 00:00–00:00 = เปิด 24 ชม.) */
 export function withinHours(openHours: string | undefined, now = new Date()): boolean {
   const h = parseHours(openHours);
   if (!h) return true;
   if (h.open === h.close) return true;
-  const t = now.getHours() * 60 + now.getMinutes();
+  const t = bangkokMinutes(now);
   return h.open < h.close ? t >= h.open && t < h.close : t >= h.open || t < h.close;
 }
 
@@ -41,6 +47,6 @@ export function withLiveHours<T extends Store>(store: T, now = new Date()): T {
 export function nextOpenLabel(openHours: string | undefined, now = new Date()): string | null {
   const h = parseHours(openHours);
   if (!h) return null;
-  const t = now.getHours() * 60 + now.getMinutes();
+  const t = bangkokMinutes(now);
   return t < h.open ? `เปิดวันนี้ ${h.openLabel}` : `เปิดพรุ่งนี้ ${h.openLabel}`;
 }

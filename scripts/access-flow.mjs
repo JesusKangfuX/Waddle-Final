@@ -46,9 +46,8 @@ await page.locator("#login-code").fill("000000");
 await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
 await wait(500);
 if (!page.url().endsWith("/login")) throw new Error("รหัสผิดไม่ควรเข้าได้");
-await page.getByRole("button", { name: "กรอกให้" }).click();
 await shot("login-code");
-await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+await page.getByRole("button", { name: "กรอกและเข้าสู่ระบบ" }).click();
 // หลังเข้าสู่ระบบ → หน้าตั้งค่าบัญชี (บอกว่ายืนยันอะไรแล้ว) → เริ่มใช้งาน
 await page.waitForURL(/\/onboarding/, { timeout: 10000 });
 await wait(600);
@@ -75,8 +74,7 @@ await shot("kmutt-home", true);
 await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await wait(600);
 await page.getByRole("radio", { name: /รับงาน/ }).click();
-await expectText("คุณแน่ใจไหมที่จะเปลี่ยนโหมด?");
-await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(`${base}/ant`, { timeout: 10000 });
 await expectText("ลงขายของ"); // ทางลัดบนหน้าแรกโหมดรับงาน (D-095)
 await wait(500);
@@ -114,7 +112,7 @@ await page.getByRole("link", { name: "ร้านของฉัน (1)" }).wai
 // ไม่มีป้ายโหมดรับงานบนหน้าแรกแล้ว (D-102) — เปลี่ยนโหมดที่ ตั้งค่า
 await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).click();
-await page.getByRole("dialog").getByRole("button", { name: "เปลี่ยนโหมด" }).click();
+// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(`${base}/`, { timeout: 10000 });
 await page.goto(`${base}/market`, { waitUntil: "networkidle" });
 await expectText("คุกกี้บ้านฟ้า"); // สินค้าร้านของนักศึกษาอยู่ในรายการสินค้าหน้าตลาด (D-114)

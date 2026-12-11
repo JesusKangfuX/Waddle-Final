@@ -6,10 +6,14 @@ import { data, useMutation, useQuery } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const AMOUNTS = [50, 100, 200, 500, 1000];
+/** เพดานเดียวกับ rpc top_up / mock */
+const MIN_TOP_UP = 20;
+const MAX_TOP_UP = 5000;
 /** ช่องทางเติมเงิน (DEMO · ไม่ตัดเงินจริง) */
 export const BANKS = [
   { id: "K PLUS (กสิกรไทย)", label: "K PLUS · กสิกรไทย", dot: "bg-grass-500" },
@@ -45,10 +49,15 @@ export function WalletCard({ className, large }: { className?: string; large?: b
 function TopUpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { data: credit } = useQuery("credit", () => data.getCredit());
   const { data: log } = useQuery("credit-log", () => data.listCreditLog());
-  const [amount, setAmount] = useState(100);
+  const [preset, setPreset] = useState(100);
+  // ใส่จำนวนเองได้ (เดิมมีแค่ปุ่ม 50–1000 · D-126) · ว่าง = ใช้ปุ่มที่เลือก
+  const [custom, setCustom] = useState("");
+  const amount = custom ? Number(custom) : preset;
+  const invalid = !Number.isInteger(amount) || amount < MIN_TOP_UP || amount > MAX_TOP_UP;
   const [bank, setBank] = useState(BANKS[0].id);
   const topUp = useMutation(data.topUp);
   const submit = async () => {
+    if (invalid) return;
     const res = await topUp.mutate(amount, bank);
     if (!res.ok) return;
     toast(`เติมเงิน ${baht(amount)} แล้ว · คงเหลือ ${baht(res.value)}`, "success");
@@ -66,14 +75,30 @@ function TopUpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
                 key={a}
                 type="button"
                 role="radio"
-                aria-checked={amount === a}
-                onClick={() => setAmount(a)}
-                className={cn("press h-12 rounded-xl border text-base font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", amount === a ? "border-orange-500 bg-orange-50 text-orange-700" : "border-line bg-white text-ink")}
+                aria-checked={!custom && preset === a}
+                onClick={() => {
+                  setPreset(a);
+                  setCustom("");
+                }}
+                className={cn("press h-12 rounded-xl border text-base font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", !custom && preset === a ? "border-orange-500 bg-orange-50 text-orange-700" : "border-line bg-white text-ink")}
               >
                 {a}
               </button>
             ))}
           </div>
+          <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
+            หรือใส่จำนวนเอง (บาท)
+            <Input
+              inputMode="numeric"
+              placeholder={`${MIN_TOP_UP}–${MAX_TOP_UP.toLocaleString("en-US")}`}
+              value={custom}
+              onChange={(e) => setCustom(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              aria-invalid={custom ? invalid : undefined}
+            />
+            <span className={cn("text-xs font-normal", custom && invalid ? "text-red-700" : "text-ink-muted")}>
+              {`เติมได้ครั้งละ ฿${MIN_TOP_UP}–${MAX_TOP_UP.toLocaleString("en-US")} จำนวนเต็มบาท`}
+            </span>
+          </label>
           <div role="radiogroup" aria-label="เติมผ่านธนาคาร" className="flex flex-col gap-2">
             {BANKS.map((b) => (
               <button
@@ -81,6 +106,7 @@ function TopUpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
                 type="button"
                 role="radio"
                 aria-checked={bank === b.id}
+                aria-label={b.label}
                 onClick={() => setBank(b.id)}
                 className={cn("press flex min-h-13 items-center gap-3 rounded-xl border px-3 text-left outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30", bank === b.id ? "border-orange-500 bg-orange-50" : "border-line bg-white")}
               >
@@ -92,8 +118,8 @@ function TopUpSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
               </button>
             ))}
           </div>
-          <Button size="lg" onClick={submit} loading={topUp.pending}>
-            เติมเงิน {baht(amount)}
+          <Button size="lg" onClick={submit} loading={topUp.pending} disabled={invalid}>
+            {invalid ? "ใส่จำนวนเงินให้ถูกต้อง" : `เติมเงิน ${baht(amount)}`}
           </Button>
           {log && log.length ? (
             <div>

@@ -126,6 +126,8 @@ export function NewRequestScreen() {
   const { data: cart } = useQuery("cart", () => data.getCart());
   const [category, setCategory] = useState<RequestCategory | null>(isCategory(preset) ? preset : null);
   const [title, setTitle] = useState(presetTitle);
+  // โพสต์สำเร็จแล้วระหว่างรอเปลี่ยนหน้า: ปุ่มยังหมุนอยู่ กดซ้ำไม่ได้ (เดิมปุ่มกลับมากดได้ → โพสต์ซ้ำ · D-126)
+  const [posted, setPosted] = useState(false);
   const [detail, setDetail] = useState("");
   // ค่าเริ่มต้น = จุด "ส่งที่" ที่เลือกไว้บนหน้าแรก
   const [pickedPoint, setPointId] = useState<string | null>(null);
@@ -226,6 +228,7 @@ export function NewRequestScreen() {
   const titlePlaceholder = category === "other" ? OTHER_TITLE_PLACEHOLDER : form.titlePlaceholder;
 
   const submit = async () => {
+    if (posted) return;
     const next: FormErrors = {};
     if (title.trim().length < 4) next.title = "เขียนหัวข้อให้ชัดขึ้นอีกนิด (อย่างน้อย 4 ตัวอักษร)";
     if (form.place?.required && place.trim().length < 2) next.place = form.place.required;
@@ -256,6 +259,7 @@ export function NewRequestScreen() {
       setChecking(false);
       if (!res.ok) return;
       toast("ผ่านการคัดกรองอัตโนมัติ ประกาศขอยืมขึ้นบอร์ดแล้ว รอคนเสนอราคา", "success");
+      setPosted(true);
       router.replace(`/request/${res.value.id}`);
       return;
     }
@@ -317,6 +321,7 @@ export function NewRequestScreen() {
     const res = await createJob.mutate(input);
     setChecking(false);
     if (!res.ok) return;
+    setPosted(true);
     toast(runner.open ? "โพสต์งานแล้ว รอคนรับงานเสนอราคา — ยังไม่ต้องจ่ายจนเลือกข้อเสนอ" : "โพสต์งานแล้ว ใครว่างก็กดรับได้ — ยังไม่ต้องจ่ายจนกว่าจะมีคนรับ", "success");
     router.replace(`/tasks/${res.value.id}`);
   };
@@ -683,7 +688,7 @@ export function NewRequestScreen() {
         ) : null}
       </div>
       <StickyAction>
-        <Button size="lg" className="w-full" onClick={submit} loading={create.pending || createJob.pending} disabled={verdict?.level === "block"}>
+        <Button size="lg" className="w-full" onClick={submit} loading={create.pending || createJob.pending || posted} disabled={verdict?.level === "block"}>
           {verdict?.level === "block"
             ? "แก้ข้อความก่อนโพสต์"
             : isBorrow

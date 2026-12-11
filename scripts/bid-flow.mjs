@@ -63,20 +63,9 @@ check(
 );
 await shot("customer-view-only");
 
-/* ---------- 1) สลับโหมดรับงานที่ ตั้งค่า (ถามยืนยันก่อน · D-059) → เสนอค่าหิ้ว ---------- */
+/* ---------- 1) สลับโหมดรับงานที่ ตั้งค่า (สลับทันที ไม่ถามยืนยันแล้ว · D-126) → เสนอค่าหิ้ว ---------- */
 await go("/settings");
 await page.getByRole("radio", { name: /รับงาน/ }).click();
-await wait(400);
-check(await visible("คุณแน่ใจไหมที่จะเปลี่ยนโหมด?"), "กดเปลี่ยนโหมดที่ ตั้งค่า → ถามยืนยันก่อน");
-await dialog().getByRole("button", { name: "ยังไม่เปลี่ยน" }).click();
-await wait(500);
-check(
-  /\/settings$/.test(page.url()) && (await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).getAttribute("aria-checked")) === "true",
-  "กด ยังไม่เปลี่ยน → อยู่โหมดเดิม หน้าเดิม",
-);
-await page.getByRole("radio", { name: /รับงาน/ }).click();
-await wait(400);
-await dialog().getByRole("button", { name: "เปลี่ยนโหมด" }).click();
 await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await wait(600);
 await go("/freelance/jobs?tab=campus");
