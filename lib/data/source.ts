@@ -258,6 +258,8 @@ export interface DataSource {
   listStores(category?: StoreCategory | "all"): Promise<Store[]>;
   getStore(id: string): Promise<Store | null>;
   listMenu(storeId: string): Promise<MenuItem[]>;
+  /** เมนูของหลายร้านในคำขอเดียว (หน้าค้นหา) — เรียงตามร้านแบบเดียวกับ listMenu */
+  listMenus(storeIds: string[]): Promise<MenuItem[]>;
   getMenuItem(itemId: string): Promise<MenuItem | null>;
   listRounds(): Promise<OrderRound[]>;
   getCart(): Promise<Cart>;

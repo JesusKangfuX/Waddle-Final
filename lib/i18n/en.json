@@ -1748,6 +1748,8 @@
     "นัดรับเอง": "Meet up",
     "นัดรับเอง = ทักแชทแล้วจ่ายตอนเห็นของ · ให้คนรับงานส่ง = ราคาสินค้า + ค่าหิ้ว (คนรับงานเสนอ หรือตั้งเอง ~": "Meet up = chat, then pay when you see the item · Runner delivery = item price + runner fee (runners make offers, or set your own ~",
     "นัดรับเอง:": "Meet up yourselves:",
+    "ซื้อผ่านแอปเท่านั้น:": "Buy in the app only:",
+    "กด “สั่งให้ไปส่ง” ที่หน้าสินค้า ระบบถือเงินไว้จนได้ของ · ห้ามโอนเงินนอกแอป": "Tap “Order delivery” on the item page — payment is held until you get it · Never pay outside the app",
     "นัดรับได้ใน": "Pickup in",
     "นัดลูกค้ารับ แล้วกดแจ้งส่งของ": "Arrange pickup with the customer, then tap Mark delivered",
     "นัดลูกค้ารับที่จุดนัดรับของร้าน แล้วกดแจ้งว่าส่งของแล้ว": "Meet the customer at your shop's pickup point, then mark it as delivered",
@@ -2255,6 +2257,7 @@
     "ฟ้าใสเซ่บเวอร์/ของทานเล่น": "Fah Sai Zaap Ver / Snacks",
     "ภาพจัดฉาก 5 รูป": "5 styled shots",
     "ภาพจำลอง (ตัวอย่าง)": "Mock image (sample)",
+    "ไม่ได้แนบรูป": "No photo attached",
     "ภาพประกอบ": "Illustration",
     "ภาพประกอบ & สติกเกอร์": "Illustrations & stickers",
     "ภาพประกอบ 1 ภาพ": "1 illustration",
@@ -8032,6 +8035,7 @@
     "“{0}” อยู่คนละที่กับ {1} สั่งได้ทีละสถานที่ · ไปสั่งตะกร้าเดิมให้เสร็จก่อน หรือเริ่มตะกร้าใหม่ (ของเดิมในตะกร้าจะถูกล้าง)": "“{0}” is in a different place from {1}. You can order from one place at a time · finish your current cart first, or start a new cart (your current cart will be cleared)",
     "{0} · เดิน ~{1} นาที": "{0} · ~{1} min walk",
     "อัปเดตตามที่คุณเดิน · แม่นยำ ±{0} ม.": "Updates as you walk · accurate to ±{0} m",
-    "จุดที่เลือก: {0}": "Selected: {0}"
+    "จุดที่เลือก: {0}": "Selected: {0}",
+    "กำลังค้นหา “{0}”…": "Searching for “{0}”…"
   }
 }

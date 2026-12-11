@@ -15,8 +15,9 @@ export const rewardsPart: Pick<
   | "redeemCoupon"
   | "listMyCoupons"
 > = {
+  // อ่านอย่างเดียว → silent: ถ้าแจ้ง "ข้อมูลเปลี่ยน" ทุก useQuery จะโหลดใหม่แล้วเรียก get_rewards ซ้ำวนไม่หยุด (D-124)
   async getRewards() {
-    return rpc<RewardsView>("get_rewards");
+    return rpc<RewardsView>("get_rewards", {}, { silent: true });
   },
   async checkIn() {
     return rpc<number>("check_in");
@@ -31,6 +32,6 @@ export const rewardsPart: Pick<
     await rpc<Coupon>("redeem_coupon", { p_offer: offerId });
   },
   async listMyCoupons() {
-    return (await rpc<Coupon[]>("list_my_coupons")) ?? [];
+    return (await rpc<Coupon[]>("list_my_coupons", {}, { silent: true })) ?? [];
   },
 };

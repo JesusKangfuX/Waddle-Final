@@ -384,7 +384,7 @@ function ThreadRow({ thread: t, other, nickname, onMenu }: { thread: ChatThread;
   );
 }
 
-/** ข้อความระบบตอนเปิดห้องด้วย openThread (ห้องตลาดแสดงกฎ "จ่ายเมื่อเห็นของ" · ห้องโพสต์งานแสดงการ์ดโพสต์แทน) */
+/** ข้อความระบบตอนเปิดห้องด้วย openThread (ห้องตลาดแสดงกฎ "ซื้อผ่านแอปเท่านั้น" · ห้องโพสต์งานแสดงการ์ดโพสต์แทน) */
 const LISTING_SYSTEM_NOTE = "นัดรับที่จุดนัดรับ · ห้ามซื้อขายสินค้าต้องห้าม";
 
 /** การ์ดโพสต์หาฟรีแลนซ์บนห้องแชท: ฝั่งฟรีแลนซ์มีทางลัดไปส่งข้อเสนอ ฝั่งผู้จ้างไปดูข้อเสนอ */
@@ -444,7 +444,7 @@ export function ChatThreadScreen() {
   // มีใบเสนอราคาที่รอตอบอยู่ → ไม่ชวนส่ง/จำลองใบใหม่ซ้ำ · ใบเก่าที่ถูกปฏิเสธไม่บอก "รอใบใหม่" ถ้าใบใหม่มาแล้ว
   const pendingQuote = quotes?.some((q) => q.status === "active") ?? false;
   const latestQuoteId = quotes?.at(-1)?.id;
-  // ห้องตลาด (นัดรับเอง): การ์ดสินค้า + กฎจ่ายเมื่อเห็นของ
+  // ห้องตลาด: การ์ดสินค้า + กฎซื้อผ่านแอปเท่านั้น
   const listingId = thread?.listingId;
   const { data: listing } = useQuery(listingId ? `listing:${listingId}` : null, () => data.getListing(listingId ?? ""));
   // ห้องคุยเรื่องโพสต์หาฟรีแลนซ์: ?job=<id> จากหน้าโพสต์ หรือจับจากชื่อห้อง
@@ -647,7 +647,8 @@ export function ChatThreadScreen() {
           <p role="note" className="flex items-start gap-2 rounded-2xl bg-sun-100 px-3 py-2 text-xs text-ink-soft">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
             <span>
-              <b className="text-ink">นัดรับเอง:</b> จ่ายเมื่อเห็นของจริงตอนเจอกันเท่านั้น ห้ามโอนก่อน · นัดที่จุดนัดรับ
+              {/* กฎเดียวกับหน้าสินค้า: ซื้อผ่านแอปเท่านั้น (D-124 · เดิมเขียน "จ่ายเมื่อเห็นของจริงตอนเจอกัน" ขัดกับหน้าสินค้า) */}
+              <b className="text-ink">ซื้อผ่านแอปเท่านั้น:</b> กด “สั่งให้ไปส่ง” ที่หน้าสินค้า ระบบถือเงินไว้จนได้ของ · ห้ามโอนเงินนอกแอป
             </span>
           </p>
         </div>

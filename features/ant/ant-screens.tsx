@@ -36,7 +36,7 @@ import { StatusBadge, StatusTracker } from "@/components/ui/status-tracker";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MaskedContact, RatingStars } from "@/components/ui/task-bits";
 import { TopBar } from "@/components/ui/top-bar";
-import { HandoffPhoto, Receipt, shortRef } from "@/components/ui/task-blocks";
+import { HandoffPhoto, Receipt, ReceiptPhoto, shortRef } from "@/components/ui/task-blocks";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
 
@@ -732,8 +732,7 @@ function ReceiptDone({ task }: { task: Task }) {
   if (!r) return null;
   return (
     <Card className="flex items-center gap-3 p-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={r.photo} alt="ใบเสร็จค่าของ" className="size-16 shrink-0 rounded-xl object-cover" />
+      <ReceiptPhoto photo={r.photo} className="size-16 shrink-0" />
       <p className="text-sm text-ink-soft">
         <b className="block text-ink">ส่งใบเสร็จแล้ว</b>
         ค่าของจริง {baht(r.amount)} (งบ {baht(r.budget)}){r.refund > 0 ? ` · คืนคนฝาก ${baht(r.refund)}` : ""}

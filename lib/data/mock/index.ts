@@ -1411,6 +1411,14 @@ export const data: DataSource = {
         .menu.filter((m) => m.storeId === storeId)
         .map((m) => ({ ...m, soldOut: m.soldOut || m.stock === 0 })),
     ),
+  listMenus: (storeIds) => {
+    const ids = new Set(storeIds);
+    return ok(
+      load()
+        .menu.filter((m) => ids.has(m.storeId))
+        .map((m) => ({ ...m, soldOut: m.soldOut || m.stock === 0 })),
+    );
+  },
   getMenuItem: (itemId) => {
     const m = load().menu.find((x) => x.id === itemId);
     return ok(m ? { ...m, soldOut: m.soldOut || m.stock === 0 } : null);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, LoaderCircle, Search } from "lucide-react";
 import { ArtGlyph, ArtTile } from "@/components/ui/task-art";
 import { data, useQuery } from "@/lib/data";
 import { baht, dateTime } from "@/lib/format";
@@ -29,8 +29,10 @@ const SUGGEST = ["ทำเว็บ", "ถ่ายรูป", "ติวคณ
 async function loadCatalog() {
   // ร้านเก่าที่ไม่อยู่ในโรงอาหารไหน (เหลือไว้ให้ประวัติงานเปิดได้) ไม่ต้องค้นเจอ (D-090)
   const stores = (await data.listStores("all")).filter((s) => s.canteen || s.ownerId);
-  const menus = await Promise.all(stores.map((s) => data.listMenu(s.id)));
-  return { stores, menu: menus.flat().map((m) => ({ ...m, storeName: stores.find((s) => s.id === m.storeId)?.name ?? "" })) };
+  // เมนูทุกร้านในคำขอเดียว (เดิมยิงทีละร้าน ~37 คำขอ ผลขึ้นช้า ~10 วิ · D-124)
+  const menus = await data.listMenus(stores.map((s) => s.id));
+  const names = new Map(stores.map((s) => [s.id, s.name]));
+  return { stores, menu: menus.map((m) => ({ ...m, storeName: names.get(m.storeId) ?? "" })) };
 }
 
 /** ทางไปต่อเมื่อหาไม่เจอ: โพสต์หาฟรีแลนซ์ / ฝากซื้อ พร้อมคำที่ค้น */
@@ -60,7 +62,8 @@ export function SearchScreen() {
   const outsider = known && !guest && !caps.isKmutt;
   const kmutt = known && !guest && caps.isKmutt;
   const { data: gigs } = useQuery(q ? `gigs:all:${q}` : null, () => data.listGigs({ category: "all", query: q }));
-  const { data: catalog } = useQuery(q ? "search:catalog" : null, loadCatalog);
+  // โหลดร้าน/เมนูไว้ตั้งแต่เปิดหน้า (ระหว่างที่ยังพิมพ์) → กดค้นแล้วเจอร้านทันที
+  const { data: catalog } = useQuery("search:catalog", loadCatalog);
   const { data: listings } = useQuery(q ? `listings:search:${q}` : null, () => data.listListings({ query: q }));
   const { data: activities } = useQuery(q ? "activities:all" : null, () => data.listActivities("all"));
   const { data: users } = useQuery("users", () => data.listUsers());
@@ -74,7 +77,8 @@ export function SearchScreen() {
 
   // ค้นของกิน (เจอเมนู/ร้าน แต่ไม่เจอบริการฟรีแลนซ์) → ไม่ชวนโพสต์หาฟรีแลนซ์ เช่น ค้น "กะเพรา"
   const foodOnly = !gigs?.length && (menuItems.length > 0 || stores.length > 0);
-  const fallbacks = q ? (
+  // ระหว่างโหลดยังไม่ชวน "โพสต์หาฟรีแลนซ์" (ดูเหมือนหาไม่เจอ ทั้งที่ผลยังมาไม่ครบ)
+  const fallbacks = q && loaded ? (
     <div className="flex flex-col gap-2">
       {foodOnly ? null : (
         <FallbackLink
@@ -217,6 +221,12 @@ export function SearchScreen() {
                 })}
               </Section>
             ) : null}
+            {loaded ? null : (
+              <p role="status" className="flex items-center justify-center gap-2 py-3 text-sm text-ink-muted">
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                {`กำลังค้นหา “${q}”…`}
+              </p>
+            )}
             {fallbacks}
           </>
         )}

@@ -1,4 +1,4 @@
-import { Ban, Camera, CheckCircle2, Clock3, EyeOff, Hourglass, Scale, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
+import { Ban, Camera, CheckCircle2, Clock3, EyeOff, Hourglass, ReceiptText, Scale, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { TaskArt } from "@/components/ui/task-art";
 import type { Task } from "@/lib/data/types";
 import { baht, dateTime } from "@/lib/format";
@@ -64,8 +64,7 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
       ["ค่าของตามใบเสร็จ", `${baht(r.amount)} (งบ ${baht(r.budget)})${r.refund > 0 ? ` · คืนคนฝาก ${baht(r.refund)}` : ""}`],
       [
         "ใบเสร็จ",
-        // eslint-disable-next-line @next/next/no-img-element
-        <img key="receipt" src={r.photo} alt="ใบเสร็จค่าของ" className="max-h-48 w-auto rounded-xl object-cover" />,
+        <ReceiptPhoto key="receipt" photo={r.photo} className="max-h-48 w-auto" />,
       ],
     );
   }
@@ -348,6 +347,24 @@ export function Receipt({ task, viewer = "requester", revealed = true, className
 
 function Dashed() {
   return <div aria-hidden className="my-3 border-t-2 border-dashed border-line" />;
+}
+
+/** รูปจริงมีที่อยู่เป็น URL · ใบเสร็จจากปุ่ม DEMO "จำลองขั้นต่อไป" เป็น "demo-photo" (หรือไม่ได้แนบรูป) → กล่องภาพจำลองแทนไอคอนรูปเสีย (D-124) */
+export function isPhotoUrl(photo: string | null | undefined): photo is string {
+  return Boolean(photo && /^(https?:|data:|blob:|\/)/.test(photo));
+}
+
+export function ReceiptPhoto({ photo, className }: { photo?: string | null; className?: string }) {
+  if (isPhotoUrl(photo)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt="ใบเสร็จค่าของ" className={cn("rounded-xl object-cover", className)} />;
+  }
+  return (
+    <span className="inline-flex items-center gap-2 rounded-lg border border-line bg-cream-deep px-2.5 py-2 text-xs text-ink-soft">
+      <ReceiptText className="size-5 shrink-0 text-ink" aria-hidden />
+      {photo ? "ภาพจำลอง (ตัวอย่าง)" : "ไม่ได้แนบรูป"}
+    </span>
+  );
 }
 
 export function HandoffPhoto({ caption = "รูปตอนส่งของจากคนรับงาน" }: { caption?: string }) {

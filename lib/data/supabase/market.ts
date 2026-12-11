@@ -134,6 +134,7 @@ export const marketPart: Pick<
   | "listStores"
   | "getStore"
   | "listMenu"
+  | "listMenus"
   | "getMenuItem"
   | "listRounds"
   | "getCart"
@@ -177,6 +178,21 @@ export const marketPart: Pick<
     const { data, error } = await sb().from("menu_items").select("*").eq("store_id", storeId);
     if (error) fail("เมนู");
     return sortMenu(sortRowsBySeed((data ?? []) as MenuItemRow[]).map(mapMenuItem));
+  },
+  async listMenus(storeIds): Promise<MenuItem[]> {
+    if (!storeIds.length) return [];
+    // PostgREST คืนได้ครั้งละไม่เกิน 1000 แถว (ตอนนี้มี ~1,019) → ดึงทีละหน้า · เดิมหน้าค้นหายิง listMenu ทีละร้าน 37 คำขอ (~10 วิ)
+    const PAGE = 1000;
+    const rows: MenuItemRow[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await sb().from("menu_items").select("*").in("store_id", storeIds).order("id").range(from, from + PAGE - 1);
+      if (error) fail("เมนู");
+      rows.push(...((data ?? []) as MenuItemRow[]));
+      if (!data || data.length < PAGE) break;
+    }
+    const byStore = new Map<string, MenuItemRow[]>();
+    for (const r of rows) byStore.set(r.store_id, [...(byStore.get(r.store_id) ?? []), r]);
+    return storeIds.flatMap((id) => sortMenu(sortRowsBySeed(byStore.get(id) ?? []).map(mapMenuItem)));
   },
   async getMenuItem(itemId): Promise<MenuItem | null> {
     const { data } = await sb().from("menu_items").select("*").eq("id", itemId).maybeSingle();
