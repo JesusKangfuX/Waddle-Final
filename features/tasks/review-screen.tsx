@@ -23,6 +23,8 @@ import { dataSourceMode } from "@/lib/supabase/env";
 /** จุดเด่นที่กดเลือกได้ — งานในมอ (ส่งของ) กับงานฟรีแลนซ์ (ส่งงาน) วัดกันคนละเรื่อง */
 const TAGS = {
   errand: ["ตรงเวลา", "ของครบ", "สุภาพ", "สื่อสารดี", "แพ็กดี"],
+  // งานปริ้นไม่มีการแพ็กของ → วัดความถูกต้องของงานพิมพ์แทน (D-125)
+  print: ["ตรงเวลา", "ปริ้นถูกต้อง", "งานพิมพ์ชัด", "สุภาพ", "สื่อสารดี"],
   freelance: ["ตรงบรีฟ", "คุณภาพงาน", "ส่งตรงเวลา", "สื่อสารดี", "แก้งานไว"],
 };
 const LABELS = ["", "ควรปรับปรุง", "พอใช้", "ดี", "ดีมาก", "ยอดเยี่ยม"];
@@ -137,7 +139,7 @@ export function ReviewScreen() {
             </p>
           </fieldset>
           <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="จุดเด่น">
-            {TAGS[freelance ? "freelance" : "errand"].map((t) => (
+            {TAGS[freelance ? "freelance" : task.print ? "print" : "errand"].map((t) => (
               <Chip key={t} selected={tags.includes(t)} onClick={() => setTags((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]))}>
                 {t}
               </Chip>

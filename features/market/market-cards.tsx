@@ -7,6 +7,9 @@ import { ProductArt } from "@/components/ui/market-art";
 import { FavoriteButton } from "@/features/food/favorite-button";
 import { cn } from "@/lib/utils";
 
+/** ขายเกินนี้แล้วไม่ขึ้นป้าย "ร้านใหม่" (ยังอยู่ในตัวกรอง "ร้านมือใหม่" ตามอายุบัญชีเหมือนเดิม) */
+const NEW_BADGE_MAX_SOLD = 30;
+
 const sellerLabel = (item: MarketItem, seller?: UserSummary) => item.shopName ?? (seller ? `ร้านของ ${seller.name}` : "นักศึกษา มจธ.");
 
 function StatusTag({ item }: { item: MarketItem }) {
@@ -132,7 +135,8 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
           category={item.category}
           className={cn("transition-transform duration-700 ease-out group-hover:scale-[1.05]", item.photo ? "absolute inset-0 size-full rounded-none" : compact ? "size-16" : "size-20")}
         />
-        {highlightNew && item.newSeller ? <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span> : null}
+        {/* ป้าย "ร้านใหม่" เฉพาะร้านที่ยังขายได้ไม่มาก — เดิมร้านขายแล้ว 142 ชิ้นก็ขึ้น "ร้านใหม่" เพราะดูแค่อายุบัญชีผู้ขาย (D-125) */}
+        {highlightNew && item.newSeller && item.soldCount < NEW_BADGE_MAX_SOLD ? <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span> : null}
         <FavoriteButton itemId={item.id} name={item.title} className={cn("absolute right-2 top-2", compact ? "size-7 [&_svg]:size-3.5" : "size-9")} />
         <StatusTag item={item} />
       </span>

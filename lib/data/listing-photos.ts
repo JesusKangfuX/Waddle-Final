@@ -14,7 +14,7 @@ export const SEED_LISTING_PHOTOS: Record<string, string> = {
   "l-10": "/food/stock/pea.webp",
   "l-11": "/products/notebook.jpg",
   "l-12": "/products/sticker-sheet.jpg",
-  "l-13": "/products/rice-egg.jpg",
+  "l-13": "/food/stock/kapraw_egg.webp", // กะเพราไข่ดาว (rice-egg.jpg เป็นรูปบิบิมบับ · D-125)
   "l-14": "/food/stock/toast.webp",
   "l-15": "/products/sandwich.jpg",
   "l-16": "/products/banana-cake.jpg",

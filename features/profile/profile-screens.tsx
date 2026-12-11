@@ -19,6 +19,7 @@ import { TopBar } from "@/components/ui/top-bar";
 import { MyGoose } from "@/components/goose/my-goose";
 import { SellerProfileScreen } from "@/features/profile/storefront";
 import { cn } from "@/lib/utils";
+import { dataSourceMode } from "@/lib/supabase/env";
 
 function MenuRow({ href, icon: Icon, label, hint, trailing }: { href: string; icon: LucideIcon; label: string; hint?: string; trailing?: React.ReactNode }) {
   return (
@@ -262,7 +263,7 @@ export function SettingsScreen() {
             <LogOut aria-hidden /> ออกจากระบบ
           </ConfirmButton>
         </div>
-        <p className="text-center text-xs text-ink-muted">Waddle v1.1 · ข้อมูลเดโมเก็บในเครื่องนี้เท่านั้น</p>
+        <p className="text-center text-xs text-ink-muted">{dataSourceMode() === "supabase" ? "Waddle v1.1 · ข้อมูลเดโมเก็บในฐานข้อมูลของโครงงาน" : "Waddle v1.1 · ข้อมูลเดโมเก็บในเครื่องนี้เท่านั้น"}</p>
       </div>
     </>
   );

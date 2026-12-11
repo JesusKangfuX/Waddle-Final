@@ -99,7 +99,7 @@ export function contactRevealed(status: TaskStatus) {
 
 /** คนฝากกด "ได้รับของแล้ว" ได้ตั้งแต่คนรับงานเริ่มงาน */
 export function canConfirmReceived(status: TaskStatus) {
-  // คนฝากกดได้รับของได้หลังคนรับงานกด "สินค้าถึงแล้ว" (delivered) เท่านั้น
+  // คนฝากกดได้รับของได้หลังคนรับงานกด "ส่งของแล้ว" (delivered) เท่านั้น
   return status === "delivered";
 }
 

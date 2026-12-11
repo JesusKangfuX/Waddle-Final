@@ -467,7 +467,7 @@ export function createSeed(now: number = Date.now()): DB {
       optionGroups: [spicy, egg],
     },
     { id: "m-3", photo: "/food/fried-rice.jpg", storeId: "st-padaeng", name: "ข้าวผัดต้มยำ", description: "หอมเครื่องต้มยำ", price: 50, section: "จานเดียว", art: "rice", optionGroups: [spicy, egg] },
-    { id: "m-4", photo: "/products/rice-egg.jpg", storeId: "st-padaeng", name: "ข้าวไข่เจียวหมูสับ", description: "ไข่เจียวฟูกรอบ", price: 35, section: "จานเดียว", art: "rice", optionGroups: [egg] },
+    { id: "m-4", photo: "/food/stock/omelet_4.webp", storeId: "st-padaeng", name: "ข้าวไข่เจียวหมูสับ", description: "ไข่เจียวฟูกรอบ", price: 35, section: "จานเดียว", art: "rice", optionGroups: [egg] },
     {
       id: "m-5",
       photo: "/food/green-curry.jpg",
@@ -1065,7 +1065,7 @@ export function createSeed(now: number = Date.now()): DB {
       ...listing("l-13", "u-ton", "ข้าวกล่องกะเพราไก่ไข่ดาว (สั่งล่วงหน้า)", 45, "new", "food", "ทำเช้า ส่งเที่ยง สั่งก่อน 10 โมง รับที่โรงอาหาร", "pp-canteen", "orange", 60 * 24 * 10),
       soldCount: 130,
       art: "rice",
-      photo: "/products/rice-egg.jpg",
+      photo: "/food/stock/kapraw_egg.webp",
     },
     {
       ...listing("l-14", "u-bank", "ขนมปังกรอบเนยน้ำตาล", 25, "new", "snack", "อบใหม่ทุกวัน กรอบหอมเนย ถุงละ 10 ชิ้น", "pp-gym", "sun", 60 * 24 * 4),

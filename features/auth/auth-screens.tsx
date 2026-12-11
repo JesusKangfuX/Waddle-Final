@@ -22,10 +22,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 import { cn } from "@/lib/utils";
+import { dataSourceMode } from "@/lib/supabase/env";
+
+/** หมายเหตุท้ายหน้าเข้าสู่ระบบ: บอกตามจริงว่าข้อมูลอยู่ที่ไหน (mock = ในเครื่อง · supabase = ฐานข้อมูลของโครงงาน) · D-125 */
+const DATA_NOTE =
+  dataSourceMode() === "supabase"
+    ? "DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง · ข้อมูลเก็บในฐานข้อมูลของโครงงาน"
+    : "DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง ไม่ส่งข้อมูลออกนอกเครื่อง";
 
 const POINTS = [
   { emoji: "💼", title: "จ้างฟรีแลนซ์นักศึกษา มจธ.", body: "ทำเว็บ ออกแบบ ถ่ายรูป ติว — ดูผลงานก่อนจ้าง" },
-  { emoji: "🛵", title: "ฝากงานด่วนในมอ", body: "ฝากซื้อ ส่งของ ปริ้นงาน · คนรับงานเสนอราคามาให้เลือก" },
+  { emoji: "🛵", title: "ฝากงานด่วนในมอ", body: "ฝากซื้อ ส่งของ ปริ้นงาน · ตั้งค่าหิ้วเอง หรือให้คนรับงานเสนอราคา" },
   { emoji: "🛡️", title: "จ่ายผ่านแอป ปลอดภัย", body: "ระบบถือเงินไว้จนได้ของหรืออนุมัติงาน (DEMO)" },
 ];
 
@@ -190,7 +197,7 @@ export function LoginScreen() {
           <Eye className="size-4" aria-hidden /> ยังไม่เข้าสู่ระบบ ขอดูฟรีแลนซ์ก่อน
         </GuestLink>
         <p className="mt-1 text-xs text-ink-muted">ดูได้: หน้าแรก บริการฟรีแลนซ์ ผลงาน รีวิว ตลาดนักศึกษา · แชทและการจ้างต้องเข้าสู่ระบบ</p>
-        <p className="mt-3 text-xs text-ink-muted">DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง ไม่ส่งข้อมูลออกนอกเครื่อง</p>
+        <p className="mt-3 text-xs text-ink-muted">{DATA_NOTE}</p>
       </div>
     </div>
   );

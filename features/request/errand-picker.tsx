@@ -91,7 +91,7 @@ export function ErrandPicker({ onPick }: { onPick: (c: RequestCategory) => void 
         <h2 id="pick-campus" className="text-lg font-semibold text-ink">
           ฝากงานในมอ
         </h2>
-        <p className="text-sm text-ink-muted">คนรับงานเสนอราคามาให้เลือก</p>
+        <p className="text-sm text-ink-muted">ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน หรือให้คนรับงานเสนอราคา</p>
       </div>
       <ul className="grid grid-cols-4 gap-x-1 gap-y-3 rounded-[24px] bg-white px-2 py-3 shadow-soft">
         {campusTiles().map((t) => (

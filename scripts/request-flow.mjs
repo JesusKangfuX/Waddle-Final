@@ -67,7 +67,7 @@ await shot("tracker-paid", true);
 // 4) จำลองคนรับงานเริ่มงาน → แจ้งส่งของ → คนฝากกด "ได้รับของแล้ว" (ยืนยันในกล่อง) → โอนเงินทันที → ห่านกลายร่าง
 await page.getByRole("button", { name: /จำลอง: คนรับงานเริ่มงาน/ }).click();
 await wait(700);
-await page.getByRole("button", { name: /จำลอง: คนรับงานกดสินค้าถึงแล้ว/ }).click();
+await page.getByRole("button", { name: /จำลอง: คนรับงานกดส่งของแล้ว/ }).click();
 await wait(700);
 await shot("tracker-delivered", true);
 await page.getByRole("button", { name: /^ได้รับของแล้ว$/ }).click();

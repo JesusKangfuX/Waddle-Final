@@ -14,7 +14,7 @@ const PERSONAS = [
   { key: "kmutt", label: "ฟ้า · คน มจธ. (ผู้ฝาก)", hint: "ฝากงาน สั่งอาหาร ตลาด" },
   { key: "ant", label: "ต้น · มด (ผู้รับงาน)", hint: "รับงาน ส่งของ เสนอราคา" },
   { key: "admin", label: "แอดมิน", hint: "ตรวจบัตร ตัดสินข้อพิพาท รายงาน" },
-  { key: "external", label: "คนนอก (ยังไม่ยืนยัน)", hint: "ดูได้อย่างเดียว" },
+  { key: "external", label: "บุคคลทั่วไป", hint: "จ้างฟรีแลนซ์และทักแชทได้ · รับงานไม่ได้" },
 ] as const;
 
 export function DemoLogin() {

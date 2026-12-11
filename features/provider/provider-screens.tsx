@@ -76,7 +76,7 @@ export function nextStepFor(t: Task, shop = false): Step | null {
         const revised = (t.freelance?.revisionNotes.length ?? 0) >= (t.freelance?.deliveries.length ?? 0) && (t.freelance?.revisionNotes.length ?? 0) > 0;
         return { text: revised ? "ลูกค้าขอแก้ · ส่งงานรอบใหม่" : `ส่งงานภายใน ${t.freelance?.days ?? "-"} วัน`, mine: true };
       }
-      return { text: shop ? "นัดลูกค้ารับ แล้วกด “สินค้าถึงแล้ว”" : "ทำงานแล้วกด “สินค้าถึงแล้ว”", mine: true };
+      return { text: shop ? "นัดลูกค้ารับ แล้วกด “ส่งของแล้ว”" : "ทำงานแล้วกด “ส่งของแล้ว”", mine: true };
     case "delivered":
       return { text: f ? "รอลูกค้าอนุมัติงาน" : `รอ${client}กดได้รับของ`, mine: false };
     case "disputed":

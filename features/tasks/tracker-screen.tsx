@@ -134,7 +134,7 @@ export function TrackerScreen() {
     : {
         open: "จำลอง: มีคนกดรับงาน",
         paid: "จำลอง: คนรับงานเริ่มงาน",
-        in_progress: "จำลอง: คนรับงานกดสินค้าถึงแล้ว",
+        in_progress: "จำลอง: คนรับงานกดส่งของแล้ว",
       };
 
   const doRepost = async (thenEdit: boolean) => {
@@ -274,7 +274,7 @@ export function TrackerScreen() {
         {!freelance && canConfirmReceived(task.status) ? (
           <Card className="flex flex-col gap-3 p-4">
             <HandoffPhoto />
-            <p className="text-sm text-ink-soft">{task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “สินค้าถึงแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที</p>
+            <p className="text-sm text-ink-soft">{task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “ส่งของแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที</p>
             <AutoReleaseNote task={task} viewer="client" />
             <Button size="lg" onClick={() => setConfirm("received")}>
               ได้รับของแล้ว

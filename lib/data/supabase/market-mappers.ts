@@ -172,6 +172,8 @@ export function mapMenuItem(r: MenuItemRow): MenuItem {
 }
 /** omelet.webp เป็นรูปข้าวกะเพราไข่ข้น → เมนูไข่เจียวที่ไม่ใช่กะเพราใช้รูปไข่เจียวใบอื่นแทน (ตรงกับ seed-stock-photos ใน mock) */
 function fixStockPhoto(photo: string, name: string, id: string): string {
+  // rice-egg.jpg เป็นรูปบิบิมบับเกาหลี ไม่ใช่ข้าวไข่ → เมนูในฐาน (m-4 ข้าวไข่เจียวหมูสับ) ใช้รูปไข่เจียวแทน (D-125)
+  if (photo === "/products/rice-egg.jpg") return /กะเพรา/.test(name) ? "/food/stock/kapraw_egg.webp" : "/food/stock/omelet_4.webp";
   if (photo !== "/food/stock/omelet.webp" || /กะเพรา/.test(name)) return photo;
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;

@@ -1711,7 +1711,7 @@ export const data: DataSource = {
   async releaseTask(id) {
     const t = task(id);
     if (t.kind === "freelance" && t.status !== "delivered") throw new Error("อนุมัติได้หลังฟรีแลนซ์ส่งงานแล้ว");
-    if (!canConfirmReceived(t.status)) throw new Error("กดได้รับของได้หลังคนรับงานกด “สินค้าถึงแล้ว”");
+    if (!canConfirmReceived(t.status)) throw new Error("กดได้รับของได้หลังคนรับงานกด “ส่งของแล้ว”");
     if (t.kind === "freelance") approveFreelance(t);
     else releaseFunds(t);
     commit();
@@ -1850,7 +1850,7 @@ export const data: DataSource = {
         }
         t.handoffPhoto = "demo-photo";
         setStatus(t, "delivered");
-        systemMessage(t.threadId, `${userName(t.antId)} กด “สินค้าถึงแล้ว” · ได้ของครบแล้วกด “ได้รับของแล้ว” เพื่ออนุมัติ`);
+        systemMessage(t.threadId, `${userName(t.antId)} กด “ส่งของแล้ว” · ได้ของครบแล้วกด “ได้รับของแล้ว” เพื่ออนุมัติ`);
         notify("คนรับงานแจ้งว่าส่งของแล้ว", `ได้ของครบแล้วกด “ได้รับของแล้ว” เพื่อโอนเงินให้คนรับงาน — ${t.title}`, `/tasks/${t.id}`);
         break;
       default:

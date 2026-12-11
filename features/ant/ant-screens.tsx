@@ -230,7 +230,7 @@ const SHOP_STEP: Partial<Record<TaskStatus, string>> = {
   open: "ออเดอร์ใหม่เข้าร้าน",
   awaiting_payment: "รอลูกค้าชำระเงินให้ระบบถือไว้ · ยังไม่ต้องเตรียมของ",
   paid: "ลูกค้าจ่ายแล้ว (ระบบถือเงินไว้) · เตรียมของได้เลย",
-  in_progress: "นัดลูกค้ารับที่จุดนัดรับของร้าน แล้วกด “สินค้าถึงแล้ว”",
+  in_progress: "นัดลูกค้ารับที่จุดนัดรับของร้าน แล้วกด “ส่งของแล้ว”",
   delivered: "รอลูกค้ากด “ได้รับของแล้ว” แล้วยอดขายเข้ากระเป๋า",
   released: "ลูกค้ารับของแล้ว ยอดขายเข้ากระเป๋าคุณแล้ว",
 };
@@ -292,7 +292,7 @@ export function AntJobScreen() {
         <EmptyState
           goose="empty"
           title={task.status === "expired" ? "งานนี้หมดเวลาแล้ว" : "งานนี้มีคนรับไปแล้ว"}
-          description="งานที่มีคนรับหรือหมดเวลาจะหายจากบอร์ดทันที ลองดูงานอื่นได้เลย"
+          description="งานที่มีคนรับแล้วหรือคนฝากยกเลิกจะหายจากบอร์ดทันที ลองดูงานอื่นได้เลย"
           action={
             <Button asChild>
               <Link href="/freelance/jobs?tab=campus">ดูงานอื่น</Link>
@@ -376,7 +376,7 @@ export function AntJobScreen() {
               <PackageCheck className="size-5" aria-hidden /> {shop ? "ส่งของให้ลูกค้า" : service ? "แจ้งทำงานเสร็จ" : "ส่งของ"}
             </h2>
             <p className="text-sm text-ink-soft">
-              {shop ? "นัดลูกค้ารับที่จุดนัดรับของร้าน แล้วกด “สินค้าถึงแล้ว” · ลูกค้ากด “ได้รับของแล้ว” ยอดขายเข้ากระเป๋าคุณทันที" : "ส่งของแล้วกดแจ้ง ไม่ต้องใช้รหัส · คนฝากกด “ได้รับของแล้ว” เงินเข้ากระเป๋าคุณทันที"}
+              {shop ? "นัดลูกค้ารับที่จุดนัดรับของร้าน แล้วกด “ส่งของแล้ว” · ลูกค้ากด “ได้รับของแล้ว” ยอดขายเข้ากระเป๋าคุณทันที" : "ส่งของแล้วกดแจ้ง ไม่ต้องใช้รหัส · คนฝากกด “ได้รับของแล้ว” เงินเข้ากระเป๋าคุณทันที"}
             </p>
             {shop || service ? null : (
               <RadioGroup value={handoff} onValueChange={(v) => setHandoff(v === "drop" ? "drop" : "hand")} aria-label="ส่งของแบบไหน">
@@ -405,7 +405,7 @@ export function AntJobScreen() {
         {!freelance && mine && task.status === "delivered" ? (
           <Card className="flex flex-col gap-3 p-4">
             {task.handoffPhoto ? <HandoffPhoto caption="รูปที่คุณส่ง" /> : null}
-            <p className="text-sm text-ink-soft">{`${service ? "แจ้งทำงานเสร็จแล้ว" : "แจ้งสินค้าถึงแล้ว"} · รอ${client}กด “ได้รับของแล้ว” แล้ว${shop ? "ยอดขาย" : "เงิน"}จะโอนเข้ากระเป๋า DEMO ทันที`}</p>
+            <p className="text-sm text-ink-soft">{`${service ? "แจ้งทำงานเสร็จแล้ว" : "แจ้งส่งของแล้ว"} · รอ${client}กด “ได้รับของแล้ว” แล้ว${shop ? "ยอดขาย" : "เงิน"}จะโอนเข้ากระเป๋า DEMO ทันที`}</p>
             <AutoReleaseNote task={task} viewer="runner" />
           </Card>
         ) : null}
@@ -570,7 +570,7 @@ export function AntJobScreen() {
               setConfirm("deliver");
             }}
           >
-            {service ? "ทำงานเสร็จแล้ว" : "สินค้าถึงแล้ว"}
+            {service ? "ทำงานเสร็จแล้ว" : "ส่งของแล้ว"}
           </Button>
         </StickyAction>
       ) : null}
@@ -594,7 +594,7 @@ export function AntJobScreen() {
         tone="primary"
         title={service ? "ทำงานเสร็จแล้วใช่ไหม?" : handoff === "drop" && !shop ? `วางของไว้ให้${client}แล้ว?` : `ส่งของถึงมือ${client}แล้ว?`}
         description={`${client}จะได้รับแจ้งให้ตรวจรับและกด “ได้รับของแล้ว” (อนุมัติ) แล้ว${shop ? "ยอดขาย" : "เงิน"}จะโอนเข้ากระเป๋าคุณทันที · ถ้าไม่ตอบใน ${AUTO_RELEASE_HOURS.campus} ชม. ระบบโอนให้อัตโนมัติ`}
-        confirmLabel={service ? "ทำงานเสร็จแล้ว" : "สินค้าถึงแล้ว"}
+        confirmLabel={service ? "ทำงานเสร็จแล้ว" : "ส่งของแล้ว"}
         cancelLabel="ยังไม่ส่ง"
         onConfirm={async () => {
           if (!(await deliver.mutate(task.id, photo || undefined, shop ? "hand" : handoff)).ok) return;

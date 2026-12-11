@@ -68,15 +68,15 @@ await btn(/^เริ่มงาน$/);
 // วางไว้ให้ → ต้องมีรูป
 await page.getByRole("radio", { name: /วางไว้ให้/ }).click();
 await wait(300);
-await page.getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
+await page.getByRole("button", { name: "ส่งของแล้ว", exact: true }).click();
 await wait(600);
 check((await visible("ถ่ายรูปตอนวางของก่อนแจ้งส่ง")) && (await dialog().count()) === 0, "วางไว้ให้แต่ไม่มีรูป → แจ้งส่งไม่ได้ บอกให้ถ่ายรูป");
 await page.locator("#handoff-photo").setInputFiles(png);
 await wait(500);
-await page.getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
+await page.getByRole("button", { name: "ส่งของแล้ว", exact: true }).click();
 await wait(400);
 check(await dialog().getByText(/วางของไว้ให้.*แล้ว\?/).isVisible(), "กล่องยืนยันถามว่า วางของไว้ให้แล้ว?");
-await dialog().getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
+await dialog().getByRole("button", { name: "ส่งของแล้ว", exact: true }).click();
 await wait(900);
 await shot("delivered");
 check((await visible("ระบบโอนเงินให้คุณอัตโนมัติ")) && (await visible("อีก 12 ชม.")), "แจ้งส่งแล้ว: บอกว่าคนฝากไม่ตอบใน 12 ชม. ระบบโอนให้อัตโนมัติ");

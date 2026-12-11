@@ -108,6 +108,13 @@ const MISSING_LABEL: Record<keyof FormErrors, string> = {
   ack: "ติ๊กยืนยันกฎท้ายฟอร์ม",
 };
 
+/** ชื่องานปริ้น: เติมคำนำหน้าถ้ายังไม่มี · ตามด้วยอักษรอังกฤษ/ตัวเลขต้องเว้นวรรค (เดิมได้ "ปริ้นCalculus …" · D-125) */
+function withPrintPrefix(prefix: string, name: string, has: RegExp) {
+  const m = has.exec(name);
+  if (m) return name.replace(new RegExp(`^${m[0]}(?=[A-Za-z0-9])`), `${m[0]} `);
+  return /^[A-Za-z0-9]/.test(name) || prefix === "ปริ้น" ? `${prefix} ${name}` : `${prefix}${name}`;
+}
+
 export function NewRequestScreen() {
   const router = useRouter();
   const params = useSearchParams();
@@ -283,8 +290,8 @@ export function NewRequestScreen() {
       requestCategory: category,
       title: isPrint
         ? isDocPrint
-          ? `${/^ปริ้น/.test(name) ? name : `ปริ้น ${name}`} (${pagesNum} หน้า${copies > 1 ? ` × ${copies} ชุด` : ""})`
-          : `${/^(ปริ้น|พิมพ์)/.test(name) ? name : `พิมพ์${name}`} (${prodDef.label}${size && !isOtherPrint ? ` ${size.label}` : ""}${copies > 1 ? ` × ${copies}` : ""})`
+          ? `${withPrintPrefix("ปริ้น", name, /^ปริ้น/)} (${pagesNum} หน้า${copies > 1 ? ` × ${copies} ชุด` : ""})`
+          : `${withPrintPrefix("พิมพ์", name, /^(ปริ้น|พิมพ์)/)} (${prodDef.label}${size && !isOtherPrint ? ` ${size.label}` : ""}${copies > 1 ? ` × ${copies}` : ""})`
         : name,
       pickup,
       dropoff,
@@ -580,7 +587,7 @@ export function NewRequestScreen() {
                 </Chip>
               ))}
             </div>
-            <p className="text-xs text-ink-muted">ถ้าไม่มีใครรับ โพสต์จะหายจากบอร์ดเองเมื่อหมดเวลา ({urgencyOf(urgency).label})</p>
+            <p className="text-xs text-ink-muted">{`บอกคนรับงานว่าต้องการ${urgencyOf(urgency).label} · โพสต์อยู่บนบอร์ดจนกว่าจะมีคนรับหรือคุณยกเลิก`}</p>
           </fieldset>
         </FormSection>
 

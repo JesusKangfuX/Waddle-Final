@@ -22,6 +22,7 @@ import { StatusBadge, StatusTracker } from "@/components/ui/status-tracker";
 import { RatingStars } from "@/components/ui/task-bits";
 import { HandoffPhoto, Receipt } from "@/components/ui/task-blocks";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { dataSourceMode } from "@/lib/supabase/env";
 
 const REPORT_REASON: Record<Report["reason"], string> = {
   unsafe: "ไม่ปลอดภัย",
@@ -65,7 +66,7 @@ export function AdminDashboardScreen() {
     : [];
   return (
     <>
-      <PageTitle sub="ภาพรวมเดโม (ข้อมูลในเครื่องนี้)">แดชบอร์ด</PageTitle>
+      <PageTitle sub={dataSourceMode() === "supabase" ? "ภาพรวมเดโม (ข้อมูลจริงในฐานข้อมูล)" : "ภาพรวมเดโม (ข้อมูลในเครื่องนี้)"}>แดชบอร์ด</PageTitle>
       {stats ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {tiles.map((t) => (

@@ -51,10 +51,10 @@ await wait(700);
 await page.getByRole("button", { name: /^เริ่มงาน$/ }).click();
 await wait(700);
 await shot("ant-in-progress", true);
-await page.getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
+await page.getByRole("button", { name: "ส่งของแล้ว", exact: true }).click();
 await wait(400);
 await shot("ant-confirm-deliver");
-await page.getByRole("dialog").getByRole("button", { name: "สินค้าถึงแล้ว", exact: true }).click();
+await page.getByRole("dialog").getByRole("button", { name: "ส่งของแล้ว", exact: true }).click();
 await wait(700);
 await shot("ant-delivered", true);
 // ไม่มีรหัส: คนฝากกด "ได้รับของแล้ว" → เงินเข้ากระเป๋าคนรับงานทันที
