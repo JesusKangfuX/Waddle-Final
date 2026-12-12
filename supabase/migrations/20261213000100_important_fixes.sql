@@ -2,12 +2,16 @@
 -- (B-09 B-10 B-11 B-12 B-21 B-33 B-40 B-41 B-44 B-45 B-48 B-52 B-54 B-57 B-68 B-76 B-84 B-95 B-97 B-101 B-102 B-105 B-107 B-118 B-120 B-125)
 
 -- ตัวช่วยแก้ฟังก์ชันเดิมแบบแทนข้อความ (ใช้เฉพาะในไฟล์นี้) — ไม่เจอจุดที่จะแก้ = หยุดทั้งไฟล์
+-- ตัด \r ทั้งโค้ดฟังก์ชันเดิมและข้อความที่จะแทน (คัดลอกไฟล์ผ่าน Windows อาจกลายเป็น CRLF)
 create function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
-declare d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
+declare
+  d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
+  o text := replace(p_old, E'\r', '');
+  n text := replace(p_new, E'\r', '');
 begin
-  if position(p_new in d) > 0 then return; end if;
-  if position(p_old in d) = 0 then raise exception 'patch %: ไม่พบจุดที่จะแก้', p_fn; end if;
-  execute replace(d, p_old, p_new);
+  if position(n in d) > 0 then return; end if;
+  if position(o in d) = 0 then raise exception 'patch %: ไม่พบจุดที่จะแก้', p_fn; end if;
+  execute replace(d, o, n);
 end $$;
 
 /* ================================================================== */
