@@ -195,7 +195,7 @@ function QuestRow({ q, busy, onClaim }: { q: QuestView; busy: boolean; onClaim: 
   );
 }
 
-/** โฆษณาตัวอย่าง (DEMO): นับถอยหลังแล้วรับเหรียญ — เนื้อหาเมานต์ใหม่ทุกครั้งที่เปิด จึงนับ 5 วินาทีใหม่เสมอ */
+/** โฆษณาตัวอย่าง (DEMO): นับถอยหลังแล้วรับเหรียญ — เนื้อหาเมานต์ใหม่ทุกครั้งที่เปิด จึงนับเวลาใหม่เสมอ · ปิดได้ทุกเมื่อ */
 function AdDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(v) => (!v ? onClose() : undefined)}>
@@ -209,6 +209,7 @@ function AdDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
 function AdBody({ onClose }: { onClose: () => void }) {
   const watch = useMutation(data.watchAd);
   const [left, setLeft] = useState(AD_SECONDS);
+  const [claimed, setClaimed] = useState(false);
   useEffect(() => {
     const t = window.setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearInterval(t);
@@ -228,21 +229,29 @@ function AdBody({ onClose }: { onClose: () => void }) {
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-cream-deep" aria-hidden>
         <div className="h-full rounded-full bg-orange-500 transition-[width] duration-1000 ease-linear" style={{ width: `${((AD_SECONDS - left) / AD_SECONDS) * 100}%` }} />
       </div>
-      <Button
-        size="lg"
-        className="mt-4 w-full"
-        disabled={!done}
-        loading={watch.pending}
-        onClick={async () => {
-          const res = await watch.mutate();
-          if (res.ok) {
-            toast(`ได้รับ ${res.value} เหรียญ`, "success");
-            onClose();
-          }
-        }}
-      >
-        {done ? `รับ ${AD_REWARD} เหรียญ` : `รอ ${left} วินาที`}
-      </Button>
+      <div className="mt-4 grid grid-cols-[auto_1fr] gap-3">
+        {/* ปิดได้ทุกเมื่อ (ไม่ได้เหรียญถ้ายังดูไม่จบ) */}
+        <Button size="lg" variant="secondary" onClick={onClose} disabled={watch.pending}>
+          ปิด
+        </Button>
+        <Button
+          size="lg"
+          disabled={!done || claimed}
+          loading={watch.pending}
+          onClick={async () => {
+            // กันกดรับซ้ำ: กดแล้วล็อกปุ่มทันที จนกว่าหน้าต่างปิด (เคยรับซ้ำได้ตอนหน้าต่างยังไม่ปิด)
+            if (claimed) return;
+            setClaimed(true);
+            const res = await watch.mutate();
+            if (res.ok) {
+              toast(`ได้รับ ${res.value} เหรียญ`, "success");
+              onClose();
+            } else setClaimed(false);
+          }}
+        >
+          {done ? `รับ ${AD_REWARD} เหรียญ` : `รอ ${left} วินาที`}
+        </Button>
+      </div>
     </>
   );
 }

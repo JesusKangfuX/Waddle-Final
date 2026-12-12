@@ -175,8 +175,18 @@ export function ProviderHomeScreen() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] leading-tight text-ink-muted">ถอนได้ตอนนี้</span>
-          <span className="block text-base font-semibold leading-tight text-ink">{baht(money.available)}</span>
-          <span className="block truncate text-xs text-ink-muted">{`ระบบถือไว้ ${baht(money.sum.held)} · สำเร็จ ${done} งาน`}</span>
+          {/* ระหว่างโหลดอย่าโชว์ ฿0 / 0 งาน (ดูเหมือนไม่มีรายได้จริง) */}
+          {money.loading || !jobs ? (
+            <>
+              <span aria-hidden className="my-0.5 block h-5 w-20 animate-shimmer rounded-md bg-cream-deep" />
+              <span aria-hidden className="mt-1 block h-3 w-36 animate-shimmer rounded-md bg-cream-deep" />
+            </>
+          ) : (
+            <>
+              <span className="block text-base font-semibold leading-tight text-ink">{baht(money.available)}</span>
+              <span className="block truncate text-xs text-ink-muted">{`ระบบถือไว้ ${baht(money.sum.held)} · สำเร็จ ${done} งาน`}</span>
+            </>
+          )}
         </span>
         <span className={cn(buttonVariants({ size: "sm" }), "h-9 shrink-0 px-3.5")}>
           <ArrowDownToLine aria-hidden /> ถอนเงิน
@@ -197,9 +207,11 @@ export function ProviderHomeScreen() {
       {/* 3) ต้องทำตอนนี้ — เรื่องที่รอคุณ ขึ้นก่อนเสมอ พร้อมปุ่มทำขั้นถัดไป */}
       <section aria-labelledby="todo-now" className="mx-4 flex flex-col gap-2 rounded-[22px] bg-orange-50 p-3">
         <h2 id="todo-now" className="px-1 pt-0.5 font-semibold text-orange-700">
-          {`ต้องทำตอนนี้ (${todo.length + needReply.length})`}
+          {jobs && threads ? `ต้องทำตอนนี้ (${todo.length + needReply.length})` : "ต้องทำตอนนี้"}
         </h2>
-        {todo.length + needReply.length === 0 ? (
+        {!jobs || !threads ? (
+          <ListSkeleton rows={1} />
+        ) : todo.length + needReply.length === 0 ? (
           <p className="px-1 pb-1 text-sm text-ink-soft">ไม่มีงานค้าง · ลูกค้าจ่ายเงินหรือทักมาแล้วจะขึ้นที่นี่</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
@@ -251,8 +263,8 @@ export function ProviderHomeScreen() {
 
       {/* 6) เครื่องมือของฉัน */}
       <nav aria-label="เครื่องมือของฉัน" className="mx-4 grid grid-cols-3 gap-2">
-        <ToolLink href="/ant/services" icon={BriefcaseBusiness} label="บริการของฉัน" sub={avail.total ? `${avail.total} บริการ` : "ยังไม่มี"} />
-        <ToolLink href="/ant/jobs?part=offers" icon={Megaphone} label="ข้อเสนอที่ส่ง" sub={`${outgoing?.length ?? 0} รอตอบ`} />
+        <ToolLink href="/ant/services" icon={BriefcaseBusiness} label="บริการของฉัน" sub={!avail.ready ? "…" : avail.total ? `${avail.total} บริการ` : "ยังไม่มี"} />
+        <ToolLink href="/ant/jobs?part=offers" icon={Megaphone} label="ข้อเสนอที่ส่ง" sub={outgoing ? `${outgoing.length} รอตอบ` : "…"} />
         <ToolLink href="/chat" icon={MessageCircle} label="แชทลูกค้า" sub={inquiries.length ? `${inquiries.length} คนทักมา` : "ทั้งหมด"} />
       </nav>
 

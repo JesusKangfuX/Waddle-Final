@@ -7094,7 +7094,17 @@
     "งานนี้ไม่มีข้อพิพาทที่รอตัดสิน": "This job has no dispute waiting for a decision",
     "งานนี้แบ่งเงินไม่ได้ · เลือกคืนเต็มหรือโอนเต็มแทน": "This job can't be split · Choose a full refund or full payment instead",
     "แอดมินตัดสินแล้ว": "Admin decision",
-    "ประวัติแชทของงาน (แอดมิน)": "Job chat history (admin)"
+    "ประวัติแชทของงาน (แอดมิน)": "Job chat history (admin)",
+    "ห้องคุยรายละเอียด · ยังไม่มีการเก็บเงิน · ฟรีแลนซ์ส่งใบเสนอราคา (ไม่ต่ำกว่าราคาเริ่มต้น) แล้วผู้จ้างกดยอมรับหรือปฏิเสธ": "Chat to discuss details · No payment yet · The freelancer sends a quote (no lower than their starting price), then the client accepts or declines",
+    "โพสต์และข้อความที่ระบบบล็อกเองทันที — ไม่ต้องอนุมัติ ใช้ดูย้อนหลังว่าระบบบล็อกอะไรไปบ้าง": "Posts and messages the system blocked automatically — no approval needed. Use this to look back at what was blocked",
+    "ประกาศของหาย": "Lost & found post",
+    "ผู้ใช้ทั้งหมด · แตะเพื่อดูโปรไฟล์": "All users · Tap to view a profile",
+    "ขายอยู่": "Available",
+    "จองแล้ว": "Reserved",
+    "เปิดอยู่": "Open",
+    "ตลาด กิจกรรม และของหายทั้งหมด · แตะเพื่อเปิดดู": "All market, activity and lost & found posts · Tap to open",
+    "กำลังโหลดบัญชี": "Loading account",
+    "ต้องทำตอนนี้": "To do now"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8128,6 +8138,9 @@
     "ยอดคืนต้องอยู่ระหว่าง ฿1 ถึง ฿{0}": "The refund must be from ฿1 to ฿{0}",
     "แอดมินตัดสินแบ่งเงิน: คืนคนฝาก ฿{0} · โอนคนรับงาน ฿{1} (DEMO)": "Admin split the money: ฿{0} to the requester · ฿{1} to the runner (DEMO)",
     "\"{0}\" · คืนเงินให้คุณ ฿{1} (DEMO)": "\"{0}\" · ฿{1} refunded to you (DEMO)",
-    "แอดมินตัดสิน: คืนคนฝาก ฿{0} · โอนให้คนรับงาน ฿{1} (DEMO){2}": "Admin decision: ฿{0} to the requester · ฿{1} to the runner (DEMO){2}"
+    "แอดมินตัดสิน: คืนคนฝาก ฿{0} · โอนให้คนรับงาน ฿{1} (DEMO){2}": "Admin decision: ฿{0} to the requester · ฿{1} to the runner (DEMO){2}",
+    "ผู้ใช้ {0}": "User {0}",
+    "ประกาศ {0}": "Listing {0}",
+    "งาน #{0}": "Job #{0}"
   }
 }

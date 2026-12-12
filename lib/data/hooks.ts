@@ -22,14 +22,20 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
   useEffect(() => {
     if (key === null) return;
     let alive = true;
+    // ใช้เฉพาะผลของคำขอล่าสุด: คำขอที่เริ่มก่อน (เช่น ก่อนการเขียนเสร็จ) แต่ตอบกลับทีหลัง ต้องไม่ทับข้อมูลใหม่
+    // เดิมหน้าแชท/หน้างานบางครั้งค้างข้อมูลเก่าจนกว่าจะรีเฟรช (D-128)
+    let seq = 0;
     const load = () => {
+      const mine = ++seq;
       // หลายคอมโพเนนต์ใช้ key เดียวกันในจังหวะเดียวกัน → ยิงคำขอครั้งเดียวแล้วแบ่งผลกัน
       sameTurn(`q:${key}`, () => run())
         .then((value) => {
+          if (mine !== seq) return;
           cache.set(key, value);
           if (alive) setState({ key, data: value, error: null, loading: false });
         })
         .catch((error: unknown) => {
+          if (mine !== seq) return;
           if (alive) setState({ key, data: undefined, error: error instanceof Error ? error : new Error(String(error)), loading: false });
         });
     };

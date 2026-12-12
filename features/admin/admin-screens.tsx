@@ -375,7 +375,7 @@ export function AdminReportsScreen() {
               </div>
               <p className="text-sm text-ink-soft">{r.detail}</p>
               <p className="text-xs text-ink-muted">
-                เป้าหมาย {r.target.type}:{r.target.id} · โดย {users?.find((u) => u.id === r.reporterId)?.name ?? r.reporterId} · {timeAgo(r.at)}
+                <ReportTargetLabel target={r.target} users={users} /> · โดย {users?.find((u) => u.id === r.reporterId)?.name ?? "ผู้ใช้"} · {timeAgo(r.at)}
               </p>
               <label className="flex items-center gap-2 text-sm">
                 <span className="shrink-0 font-semibold">สถานะ</span>
@@ -395,12 +395,40 @@ export function AdminReportsScreen() {
   );
 }
 
+/** เป้าหมายของรายงานเป็นชื่อที่อ่านออก (เดิมโชว์ id ดิบ เช่น user:0000…) */
+function ReportTargetLabel({ target, users }: { target: Report["target"]; users?: { id: string; name: string }[] }) {
+  const { data: listings } = useQuery(target.type === "listing" ? "listings:all:" : null, () => data.listListings({}));
+  if (target.type === "user") {
+    const u = users?.find((x) => x.id === target.id);
+    return (
+      <Link href={`/users/${target.id}`} className="font-semibold text-orange-700 underline-offset-2 hover:underline">
+        ผู้ใช้ {u?.name ?? ""}
+      </Link>
+    );
+  }
+  if (target.type === "listing") {
+    const l = listings?.find((x) => x.id === target.id);
+    return (
+      <Link href={`/market/${target.id}`} className="font-semibold text-orange-700 underline-offset-2 hover:underline">
+        ประกาศ {l ? `“${l.title}”` : ""}
+      </Link>
+    );
+  }
+  if (target.type === "lostfound")
+    return (
+      <Link href={`/lost-found/${target.id}`} className="font-semibold text-orange-700 underline-offset-2 hover:underline">
+        ประกาศของหาย
+      </Link>
+    );
+  return <span>{target.type === "task" ? `งาน #${target.id.slice(-6).toUpperCase()}` : "ข้อความในแชท"}</span>;
+}
+
 /** AD5 ผู้ใช้ */
 export function AdminUsersScreen() {
   const { data: users, loading } = useQuery("users", () => data.listUsers());
   return (
     <>
-      <PageTitle sub="ยืนยันด้วยบัญชี มจธ. (Azure) ในเฟส 6">ผู้ใช้</PageTitle>
+      <PageTitle sub="ผู้ใช้ทั้งหมด · แตะเพื่อดูโปรไฟล์">ผู้ใช้</PageTitle>
       {loading && !users ? (
         <ListSkeleton rows={4} />
       ) : (
@@ -414,7 +442,7 @@ export function AdminUsersScreen() {
                   <span className="block truncate text-xs text-ink-muted">{u.faculty}</span>
                 </span>
                 <span className="text-right text-xs text-ink-muted">
-                  <RatingStars value={u.rating} />
+                  {u.reviewCount > 0 ? <RatingStars value={u.rating} /> : <span className="block">ยังไม่มีรีวิว</span>}
                   <span className="block">คนรับงาน {u.antJobsDone} งาน</span>
                 </span>
               </Link>
@@ -426,19 +454,21 @@ export function AdminUsersScreen() {
   );
 }
 
+const LISTING_STATUS: Record<string, string> = { available: "ขายอยู่", reserved: "จองแล้ว", sold: "ขายแล้ว", soldout: "หมด" };
+
 /** AD6 ประกาศ/สินค้า/กิจกรรม */
 export function AdminListingsScreen() {
   const { data: listings } = useQuery("listings:all:", () => data.listListings({}));
   const { data: activities } = useQuery("activities:all", () => data.listActivities("all"));
   const { data: lf } = useQuery("lostfound", () => data.listLostFound());
   const sections = [
-    { title: "ตลาด", items: listings?.map((l) => ({ id: l.id, title: l.title, meta: `${baht(l.price)} · ${l.status}`, href: `/market/${l.id}` })) },
+    { title: "ตลาด", items: listings?.map((l) => ({ id: l.id, title: l.title, meta: `${baht(l.price)} · ${LISTING_STATUS[l.status] ?? l.status}`, href: `/market/${l.id}` })) },
     { title: "กิจกรรม", items: activities?.map((a) => ({ id: a.id, title: a.title, meta: `${a.participantIds.length}/${a.capacity} คน`, href: `/activities/${a.id}` })) },
-    { title: "Lost & Found", items: lf?.map((p) => ({ id: p.id, title: p.title, meta: `${p.type === "lost" ? "ของหาย" : "เจอของ"} · ${p.status}`, href: `/lost-found/${p.id}` })) },
+    { title: "Lost & Found", items: lf?.map((p) => ({ id: p.id, title: p.title, meta: `${p.type === "lost" ? "ของหาย" : "เจอของ"} · ${p.status === "resolved" ? "ปิดแล้ว" : "เปิดอยู่"}`, href: `/lost-found/${p.id}` })) },
   ];
   return (
     <>
-      <PageTitle sub="ตรวจประกาศที่ถูกรายงาน (ซ่อน/ลบจริงในเฟส 6)">ประกาศ</PageTitle>
+      <PageTitle sub="ตลาด กิจกรรม และของหายทั้งหมด · แตะเพื่อเปิดดู">ประกาศ</PageTitle>
       <div className="flex flex-col gap-6">
         {sections.map((s) => (
           <section key={s.title} className="flex flex-col gap-2" aria-label={s.title}>

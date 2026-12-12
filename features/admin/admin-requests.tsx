@@ -39,7 +39,7 @@ export function AdminRequestsScreen() {
       <div className="mb-4">
         <h1 className="text-2xl font-bold">การคัดกรองอัตโนมัติ</h1>
         <p className="text-sm text-ink-muted">
-          โพสต์และข้อความที่ระบบบล็อกเองทันที — ไม่ต้องอนุมัติ ใช้ดูย้อนหลังเพื่อปรับคลังคำใน lib/moderation.ts
+          โพสต์และข้อความที่ระบบบล็อกเองทันที — ไม่ต้องอนุมัติ ใช้ดูย้อนหลังว่าระบบบล็อกอะไรไปบ้าง
         </p>
       </div>
       <Card tone="grass" className="mb-4 flex items-start gap-3 p-4 text-sm text-ink-soft">

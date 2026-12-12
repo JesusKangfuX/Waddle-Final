@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageSkeleton } from "@/components/ui/skeleton";
+import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ResetDemoButton } from "@/components/ui/reset-demo";
 import { TopBar } from "@/components/ui/top-bar";
@@ -158,7 +158,7 @@ export function SettingsScreen() {
   const { data: me } = useQuery("me", () => data.getMe());
   const { data: tasks } = useQuery("my-tasks", () => data.listMyTasks());
   const { data: gigs } = useQuery(me ? `gigs:owner:${me.id}` : null, () => data.listGigs({ ownerId: me?.id }));
-  const { caps, known } = useCapabilities();
+  const { caps, known, guest } = useCapabilities();
   const runnerMode = useRunnerMode();
   const activeTasks = tasks?.filter((t) => !["released", "cancelled", "expired"].includes(t.status)).length ?? 0;
   // ลิงก์ของทีมพัฒนา: เห็นเฉพาะตอนรันในเครื่อง (ไม่โผล่บนเว็บจริง/ตอนนำเสนอ)
@@ -168,6 +168,13 @@ export function SettingsScreen() {
     <>
       <TopBar title="ตั้งค่า" backHref="/profile" />
       <div className="flex flex-col gap-5 px-4 pb-10">
+        {/* ระหว่างโหลดบัญชี: โชว์โครงการ์ดโปรไฟล์ + ปุ่มโหมด แทนหน้าที่เหมือนยังไม่เข้าสู่ระบบ (แล้วค่อยเด้งขึ้นมา) */}
+        {!known && !guest ? (
+          <div className="flex flex-col gap-5" aria-busy="true" aria-label="กำลังโหลดบัญชี">
+            <Skeleton className="h-[72px] w-full rounded-2xl" />
+            <Skeleton className="h-14 w-full rounded-2xl" />
+          </div>
+        ) : null}
         {me ? (
           <Card asChild interactive>
             <Link href="/profile" className="flex items-center gap-3 p-3">

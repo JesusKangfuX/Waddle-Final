@@ -518,6 +518,8 @@ export function ChatThreadScreen() {
   if (loading && !thread) return <PageSkeleton />;
   if (!thread) return <EmptyState goose="error" title="ไม่พบห้องแชทนี้" />;
   const other = otherOf(thread, users, me?.id);
+  // ข้อความล่าสุดของอีกฝ่าย → ใช้บอกสถานะออนไลน์ให้ตรงกับที่เห็นในห้อง
+  const otherLastAt = other ? messages?.filter((m) => m.senderId === other.id).at(-1)?.at : undefined;
   const nickname = other ? session?.nicknames[other.id] : undefined;
   const name = thread.group ? thread.title : displayName(other, session?.nicknames);
   const nameOf = (userId: string) =>
@@ -589,14 +591,14 @@ export function ChatThreadScreen() {
                 `ผู้ซื้อ · ผู้ขาย · คนรับงาน (${thread.participantIds.length} คน) · แตะเพื่อดูสมาชิก`
               ) : (
                 <>
-                  {other && presenceOf(other.id).online ? (
+                  {other && presenceOf(other.id, otherLastAt).online ? (
                     <>
                       <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-[#22c55e] align-middle" />
                       <span className="font-medium text-[#15803d]">ออนไลน์</span>
                       {" · "}
                     </>
                   ) : other ? (
-                    `${presenceOf(other.id).label} · `
+                    `${presenceOf(other.id, otherLastAt).label} · `
                   ) : null}
                   {thread.title}
                 </>

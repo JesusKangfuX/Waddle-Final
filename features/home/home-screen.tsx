@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast";
 import { baht, clock } from "@/lib/format";
 import { useCapabilities } from "@/components/ui/access";
 import { OutsiderNote } from "@/components/ui/outsider-note";
-import { PageSkeleton } from "@/components/ui/skeleton";
+import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
 import { GigTile, HireSteps } from "@/features/freelance/freelance-bits";
@@ -156,7 +156,12 @@ export function HomeScreen() {
 
       {!guest && known ? <WalletCard /> : null}
 
-      {!known ? null : kmutt ? (
+      {/* ระหว่างโหลดบัญชี โชว์โครงหน้าแทนพื้นที่ว่าง (เดิมดูเหมือนหน้าคนยังไม่ล็อกอินแวบหนึ่ง) */}
+      {!known ? (
+        <div className="px-4">
+          <ListSkeleton rows={3} />
+        </div>
+      ) : kmutt ? (
         <>
           <ServiceGrid />
           <section aria-labelledby="home-brands" className="flex flex-col gap-3 px-4">
