@@ -16,7 +16,7 @@ type V2Keys =
   | "bidJob" | "withdrawBid" | "acceptBid" | "declineBid" | "demoTaskBid" | "demoAcceptMyBid" | "demoAutoRelease"
   | "addShopStaff" | "removeShopStaff" | "seedShopDemo" | "remindShopCustomer"
   | "getFavoriteStoreIds" | "getFavoriteItemIds" | "listFavoriteMenu" | "toggleFavoriteItem" | "toggleFavoriteStore"
-  | "updateRequest" | "requestLoginCode" | "confirmLoginCode" | "setMyName" | "setMyUsername" | "setMyFaculty"
+  | "updateRequest" | "requestLoginCode" | "confirmLoginCode" | "setMyName" | "setMyUsername" | "setMyFaculty" | "setMyPhone"
   | "updateListing" | "setListingStatus" | "deleteListing" | "getActivityChat";
 
 async function myFavorites(): Promise<{ stores: string[]; items: string[] }> {
@@ -188,6 +188,9 @@ export const v2Part = {
   },
   async setMyFaculty(faculty, year) {
     await rpc("set_my_faculty", { p_faculty: faculty, p_year: year });
+  },
+  async setMyPhone(phone) {
+    await rpc("set_my_phone", { p_phone: phone });
   },
   async setMyUsername(username) {
     await requireUserId();

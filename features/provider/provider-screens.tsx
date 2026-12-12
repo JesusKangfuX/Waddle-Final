@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { notificationsForMode } from "@/lib/notification-mode";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -117,7 +118,7 @@ export function ProviderHomeScreen() {
   const isShopOrder = useShopOrderCheck();
   const inquiry = useMutation(data.demoCustomerInquiry);
   const money = useWorkMoney();
-  const unreadNotes = notes?.filter((n) => !n.read).length ?? 0;
+  const unreadNotes = notificationsForMode(notes, "ant")?.filter((n) => !n.read).length ?? 0;
   const gigs = avail.gigs;
 
   const myGigIds = new Set(gigs.map((g) => g.id));
@@ -364,7 +365,7 @@ function recommendJobs(gigs: Gig[], posts: JobPost[], open: Task[], sentJobs: Se
           kind: "campus",
           title: top.title,
           price: top.openPrice ? `เสนอราคา ~${baht(top.suggestedFee ?? 0)}` : `ค่าหิ้ว ${baht(top.fee)}`,
-          reason: top.openPrice ? "คนฝากรอข้อเสนอ · เสนอค่าหิ้วได้เลย" : cats.size ? "ค่าหิ้วสูงสุดตอนนี้ · ทำระหว่างวันได้" : "ค่าหิ้วสูงสุดตอนนี้",
+          reason: cats.size ? "ค่าหิ้วสูงสุดตอนนี้ · ทำระหว่างวันได้" : "ค่าหิ้วสูงสุดตอนนี้",
           emoji: taskEmoji(top),
           at: top.createdAt,
           done: bidJobs.has(top.id) ? "เสนอค่าหิ้วแล้ว" : undefined,

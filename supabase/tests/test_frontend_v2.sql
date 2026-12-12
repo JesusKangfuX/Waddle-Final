@@ -6,6 +6,8 @@
 
 begin;
 select public.demo_reset();
+-- D-131: ฐานบังคับเวลาเปิดร้าน → เปิดทุกร้านไว้ตลอด ผลทดสอบไม่ขึ้นกับเวลาที่รัน
+update stores set open_hours = '00:00–00:00', is_open = true;
 
 create function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
 begin
@@ -53,10 +55,10 @@ select cart_clear(:X9);
 /* ---------- D-057 ไม่ตั้งราคา → คนรับงานเสนอ ---------- */
 insert into ids values ('t1', create_task(:FAH, 'custom', 'ฝากซื้อกาแฟ', '{"label":"ร้านกาแฟ"}', '{"label":"ตึกเรียนรวม"}',
   '[{"name":"ลาเต้","qty":1,"price":55}]', 0, null, null, null, null, null, null, null, 25, 'buy'));
-select pg_temp.ok((select open_price and fee = 0 and suggested_fee = 25 and request_category = 'buy' and items_total = 55
-  from tasks where id = (select v from ids where k = 't1')), 'open price task');
+-- D-131 (B-44): ไม่มีหน้าเสนอราคาแล้ว → ค่าหิ้ว 0 ใช้ค่าหิ้วที่แนะนำ (ข้อเสนอค่าหิ้วผ่าน API ยังใช้ได้)
+select pg_temp.ok((select not open_price and was_open_price and fee = 25 and suggested_fee = 25 and request_category = 'buy' and items_total = 55
+  from tasks where id = (select v from ids where k = 't1')), 'fee 0 becomes suggested fee');
 select pg_temp.ok(not exists (select 1 from notifications where user_id = :FAH and title = 'โพสต์งานแล้ว รอคนเสนอราคา'), 'no self notification on post');
-select pg_temp.fails(format('select accept_job(%L, %L)', :TON, (select v from ids where k = 't1')), 'กด “เสนอราคา” แทน');
 select pg_temp.fails(format('select bid_job(%L, %L, 3)', :TON, (select v from ids where k = 't1')), 'ค่าหิ้ว ฿5–500');
 select pg_temp.fails(format('select bid_job(%L, %L, 30)', :FAH, (select v from ids where k = 't1')), 'ของตัวเองไม่ได้');
 select bid_job(:TON, (select v from ids where k = 't1'), 30, 'ไปได้เลย');
@@ -142,7 +144,7 @@ select pg_temp.ok((select title like '2 ร้าน · โรงอาหาร
 select pg_temp.ok((select count(*) = 2 and bool_and(detail like '(%)%') from task_items where task_id = (select v from ids where k = 'food')), 'items tagged with store');
 select cart_add(:FAH, 'mh-female-dorm-01', pg_temp.plain_item('mh-female-dorm-01'), '[]', 1, '');
 insert into ids values ('food2', checkout_cart(:FAH, null, 0));
-select pg_temp.ok((select open_price and fee = 0 and suggested_fee is not null from tasks where id = (select v from ids where k = 'food2')), 'food open price');
+select pg_temp.ok((select not open_price and fee = suggested_fee and suggested_fee is not null from tasks where id = (select v from ids where k = 'food2')), 'food fee 0 becomes suggested fee');
 
 /* ---------- D-082 จุดนัดรับของฉัน ---------- */
 select pg_temp.fails(format('select add_pickup_point(%L, %L)', :FAH, 'ab'), 'อย่างน้อย 3');

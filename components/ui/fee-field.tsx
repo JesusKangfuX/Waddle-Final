@@ -14,9 +14,8 @@ export const FEE_MIN = 10;
 export const FEE_MISSING_LABEL = `ใส่ค่าหิ้วก่อน (ขั้นต่ำ ฿${FEE_MIN})`;
 
 /**
- * ค่าหิ้วของงานในมอ (D-057 · แทน D-048)
- * ค่าเริ่มต้น = ให้คนรับงานเสนอราคา (คนฝากไม่ต้องกรอก · ส่ง fee 0 + ราคาทั่วไปไว้เป็นแนวทาง) → คนฝากเลือกข้อเสนอ
- * เลือก "ตั้งราคาเอง" ได้ (งานรีบ) → คนรับงานกดรับได้ทันทีในราคานี้ (฿5–PRICE_CAP จำนวนเต็มบาท)
+ * ค่าหิ้วของงานในมอ: คนฝากตั้งเอง (ค่าเริ่มต้น = ราคาที่แนะนำ) → คนรับงานกดรับได้ทันทีในราคานี้ (฿10–PRICE_CAP จำนวนเต็มบาท)
+ * ระบบ "ให้คนรับงานเสนอราคา" (D-057) ถอดหน้าจอออกแล้ว และฐานแปลงค่าหิ้ว 0 เป็นราคาที่แนะนำ (B-44 · D-131)
  */
 export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?: number }) {
   const [raw, setRaw] = useState<string | null>(init?.value !== undefined ? String(init.value) : null);
@@ -24,7 +23,7 @@ export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?:
   const value = raw ?? String(suggested);
   const n = Number(value);
   const valid = value !== "" && Number.isInteger(n) && n >= FEE_MIN && n <= PRICE_CAP;
-  const open = !fixed;
+  const open = false;
   const fee = open ? 0 : valid ? n : 0;
   return {
     value,
@@ -33,9 +32,9 @@ export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?:
     touched: raw !== null,
     fixed,
     setFixed,
-    /** true = รอคนรับงานเสนอราคา */
+    /** ระบบเสนอราคาถอดออกแล้ว — false เสมอ (คงไว้ให้หน้าจอเดิมอ่านได้) */
     open,
-    /** ค่าหิ้วที่ส่งตอนสร้างงาน (0 = ให้คนรับงานเสนอ) */
+    /** ค่าหิ้วที่ส่งตอนสร้างงาน */
     fee,
     ok: open || valid,
     /** ใส่ในข้อมูลตอนสร้างงาน */
@@ -51,7 +50,7 @@ export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?:
 
 export type RunnerFee = ReturnType<typeof useRunnerFee>;
 
-/** ค่าหิ้ว: ให้คนรับงานเสนอราคา (ค่าเริ่มต้น) หรือตั้งราคาเอง — ใช้กับงานในมอทุกฟอร์ม (ค่าของ/ค่าร้านคิดแยก) */
+/** ค่าหิ้วที่คนฝากตั้งเอง — ใช้กับงานในมอทุกฟอร์ม (ค่าของ/ค่าร้านคิดแยก) */
 export function RunnerFeeField({
   id,
   fee,

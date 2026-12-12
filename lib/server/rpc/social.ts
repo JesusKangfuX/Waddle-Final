@@ -4,13 +4,12 @@
  * demo: true = เปิดเฉพาะเมื่อ ALLOW_DEMO_RPC=true
  */
 import type { RpcArgs, RpcSpec } from "@/lib/server/rpc-registry";
+import { str, strList } from "@/lib/server/rpc-text";
 
 /** RpcSpec + ธง demo (เผื่อ RpcSpec ยังไม่มีฟิลด์นี้) */
 type SocialSpec = RpcSpec & { demo?: true };
 
-const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 /** ชื่อหมวดย่อยในร้าน: p_sections = { idสินค้า: ชื่อหมวด } */
 const sectionNames = (a: RpcArgs) => {
   const s = a.p_sections;

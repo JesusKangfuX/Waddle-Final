@@ -47,10 +47,10 @@ function PostCard({ post }: { post: LostFoundPost }) {
             ) : null}
             {post.status === "resolved" ? <Badge size="sm">คืนแล้ว</Badge> : null}
           </div>
-          <p className="mt-1 font-bold text-ink">{post.title}</p>
+          <p className="mt-1 font-bold text-ink" translate="no">{post.title}</p>
           <p className="flex items-center gap-1 text-sm text-ink-muted">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{post.place}</span> · {timeAgo(post.at)}
+            <span className="truncate" translate="no">{post.place}</span> · {timeAgo(post.at)}
           </p>
         </div>
       </Link>
@@ -231,16 +231,16 @@ export function LostFoundDetailScreen() {
           ) : null}
           {post.status === "resolved" ? <Badge tone="ink">คืนแล้ว</Badge> : null}
         </div>
-        <h2 className="font-display text-2xl font-bold">{post.title}</h2>
+        <h2 className="font-display text-2xl font-bold" translate="no">{post.title}</h2>
         <div className="flex flex-col gap-1 text-sm text-ink-soft">
           <p className="flex items-center gap-1.5">
-            <MapPin className="size-4" aria-hidden /> {post.place}
+            <MapPin className="size-4" aria-hidden /> <span translate="no">{post.place}</span>
           </p>
           <p className="flex items-center gap-1.5">
             <Clock className="size-4" aria-hidden /> {dateTime(post.at)}
           </p>
         </div>
-        {post.description ? <p className="text-ink">{post.description}</p> : null}
+        {post.description ? <p className="text-ink" translate="no">{post.description}</p> : null}
         {poster ? (
           <Card asChild interactive>
             <Link href={`/users/${poster.id}`} className="flex items-center gap-3 p-3">

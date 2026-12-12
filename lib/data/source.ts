@@ -2,6 +2,7 @@ import type {
   Activity,
   ActivityCategory,
   AdminChatLine,
+  AdminContentType,
   AdminStats,
   DisputeResolution,
   AppNotification,
@@ -299,7 +300,8 @@ export interface DataSource {
   demoExpire(target: { type: "task" | "request"; id: string }): Promise<void>;
   /** DEMO: คนรับงานของงานนี้มีเหตุฉุกเฉินแล้วถอนตัว (ดูจากฝั่งคนฝาก) */
   demoRunnerWithdraw(id: string): Promise<void>;
-  openDispute(id: string, reason: DisputeReason, detail: string): Promise<void>;
+  /** photos = data URL รูปหลักฐาน (สูงสุด 4) เก็บไว้ให้แอดมินเห็น (B-52) */
+  openDispute(id: string, reason: DisputeReason, detail: string, photos?: string[]): Promise<void>;
   submitReview(id: string, rating: number, comment: string): Promise<void>;
   /** รีวิวร้านของออเดอร์นี้ (แยกจากรีวิวคนรับงาน) · โหมด supabase ยังไม่รองรับ */
   submitStoreReview(taskId: string, rating: number, comment: string): Promise<void>;
@@ -457,6 +459,8 @@ export interface DataSource {
   setMyName(name: string): Promise<void>;
   /** คณะ/ชั้นปีของฉัน (คน มจธ. เลือกจาก lib/faculties.ts · บุคคลทั่วไป = "บุคคลทั่วไป · คำบอกสั้น ๆ") · D-129 */
   setMyFaculty(faculty: string, year: number | null): Promise<void>;
+  /** เบอร์มือถือที่ผู้ใช้ใส่เอง (ยังไม่ยืนยันทาง SMS) · อีกฝ่ายเห็นหลังชำระเงิน · ว่าง = ลบ (B-68) */
+  setMyPhone(phone: string): Promise<void>;
   /** ชื่อผู้ใช้ (@username) ไม่ซ้ำ · ส่ง "" = ลบ */
   setMyUsername(username: string): Promise<void>;
   /** ฐานลูกค้า = คนที่ติดตามฉัน */
@@ -574,4 +578,8 @@ export interface DataSource {
   /** ประวัติแชทของงาน (แอดมินอ่านประกอบข้อพิพาท · อ่านอย่างเดียว) */
   adminTaskMessages(taskId: string): Promise<AdminChatLine[]>;
   setReportStatus(id: string, status: Report["status"]): Promise<void>;
+  /** แอดมินนำเนื้อหาที่ถูกรายงานออก (B-107) */
+  adminRemoveContent(type: AdminContentType, id: string, reason?: string): Promise<void>;
+  /** แอดมินระงับ/ยกเลิกระงับบัญชี (B-107) */
+  adminSetSuspended(userId: string, suspended: boolean, reason?: string): Promise<void>;
 }

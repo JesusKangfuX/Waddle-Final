@@ -12,6 +12,7 @@ import { PASSWORD_RULE, passwordProblem } from "@/lib/auth-rules";
 import { safeNext } from "@/components/ui/access";
 import { toast } from "@/lib/toast";
 import { WaddleLogo } from "@/components/ui/logo";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { OutsiderNote } from "@/components/ui/outsider-note";
 import { Goose } from "@/components/goose/goose";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +33,7 @@ const DATA_NOTE =
 
 const POINTS = [
   { emoji: "💼", title: "จ้างฟรีแลนซ์นักศึกษา มจธ.", body: "ทำเว็บ ออกแบบ ถ่ายรูป ติว — ดูผลงานก่อนจ้าง" },
-  { emoji: "🛵", title: "ฝากงานด่วนในมอ", body: "ฝากซื้อ ส่งของ ปริ้นงาน · ตั้งค่าหิ้วเอง หรือให้คนรับงานเสนอราคา" },
+  { emoji: "🛵", title: "ฝากงานด่วนในมอ", body: "ฝากซื้อ ส่งของ ปริ้นงาน · ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน" },
   { emoji: "🛡️", title: "จ่ายผ่านแอป ปลอดภัย", body: "ระบบถือเงินไว้จนได้ของหรืออนุมัติงาน (DEMO)" },
 ];
 
@@ -69,7 +70,8 @@ function GuestLink({ className, children }: { className?: string; children: Reac
 /** W1 ต้อนรับ — เข้าสู่ระบบ หรือดูฟรีแลนซ์ก่อนโดยไม่ต้องเข้าสู่ระบบ */
 export function WelcomeScreen() {
   return (
-    <div className="flex min-h-dvh flex-col px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-10">
+    <div className="flex min-h-dvh flex-col px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-4">
+      <LanguageToggle className="mb-4 self-end" />
       <p className="mx-auto w-fit rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-muted shadow-pop-sm">มจธ. บางมด · โครงงานรายวิชา</p>
       <div className="relative mx-auto mt-4">
         <span aria-hidden className="absolute inset-x-8 bottom-4 top-12 rounded-full bg-orange-50" />
@@ -138,7 +140,8 @@ export function LoginScreen() {
     if (code) toast(code === "oauth_denied" ? "ยกเลิกการเข้าสู่ระบบด้วย Google" : "เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองอีกครั้ง", "error");
   }, []);
   return (
-    <div className="flex min-h-dvh flex-col px-5 pb-8 pt-8">
+    <div className="flex min-h-dvh flex-col px-5 pb-8 pt-4">
+      <LanguageToggle className="mb-2 self-end" />
       <div className="flex items-end justify-between">
         <div>
           <WaddleLogo size="sm" className="mb-1" />
@@ -549,6 +552,44 @@ function KmuttLogin() {
 /* W3 ตั้งค่าบัญชีหลังเข้าสู่ระบบ: ยืนยันอะไรแล้ว / ยังขาดอะไร / ทำอะไรได้แล้ว   */
 /* ================================================================== */
 
+/**
+ * ตั้งชื่อเล่น (B-120): บัญชีใหม่ยังไม่มีชื่อ หรือชื่อเป็นส่วนหน้าของอีเมล (อีเมล มจธ. = ชื่อ.นามสกุล)
+ * → ให้ตั้งชื่อที่แสดงก่อน ไม่ให้ชื่อจริง+นามสกุล/อีเมลโผล่ให้คนอื่นเห็น
+ */
+function needsNickname(name: string, email?: string) {
+  const local = (email ?? "").split("@")[0]?.toLowerCase();
+  return name === "ผู้ใช้ใหม่" || Boolean(local && name.toLowerCase() === local);
+}
+
+function NicknameCard() {
+  const save = useMutation(data.setMyName);
+  const [name, setName] = useState("");
+  const [tried, setTried] = useState(false);
+  const bad = name.trim().length < 2 || name.trim().length > 30;
+  return (
+    <Card className="flex flex-col gap-3 border-orange-200 p-4">
+      <h2 className="font-semibold">ตั้งชื่อที่แสดง</h2>
+      <p className="text-sm text-ink-soft">ชื่อนี้ขึ้นบนงาน แชท และรีวิวให้คนอื่นเห็น · ใช้ชื่อเล่นได้ ไม่ต้องใช้ชื่อจริง-นามสกุล</p>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setTried(true);
+          if (bad) return;
+          if ((await save.mutate(name.trim())).ok) toast("ตั้งชื่อแล้ว", "success");
+        }}
+      >
+        <Field label="ชื่อเล่น" htmlFor="ob-nick" error={tried && bad ? "ชื่อที่แสดง 2–30 ตัวอักษร" : undefined}>
+          <Input id="ob-nick" maxLength={30} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={(tried && bad) || undefined} />
+        </Field>
+        <Button type="submit" disabled={save.pending}>
+          บันทึกชื่อ
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
 export function OnboardingScreen() {
   const router = useRouter();
   // หน้าที่ผู้ใช้ค้างไว้ก่อนเข้าสู่ระบบ (เช่น หน้าบริการที่กดทักแชท) — "ไว้ทีหลัง/เริ่มใช้งาน" พากลับไปที่นั่น
@@ -620,6 +661,8 @@ export function OnboardingScreen() {
             </Badge>
           </div>
         </div>
+
+        {needsNickname(me.name, a.email) ? <NicknameCard /> : null}
 
         <Card className="flex flex-col gap-3 p-4">
           <h2 className="font-semibold">{kmutt ? "การยืนยันตัวตน" : "บัญชีที่ใช้เข้าสู่ระบบ"}</h2>

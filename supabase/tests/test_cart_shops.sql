@@ -45,6 +45,8 @@ update accounts set phone = '0899999999' where user_id = '44444444-0000-4000-800
 \set K '''44444444-0000-4000-8000-000000000004'''
 \set PLOY '''00000000-0000-4000-8000-000000000005'''
 \set TON '''00000000-0000-4000-8000-000000000002'''
+-- D-131: ฐานบังคับเวลาเปิดร้าน → เปิดทุกร้านไว้ตลอด ผลทดสอบไม่ขึ้นกับเวลาที่รัน
+update stores set open_hours = '00:00–00:00', is_open = true;
 
 create temp table ids (k text primary key, v text);
 
@@ -185,7 +187,7 @@ select pg_temp.ok(not exists (select 1 from menu_items where id = (select v from
 /* ---------- ลงขายในตลาด ---------- */
 select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :X, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เฉพาะคน มจธ.');
 select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :R, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เฉพาะคน มจธ.');
-select pg_temp.fails(format('select create_listing(%L, %L, 3, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'ราคาต้องอยู่ระหว่าง ฿5–50,000');
+select pg_temp.fails(format('select create_listing(%L, %L, 3, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'ราคาต้องอยู่ระหว่าง ฿5–5,000');
 select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'broken', 'book', '', 'pp-library'), 'เลือกสภาพสินค้า');
 insert into ids values ('l', create_listing(:O, 'หนังสือแคลคูลัส 2', 150, 'good', 'book', 'มีโน้ตนิดหน่อย', 'pp-library'));
 select pg_temp.ok((select seller_id = :O and status = 'available' and tone = 'orange' and not is_example and sold_count = 0

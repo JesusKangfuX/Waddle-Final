@@ -334,7 +334,7 @@ function FreelanceHub() {
                       </div>
                       <span className="shrink-0 text-xs text-ink-muted">{timeAgo(r.at)}</span>
                     </div>
-                    <p className="line-clamp-3 text-sm text-ink">“{r.comment}”</p>
+                    <p className="line-clamp-3 text-sm text-ink" translate="no">“{r.comment}”</p>
                     <Link href={`/freelance/${gig.id}`} className="mt-auto inline-flex max-w-full items-center gap-1 text-xs font-semibold text-orange-700">
                       <span className="truncate">รีวิว {gig.title}</span> ›
                     </Link>
@@ -1088,7 +1088,7 @@ export function GigScreen() {
                               <span className="shrink-0 text-xs text-ink-muted">{timeAgo(r.at)}</span>
                             </p>
                             <Stars value={r.rating} />
-                            <p className="mt-1 text-sm text-ink">{r.comment}</p>
+                            <p className="mt-1 text-sm text-ink" translate="no">{r.comment}</p>
                             {from?.faculty.startsWith("บุคคลทั่วไป") ? <p className="mt-1 text-xs text-ink-muted">{from.faculty}</p> : null}
                           </div>
                         </li>

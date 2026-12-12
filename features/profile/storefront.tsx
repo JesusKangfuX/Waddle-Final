@@ -267,7 +267,7 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
               ) : null}
             </p>
           ) : null}
-          {user.bio ? <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink">{user.bio}</p> : null}
+          {user.bio ? <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink" translate="no">{user.bio}</p> : null}
           {hasGigs ? (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
               <span className="flex items-center gap-1 font-semibold text-ink">
@@ -581,7 +581,7 @@ function ReviewItem({ review: r, from }: { review: ProfileReview; from?: UserSum
             </Badge>
           ) : null}
         </div>
-        <p className="mt-1 text-sm text-ink">{r.comment}</p>
+        <p className="mt-1 text-sm text-ink" translate="no">{r.comment}</p>
         {r.tags.length ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {r.tags.map((t) => (

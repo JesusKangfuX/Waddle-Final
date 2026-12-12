@@ -861,7 +861,7 @@ export function RequestDetailScreen() {
               แก้ไขแล้ว · {timeAgo(req.editedAt)}
             </Badge>
           ) : null}
-          {req.detail ? <p className="text-sm text-ink-soft">{req.detail}</p> : null}
+          {req.detail ? <p className="text-sm text-ink-soft" translate="no">{req.detail}</p> : null}
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <Meta icon={<MapPin aria-hidden />} label="นัดเจอ" value={req.place.label} />
             <Meta icon={<Clock3 aria-hidden />} label={urgencyOf(req.urgency).label} value={req.status === "open" ? timeLeft(req.expiresAt, now) : "—"} />

@@ -278,7 +278,7 @@ export function AntJobScreen() {
   const errand = !freelance && !shop;
   // งานบริการ (ช่วยยกของ/ต่อคิว/งานอื่น ๆ ที่ไม่มีค่าของ เช่น ถ่ายรูป) ไม่มีของให้ส่ง → ใช้คำว่า "ทำงานเสร็จ"
   const service = task.kind === "custom" && (task.requestCategory === "carry" || task.requestCategory === "queue" || (task.requestCategory === "other" && !(task.itemsTotal > 0)));
-  const receiptDue = !freelance && !shop && !market && task.status === "in_progress" && !task.receipt && task.itemsTotal > 0 && ["custom", "parcel", "gift"].includes(task.kind);
+  const receiptDue = !freelance && !shop && !market && task.status === "in_progress" && !task.receipt && task.itemsTotal > 0 && (["custom", "parcel", "gift"].includes(task.kind) || (task.kind === "food" && task.items.some((i) => i.name.startsWith("เมนูอื่น ๆ"))));
   const client = freelance ? "ผู้จ้าง" : shop ? "ลูกค้า" : "คนฝาก";
   const revealed = mine && contactRevealed(task.status);
   const open = task.status === "open" && !task.antId;
@@ -406,7 +406,7 @@ export function AntJobScreen() {
         ) : null}
         {!freelance && mine && task.status === "delivered" ? (
           <Card className="flex flex-col gap-3 p-4">
-            {task.handoffPhoto ? <HandoffPhoto caption="รูปที่คุณส่ง" /> : null}
+            {task.handoffPhoto ? <HandoffPhoto photo={task.handoffPhoto} caption="รูปที่คุณส่ง" /> : null}
             <p className="text-sm text-ink-soft">{`${service ? "แจ้งทำงานเสร็จแล้ว" : "แจ้งส่งของแล้ว"} · รอ${client}กด “ได้รับของแล้ว” แล้ว${shop ? "ยอดขาย" : "เงิน"}จะโอนเข้ากระเป๋า DEMO ทันที`}</p>
             <AutoReleaseNote task={task} viewer="runner" />
           </Card>

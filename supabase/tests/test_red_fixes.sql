@@ -52,7 +52,7 @@ select pg_temp.fails(format('select resolve_dispute(%L, %L, %L, %s)', :ADM, (sel
 select pg_temp.fails(format('select resolve_dispute(%L, %L, %L)', :ADM, (select v from ids where k = 't'), 'split'), 'ยอดคืนต้องอยู่ระหว่าง');
 insert into ids values ('credit0', (select coalesce(sum(amount), 0)::text from credit_entries where user_id = :FAH));
 select resolve_dispute(:ADM, (select v from ids where k = 't'), 'split', 20, 'ของเสียครึ่งเดียว');
-select pg_temp.ok((select status = 'released' and closed_reason like '%คืนคนฝาก ฿20%โอนคนรับงาน ฿40%' from tasks where id = (select v from ids where k = 't')), 'split → released with reason');
+select pg_temp.ok((select status = 'released' and closed_reason like '%คืนคนฝาก ฿20%คนรับงาน ฿40%' from tasks where id = (select v from ids where k = 't')), 'split → released with reason');
 select pg_temp.ok((select resolution = 'split' and refund_amount = 20 and resolution_note = 'ของเสียครึ่งเดียว' from disputes where task_id = (select v from ids where k = 't')), 'dispute row');
 select pg_temp.ok((select kind = 'release' and amount = 40 from wallet_entries where task_id = (select v from ids where k = 't') and user_id = :TON), 'runner gets the rest');
 select pg_temp.ok((select coalesce(sum(amount), 0) = (select v::int + 20 from ids where k = 'credit0') from credit_entries where user_id = :FAH), 'buyer credited 20');

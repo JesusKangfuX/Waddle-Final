@@ -467,7 +467,7 @@ function HistoryFooter({ task: t }: { task: Task }) {
 /** แก้ไขข้อมูลงานที่ยังไม่มีคนรับ: รายละเอียด ค่าหิ้ว จุดส่ง (ใช้ทั้งในรายการงานและหน้างาน) */
 export function EditTaskSheet({ task, onClose }: { task: Task; onClose: () => void }) {
   const [note, setNote] = useState(task.note ?? "");
-  const runner = useRunnerFee(task.suggestedFee ?? (task.openPrice ? 20 : task.fee), { fixed: !task.openPrice, value: task.openPrice ? undefined : task.fee });
+  const runner = useRunnerFee(task.suggestedFee ?? task.fee, { fixed: true, value: task.fee || undefined });
   const [pointId, setPointId] = useState(task.dropoff.pointId ?? "");
   const [tried, setTried] = useState(false);
   const save = useMutation(data.updateTask);

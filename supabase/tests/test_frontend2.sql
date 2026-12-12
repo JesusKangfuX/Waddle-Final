@@ -3,6 +3,8 @@
 
 begin;
 select public.demo_reset();
+-- D-131: ฐานบังคับเวลาเปิดร้าน → เปิดทุกร้านไว้ตลอด ผลทดสอบไม่ขึ้นกับเวลาที่รัน
+update stores set open_hours = '00:00–00:00', is_open = true;
 
 create function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
 begin

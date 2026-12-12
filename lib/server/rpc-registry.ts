@@ -13,6 +13,7 @@
  */
 import { MARKET_RPC } from "@/lib/server/rpc/market";
 import { SOCIAL_RPC } from "@/lib/server/rpc/social";
+import { str } from "@/lib/server/rpc-text";
 
 export type RpcArgs = Record<string, unknown>;
 
@@ -40,7 +41,6 @@ const removeVerifiedDocs = async (data: unknown) => {
   await cleanup.removeVerifiedDocs(data);
 };
 
-const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
 const obj = (v: unknown): RpcArgs => (v && typeof v === "object" && !Array.isArray(v) ? (v as RpcArgs) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -66,7 +66,7 @@ const gigTexts = (v: unknown) => {
 /** ข้อความของโพสต์หาฟรีแลนซ์ใน p_input (NewJobPostInput) */
 const jobPostTexts = (v: unknown) => {
   const j = obj(v);
-  return [str(j.title), str(j.customType), str(j.detail), str(j.place), str(j.references), ...list(j.answers).map((x) => str(obj(x).a))];
+  return [str(j.title), str(j.customType), str(j.detail), str(j.place), str(j.references), ...list(j.answers).flatMap((x) => [str(obj(x).q), str(obj(x).a)])];
 };
 
 export const RPC: Record<string, RpcSpec> = {
@@ -106,7 +106,7 @@ export const RPC: Record<string, RpcSpec> = {
     what: "ส่งคำขอ",
     texts: (a) => {
       const i = obj(a.p_input);
-      return [str(i.detail), str(i.place), ...list(i.answers).map((x) => str(obj(x).a))];
+      return [str(i.detail), str(i.place), ...list(i.answers).flatMap((x) => [str(obj(x).q), str(obj(x).a)])];
     },
   },
 
@@ -115,12 +115,22 @@ export const RPC: Record<string, RpcSpec> = {
     where: "ฝากงานบริการ",
     texts: (a) => {
       const gift = obj(a.p_gift);
+      const parcel = obj(a.p_parcel);
       return [
         str(a.p_title),
         str(a.p_note),
         ...itemTexts(a.p_items),
         str(gift.recipientName ?? gift.recipient_name),
         str(gift.message),
+        // B-21: ชื่อจุดรับ/ส่ง (เช่น "ซื้อที่ร้าน") และช่องข้อความในงานพัสดุ/ปริ้น/ห้องสมุด ที่คนอื่นเห็นในงาน
+        str(obj(a.p_pickup).label),
+        str(obj(a.p_dropoff).label),
+        str(parcel.labelName),
+        str(parcel.tracking),
+        str(parcel.carrier),
+        str(parcel.receiverName),
+        str(obj(a.p_print).size),
+        str(obj(a.p_library).zone),
       ];
     },
   },
@@ -168,8 +178,8 @@ export const RPC: Record<string, RpcSpec> = {
   // เสียงคัดกรองคำไม่ได้ ใช้การรายงานแทน (D-026)
   send_voice_message: { where: "ข้อความเสียง" },
   mark_thread_read: { where: "อ่านแชท" },
-  // p_title = ชื่อสินค้า/ประกาศที่ผ่านการคัดกรองตอนลงประกาศแล้ว
-  open_thread: { where: "เปิดแชท" },
+  // p_title ไปขึ้นในรายการแชทของอีกฝ่าย → ตรวจด้วย (เรียก API ตรงใส่อะไรก็ได้ · B-21)
+  open_thread: { where: "เปิดแชท", what: "เปิดแชท", texts: (a) => [str(a.p_title)] },
   set_thread_pinned: { where: "ปักหมุดแชท" },
   set_nickname: { where: "ชื่อเล่น", what: "ตั้งชื่อเล่น", texts: (a) => [str(a.p_nickname)] },
 
@@ -183,6 +193,8 @@ export const RPC: Record<string, RpcSpec> = {
   create_report: { where: "รายงาน" },
   set_report_status: { where: "สถานะรายงาน (แอดมิน)" },
   resolve_dispute: { where: "ตัดสินข้อพิพาท (แอดมิน)" },
+  admin_remove_content: { where: "นำเนื้อหาออก (แอดมิน)" },
+  admin_set_suspended: { where: "ระงับบัญชี (แอดมิน)" },
   admin_task_messages: { where: "ประวัติแชทของงาน (แอดมิน)" },
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 
@@ -234,6 +246,7 @@ export const RPC: Record<string, RpcSpec> = {
   // บัญชี · กิจกรรม
   set_my_name: { where: "ชื่อที่แสดง", what: "บันทึกชื่อ", texts: (a) => [str(a.p_name)] },
   set_my_username: { where: "ชื่อผู้ใช้", what: "บันทึกชื่อผู้ใช้", texts: (a) => [str(a.p_username)] },
+  set_my_phone: { where: "เบอร์โทร" },
   set_my_faculty: { where: "คณะ/คำบอกสั้น ๆ", what: "บันทึกคณะ", texts: (a) => [str(a.p_faculty)] },
   activity_chat: { where: "แชทกลุ่มกิจกรรม" },
   demo_reset_by: { where: "DEMO: รีเซ็ตข้อมูลเดโม", demo: true, resetKey: true },

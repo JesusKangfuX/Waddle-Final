@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { notificationsForMode } from "@/lib/notification-mode";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import { data, useQuery } from "@/lib/data";
 import { useModeThreads } from "@/features/chat/chat-screens";
@@ -32,7 +33,7 @@ export function TabShell() {
         // โหมดร้านค้า: ออเดอร์ที่จ่ายแล้วรอร้านเตรียมของ
         orders: jobs?.filter((t) => t.status === "paid" && shop && t.storeId === shop.id).length ?? 0,
         chat: chatUnread,
-        notifications: notes?.filter((n) => !n.read).length ?? 0,
+        notifications: notificationsForMode(notes, role)?.filter((n) => !n.read).length ?? 0,
       }}
     />
   );

@@ -59,7 +59,7 @@ export function RequestBoard() {
                 </span>
               ) : null}
             </div>
-            {r.detail ? <p className="line-clamp-2 text-sm text-ink-soft">{r.detail}</p> : null}
+            {r.detail ? <p className="line-clamp-2 text-sm text-ink-soft" translate="no">{r.detail}</p> : null}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="flex items-center gap-1 rounded-full bg-cream px-2.5 py-1 text-ink-soft">
                 <MapPin className="size-3.5" aria-hidden />

@@ -8,10 +8,11 @@
  * | handoff  |        | <taskId>/<file>      |
  * | voice    |        | <threadId>/<file>    |
  * | id-docs  |        | <userId>/<file>      |
+ * | evidence |        | <taskId>/<file>      |  รูปหลักฐานตอนแจ้งปัญหา (คนในงาน + แอดมิน)
  */
 import { createClient } from "@/lib/supabase/client";
 
-export type Bucket = "avatars" | "banners" | "handoff" | "voice" | "id-docs";
+export type Bucket = "avatars" | "banners" | "handoff" | "voice" | "id-docs" | "evidence";
 
 const PUBLIC_BUCKETS: ReadonlySet<Bucket> = new Set(["avatars", "banners"]);
 

@@ -11,7 +11,7 @@ export function KeepWords({ text }: { text: string }) {
     <span data-i18n-group="">
       {parts.map((w, i) => (
         <Fragment key={i}>
-          <span className="whitespace-nowrap">{w}</span>
+          <span className="keep-word whitespace-nowrap">{w}</span>
           {i < parts.length - 1 ? " " : null}
         </Fragment>
       ))}

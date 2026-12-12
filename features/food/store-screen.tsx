@@ -149,11 +149,6 @@ export function StoreScreen() {
                   ทำเอง
                 </Badge>
               ) : null}
-              {store.preorder ? (
-                <Badge tone="sky" size="sm">
-                  รับพรีออเดอร์
-                </Badge>
-              ) : null}
             </p>
             <p className="flex items-center gap-1.5">
               <MapPin className="size-4 shrink-0" aria-hidden />
@@ -421,7 +416,7 @@ function StoreReviews({ storeId }: { storeId: string }) {
               <b className="text-ink">{r.fromId === me?.id ? "คุณ" : (users?.find((u) => u.id === r.fromId)?.name ?? "ลูกค้า")}</b>
               <RatingStars value={r.rating} />
             </div>
-            {r.comment ? <p className="mt-1 text-sm text-ink-soft">{r.comment}</p> : null}
+            {r.comment ? <p className="mt-1 text-sm text-ink-soft" translate="no">{r.comment}</p> : null}
           </li>
         ))}
       </ul>

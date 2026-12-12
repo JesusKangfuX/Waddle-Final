@@ -61,8 +61,9 @@ function CustomerPanel() {
   const { data: log } = useQuery("credit-log", () => data.listCreditLog());
   const [view, setView] = useState<"spent" | "topup" | null>(null);
   // เงินเข้ามี 2 แบบ: เติมเงิน (มีธนาคาร) กับคืนเงินจากงานที่ยกเลิก (ไม่มีธนาคาร) → คืนเงินหักออกจากค่าใช้จ่าย ไม่นับเป็นเติมเงิน
-  const spentRows = (log ?? []).filter((l) => l.amount < 0 || !l.bank);
-  const topRows = (log ?? []).filter((l) => l.amount > 0 && l.bank);
+  // โอนรายได้จากงานที่รับเข้ากระเป๋า = เงินเข้า ไม่ใช่เงินคืน (เดิมไปหักค่าใช้จ่าย · B-39)
+  const spentRows = (log ?? []).filter((l) => l.amount < 0 || (!l.bank && !l.earnings));
+  const topRows = (log ?? []).filter((l) => l.amount > 0 && (l.bank || l.earnings));
   const spent = Math.max(0, spentRows.reduce((s, l) => s - l.amount, 0));
   const topped = topRows.reduce((s, l) => s + l.amount, 0);
   const rows = view === "spent" ? spentRows : topRows;

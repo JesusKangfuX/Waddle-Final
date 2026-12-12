@@ -219,7 +219,6 @@ export function ItemScreen() {
                   {store?.delivery === "pickup" ? "รับเองที่จุดนัด" : "มีคนหิ้วส่ง"}
                 </span>
                 {store?.homemade ? <span className="rounded-full bg-sun-100 px-2.5 py-1 text-sun-800">ทำเอง</span> : null}
-                {store?.preorder ? <span className="rounded-full bg-sky-100 px-2.5 py-1 text-sky-800">รับพรีออเดอร์</span> : null}
                 {item.popular ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-red-700">
                     <Flame className="size-3.5" aria-hidden />

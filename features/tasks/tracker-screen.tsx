@@ -169,7 +169,9 @@ export function TrackerScreen() {
                 ? `${ant.name} ${freelance ? "พร้อมเริ่มงาน" : "รับงานแล้ว"} ชำระเงินเพื่อให้เริ่มงาน`
                 : task.status === "open" && task.openPrice
                   ? "รอคนรับงานเสนอค่าหิ้ว · เลือกข้อเสนอที่ชอบด้านล่าง ยังไม่ต้องจ่ายเงิน"
-                  : (note ?? meta.description)}
+                  : task.dispute?.resolution
+                    ? "แอดมินตัดสินข้อพิพาทแล้ว · ดูผลด้านล่าง"
+                    : (note ?? meta.description)}
             </p>
             {task.status === "open" && task.editedAt ? (
               <span className="mt-1 inline-block rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">แก้ไขแล้ว · คนรับงานเห็นข้อมูลล่าสุด</span>
@@ -279,7 +281,7 @@ export function TrackerScreen() {
         {freelance ? <DeliveryHistory task={task} hideLatest={task.status === "delivered"} /> : null}
         {!freelance && canConfirmReceived(task.status) ? (
           <Card className="flex flex-col gap-3 p-4">
-            <HandoffPhoto />
+            {task.handoffPhoto ? <HandoffPhoto photo={task.handoffPhoto} /> : null}
             <p className="text-sm text-ink-soft">{task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “ส่งของแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที</p>
             <AutoReleaseNote task={task} viewer="client" />
             <Button size="lg" onClick={() => setConfirm("received")}>
@@ -331,7 +333,7 @@ export function TrackerScreen() {
             <p className="font-bold text-ink">แอดมินตัดสินข้อพิพาทแล้ว</p>
             <p>
               {task.dispute.resolution === "split"
-                ? `คืนคนฝาก ${baht(task.dispute.refundAmount ?? 0)} · ที่เหลือโอนให้${runnerWord}`
+                ? (task.closedReason?.replace(/ \(DEMO\)$/, "") ?? `คืนคนฝาก ${baht(task.dispute.refundAmount ?? 0)} · ที่เหลือโอนให้${runnerWord}`)
                 : task.dispute.resolution === "refund_user"
                   ? "คืนเงินคนฝาก"
                   : `โอนเงินให้${runnerWord}`}{" "}

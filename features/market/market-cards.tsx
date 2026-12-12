@@ -68,7 +68,7 @@ export function PopularCard({ item, rank, seller, clone = false }: { item: Marke
         #{rank}
       </span>
       <StatusTag item={item} />
-      <span className="relative mt-1 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-ink">{item.title}</span>
+      <span className="relative mt-1 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-ink" translate="no">{item.title}</span>
       <span className="relative w-full truncate text-xs text-ink-muted">{sellerLabel(item, seller)}</span>
       <span className="relative mt-2 text-lg font-bold text-ink">{baht(item.price)}</span>
       <span className="relative inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
@@ -96,7 +96,7 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
           <StatusTag item={item} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
-          <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{item.title}</span>
+          <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink" translate="no">{item.title}</span>
           <span className="flex items-center gap-1 truncate text-xs text-ink-muted">
             <Store className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">{sellerLabel(item, seller)}</span>

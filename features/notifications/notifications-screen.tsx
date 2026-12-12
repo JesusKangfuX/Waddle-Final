@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { notificationsForMode } from "@/lib/notification-mode";
 import { useState } from "react";
 import { ArtGlyph, ArtTile } from "@/components/ui/task-art";
 import { data, useQuery, type NotificationKind } from "@/lib/data";
@@ -46,7 +47,10 @@ const CATEGORIES: { key: NotificationKind; label: string }[] = [
 ];
 
 export function NotificationsScreen() {
-  const { data: notes, loading } = useQuery("notifications", () => data.listNotifications());
+  const { data: all, loading } = useQuery("notifications", () => data.listNotifications());
+  const { data: session } = useQuery("session", () => data.getSession());
+  // แยกตามโหมดที่ใช้อยู่ (B-42)
+  const notes = notificationsForMode(all, session?.role);
   const [cat, setCat] = useState<NotificationKind | "all">("all");
   const unread = notes?.filter((n) => !n.read).length ?? 0;
   const cats = CATEGORIES.filter((c) => notes?.some((n) => n.kind === c.key));

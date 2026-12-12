@@ -63,7 +63,7 @@ export function DisputeScreen() {
     // งานฟรีแลนซ์: นำหน้าด้วยชื่อเหตุผลที่ผู้จ้างเห็น (รหัสเหตุผลในระบบยังเป็นชุดของงานส่งของ)
     const label = freelance ? reasons.find((r) => r.key === reason)?.label : undefined;
     const text = label ? `${label}: ${detail.trim()}` : detail.trim();
-    if (!(await open.mutate(task.id, reason, text)).ok) return;
+    if (!(await open.mutate(task.id, reason, text, photo ? [photo] : [])).ok) return;
     toast("ส่งเรื่องแล้ว แอดมินจะตรวจสอบ", "success");
     router.replace(`/tasks/${task.id}`);
   };

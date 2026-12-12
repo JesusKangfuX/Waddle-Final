@@ -252,8 +252,11 @@ export const marketPart: Pick<
   async getMyShop(): Promise<Store | null> {
     const uid = await currentUserId();
     if (!uid) return null;
+    // เจ้าของก่อน · ไม่มีร้านของตัวเอง → ร้านที่เป็นผู้ช่วย (staff) · เหมือน mock (B-28)
     const { data } = await sb().from("stores").select("*").eq("owner_id", uid).maybeSingle();
-    return data ? mapStore(data as StoreRow) : null;
+    if (data) return mapStore(data as StoreRow);
+    const { data: staffOf } = await sb().from("stores").select("*").contains("staff_ids", [uid]).limit(1).maybeSingle();
+    return staffOf ? mapStore(staffOf as StoreRow) : null;
   },
   async createShop(input) {
     const id = await rpc<string>("create_shop", {

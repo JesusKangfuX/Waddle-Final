@@ -81,7 +81,7 @@ export type DB = {
   credit: number;
   creditLog: CreditEntry[];
   /** ช่องทางที่ใช้จ่ายแต่ละงาน (คืนเงินเข้ากระเป๋าเฉพาะงานที่จ่ายด้วยกระเป๋า เหมือน wallet_refund_to_credit ในฐานจริง · B-55) */
-  payments?: Record<string, { method: string }>;
+  payments?: Record<string, { method: string; couponId?: string }>;
   payouts: Payout[];
   favoriteStoreIds: string[];
   favoriteItemIds: string[];
@@ -595,8 +595,8 @@ export function createSeed(now: number = Date.now()): DB {
   fixMenu(menu);
 
   const rounds: OrderRound[] = [
-    { id: "r-1", storeId: "mh-female-dorm-05", antId: "u-ton", departAt: ahead(20), slotsLeft: 3, pickupPointId: "pp-lecture", feeShare: 5 },
-    { id: "r-2", storeId: "mh-female-dorm-09", antId: "u-bank", departAt: ahead(35), slotsLeft: 2, pickupPointId: "pp-library", feeShare: 4 },
+    { id: "r-1", storeId: "mh-female-dorm-05", antId: "u-ton", departAt: ahead(120), slotsLeft: 3, pickupPointId: "pp-lecture", feeShare: 5 },
+    { id: "r-2", storeId: "mh-female-dorm-09", antId: "u-bank", departAt: ahead(150), slotsLeft: 2, pickupPointId: "pp-library", feeShare: 4 },
   ];
 
   const tasks: Task[] = [
@@ -1292,7 +1292,7 @@ export function createSeed(now: number = Date.now()): DB {
 
   const wallet: WalletEntry[] = [
     { id: "w-5", taskId: "t-3004", label: "ฝากส่งเอกสารไปกองทะเบียน", amount: 30, kind: "release", at: ago(60 * 18) },
-    { id: "w-1", taskId: "t-3001", label: "ชาเย็นมดแดง · เงินที่ระบบถือไว้", amount: 88, kind: "hold", at: ago(1), reimburse: 80 },
+    { id: "w-1", taskId: "t-3001", label: "ชาเย็นมดแดง · เงินที่ระบบถือไว้", amount: 90, kind: "hold", at: ago(1), reimburse: 80 },
     { id: "w-2", taskId: "t-x5", label: "ส่งพัสดุให้ดีจริง", amount: 20, kind: "release", at: ago(60 * 26) },
     { id: "w-3", taskId: "t-x6", label: "ข้าวมันไก่ 2 กล่อง", amount: 12, kind: "release", at: ago(60 * 50) },
     { id: "w-4", taskId: "t-x7", label: "งานถูกยกเลิก (คืนคนฝาก)", amount: 10, kind: "refund", at: ago(60 * 72) },

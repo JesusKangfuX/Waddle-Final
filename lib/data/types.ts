@@ -40,7 +40,12 @@ export type UserSummary = {
   username?: string;
   /** เบอร์ (ตัวอย่าง) — เปิดเผยในแชทเฉพาะงานที่ชำระเงินแล้ว */
   phone?: string;
+  /** แอดมินระงับบัญชีนี้แล้ว (B-107) */
+  suspended?: boolean;
 };
+
+/** เนื้อหาที่แอดมินนำออกได้ (B-107) */
+export type AdminContentType = "listing" | "gig" | "job_post" | "lostfound" | "activity";
 
 /* ---------------- บัญชีและการยืนยันตัวตน ---------------- */
 export type AccountType = "kmutt" | "external";
@@ -65,6 +70,10 @@ export type Me = UserSummary & {
   account: Account;
   /** จำนวนงานที่ฝากสำเร็จ (ใช้คำนวณร่างของห่านนักฝาก) */
   requestsDone: number;
+  /** แอดมิน (profiles.is_admin) — ใช้กันหน้า /admin (B-01) · ข้อมูลจริงยังกันด้วย RLS/RPC */
+  isAdmin?: boolean;
+  /** บัญชีถูกแอดมินระงับ (B-107) */
+  suspended?: boolean;
 };
 
 export type Session = {
@@ -241,6 +250,8 @@ export type Dispute = {
   refundAmount?: number;
   /** เหตุผลที่แอดมินเขียน (ส่งเข้าแชทให้ทั้งสองฝ่ายด้วย) */
   note?: string;
+  /** รูปหลักฐานที่แนบตอนแจ้งปัญหา (เห็นเฉพาะคนในงาน + แอดมิน · B-52) */
+  photos?: string[];
 };
 
 export type DisputeResolution = "refund_user" | "release_ant" | "split";
@@ -861,7 +872,8 @@ export type RewardsView = {
   log: CoinEntry[];
 };
 
-export type CreditEntry = { id: string; label: string; amount: number; at: string; bank?: string };
+/** earnings = โอนรายได้จากงานที่รับเข้ากระเป๋า (ไม่ใช่เงินคืน ไม่หักจากค่าใช้จ่าย · B-39) */
+export type CreditEntry = { id: string; label: string; amount: number; at: string; bank?: string; earnings?: true };
 
 /** การถอนเงิน (DEMO): ไรเดอร์ถอนเข้าบัญชีตัวเอง · ร้านค้าถอนเข้าบัญชี Host เท่านั้น (D-115) */
 export type Payout = { id: string; scope: "rider" | "shop"; amount: number; at: string; bank: string; storeId?: string };

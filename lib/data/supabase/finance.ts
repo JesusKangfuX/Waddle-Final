@@ -16,6 +16,8 @@ const mapCredit = (r: Row): CreditEntry => ({
   amount: Number(r.amount),
   at: String(r.at),
   ...(r.bank ? { bank: String(r.bank) } : {}),
+  // withdraw_earnings ไม่ผูกงาน ไม่มีธนาคาร · เงินคืนผูกงานเสมอ
+  ...(!r.bank && !r.task_id && Number(r.amount) > 0 ? { earnings: true as const } : {}),
 });
 
 const mapPayout = (r: Row): Payout => ({
@@ -30,7 +32,7 @@ const mapPayout = (r: Row): Payout => ({
 async function creditRows(): Promise<Row[]> {
   const uid = await currentUserId();
   if (!uid) return [];
-  const { data, error } = await sb().from("credit_entries").select("id, label, amount, bank, at").eq("user_id", uid).order("at", { ascending: false });
+  const { data, error } = await sb().from("credit_entries").select("id, label, amount, bank, at, task_id").eq("user_id", uid).order("at", { ascending: false });
   if (error) throw new Error("โหลดกระเป๋าเงินไม่สำเร็จ ลองอีกครั้ง");
   return (data ?? []) as Row[];
 }

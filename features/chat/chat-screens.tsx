@@ -83,6 +83,7 @@ export function useModeThreads() {
   const { data: listings } = useQuery("listings:all:", () => data.listListings({}));
   const sideCtx = {
     myJobs,
+    myTasks,
     myGigIds: new Set((myGigs ?? []).map((g) => g.id)),
     myRequestIds: new Set((myRequests ?? []).map((r) => r.id)),
     myListingIds: new Set((listings ?? []).filter((l) => l.sellerId === me?.id).map((l) => l.id)),
@@ -243,8 +244,14 @@ type ChatGroup = "errand" | "freelance" | "market" | "other" | "done" | "shop-or
 type ChatSide = "customer" | "provider";
 
 /** แชทนี้ฉันอยู่ฝั่งไหน — ผู้ให้บริการ: รับงาน/ขาย/ลูกค้าทักบริการของฉัน/ฉันเสนอราคา · ที่เหลือ = ผู้รับบริการ */
-function chatSideOf(t: ChatThread, ctx: { myJobs?: Task[]; myGigIds: Set<string>; myRequestIds: Set<string>; myListingIds: Set<string>; posts: JobPost[]; meId?: string }): ChatSide {
-  if (t.taskId) return !t.group && ctx.myJobs?.some((x) => x.id === t.taskId) ? "provider" : "customer";
+function chatSideOf(t: ChatThread, ctx: { myJobs?: Task[]; myTasks?: Task[]; myGigIds: Set<string>; myRequestIds: Set<string>; myListingIds: Set<string>; posts: JobPost[]; meId?: string }): ChatSide {
+  if (t.taskId) {
+    if (t.group) return "customer";
+    if (ctx.myJobs?.some((x) => x.id === t.taskId)) return "provider";
+    // ถอนตัว/ถูกเปลี่ยนคนแล้ว งานไม่อยู่ในงานที่รับ แต่ก็ไม่ใช่งานที่ฉันฝาก → ยังอยู่ฝั่งรับงาน (B-42)
+    if (ctx.myTasks && !ctx.myTasks.some((x) => x.id === t.taskId)) return "provider";
+    return "customer";
+  }
   if (t.gigId) return ctx.myGigIds.has(t.gigId) ? "provider" : "customer";
   if (t.requestId) return ctx.myRequestIds.has(t.requestId) ? "customer" : "provider";
   // โหมดรับงานไม่มีการขายของ — แชทผู้ซื้อทักสินค้าของฉันอยู่ฝั่งจ้าง/ซื้อ (หมวดร้าน/ตลาด)
@@ -359,7 +366,7 @@ function ThreadRow({ thread: t, other, nickname, onMenu }: { thread: ChatThread;
             ) : null}
           </span>
           <span className={cn("flex items-center gap-1 text-sm", t.unread ? "font-semibold text-ink" : "text-ink-muted")}>
-            <span className="truncate">{t.lastMessage}</span>
+            <span className="truncate" translate="no">{t.lastMessage}</span>
             <span className="shrink-0 font-normal text-ink-muted">· {timeAgo(t.lastAt)}</span>
           </span>
         </span>

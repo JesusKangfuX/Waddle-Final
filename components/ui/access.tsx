@@ -276,11 +276,56 @@ export function CampusOnly() {
   );
 }
 
+/**
+ * หน้าของโหมดรับงาน (B-42): โหมดจ้าง/ฝากงานเปิดไม่ได้ · โหมดร้านค้าเปิดได้เฉพาะหน้าออเดอร์ (/ant/jobs/…)
+ * บริการฟรีแลนซ์ของฉัน (/ant/services) เปิดได้ทุกโหมด
+ */
+function runnerPageBlocked(pathname: string, role: Role) {
+  if (role === "ant" || pathname.startsWith("/ant/services")) return false;
+  const runnerPage = pathname === "/ant" || ["/ant/board", "/ant/leads", "/ant/jobs", "/ant/wallet"].some((p) => matches(pathname, p));
+  if (!runnerPage) return false;
+  return role === "user" || !pathname.startsWith("/ant/jobs");
+}
+
+function ModeMismatch() {
+  const router = useRouter();
+  const { caps } = useCapabilities();
+  const setRole = useMutation(data.setRole);
+  return (
+    <>
+      <TopBar title="หน้านี้อยู่ในโหมดรับงาน" backHref="/" />
+      <div className="flex flex-col items-center gap-2 px-6 pb-10 pt-6 text-center">
+        <Goose state="idle" size={130} decorative />
+        <h2 className="text-lg font-semibold">หน้านี้อยู่ในโหมดรับงาน</h2>
+        <p className="max-w-[32ch] text-sm text-ink-muted">ตอนนี้คุณอยู่โหมดอื่น · สลับเป็นโหมดรับงานก่อนจึงเปิดหน้านี้ได้</p>
+        <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
+          {caps.canRun ? (
+            <Button
+              size="lg"
+              disabled={setRole.pending}
+              onClick={async () => {
+                if ((await setRole.mutate("ant")).ok) toast("เปลี่ยนเป็นโหมดรับงานแล้ว", "success");
+              }}
+            >
+              <Bike aria-hidden />
+              สลับเป็นโหมดรับงาน
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={() => router.push("/")}>
+            กลับหน้าแรก
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** กันหน้าที่ต้องมีสิทธิ์: แสดงคำอธิบาย + ปุ่มยืนยันตัวตนแทนเนื้อหา */
 export function RouteGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { caps, ready, guest } = useCapabilities();
+  const { data: session } = useQuery("session", () => data.getSession());
   if (ready && guest && !isPublicPath(pathname))
     return (
       <>
@@ -304,6 +349,7 @@ export function RouteGate({ children }: { children: React.ReactNode }) {
       </>
     );
   if (ready && !guest && !caps.isKmutt && CAMPUS_ONLY.some((p) => matches(pathname, p))) return <CampusOnly />;
+  if (ready && !guest && session?.loggedIn && runnerPageBlocked(pathname, session.role)) return <ModeMismatch />;
   const rule = ROUTE_RULES.find((r) => matches(pathname, r.prefix));
   if (!rule || !ready) return <>{children}</>;
   const allowed = rule.need === "request" ? caps.canRequest : rule.need === "run" ? caps.canRun : caps.canSell;

@@ -51,7 +51,7 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
     if (p.cod) rows.push(["เก็บเงินปลายทาง", `${baht(p.cod)} · คนรับงานสำรองจ่าย`]);
     if (p.toDoor) rows.push(["ส่งถึง", "หน้าห้อง (เลขห้องอยู่ที่จุดส่ง)"]);
     if (p.receiverName) rows.push(["ผู้รับปลายทาง", p.receiverName]);
-    if (p.photo && p.photo.startsWith("data:image/"))
+    if (isPhotoUrl(p.photo))
       rows.push([
         "รูปพัสดุ",
         // eslint-disable-next-line @next/next/no-img-element
@@ -368,7 +368,17 @@ export function ReceiptPhoto({ photo, className }: { photo?: string | null; clas
   );
 }
 
-export function HandoffPhoto({ caption = "รูปตอนส่งของจากคนรับงาน" }: { caption?: string }) {
+/** รูปตอนส่งของ (วางไว้ให้ต้องมีรูป) · รูปจริง = แสดงรูป (B-38) · รูปจาก DEMO = กล่องภาพจำลอง */
+export function HandoffPhoto({ photo, caption = "รูปตอนส่งของจากคนรับงาน" }: { photo?: string | null; caption?: string }) {
+  if (isPhotoUrl(photo)) {
+    return (
+      <figure className="flex flex-col gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photo} alt={caption} className="max-h-64 w-auto self-start rounded-xl object-cover" />
+        <figcaption className="text-sm font-semibold text-ink">{caption}</figcaption>
+      </figure>
+    );
+  }
   return (
     <figure className="flex items-center gap-3 rounded-lg border border-line bg-cream-deep p-3">
       <span className="grid size-16 shrink-0 place-items-center rounded-md border border-line bg-white">

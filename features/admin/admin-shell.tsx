@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AdminGuard } from "@/features/admin/admin-guard";
 
 const NAV = [
   { href: "/admin", label: "แดชบอร์ด" },
@@ -59,7 +60,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </Suspense>
       </header>
       <main id="main" className="mx-auto max-w-5xl px-4 py-5">
-        {children}
+        <AdminGuard>{children}</AdminGuard>
       </main>
     </div>
   );

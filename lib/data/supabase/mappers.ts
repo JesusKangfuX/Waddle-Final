@@ -101,6 +101,7 @@ export function mapUser(row: Row): UserSummary {
     avatar: str(row.avatar) || undefined,
     phone: str(row.phone) || undefined,
     username: str(row.username) || undefined,
+    suspended: row.suspended_at ? true : undefined,
   });
 }
 
@@ -140,6 +141,7 @@ type DisputeJson = {
   resolvedAt?: string | null;
   refundAmount?: number | null;
   note?: string | null;
+  photos?: string[] | null;
 };
 
 export function mapReview(r: ReviewJson | Row): Review {
@@ -239,6 +241,7 @@ export function mapTask(row: Row): Task {
           resolvedAt: iso(dispute.resolvedAt),
           ...(typeof dispute.refundAmount === "number" ? { refundAmount: dispute.refundAmount } : {}),
           ...(dispute.note ? { note: dispute.note } : {}),
+          ...(dispute.photos?.length ? { photos: dispute.photos } : {}),
         })
       : undefined,
   });

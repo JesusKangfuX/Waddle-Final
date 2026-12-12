@@ -182,12 +182,12 @@ function ActivityCard({
             href={`/activities/${a.id}`}
             className="mt-0.5 block text-[15px] font-bold leading-snug text-ink outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-orange-500/30"
           >
-            {a.title}
+            <span translate="no">{a.title}</span>
           </Link>
           <p className="flex items-center gap-1 text-xs text-ink-muted">
             <Clock className="size-3.5 shrink-0" aria-hidden /> {clock(a.startAt)}
             <span aria-hidden>·</span>
-            <MapPin className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{a.place}</span>
+            <MapPin className="size-3.5 shrink-0" aria-hidden /> <span className="truncate" translate="no">{a.place}</span>
           </p>
         </div>
       </div>
@@ -490,7 +490,7 @@ export function ActivityScreen() {
             <CalendarDays className="size-5 shrink-0" aria-hidden /> {dateTime(a.startAt)}
           </p>
           <p className="flex items-center gap-2">
-            <MapPin className="size-5 shrink-0" aria-hidden /> {a.place}
+            <MapPin className="size-5 shrink-0" aria-hidden /> <span translate="no">{a.place}</span>
           </p>
           <p className="flex items-center gap-2">
             <Users className="size-5 shrink-0" aria-hidden /> รับ {a.capacity} คน
@@ -507,7 +507,7 @@ export function ActivityScreen() {
             ))}
           </Card>
         ) : null}
-        <p className="text-ink">{a.description}</p>
+        <p className="text-ink" translate="no">{a.description}</p>
         {a.link ? (
           <Button asChild variant="secondary" size="lg" className="w-full">
             <a href={a.link} target="_blank" rel="noopener noreferrer nofollow">
@@ -621,9 +621,13 @@ export function NewActivityScreen() {
   const [tried, setTried] = useState(false);
   const create = useMutation(data.createActivity);
 
+  // วันนี้ตามเครื่อง (ใช้เป็นค่าต่ำสุดของช่องวันที่) · เวลาเริ่มต้องยังไม่ผ่านไป (B-77)
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const startPast = Boolean(date) && new Date(`${date}T${time || "00:00"}:00`).getTime() <= now.getTime();
   const errors = {
     title: tried && title.trim().length < 4 ? "ตั้งชื่อกิจกรรมอย่างน้อย 4 ตัวอักษร" : undefined,
-    date: tried && !date ? "เลือกวันที่" : undefined,
+    date: tried && !date ? "เลือกวันที่" : tried && startPast ? "วันเวลาเริ่มผ่านไปแล้ว เลือกใหม่" : undefined,
     place: tried && !place.trim() ? "ระบุสถานที่" : undefined,
     deadline: tried && deadline && date && deadline > date ? "ปิดรับสมัครต้องไม่เกินวันเริ่มกิจกรรม" : undefined,
     link: tried && link.trim() && !/^https?:\/\//i.test(link.trim()) ? "ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://" : undefined,
@@ -634,7 +638,7 @@ export function NewActivityScreen() {
   const isEvent = category === "camp" || category === "competition";
   const submit = async () => {
     setTried(true);
-    if (title.trim().length < 4 || !date || !place.trim() || !ack || errors.deadline || errors.link || errors.subject) return;
+    if (title.trim().length < 4 || !date || startPast || !place.trim() || !ack || errors.deadline || errors.link || errors.subject) return;
     const res = await create.mutate({
       title: title.trim(),
       category,
@@ -697,7 +701,7 @@ export function NewActivityScreen() {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="วันที่" htmlFor="ac-date" error={errors.date}>
-            <Input id="ac-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={Boolean(errors.date)} />
+            <Input id="ac-date" type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} aria-invalid={Boolean(errors.date)} />
           </Field>
           <Field label="เวลา" htmlFor="ac-time">
             <Input id="ac-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
