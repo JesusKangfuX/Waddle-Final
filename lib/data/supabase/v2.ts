@@ -12,12 +12,38 @@ import { mapMenuItem, mapPickupPoint, type MenuItemRow, type PickupPointRow } fr
 import { KMUTT_STUDENT_EMAIL } from "@/lib/identity";
 
 type V2Keys =
-  | "addPickupPoint" | "deletePickupPoint" | "updateTask" | "deleteTask"
-  | "bidJob" | "withdrawBid" | "acceptBid" | "declineBid" | "demoTaskBid" | "demoAcceptMyBid" | "demoAutoRelease"
-  | "addShopStaff" | "removeShopStaff" | "seedShopDemo" | "remindShopCustomer"
-  | "getFavoriteStoreIds" | "getFavoriteItemIds" | "listFavoriteMenu" | "toggleFavoriteItem" | "toggleFavoriteStore"
-  | "updateRequest" | "requestLoginCode" | "confirmLoginCode" | "setMyName" | "setMyUsername" | "setMyFaculty" | "setMyPhone"
-  | "updateListing" | "setListingStatus" | "deleteListing" | "getActivityChat";
+  | "addPickupPoint"
+  | "deletePickupPoint"
+  | "updateTask"
+  | "deleteTask"
+  | "bidJob"
+  | "withdrawBid"
+  | "acceptBid"
+  | "declineBid"
+  | "demoTaskBid"
+  | "demoAcceptMyBid"
+  | "demoAutoRelease"
+  | "addShopStaff"
+  | "removeShopStaff"
+  | "leaveShopStaff"
+  | "seedShopDemo"
+  | "remindShopCustomer"
+  | "getFavoriteStoreIds"
+  | "getFavoriteItemIds"
+  | "listFavoriteMenu"
+  | "toggleFavoriteItem"
+  | "toggleFavoriteStore"
+  | "updateRequest"
+  | "requestLoginCode"
+  | "confirmLoginCode"
+  | "setMyName"
+  | "setMyUsername"
+  | "setMyFaculty"
+  | "setMyPhone"
+  | "updateListing"
+  | "setListingStatus"
+  | "deleteListing"
+  | "getActivityChat";
 
 async function myFavorites(): Promise<{ stores: string[]; items: string[] }> {
   const uid = await currentUserId();
@@ -34,11 +60,7 @@ export const v2Part = {
   /* ---------------- จุดนัดรับของฉัน (D-082) ---------------- */
   async addPickupPoint(input) {
     const id = await rpc<string>("add_pickup_point", { p_name: input.name, p_hint: input.hint ?? null });
-    const { data, error } = await sb()
-      .from("pickup_points")
-      .select("id, name, area, hint, map_x, map_y, is_example, owner_id, seed_order")
-      .eq("id", id)
-      .maybeSingle();
+    const { data, error } = await sb().from("pickup_points").select("id, name, area, hint, map_x, map_y, is_example, owner_id, seed_order").eq("id", id).maybeSingle();
     if (error || !data) throw new Error("เพิ่มสถานที่แล้ว แต่โหลดข้อมูลไม่สำเร็จ ลองรีเฟรช");
     return mapPickupPoint(data as PickupPointRow) as PickupPoint;
   },
@@ -81,6 +103,9 @@ export const v2Part = {
   },
   async removeShopStaff(userId) {
     await rpc("set_shop_staff", { p_user: userId, p_add: false });
+  },
+  async leaveShopStaff() {
+    await rpc("leave_shop_staff", {});
   },
   async seedShopDemo() {
     return (await rpc<number>("seed_shop_demo")) ?? 0;
@@ -150,6 +175,7 @@ export const v2Part = {
     } catch {
       res = null;
     }
+    if (res?.status === 429) throw new Error("ขอรหัสถี่เกินไป รอสักครู่แล้วลองใหม่");
     if (res?.ok) {
       const body = (await res.json().catch(() => ({}))) as { code?: string };
       if (body.code && /^\d{6}$/.test(body.code)) {

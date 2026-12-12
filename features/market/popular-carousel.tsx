@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { useReducedMotion } from "framer-motion";
 import type { MarketItem, UserSummary } from "@/lib/data";
 import { usePrefs } from "@/lib/prefs";
 import { smoothCenterChild } from "@/lib/smooth-scroll";
@@ -48,7 +49,10 @@ export function PopularCarousel({ items, userOf }: { items: MarketItem[]; userOf
   const holdUntil = useRef(0);
   const frame = useRef(0);
   const settle = useRef(0);
-  const { reduceMotion } = usePrefs();
+  const prefs = usePrefs();
+  // B-132: เชื่อทั้งสวิตช์ในแอปและค่า "ลดการเคลื่อนไหว" ของเครื่อง
+  const osReduce = useReducedMotion();
+  const reduceMotion = Boolean(osReduce || prefs.reduceMotion);
   const key = items.map((i) => i.id).join(",");
 
   const paint = useCallback(() => {

@@ -450,6 +450,28 @@ html.dark .bg-ink.text-white,
 html.dark .bg-ink .text-white {
   color: var(--color-cream);
 }
+/*
+ * คอนทราสต์บนพื้นส้ม/แดงสด (B-32 · B-85): ตัวหนังสือต้องเข้มเสมอ (≥ 4.5:1)
+ * - โหมดมืด ink กลายเป็นสีอ่อน (#ededed บนส้ม = 1.97) → ปุ่มหลัก/ชิปส้มใช้สีเข้มตายตัว
+ * - ขาวบนส้ม #f5922a = 2.32 ทั้งสองโหมด → เปลี่ยนเป็นสีเข้ม
+ */
+html .bg-orange-500.text-ink,
+html .bg-orange-500 .text-ink,
+html.dark .bg-grass-500.text-ink,
+html.dark .bg-grass-500 .text-ink,
+html.dark .bg-sun-400.text-ink,
+html.dark .bg-sun-400 .text-ink,
+html.dark .bg-cheek.text-ink,
+html.dark .bg-cheek .text-ink,
+html .bg-orange-500.text-white,
+html .bg-orange-500 > .text-white,
+html.dark .bg-orange-500.text-white {
+  color: #1f2a4a;
+}
+html.dark .bg-red-600.text-white,
+html.dark .bg-red-600 .text-white {
+  color: #2a0f0d;
+}
 /* ตัวหนังสือสติกเกอร์บนโปสเตอร์: ขอบเข้มเหมือนโหมดสว่าง */
 html.dark .text-sticker {
   -webkit-text-stroke-color: #1f2a4a;

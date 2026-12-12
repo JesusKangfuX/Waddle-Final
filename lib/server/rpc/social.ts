@@ -41,6 +41,14 @@ export const SOCIAL_RPC: Record<string, SocialSpec> = {
   },
   join_activity: { where: "เข้าร่วมกิจกรรม" },
   leave_activity: { where: "ออกจากกิจกรรม" },
+  cancel_activity: { where: "ยกเลิกกิจกรรม" },
+  update_activity: {
+    where: "แก้ไขกิจกรรม",
+    texts: (a) => {
+      const e = obj(a.p_extra);
+      return [str(a.p_title), str(a.p_description), str(a.p_place), str(e.prize), str(e.subject), str(e.bring)];
+    },
+  },
 
   /* ---------- ของหาย / เจอของ ---------- */
   create_lost_found: {
@@ -48,6 +56,11 @@ export const SOCIAL_RPC: Record<string, SocialSpec> = {
     texts: (a) => [str(a.p_title), str(a.p_description), str(a.p_place)],
   },
   resolve_lost_found: { where: "Lost & Found" },
+  delete_lost_found: { where: "Lost & Found" },
+  update_lost_found: {
+    where: "แก้ไขประกาศของหาย",
+    texts: (a) => [str(a.p_title), str(a.p_description), str(a.p_place)],
+  },
 
   /* ---------- ห่านประจำตัว ---------- */
   bump_goose: { where: "ห่านประจำตัว (เดโม)", demo: true },

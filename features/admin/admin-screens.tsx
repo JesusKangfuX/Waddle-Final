@@ -1,5 +1,6 @@
 "use client";
 
+import { TopBar } from "@/components/ui/top-bar";
 import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -183,7 +184,13 @@ export function AdminDisputeScreen() {
   const [note, setNote] = useState("");
 
   if (loading && !task) return <PageSkeleton />;
-  if (!task || !task.dispute) return <EmptyState goose="error" title="ไม่พบข้อพิพาทนี้" />;
+  if (!task || !task.dispute)
+    return (
+      <>
+        <TopBar title="ข้อพิพาท" backHref="/admin/disputes" />
+        <EmptyState goose="error" title="ไม่พบข้อพิพาทนี้" />
+      </>
+    );
   const requester = users?.find((u) => u.id === task.requesterId);
   const ant = users?.find((u) => u.id === task.antId);
   const resolved = Boolean(task.dispute.resolution);
@@ -194,9 +201,7 @@ export function AdminDisputeScreen() {
   // ตลาด: ค่าของเป็นของผู้ขาย ค่าหิ้วเป็นของคนรับงาน → ยอดคืนหักจากค่าของก่อน (B-48)
   const market = task.kind === "market" && Boolean(task.listingId);
   const splitOf = (r: number) =>
-    market
-      ? `ผู้ขายได้ ${baht(Math.max(task.itemsTotal - r, 0))} · ${runnerWord}ได้ ${baht(Math.max(task.fee - Math.max(r - task.itemsTotal, 0), 0))}`
-      : `${runnerWord}ได้ ${baht(Math.max(held - r, 0))}`;
+    market ? `ผู้ขายได้ ${baht(Math.max(task.itemsTotal - r, 0))} · ${runnerWord}ได้ ${baht(Math.max(task.fee - Math.max(r - task.itemsTotal, 0), 0))}` : `${runnerWord}ได้ ${baht(Math.max(held - r, 0))}`;
   const outcome = (d: NonNullable<Task["dispute"]>) =>
     d.resolution === "split"
       ? `แบ่งเงิน: คืนคนฝาก ${baht(d.refundAmount ?? 0)} · ${splitOf(d.refundAmount ?? 0)} (DEMO)`
@@ -255,7 +260,7 @@ export function AdminDisputeScreen() {
                   {task.dispute.photos.map((p, i) => (
                     <a key={p} href={p} target="_blank" rel="noreferrer">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p} alt={`รูปหลักฐาน ${i + 1}`} className="max-h-40 w-auto rounded-xl object-cover" />
+                      <img loading="lazy" decoding="async" src={p} alt={`รูปหลักฐาน ${i + 1}`} className="max-h-40 w-auto rounded-xl object-cover" />
                     </a>
                   ))}
                 </div>
@@ -326,13 +331,7 @@ export function AdminDisputeScreen() {
         }}
       >
         {decision === "split" ? (
-          <Field
-            label="คืนคนฝาก (บาท)"
-            htmlFor="split-refund"
-            error={refundError}
-            hint={refundN >= 1 && refundN < held ? splitOf(refundN) : `ระหว่าง ฿1 ถึง ฿${held - 1}`}
-            className="mb-3"
-          >
+          <Field label="คืนคนฝาก (บาท)" htmlFor="split-refund" error={refundError} hint={refundN >= 1 && refundN < held ? splitOf(refundN) : `ระหว่าง ฿1 ถึง ฿${held - 1}`} className="mb-3">
             <Input id="split-refund" inputMode="numeric" value={refund} onChange={(e) => setRefund(sanitizeBaht(e.target.value, 5))} aria-invalid={Boolean(refundError)} />
           </Field>
         ) : null}
@@ -565,9 +564,24 @@ export function AdminListingsScreen() {
   const { data: activities } = useQuery("activities:all", () => data.listActivities("all"));
   const { data: lf } = useQuery("lostfound", () => data.listLostFound());
   const sections = [
-    { title: "ตลาด", type: "listing" as const, label: "ประกาศ", items: listings?.map((l) => ({ id: l.id, title: l.title, meta: `${baht(l.price)} · ${LISTING_STATUS[l.status] ?? l.status}`, href: `/market/${l.id}` })) },
-    { title: "กิจกรรม", type: "activity" as const, label: "กิจกรรม", items: activities?.map((a) => ({ id: a.id, title: a.title, meta: `${a.participantIds.length}/${a.capacity} คน`, href: `/activities/${a.id}` })) },
-    { title: "Lost & Found", type: "lostfound" as const, label: "ประกาศของหาย", items: lf?.map((p) => ({ id: p.id, title: p.title, meta: `${p.type === "lost" ? "ของหาย" : "เจอของ"} · ${p.status === "resolved" ? "ปิดแล้ว" : "เปิดอยู่"}`, href: `/lost-found/${p.id}` })) },
+    {
+      title: "ตลาด",
+      type: "listing" as const,
+      label: "ประกาศ",
+      items: listings?.map((l) => ({ id: l.id, title: l.title, meta: `${baht(l.price)} · ${LISTING_STATUS[l.status] ?? l.status}`, href: `/market/${l.id}` })),
+    },
+    {
+      title: "กิจกรรม",
+      type: "activity" as const,
+      label: "กิจกรรม",
+      items: activities?.map((a) => ({ id: a.id, title: a.title, meta: `${a.participantIds.length}/${a.capacity} คน`, href: `/activities/${a.id}` })),
+    },
+    {
+      title: "Lost & Found",
+      type: "lostfound" as const,
+      label: "ประกาศของหาย",
+      items: lf?.map((p) => ({ id: p.id, title: p.title, meta: `${p.type === "lost" ? "ของหาย" : "เจอของ"} · ${p.status === "resolved" ? "ปิดแล้ว" : "เปิดอยู่"}`, href: `/lost-found/${p.id}` })),
+    },
   ];
   return (
     <>

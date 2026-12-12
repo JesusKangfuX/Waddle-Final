@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewable } from "@/lib/status";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -18,7 +19,6 @@ import { StickyAction } from "@/components/ui/mobile-frame";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 import { cn } from "@/lib/utils";
-import { dataSourceMode } from "@/lib/supabase/env";
 
 /** จุดเด่นที่กดเลือกได้ — งานในมอ (ส่งของ) กับงานฟรีแลนซ์ (ส่งงาน) วัดกันคนละเรื่อง */
 const TAGS = {
@@ -48,7 +48,7 @@ export function ReviewScreen() {
   // ออเดอร์หลายร้าน: ให้คะแนนได้ทีละร้าน (ร้านไหนรีวิวแล้วไม่ต้องรีวิวซ้ำ)
   const reviewedStoreIds = new Set([...(task?.storeReviews ?? []).map((r) => r.toId), ...(task?.storeReview ? [task.storeReview.toId] : [])]);
   const storeIds = [...new Set([storeId, ...(task?.items.map((i) => i.storeId) ?? [])].filter((x): x is string => Boolean(x)))];
-  const rateStores = dataSourceMode() === "mock" && task?.antId ? (allStores ?? []).filter((s) => storeIds.includes(s.id) && s.ownerId !== task.antId && !reviewedStoreIds.has(s.id)) : [];
+  const rateStores = task?.antId ? (allStores ?? []).filter((s) => storeIds.includes(s.id) && s.ownerId !== task.antId && !reviewedStoreIds.has(s.id)) : [];
   const rateStore = rateStores.length > 0;
   const [storeRatings, setStoreRatings] = useState<Record<string, number>>({});
   const [storeComments, setStoreComments] = useState<Record<string, string>>({});
@@ -61,7 +61,7 @@ export function ReviewScreen() {
       <Link href={task ? `/tasks/${task.id}` : "/tasks"}>{task ? "กลับไปหน้างาน" : "กลับไปงานของฉัน"}</Link>
     </Button>
   );
-  if (!task || !task.antId || task.status !== "released")
+  if (!task || !task.antId || !reviewable(task))
     return (
       <>
         <TopBar title="รีวิว" backHref={task ? `/tasks/${task.id}` : "/tasks"} />

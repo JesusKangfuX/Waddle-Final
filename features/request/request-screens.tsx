@@ -138,6 +138,8 @@ export function NewRequestScreen() {
   // กำหนดระยะเวลาเอง (ชั่วโมง + นาที) และเวลาเริ่มงาน
   const [customDur, setCustomDur] = useState(false);
   const [startSet, setStartSet] = useState(false);
+  // B-129: วันที่เริ่ม (วันนี้/พรุ่งนี้) — เดิมมีแต่เวลา เลือกเวลาที่ผ่านไปแล้วก็โพสต์ได้
+  const [startDay, setStartDay] = useState<"today" | "tomorrow">("today");
   const [weight, setWeight] = useState<Weight>("light");
   const [floors, setFloors] = useState(0);
   const [ifOut, setIfOut] = useState<OutOfStock>("ask");
@@ -237,11 +239,16 @@ export function NewRequestScreen() {
     if (isDocPrint && !(pagesNum >= 1 && pagesNum <= 500)) next.pages = "ใส่จำนวนหน้าในไฟล์ (1–500 หน้า)";
     else if (isPrint && print.total > 2000) next.pages = "ค่าปริ้นเกิน ฿2,000 — แบ่งเป็นหลายงาน";
     if (isPrint && fileLink.trim() && !/^https?:\/\/\S+$/i.test(fileLink.trim())) next.file = "ลิงก์ต้องขึ้นต้นด้วย https:// (หรือเว้นว่างแล้วส่งไฟล์ในแชท)";
-    if (!isBorrow && !runner.ok) next.budget = `${category === "other" ? "ค่าจ้าง" : "ค่าหิ้ว"}ขั้นต่ำ ฿10 (จำนวนเต็มบาท)`;
+    if (!isBorrow && !runner.ok) next.budget = runner.over ? `${category === "other" ? "ค่าจ้าง" : "ค่าหิ้ว"}สูงสุด ฿${PRICE_CAP} ต่องาน` : `${category === "other" ? "ค่าจ้าง" : "ค่าหิ้ว"}ขั้นต่ำ ฿10 (จำนวนเต็มบาท)`;
     else if (isBorrow && budgetNum !== undefined && !budgetOk) next.budget = `ราคาต้องอยู่ระหว่าง ฿5–${PRICE_CAP} (จำนวนเต็มบาท)`;
     if (needsItems && itemsNum === undefined) next.items = "ใส่งบค่าของ — คนรับงานต้องสำรองจ่ายก่อน";
     else if (needsItems && itemsNum !== undefined && (!Number.isFinite(itemsNum) || itemsNum < 1 || itemsNum > 2000)) next.items = "ค่าของโดยประมาณ ฿1–2,000";
     if (timed && startSet && !time) next.place ??= "เลือกเวลาเริ่มงาน หรือเปลี่ยนเป็น “ทันทีที่มีคนรับ”";
+    if (timed && startSet && time && startDay === "today") {
+      const [hh, mm] = time.split(":").map(Number);
+      const now = new Date();
+      if (hh * 60 + mm <= now.getHours() * 60 + now.getMinutes()) next.place ??= "เวลาเริ่มผ่านไปแล้ว เลือกเวลาใหม่ หรือเปลี่ยนเป็น “พรุ่งนี้”";
+    }
     if (!ack) next.ack = "ติ๊กยืนยันกฎก่อนโพสต์";
     setErrors(next);
     // บอกครบทุกช่องที่ขาดในครั้งเดียว (ช่องติ๊กยืนยันอยู่ท้ายฟอร์ม มักมองไม่เห็นตอนเลื่อนไปช่องแรก)
@@ -266,7 +273,7 @@ export function NewRequestScreen() {
 
     const name = title.trim();
     const placeText = place.trim();
-    const timeText = startSet && time ? `เริ่ม ${time} น. (เสร็จประมาณ ${endTime(time, minutes)} น.)` : undefined;
+    const timeText = startSet && time ? `เริ่ม${startDay === "tomorrow" ? "พรุ่งนี้" : "วันนี้"} ${time} น. (เสร็จประมาณ ${endTime(time, minutes)} น.)` : undefined;
     let pickup: { label: string; pointId?: string } = meet;
     let dropoff: { label: string; pointId?: string } = meet;
     if (form.place?.role === "from") pickup = { label: placeText || (isPrint ? "ร้านถ่ายเอกสารที่ใกล้ที่สุด" : "ร้านไหนก็ได้ที่ใกล้ที่สุด") };
@@ -576,7 +583,14 @@ export function NewRequestScreen() {
                 </Chip>
               </div>
               {startSet ? (
-                <div className="flex items-center gap-2 rounded-2xl bg-white p-3 shadow-soft">
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow-soft">
+                  <div role="radiogroup" aria-label="วันที่เริ่ม" className="flex gap-1.5">
+                    {(["today", "tomorrow"] as const).map((dd) => (
+                      <Chip key={dd} role="radio" selected={startDay === dd} onClick={() => setStartDay(dd)} className="h-9 px-3">
+                        {dd === "today" ? "วันนี้" : "พรุ่งนี้"}
+                      </Chip>
+                    ))}
+                  </div>
                   <Input id="rq-time" aria-label="เวลาเริ่ม" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-36" />
                   <span className="text-xs text-ink-muted">{time ? `ทำ ${durationText(minutes)} · เสร็จประมาณ ${endTime(time, minutes)} น.` : "เลือกเวลาที่ต้องการให้เริ่ม"}</span>
                 </div>
@@ -822,7 +836,13 @@ export function RequestDetailScreen() {
   useKickOutOnExpire(kick, "/tasks?tab=mine", "หมดเวลา ไม่มีใครรับคำขอนี้ — นำออกจากบอร์ดแล้ว ขยายเวลาได้จากงานของฉัน");
 
   if (loading && !req) return <PageSkeleton />;
-  if (!req) return <EmptyState goose="error" title="ไม่พบคำขอนี้" />;
+  if (!req)
+    return (
+      <>
+        <TopBar title="คำขอ" backHref="/" />
+        <EmptyState goose="error" title="ไม่พบคำขอนี้" />
+      </>
+    );
 
   const active = (offers ?? []).filter((o) => o.status === "active").sort((a, b) => a.price - b.price);
   const others = (offers ?? []).filter((o) => o.status !== "active" && o.status !== "superseded");
@@ -861,7 +881,11 @@ export function RequestDetailScreen() {
               แก้ไขแล้ว · {timeAgo(req.editedAt)}
             </Badge>
           ) : null}
-          {req.detail ? <p className="text-sm text-ink-soft" translate="no">{req.detail}</p> : null}
+          {req.detail ? (
+            <p className="text-sm text-ink-soft" translate="no">
+              {req.detail}
+            </p>
+          ) : null}
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <Meta icon={<MapPin aria-hidden />} label="นัดเจอ" value={req.place.label} />
             <Meta icon={<Clock3 aria-hidden />} label={urgencyOf(req.urgency).label} value={req.status === "open" ? timeLeft(req.expiresAt, now) : "—"} />

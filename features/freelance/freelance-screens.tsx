@@ -11,6 +11,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Flag,
   History,
   Laptop,
   MapPin,
@@ -34,13 +35,14 @@ import { inSubcategory } from "@/lib/search";
 import { GateSheet, useCapabilities } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { Notice } from "@/components/ui/notice";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
+import { say } from "@/lib/i18n/say";
 import { TopBar } from "@/components/ui/top-bar";
 import { GigCard, GigCover, GigTags, HireSteps, PostJobHint, SkillTag, WorkModeTag } from "@/features/freelance/freelance-bits";
 import { FreelanceCategoryGrid, FreelancePopular } from "@/features/freelance/freelance-menu";
@@ -334,7 +336,9 @@ function FreelanceHub() {
                       </div>
                       <span className="shrink-0 text-xs text-ink-muted">{timeAgo(r.at)}</span>
                     </div>
-                    <p className="line-clamp-3 text-sm text-ink" translate="no">“{r.comment}”</p>
+                    <p className="line-clamp-3 text-sm text-ink" translate="no">
+                      “{r.comment}”
+                    </p>
                     <Link href={`/freelance/${gig.id}`} className="mt-auto inline-flex max-w-full items-center gap-1 text-xs font-semibold text-orange-700">
                       <span className="truncate">รีวิว {gig.title}</span> ›
                     </Link>
@@ -596,9 +600,10 @@ function GigGallery({ gig }: { gig: Gig }) {
 
 function Stars({ value }: { value: number }) {
   return (
-    <p className="flex items-center gap-0.5" aria-label={`${value} ดาว`}>
+    <p className="flex items-center gap-0.5">
+      <span className="sr-only">{`${value} ดาว`}</span>
       {Array.from({ length: 5 }, (_, i) => (
-        <StarGlyph key={i} on={i < value} className="text-[12px]" />
+        <StarGlyph key={i} on={i < value} className="text-[12px]" aria-hidden />
       ))}
     </p>
   );
@@ -899,7 +904,7 @@ export function GigScreen() {
   /** ทักถามก่อน (ยังไม่พร้อมส่งรายละเอียด) */
   const ask = async () => {
     if (!caps.canRequest) return setGate(true);
-    const opener = `สวัสดี สนใจ “${gig.title}” ขอถามรายละเอียดก่อนหน่อย`;
+    const opener = say(`สวัสดี สนใจ “${gig.title}” ขอถามรายละเอียดก่อนหน่อย`); // B-14: ข้อความร่างตามภาษาที่ใช้
     // ไม่ส่งแทนผู้ใช้ → เติมข้อความไว้ในช่องพิมพ์ให้กดส่งเอง
     const res = await openThread.mutate(gig.id);
     if (res.ok) router.push(`/chat/${res.value}?draft=${encodeURIComponent(opener)}`);
@@ -907,7 +912,11 @@ export function GigScreen() {
 
   return (
     <>
-      <TopBar title={typeLabel(gig)} backHref={categoryHrefOf(gig)} />
+      <TopBar
+        title={typeLabel(gig)}
+        backHref={categoryHrefOf(gig)}
+        right={isMine ? undefined : <IconButton aria-label="รายงานบริการนี้" size="icon-sm" icon={<Flag />} onClick={() => router.push(`/report?target=gig:${gig.id}`)} />}
+      />
       <div className="flex flex-col gap-5 px-4 pb-36">
         {paused ? (
           isMine ? (
@@ -1088,7 +1097,9 @@ export function GigScreen() {
                               <span className="shrink-0 text-xs text-ink-muted">{timeAgo(r.at)}</span>
                             </p>
                             <Stars value={r.rating} />
-                            <p className="mt-1 text-sm text-ink" translate="no">{r.comment}</p>
+                            <p className="mt-1 text-sm text-ink" translate="no">
+                              {r.comment}
+                            </p>
                             {from?.faculty.startsWith("บุคคลทั่วไป") ? <p className="mt-1 text-xs text-ink-muted">{from.faculty}</p> : null}
                           </div>
                         </li>

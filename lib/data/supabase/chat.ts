@@ -62,10 +62,17 @@ export const chatPart: Pick<
   async listThreads(): Promise<ChatThread[]> {
     const uid = await currentUserId();
     if (!uid) return [];
-    const [threads, pinned, blocked] = await Promise.all([sb().from("thread_view").select(THREAD_COLS), myPinnedThreadIds(uid), myBlockedIds(uid)]);
+    const [threads, pinned, blocked, senders] = await Promise.all([
+      sb().from("thread_view").select(THREAD_COLS),
+      myPinnedThreadIds(uid),
+      myBlockedIds(uid),
+      sb().from("thread_last_sender_view").select("thread_id, sender_id"),
+    ]);
     if (threads.error) throw new Error("โหลดแชทไม่สำเร็จ ลองอีกครั้ง");
+    // B-29: "รอคุณตอบ" = ข้อความล่าสุดจากคน (ไม่ใช่ระบบ) เป็นของอีกฝ่าย — เหมือน mock (ไม่หายแค่เพราะเปิดอ่าน)
+    const last = new Map(((senders.data ?? []) as { thread_id: string; sender_id: string }[]).map((r) => [r.thread_id, r.sender_id]));
     const list = ((threads.data ?? []) as ThreadRow[])
-      .map((r) => mapThread(r, pinned))
+      .map((r) => ({ ...mapThread(r, pinned), awaitingReply: Boolean(last.get(r.id) && last.get(r.id) !== uid) }))
       // ซ่อนห้องที่มีคนที่ฉันบล็อก (เหมือน mock)
       .filter((t) => !t.participantIds.some((p) => blocked.has(p)));
     return sortThreads(list);

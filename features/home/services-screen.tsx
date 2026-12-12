@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
-import { Search } from "lucide-react";
+import { Lock, Search } from "lucide-react";
+import { useCapabilities } from "@/components/ui/access";
 import { CAMPUS_SERVICES } from "@/lib/campus";
 import { ArtIcon } from "@/components/ui/art-icon";
 import { Input } from "@/components/ui/field";
 import { TopBar } from "@/components/ui/top-bar";
 
-type Entry = { href: string; title: string; hint: string; emoji: string };
+/** kmutt = ใช้ได้เฉพาะคน มจธ. (คนนอกเห็นไอคอนล็อก แทนที่จะกดแล้วเจอกำแพง · B-63) */
+type Entry = { href: string; title: string; hint: string; emoji: string; kmutt?: boolean };
 type Group = { id: string; title: string; items: Entry[] };
 
 /** บริการฝากงานด่วนที่ "ไม่ซ้ำ" กัน — docs/books ใช้ฟอร์มเดียวกับส่งของ/ซื้อของ จึงไม่แยกซ้ำในหน้ารวม และ food อยู่กลุ่มอาหารแล้ว */
 const ERRAND_KEYS = ["parcel", "buy", "print", "deliver", "carry", "queue", "borrow", "laundry", "gift", "library", "other"];
-const errands: Entry[] = ERRAND_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k)).map((s) => ({ href: s.href, title: s.short, hint: s.hint, emoji: s.emoji }));
+const errands: Entry[] = ERRAND_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k)).map((s) => ({ href: s.href, title: s.short, hint: s.hint, emoji: s.emoji, kmutt: true }));
 
 /** “อื่น ๆ” = ที่รวมบริการทั้งหมดของ Waddle แบ่งตามกลุ่ม (ไม่มีรายการซ้ำ — ทุกช่องพาไปคนละที่) */
 const GROUPS: Group[] = [
@@ -21,10 +23,10 @@ const GROUPS: Group[] = [
     id: "food-market",
     title: "อาหารและตลาด",
     items: [
-      { href: "/food", title: "สั่งอาหารในมอ", hint: "หอหญิง หอชาย KFC ร้านแบรนด์", emoji: "🍜" },
-      { href: "/market", title: "ตลาดนักศึกษา", hint: "ขนม ของทำมือ ของมือสอง", emoji: "🛍" },
-      { href: "/shop/new", title: "เปิดร้านขายของ", hint: "ขายของในตลาดนักศึกษา", emoji: "🛒" },
-      { href: "/shop/manage", title: "ร้านของฉัน", hint: "เปิดร้าน จัดเมนู รับออเดอร์", emoji: "🏪" },
+      { href: "/food", title: "สั่งอาหารในมอ", hint: "หอหญิง หอชาย KFC ร้านแบรนด์", emoji: "🍜", kmutt: true },
+      { href: "/market", title: "ตลาดนักศึกษา", hint: "ขนม ของทำมือ ของมือสอง", emoji: "🛍", kmutt: true },
+      { href: "/shop/new", title: "เปิดร้านขายของ", hint: "ขายของในตลาดนักศึกษา", emoji: "🛒", kmutt: true },
+      { href: "/shop/manage", title: "ร้านของฉัน", hint: "เปิดร้าน จัดเมนู รับออเดอร์", emoji: "🏪", kmutt: true },
       { href: "/favorites", title: "รายการโปรด", hint: "ร้านและเมนูที่กดใจไว้", emoji: "⭐" },
     ],
   },
@@ -36,7 +38,7 @@ const GROUPS: Group[] = [
       { href: "/freelance", title: "จ้างฟรีแลนซ์", hint: "ดีไซน์ โค้ด ถ่ายรูป", emoji: "💼" },
       { href: "/freelance/post", title: "โพสต์หางาน", hint: "บอกงานที่อยากจ้าง รอคนเสนอ", emoji: "📣" },
       { href: "/activities", title: "หาเพื่อนทำกิจกรรม", hint: "ค่าย แข่งขัน กีฬา อ่านหนังสือ", emoji: "🎉" },
-      { href: "/activities/new", title: "สร้างกิจกรรม", hint: "ชวนเพื่อน เปิดแชทกลุ่มให้อัตโนมัติ", emoji: "🤝" },
+      { href: "/activities/new", title: "สร้างกิจกรรม", hint: "ชวนเพื่อน เปิดแชทกลุ่มให้อัตโนมัติ", emoji: "🤝", kmutt: true },
     ],
   },
   {
@@ -44,7 +46,7 @@ const GROUPS: Group[] = [
     title: "งานและบัญชีของฉัน",
     items: [
       { href: "/tasks", title: "งานของฉัน", hint: "ติดตามงานที่ฝากและออเดอร์", emoji: "📋" },
-      { href: "/ant/jobs", title: "รายการปัจจุบัน", hint: "งานที่รับไว้และกำลังทำอยู่", emoji: "🛵" },
+      { href: "/ant/jobs", title: "รายการปัจจุบัน", hint: "งานที่รับไว้และกำลังทำอยู่", emoji: "🛵", kmutt: true },
       { href: "/finance", title: "การเงิน", hint: "กระเป๋าเงิน เติมเงิน ประวัติ", emoji: "🧾" },
       { href: "/chat", title: "แชท", hint: "คุยกับร้าน คนรับงาน และกลุ่มกิจกรรม", emoji: "💬" },
     ],
@@ -53,6 +55,8 @@ const GROUPS: Group[] = [
 
 export function ServicesScreen() {
   const [query, setQuery] = useState("");
+  const { caps, known, guest } = useCapabilities();
+  const outsider = known && !guest && !caps.isKmutt;
   const q = useDeferredValue(query).trim().toLowerCase();
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !q || `${i.title} ${i.hint} ${g.title}`.toLowerCase().includes(q)) })).filter((g) => g.items.length > 0);
   return (
@@ -62,7 +66,14 @@ export function ServicesScreen() {
         <label className="relative block">
           <span className="sr-only">ค้นหาบริการ</span>
           <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink" aria-hidden />
-          <Input id="services-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="หาบริการ เช่น ปริ้นงาน พัสดุ กิจกรรม…" className="rounded-2xl border-ink/5 pl-12 shadow-soft" />
+          <Input
+            id="services-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="หาบริการ เช่น ปริ้นงาน พัสดุ กิจกรรม…"
+            className="rounded-2xl border-ink/5 pl-12 shadow-soft"
+          />
         </label>
         {groups.length === 0 ? <p className="py-8 text-center text-ink-muted">ไม่พบบริการที่ค้นหา ลองคำอื่นดู</p> : null}
         {groups.map((g) => (
@@ -74,10 +85,17 @@ export function ServicesScreen() {
               {g.items.map((s) => (
                 <li key={s.href}>
                   <Link href={s.href} className="press flex h-full items-center gap-3 rounded-[22px] bg-white p-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
-                    <ArtIcon emoji={s.emoji} className="size-10" />
+                    <span className="relative shrink-0">
+                      <ArtIcon emoji={s.emoji} className={s.kmutt && outsider ? "size-10 opacity-50" : "size-10"} />
+                      {s.kmutt && outsider ? (
+                        <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-ink text-white">
+                          <Lock className="size-3" aria-label="เฉพาะคน มจธ." />
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold leading-tight text-ink">{s.title}</span>
-                      <span className="line-clamp-2 text-xs text-ink-muted">{s.hint}</span>
+                      <span className="line-clamp-2 text-xs text-ink-muted">{s.kmutt && outsider ? "เฉพาะคน มจธ." : s.hint}</span>
                     </span>
                   </Link>
                 </li>

@@ -307,12 +307,33 @@ export async function freelanceOutgoing(): Promise<OutgoingOffer[]> {
   const jobById = new Map(((jobs.data ?? []) as { id: string; requester_id: string; title: string; category: SkillCategory; status: string }[]).map((j) => [j.id, j]));
   const out: OutgoingOffer[] = qs.map((q) => {
     const cat = q.gig_id ? gigCat.get(q.gig_id) : undefined;
-    return { kind: "quote", id: q.id, title: q.title, price: q.price, days: q.days, at: new Date(q.created_at).toISOString(), href: `/chat/${q.thread_id}`, customerId: q.buyer_id, emoji: cat ? SKILL_EMOJI[cat] : "💼" };
+    return {
+      kind: "quote",
+      id: q.id,
+      title: q.title,
+      price: q.price,
+      days: q.days,
+      at: new Date(q.created_at).toISOString(),
+      href: `/chat/${q.thread_id}`,
+      customerId: q.buyer_id,
+      emoji: cat ? SKILL_EMOJI[cat] : "💼",
+    };
   });
   for (const p of ps) {
     const j = jobById.get(p.job_id);
     if (!j || j.status !== "open") continue;
-    out.push({ kind: "proposal", id: p.id, title: j.title, price: p.price, days: p.days, at: new Date(p.created_at).toISOString(), href: `/freelance/jobs/${j.id}`, jobId: j.id, customerId: j.requester_id, emoji: SKILL_EMOJI[j.category] });
+    out.push({
+      kind: "proposal",
+      id: p.id,
+      title: j.title,
+      price: p.price,
+      days: p.days,
+      at: new Date(p.created_at).toISOString(),
+      href: `/freelance/jobs/${j.id}`,
+      jobId: j.id,
+      customerId: j.requester_id,
+      emoji: SKILL_EMOJI[j.category],
+    });
   }
   return out;
 }
@@ -460,10 +481,7 @@ export const freelancePart: Pick<DataSource, FreelanceMethods> = {
 
   async listProposals(jobId) {
     const uid = await currentUserId();
-    const [{ data, error }, blocked] = await Promise.all([
-      sb().from("proposals").select(PROPOSAL_COLS).eq("job_id", jobId),
-      myBlockedIds(uid),
-    ]);
+    const [{ data, error }, blocked] = await Promise.all([sb().from("proposals").select(PROPOSAL_COLS).eq("job_id", jobId), myBlockedIds(uid)]);
     if (error) throw new Error(error.message);
     return ((data ?? []) as ProposalRow[])
       .map(mapProposal)

@@ -45,8 +45,7 @@ const real: DataSource = {
   subscribe: subscribeDb,
 };
 
-const newestFirst = <T extends { createdAt?: string; lastAt?: string }>(a: T, b: T) =>
-  (b.lastAt ?? b.createdAt ?? "").localeCompare(a.lastAt ?? a.createdAt ?? "");
+const newestFirst = <T extends { createdAt?: string; lastAt?: string }>(a: T, b: T) => (b.lastAt ?? b.createdAt ?? "").localeCompare(a.lastAt ?? a.createdAt ?? "");
 
 /** เมธอดที่รับ id งานเป็นตัวแรก: งานฟรีแลนซ์ (อยู่ใน mock) ส่งต่อให้ mock · นอกนั้นฐานจริง */
 function byTask<K extends keyof DataSource>(name: K): DataSource[K] {
@@ -71,12 +70,33 @@ async function myCampusBids(): Promise<OutgoingOffer[]> {
   const { data: bids } = await sb().from("task_bids").select("id, task_id, fee, at").eq("ant_id", uid).eq("status", "active");
   const rows = (bids ?? []) as { id: string; task_id: string; fee: number; at: string }[];
   if (rows.length === 0) return [];
-  const { data: tasks } = await sb().from("task_view").select("*").in("id", rows.map((b) => b.task_id)).eq("status", "open").is("ant_id", null);
+  const { data: tasks } = await sb()
+    .from("task_view")
+    .select("*")
+    .in(
+      "id",
+      rows.map((b) => b.task_id),
+    )
+    .eq("status", "open")
+    .is("ant_id", null);
   const byId = new Map(((tasks ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), mapTask(r)]));
   return rows.flatMap((b) => {
     const t = byId.get(b.task_id);
     return t
-      ? [{ kind: "bid" as const, id: b.id, title: t.title, price: b.fee, days: 0, at: new Date(b.at).toISOString(), href: `/ant/jobs/${t.id}`, jobId: t.id, customerId: t.requesterId, emoji: taskEmoji(t) }]
+      ? [
+          {
+            kind: "bid" as const,
+            id: b.id,
+            title: t.title,
+            price: b.fee,
+            days: 0,
+            at: new Date(b.at).toISOString(),
+            href: `/ant/jobs/${t.id}`,
+            jobId: t.id,
+            customerId: t.requesterId,
+            emoji: taskEmoji(t),
+          },
+        ]
       : [];
   });
 }
@@ -136,9 +156,7 @@ export const data: DataSource = {
   // ข้อเสนอที่ฉันส่ง = ใบเสนอราคา/ข้อเสนอฟรีแลนซ์ (mock หรือฐานจริงเมื่อเปิด NEXT_PUBLIC_FREELANCE_DB) + ข้อเสนอค่าหิ้วงานในมอ (ฐานจริง)
   async listMyOutgoing() {
     const [fl, bids] = await Promise.all([
-      FREELANCE_DB
-        ? freelanceOutgoing()
-        : (viaMockRead("listMyOutgoing") as Promise<OutgoingOffer[]>).then((l) => l.filter((o) => o.kind !== "bid")).catch(() => [] as OutgoingOffer[]),
+      FREELANCE_DB ? freelanceOutgoing() : (viaMockRead("listMyOutgoing") as Promise<OutgoingOffer[]>).then((l) => l.filter((o) => o.kind !== "bid")).catch(() => [] as OutgoingOffer[]),
       myCampusBids(),
     ]);
     return [...fl, ...bids].sort((a, b) => b.at.localeCompare(a.at));

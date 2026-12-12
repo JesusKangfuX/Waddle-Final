@@ -1,5 +1,6 @@
 "use client";
 
+import { TopBar } from "@/components/ui/top-bar";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { data, useMutation, useQuery, type DisputeReason, type Task } from "@/lib/data";
@@ -26,12 +27,8 @@ function freelanceReasons(task: Task): Reason[] {
   const onsite = task.freelance?.mode === "onsite";
   return [
     { key: "wrong_item", label: "งานไม่ตรงที่ตกลง", hint: "ไม่ตรงบรีฟหรือใบเสนอราคา ได้ไม่ครบตามที่ตกลง หรือแก้แล้วยังไม่ตรง" },
-    onsite
-      ? { key: "not_received", label: "ฟรีแลนซ์ไม่มาตามนัด", hint: "ไม่มาตามวันเวลาที่นัด และไม่แจ้งล่วงหน้า" }
-      : { key: "not_received", label: "ไม่ส่งงานตามเวลา", hint: "เลยกำหนดส่งแล้วยังไม่ได้งาน หรือติดต่อไม่ได้" },
-    onsite
-      ? { key: "damaged", label: "ไม่ส่งไฟล์งานตามเวลา", hint: "ทำงานตามนัดแล้ว แต่ยังไม่ได้ไฟล์/ผลงานตามที่ตกลง" }
-      : { key: "damaged", label: "ไฟล์/ลิงก์งานเปิดไม่ได้", hint: "ลิงก์เสีย ไฟล์เสีย หรือไม่ได้เปิดสิทธิ์ให้ดู" },
+    onsite ? { key: "not_received", label: "ฟรีแลนซ์ไม่มาตามนัด", hint: "ไม่มาตามวันเวลาที่นัด และไม่แจ้งล่วงหน้า" } : { key: "not_received", label: "ไม่ส่งงานตามเวลา", hint: "เลยกำหนดส่งแล้วยังไม่ได้งาน หรือติดต่อไม่ได้" },
+    onsite ? { key: "damaged", label: "ไม่ส่งไฟล์งานตามเวลา", hint: "ทำงานตามนัดแล้ว แต่ยังไม่ได้ไฟล์/ผลงานตามที่ตกลง" } : { key: "damaged", label: "ไฟล์/ลิงก์งานเปิดไม่ได้", hint: "ลิงก์เสีย ไฟล์เสีย หรือไม่ได้เปิดสิทธิ์ให้ดู" },
     { key: "behavior", label: "พฤติกรรมไม่เหมาะสม", hint: "ไม่สุภาพ กดดัน ขอข้อมูลส่วนตัว หรือขอโอนเงินนอกแอป" },
     { key: "other", label: "อื่น ๆ", hint: "อธิบายในช่องด้านล่าง" },
   ];
@@ -49,7 +46,13 @@ export function DisputeScreen() {
   const open = useMutation(data.openDispute);
 
   if (loading && !task) return <PageSkeleton />;
-  if (!task) return <EmptyState goose="error" title="ไม่พบงานนี้" />;
+  if (!task)
+    return (
+      <>
+        <TopBar title="แจ้งปัญหา" backHref="/tasks" />
+        <EmptyState goose="error" title="ไม่พบงานนี้" />
+      </>
+    );
   const allowed = ["paid", "in_progress", "delivered"].includes(task.status);
   const freelance = task.kind === "freelance";
   const reasons = freelance ? freelanceReasons(task) : DISPUTE_REASONS;
@@ -91,9 +94,7 @@ export function DisputeScreen() {
     >
       {!allowed ? (
         <Notice tone="warn" title="แจ้งปัญหาไม่ได้ในสถานะนี้">
-          {freelance
-            ? "เปิดได้หลังจ่ายเงินแล้วและก่อนกด “อนุมัติงาน” ถ้าต้องการความช่วยเหลือ ใช้ปุ่ม SOS หรือรายงาน"
-            : "เปิดได้หลังจ่ายเงินแล้วและก่อนกด “ได้รับของแล้ว” ถ้าต้องการความช่วยเหลือ ใช้ปุ่ม SOS หรือรายงาน"}
+          {freelance ? "เปิดได้หลังจ่ายเงินแล้วและก่อนกด “อนุมัติงาน” ถ้าต้องการความช่วยเหลือ ใช้ปุ่ม SOS หรือรายงาน" : "เปิดได้หลังจ่ายเงินแล้วและก่อนกด “ได้รับของแล้ว” ถ้าต้องการความช่วยเหลือ ใช้ปุ่ม SOS หรือรายงาน"}
         </Notice>
       ) : (
         <>
@@ -115,20 +116,11 @@ export function DisputeScreen() {
               </p>
             ) : null}
           </fieldset>
-          <Field
-            label="รายละเอียด"
-            htmlFor="dispute-detail"
-            error={detailError}
-            hint={freelance ? "ตกลงกันไว้ว่าอะไร ได้งานแบบไหน และอยากให้แก้อย่างไร (บอกวันเวลาด้วย)" : "ระบุเวลา สิ่งที่ได้รับ และสิ่งที่ควรได้รับ"}
-          >
+          <Field label="รายละเอียด" htmlFor="dispute-detail" error={detailError} hint={freelance ? "ตกลงกันไว้ว่าอะไร ได้งานแบบไหน และอยากให้แก้อย่างไร (บอกวันเวลาด้วย)" : "ระบุเวลา สิ่งที่ได้รับ และสิ่งที่ควรได้รับ"}>
             <Textarea id="dispute-detail" value={detail} onChange={(e) => setDetail(e.target.value)} aria-invalid={Boolean(detailError)} maxLength={500} />
           </Field>
           <PhotoInput id="dispute-photo" label={freelance ? "แนบรูปหน้าจอ/หลักฐาน" : "แนบรูปหลักฐาน"} optional value={photo} onChange={setPhoto} />
-          <Notice tone="info">
-            {freelance
-              ? "แอดมินจะดูแชท ใบเสนอราคา งานที่ส่ง และไทม์ไลน์ของงานนี้ประกอบการตัดสิน"
-              : "แอดมินจะดูประวัติแชท รูปส่งมอบ และไทม์ไลน์ของงานนี้ประกอบการตัดสิน"}
-          </Notice>
+          <Notice tone="info">{freelance ? "แอดมินจะดูแชท ใบเสนอราคา งานที่ส่ง และไทม์ไลน์ของงานนี้ประกอบการตัดสิน" : "แอดมินจะดูประวัติแชท รูปส่งมอบ และไทม์ไลน์ของงานนี้ประกอบการตัดสิน"}</Notice>
         </>
       )}
     </FlowPage>

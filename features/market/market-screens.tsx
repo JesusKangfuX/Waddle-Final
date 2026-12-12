@@ -7,7 +7,7 @@ import { Check, Flag, SlidersHorizontal, ImagePlus, MapPin, MessageCircle, Penci
 import { ArtIcon } from "@/components/ui/art-icon";
 import { cn } from "@/lib/utils";
 import { data, useMutation, useQuery, type Listing, type ListingCategory, type ListingCondition } from "@/lib/data";
-import { baht, timeAgo } from "@/lib/format";
+import { baht, whenAgo } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { Avatar } from "@/components/ui/avatar";
 import { GateSheet, useCapabilities, RunnerModeNotice, useRunnerMode } from "@/components/ui/access";
@@ -28,6 +28,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { RatingStars } from "@/components/ui/task-bits";
 import { Thumb } from "@/components/ui/thumb-art";
+import { say } from "@/lib/i18n/say";
 import { TopBar } from "@/components/ui/top-bar";
 import { ProductCard } from "@/features/market/market-cards";
 import { PosterCarousel } from "@/features/home/poster-carousel";
@@ -132,11 +133,11 @@ export function MarketScreen() {
         </div>
 
         {/* หมวดสินค้า: วงกลมไอคอนเลื่อนซ้ายขวา */}
-        <ul role="radiogroup" aria-label="หมวดสินค้า" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
+        <div role="radiogroup" aria-label="หมวดสินค้า" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
           {[{ key: "all" as const, label: "ทั้งหมด", emoji: "✨", bg: "bg-orange-100" }, ...categories].map((c) => {
             const on = c.key === "all" ? cats.length === 0 : cats.length === 1 && cats[0] === c.key;
             return (
-              <li key={c.key} className="shrink-0">
+              <div key={c.key} className="shrink-0">
                 <button
                   type="button"
                   role="radio"
@@ -152,10 +153,10 @@ export function MarketScreen() {
                   </span>
                   {c.label}
                 </button>
-              </li>
+              </div>
             );
           })}
-        </ul>
+        </div>
 
         <div className="-mx-4 flex flex-col gap-5">
           <PosterCarousel posters={POSTERS} rule="ยกเว้นของผิดกฎหมาย และผิดกฎมหาลัย" />
@@ -425,7 +426,13 @@ export function ListingScreen() {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (loading && !listing) return <PageSkeleton />;
-  if (!listing) return <EmptyState goose="error" title="ไม่พบสินค้านี้" description="อาจขายไปแล้วหรือถูกลบ" />;
+  if (!listing)
+    return (
+      <>
+        <TopBar title="ตลาด" backHref="/market" />
+        <EmptyState goose="error" title="ไม่พบสินค้านี้" description="อาจขายไปแล้วหรือถูกลบ" />
+      </>
+    );
 
   const cat = categoryOf(listing.category);
   const point = points?.find((p) => p.id === listing.pickupPointId);
@@ -444,7 +451,7 @@ export function ListingScreen() {
     });
     if (!res.ok) return;
     // ห้องใหม่: เติมข้อความเปิดเรื่องไว้ในช่องพิมพ์ (ผู้ซื้อแก้ได้ก่อนกดส่ง)
-    const opener = `สนใจ “${listing.title}” ราคา ${baht(listing.price)} ยังอยู่ไหม`;
+    const opener = say(`สนใจ “${listing.title}” ราคา ${baht(listing.price)} ยังอยู่ไหม`); // B-14
     router.push(existing ? `/chat/${res.value}` : `/chat/${res.value}?draft=${encodeURIComponent(opener)}`);
   };
   // สั่งจองล่วงหน้า: ใส่ตะกร้าก่อน แล้วเลือก "นัดรับเอง" หรือ "หาคนหิ้วให้" ในหน้าตะกร้า (D-130)
@@ -506,14 +513,20 @@ export function ListingScreen() {
         </div>
         <div>
           <p className="font-display text-3xl font-bold">{baht(listing.price)}</p>
-          <h2 className="mt-1 text-2xl font-semibold leading-snug" translate="no">{listing.title}</h2>
+          <h2 className="mt-1 text-2xl font-semibold leading-snug" translate="no">
+            {listing.title}
+          </h2>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {["food", "snack", "drink"].includes(listing.category) ? null : <Badge tone="grass">{CONDITION_LABEL[listing.condition]}</Badge>}
             <Badge>{cat.label}</Badge>
-            <Badge>ลงเมื่อ {timeAgo(listing.createdAt)}</Badge>
+            <Badge>{whenAgo("ลงเมื่อ", listing.createdAt)}</Badge>
           </div>
         </div>
-        {listing.description ? <p className="text-ink" translate="no">{listing.description}</p> : null}
+        {listing.description ? (
+          <p className="text-ink" translate="no">
+            {listing.description}
+          </p>
+        ) : null}
         <Card className="flex items-center gap-3 p-3">
           <MapPin className="size-5 shrink-0" aria-hidden />
           <span className="flex-1 text-sm">
@@ -754,6 +767,22 @@ export function NewListingScreen() {
           <Notice tone="info" title="ตลาดนักศึกษาซื้อขายได้เฉพาะคน มจธ.">
             บุคคลทั่วไปลงขายหรือซื้อในตลาดไม่ได้ · จ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด
           </Notice>
+        </div>
+      </>
+    );
+
+  // B-98: คน มจธ. ที่ยังไม่ได้ยืนยันบัตรนักศึกษา → บอกให้ยืนยันก่อน (ฐานจริงต้องมีสิทธิ์ขาย)
+  if (known && !guest && caps.isKmutt && !caps.canSell)
+    return (
+      <>
+        <TopBar title="ลงขายของ" backHref="/market" />
+        <div className="flex flex-col gap-3 px-4 pt-2">
+          <Notice tone="info" title="ยืนยันบัตรนักศึกษาก่อนลงขาย">
+            ลงขายในตลาดได้เมื่อยืนยันบัตรนักศึกษา/บุคลากร มจธ. แล้ว
+          </Notice>
+          <Button asChild size="lg">
+            <Link href="/verify?next=/market/new&need=sell">ไปยืนยันตัวตน</Link>
+          </Button>
         </div>
       </>
     );

@@ -34,6 +34,7 @@ export function PosterPicker({
   hint,
   className,
   buttonLabel = "เพิ่มโปสเตอร์ / รูปรายการ",
+  required = false,
 }: {
   id: string;
   label: string;
@@ -42,6 +43,8 @@ export function PosterPicker({
   hint?: string;
   className?: string;
   buttonLabel?: string;
+  /** true = ต้องแนบรูป (ไม่ขึ้นป้าย "ไม่บังคับ" · B-47) */
+  required?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ export function PosterPicker({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <span className="text-base font-semibold text-ink" id={`${id}-label`}>
         {label}
-        <span className="ml-1 text-sm font-normal text-ink-muted">(ไม่บังคับ)</span>
+        {required ? <span className="ml-1 text-sm font-normal text-ink-muted">(ต้องแนบ)</span> : <span className="ml-1 text-sm font-normal text-ink-muted">(ไม่บังคับ)</span>}
       </span>
       <input
         ref={ref}

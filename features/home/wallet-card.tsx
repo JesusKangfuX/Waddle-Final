@@ -6,7 +6,7 @@ import { data, useMutation, useQuery } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { BahtInput } from "@/components/ui/baht-input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -93,11 +93,12 @@ export function TopUpSheet({ open, onOpenChange, suggest, onDone }: { open: bool
           </div>
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
             หรือใส่จำนวนเอง (บาท)
-            <Input
-              inputMode="numeric"
+            <BahtInput
+              currency={false}
+              maxDigits={4}
               placeholder={`${MIN_TOP_UP}–${MAX_TOP_UP.toLocaleString("en-US")}`}
               value={custom}
-              onChange={(e) => setCustom(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              onChange={setCustom}
               aria-invalid={custom ? invalid : undefined}
             />
             <span className={cn("text-xs font-normal", custom && invalid ? "text-red-700" : "text-ink-muted")}>{`เติมได้ครั้งละ ฿${MIN_TOP_UP}–${MAX_TOP_UP.toLocaleString("en-US")} จำนวนเต็มบาท`}</span>

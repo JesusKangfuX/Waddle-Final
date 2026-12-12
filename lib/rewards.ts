@@ -26,7 +26,8 @@ export const REWARD_SHOP: RewardOffer[] = [
 ];
 
 /** ส่วนลดที่คูปองใบนี้ลดได้จริงกับงานนี้ (0 = ใช้ไม่ได้) */
-export function couponValue(c: { kind: CouponKind; amount: number }, t: { kind: string; fee: number; total: number; openPrice?: boolean }) {
-  if (c.kind === "freeship") return t.kind === "freelance" || t.kind === "market" || t.openPrice ? 0 : Math.min(c.amount, t.fee);
+export function couponValue(c: { kind: CouponKind; amount: number }, t: { kind: string; fee: number; total: number; openPrice?: boolean; requestCategory?: string }) {
+  // งานจากคำขอยืม: ก้อนเงินคือค่ายืม ไม่ใช่ค่าหิ้ว → คูปองส่งฟรีใช้ไม่ได้ (B-81)
+  if (c.kind === "freeship") return t.kind === "freelance" || t.kind === "market" || t.openPrice || t.requestCategory === "borrow" ? 0 : Math.min(c.amount, t.fee);
   return Math.min(c.amount, t.total);
 }

@@ -36,8 +36,7 @@ export function capabilitiesOf(me: Pick<Me, "account"> | undefined | null): Capa
   const a: Account | undefined = me?.account;
   if (!a) return { level: "view", isKmutt: false, canRequest: false, canRun: false, canSell: false, badge: "ยังไม่ยืนยันตัวตน" };
   if (a.type === "kmutt") {
-    if (a.emailVerified && a.studentCard === "approved")
-      return { level: "verified", isKmutt: true, canRequest: true, canRun: true, canSell: true, badge: "นักศึกษา มจธ. · ยืนยันแล้ว" };
+    if (a.emailVerified && a.studentCard === "approved") return { level: "verified", isKmutt: true, canRequest: true, canRun: true, canSell: true, badge: "นักศึกษา มจธ. · ยืนยันแล้ว" };
     if (a.emailVerified)
       return {
         level: "basic",
@@ -60,7 +59,7 @@ const studentCardStep = (c: Capabilities, unlocks: string) =>
   c.pending
     ? `ระบบกำลังตรวจบัตรนักศึกษา ผ่านแล้ว${unlocks}ได้ทันที`
     : c.level === "basic"
-      ? `ส่งรหัสนักศึกษา 11 หลัก + รูปบัตรนักศึกษา ระบบตรวจอัตโนมัติ ผ่านแล้ว${unlocks}ได้เลย`
+      ? `ส่งรหัสนักศึกษา 11 หลัก + รูปบัตรนักศึกษา เดโมเช็กรูปแบบรหัสแล้วอนุมัติทันที (ยังไม่ได้ตรวจกับทะเบียนจริง) ผ่านแล้ว${unlocks}ได้เลย`
       : `ยืนยันอีเมล มจธ. และบัตรนักศึกษาก่อน แล้ว${unlocks}ได้เลย`;
 
 /**
@@ -69,15 +68,11 @@ const studentCardStep = (c: Capabilities, unlocks: string) =>
 export const CAPABILITY_TEXT: Record<Capability, { title: string; body: (c: Capabilities) => string }> = {
   request: {
     title: "ยืนยันตัวตนก่อนจ้างหรือฝากงาน",
-    body: (c) =>
-      c.isKmutt
-        ? "ยืนยันอีเมล มจธ. ก่อน แล้วจ้างฟรีแลนซ์และฝากงานได้ทันที"
-        : "เข้าสู่ระบบหรือสมัครสมาชิกก่อน (อีเมล หรือ Google) แล้วทักแชทและจ้างฟรีแลนซ์ได้ทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ",
+    body: (c) => (c.isKmutt ? "ยืนยันอีเมล มจธ. ก่อน แล้วจ้างฟรีแลนซ์และฝากงานได้ทันที" : "เข้าสู่ระบบหรือสมัครสมาชิกก่อน (อีเมล หรือ Google) แล้วทักแชทและจ้างฟรีแลนซ์ได้ทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ"),
   },
   run: {
     title: "รับงานได้เฉพาะคน มจธ.",
-    body: (c) =>
-      c.isKmutt ? studentCardStep(c, "รับงานและเปิดบริการฟรีแลนซ์") : "ผู้ให้บริการต้องเป็นนักศึกษาหรือบุคลากร มจธ. ที่ยืนยันตัวตนแล้วเท่านั้น",
+    body: (c) => (c.isKmutt ? studentCardStep(c, "รับงานและเปิดบริการฟรีแลนซ์") : "ผู้ให้บริการต้องเป็นนักศึกษาหรือบุคลากร มจธ. ที่ยืนยันตัวตนแล้วเท่านั้น"),
   },
   sell: {
     title: "เปิดร้านได้เฉพาะคน มจธ.",

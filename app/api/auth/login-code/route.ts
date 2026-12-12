@@ -14,6 +14,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { clientIp, rateLimit } from "@/lib/server/rate-limit";
 
 const DEMO_EMAIL = /^(fah\.example|[a-z]+\.demo)@mail\.kmutt\.ac\.th$/;
 /** uuid ของบัญชีตัวอย่างใน seed (ตรงกับ _is_demo_user ในฐาน) */
@@ -38,15 +39,22 @@ export async function POST(request: NextRequest) {
   if (process.env.ALLOW_DEMO_RPC !== "true") return reply(404, { error: "ไม่พบคำสั่งนี้" });
   if (!isSupabaseConfigured() || !isAdminConfigured()) return reply(404, { error: "ไม่พบคำสั่งนี้" });
   if (!sameOrigin(request)) return reply(403, { error: "คำขอนี้ไม่ได้มาจากแอป Waddle" });
+  // ทุกครั้งที่ออกรหัสใหม่ รหัสเก่าของบัญชีเดโมใช้ไม่ได้ → จำกัดต่อ IP (B-26)
+  if (!rateLimit(`login-code:${clientIp(request)}`, 10, 60_000)) return reply(429, { error: "ขอรหัสถี่เกินไป รอสักครู่แล้วลองใหม่" });
 
   let email: string;
   try {
-    email = String(((await request.json()) as { email?: unknown }).email ?? "").trim().toLowerCase();
+    email = String(((await request.json()) as { email?: unknown }).email ?? "")
+      .trim()
+      .toLowerCase();
   } catch {
     return reply(400, { error: "ข้อมูลที่ส่งมาไม่ถูกต้อง" });
   }
   // ไม่ใช่บัญชีตัวอย่าง = ให้ client ส่งอีเมลจริง (ไม่บอกว่ามีบัญชีหรือไม่)
   if (!DEMO_EMAIL.test(email)) return reply(404, { error: "ไม่ใช่บัญชีตัวอย่าง" });
+
+  // และจำกัดต่ออีเมล: ออกรหัสใหม่ได้ไม่เกิน 3 ครั้ง/นาที ไม่ให้คนอื่นกดทับรหัสที่คนนำเสนอกำลังใช้
+  if (!rateLimit(`login-code-email:${email}`, 3, 60_000)) return reply(429, { error: "ขอรหัสถี่เกินไป รอสักครู่แล้วลองใหม่" });
 
   const admin = createAdminClient();
   const { data: account } = await admin.from("accounts").select("user_id").eq("email", email).maybeSingle();

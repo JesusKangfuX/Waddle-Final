@@ -196,7 +196,8 @@ export function toMilestones(price: number, plan?: MilestonePlan[]): Milestone[]
   if (!plan || plan.length < 2) return undefined;
   let used = 0;
   return plan.map((p, i) => {
-    const amount = i === plan.length - 1 ? price - used : Math.round((price * p.percent) / 100);
+    // ปัดลงทุกงวดยกเว้นงวดสุดท้าย → งวดสุดท้ายไม่ติดลบแม้เปอร์เซ็นต์แปลก ๆ (B-35) · ตรงกับ accept_quote ในฐาน
+    const amount = i === plan.length - 1 ? price - used : Math.floor((price * p.percent) / 100);
     used += amount;
     return { title: p.title, amount, status: "todo" as const };
   });

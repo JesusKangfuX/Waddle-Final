@@ -18,10 +18,7 @@ export function autoReleaseLeft(iso: string, now: number = Date.now()): string {
  * ข้อความสถานะกลาง — ใช้ทุกบริการ
  * ลำดับ: มีคนรับงานก่อน → คนฝากจ่าย (ระบบถือเงินไว้) → ทำงาน → คนฝากกด "ได้รับของแล้ว" → โอนเงินให้คนรับงานทันที
  */
-export const TASK_STATUS_META: Record<
-  TaskStatus,
-  { label: string; description: string; tone: "orange" | "sky" | "grass" | "sun" | "red" | "neutral" }
-> = {
+export const TASK_STATUS_META: Record<TaskStatus, { label: string; description: string; tone: "orange" | "sky" | "grass" | "sun" | "red" | "neutral" }> = {
   open: { label: "รอคนรับงาน", description: "โพสต์แล้ว รอคนกดรับงาน · ยังไม่ต้องจ่ายเงิน", tone: "sky" },
   awaiting_payment: { label: "รอจ่ายเงิน", description: "มีคนรับงานแล้ว จ่ายเงินเพื่อให้เริ่มงาน", tone: "sun" },
   paid: { label: "จ่ายแล้ว", description: "ระบบถือเงินไว้ให้ก่อน คนรับงานเริ่มงานได้เลย", tone: "orange" },
@@ -29,7 +26,7 @@ export const TASK_STATUS_META: Record<
   delivered: { label: "ส่งของแล้ว", description: "คนรับงานแจ้งว่าส่งแล้ว ได้ของครบแล้วกด “ได้รับของแล้ว”", tone: "grass" },
   released: { label: "เสร็จแล้ว", description: "ได้รับของแล้ว ระบบโอนเงินให้คนรับงานแล้ว", tone: "grass" },
   disputed: { label: "แจ้งปัญหาแล้ว", description: "แอดมินกำลังดูเรื่องนี้ ระบบยังถือเงินไว้", tone: "red" },
-  cancelled: { label: "ยกเลิก", description: "งานนี้ถูกยกเลิก", tone: "neutral" },
+  cancelled: { label: "ยกเลิกแล้ว", description: "งานนี้ถูกยกเลิก", tone: "neutral" },
   expired: { label: "หมดเวลา", description: "ไม่มีคนรับงานภายในเวลาที่กำหนด งานปิดอัตโนมัติ", tone: "neutral" },
 };
 
@@ -140,3 +137,8 @@ export const WITHDRAW_REASONS: { key: WithdrawReason; label: string; hint: strin
   { key: "requester_asked", label: "คนฝากขอให้ยกเลิก", hint: "ตกลงกันในแชทแล้ว" },
   { key: "other", label: "อื่น ๆ", hint: "อธิบายสั้น ๆ" },
 ];
+
+/** รีวิวคนรับงานได้: งานจบปกติ หรือแอดมินตัดสินข้อพิพาทให้คืนเงินคนฝาก (คนทำงานผิดต้องโดนรีวิวได้ · B-116) */
+export function reviewable(t: { status: TaskStatus; dispute?: { resolution?: string } }) {
+  return t.status === "released" || (t.status === "cancelled" && t.dispute?.resolution === "refund_user");
+}

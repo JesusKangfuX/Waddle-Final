@@ -16,7 +16,11 @@ export const hasThai = (s: string) => THAI.test(s);
 
 /** รูปมาตรฐานของคีย์: ตัด word joiner/อักขระล่องหน, nbsp → ช่องว่าง, ยุบช่องว่าง (ต้องตรงกับสคริปต์ดึงข้อความ) */
 export const normKey = (s: string) =>
-  s.replace(/[⁠​‌‍﻿]/g, "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
+  s
+    .replace(/[⁠​‌‍﻿]/g, "")
+    .replace(/ /g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 type Pattern = { re: RegExp; anchor: string; out: string; score: number; glue: [boolean, boolean][]; unitOnly: boolean };
 
@@ -24,17 +28,55 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /* ---------- วันที่/เวลาแบบไทย (lib/format.ts, toLocaleString("th-TH")) ---------- */
 const MONTHS: Record<string, string> = {
-  "ม.ค.": "Jan", "ก.พ.": "Feb", "มี.ค.": "Mar", "เม.ย.": "Apr", "พ.ค.": "May", "มิ.ย.": "Jun",
-  "ก.ค.": "Jul", "ส.ค.": "Aug", "ก.ย.": "Sep", "ต.ค.": "Oct", "พ.ย.": "Nov", "ธ.ค.": "Dec",
-  มกราคม: "January", กุมภาพันธ์: "February", มีนาคม: "March", เมษายน: "April", พฤษภาคม: "May", มิถุนายน: "June",
-  กรกฎาคม: "July", สิงหาคม: "August", กันยายน: "September", ตุลาคม: "October", พฤศจิกายน: "November", ธันวาคม: "December",
+  "ม.ค.": "Jan",
+  "ก.พ.": "Feb",
+  "มี.ค.": "Mar",
+  "เม.ย.": "Apr",
+  "พ.ค.": "May",
+  "มิ.ย.": "Jun",
+  "ก.ค.": "Jul",
+  "ส.ค.": "Aug",
+  "ก.ย.": "Sep",
+  "ต.ค.": "Oct",
+  "พ.ย.": "Nov",
+  "ธ.ค.": "Dec",
+  มกราคม: "January",
+  กุมภาพันธ์: "February",
+  มีนาคม: "March",
+  เมษายน: "April",
+  พฤษภาคม: "May",
+  มิถุนายน: "June",
+  กรกฎาคม: "July",
+  สิงหาคม: "August",
+  กันยายน: "September",
+  ตุลาคม: "October",
+  พฤศจิกายน: "November",
+  ธันวาคม: "December",
 };
 const DAYS: Record<string, string> = {
-  "อา.": "Sun", "จ.": "Mon", "อ.": "Tue", "พ.": "Wed", "พฤ.": "Thu", "ศ.": "Fri", "ส.": "Sat",
-  อาทิตย์: "Sunday", จันทร์: "Monday", อังคาร: "Tuesday", พุธ: "Wednesday", พฤหัสบดี: "Thursday", ศุกร์: "Friday", เสาร์: "Saturday",
+  "อา.": "Sun",
+  "จ.": "Mon",
+  "อ.": "Tue",
+  "พ.": "Wed",
+  "พฤ.": "Thu",
+  "ศ.": "Fri",
+  "ส.": "Sat",
+  อาทิตย์: "Sunday",
+  จันทร์: "Monday",
+  อังคาร: "Tuesday",
+  พุธ: "Wednesday",
+  พฤหัสบดี: "Thursday",
+  ศุกร์: "Friday",
+  เสาร์: "Saturday",
 };
-const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).map(escapeRe).join("|");
-const DAY_RE = Object.keys(DAYS).sort((a, b) => b.length - a.length).map(escapeRe).join("|");
+const MONTH_RE = Object.keys(MONTHS)
+  .sort((a, b) => b.length - a.length)
+  .map(escapeRe)
+  .join("|");
+const DAY_RE = Object.keys(DAYS)
+  .sort((a, b) => b.length - a.length)
+  .map(escapeRe)
+  .join("|");
 // (วัน)? (ที่) เลขวัน เดือน (ปี)?
 const DATE_RE = new RegExp(`(?:(?:วัน)?(${DAY_RE})(?:ที่)?\\s*)?(\\d{1,2})\\s*(${MONTH_RE})(?:\\s*(\\d{4}))?`, "g");
 const TIME_RE = /(\d{1,2}[:.]\d{2})\s*น\./g;
@@ -125,8 +167,8 @@ export class Translator {
       const out = v.replace(/\{(\d+)\}/g, (_m, n: string) => `{#${order.indexOf(Number(n))}}`).replace(/\[\[(\d+)\|/g, (_m, n: string) => `[[#${order.indexOf(Number(n))}|`);
       // anchor = ส่วนตายตัวที่ยาวที่สุด (ไม่นับช่องว่าง) ใช้คัดกรองก่อนลอง regex
       const anchor = parts.reduce((a, b) => (b.length > a.length ? b : a), "").replace(/\s/g, "");
-      // pattern สั้น ๆ แบบ "{0} ชิ้น" / "{0} ครั้ง" = หน่วยนับ ค่าในช่องต้องเป็นตัวเลข — ถ้าเป็นข้อความไทย (ชื่อสินค้า/ชื่องานที่ผู้ใช้พิมพ์) ห้ามจับ
-      this.patterns.push({ re: new RegExp(`^${src}$`), anchor, out, score: literal.length, glue, unitOnly: literal.replace(/\s/g, "").length <= 6 });
+      // pattern สั้น ๆ ที่ช่องอยู่หน้าสุด แบบ "{0} ชิ้น" / "{0} ครั้ง" = หน่วยนับ ค่าในช่องต้องเป็นตัวเลข (B-14/B-50: "ขายโดย {0}" / "โทรหา {0}" ช่องอยู่ท้าย = ชื่อคน → แปลได้) — ถ้าเป็นข้อความไทย (ชื่อสินค้า/ชื่องานที่ผู้ใช้พิมพ์) ห้ามจับ · ช่องแทรกหลายช่อง ("{0} จาก {1}: {2}") ไม่ใช่หน่วยนับ
+      this.patterns.push({ re: new RegExp(`^${src}$`), anchor, out, score: literal.length, glue, unitOnly: parts[0] === "" && parts.length === 2 && literal.replace(/\s/g, "").length <= 6 });
     }
   }
 
@@ -178,9 +220,7 @@ export class Translator {
       if (!m) continue;
       const raw = m.slice(1).map((g) => g ?? "");
       // ค่าที่ติดกับคำไทยแต่ขึ้นต้น/ลงท้ายด้วยช่องว่าง = จับผิดที่ (ยกเว้นส่วนเสริมที่มีตัวคั่นของตัวเอง เช่น " · …")
-      const badEdge = (g: string, i: number) =>
-        g !== "" &&
-        ((p.glue[i]?.[0] && /^\s/.test(g) && !/^\s*[·•—–|/+,]/.test(g)) || (p.glue[i]?.[1] && /\s$/.test(g) && !/[·•—–|/+,]\s*$/.test(g)));
+      const badEdge = (g: string, i: number) => g !== "" && ((p.glue[i]?.[0] && /^\s/.test(g) && !/^\s*[·•—–|/+,]/.test(g)) || (p.glue[i]?.[1] && /\s$/.test(g) && !/[·•—–|/+,]\s*$/.test(g)));
       if (raw.some(badEdge)) continue;
       if (p.unitOnly && raw.some((g) => hasThai(g))) continue;
       const groups = raw.map((g) => {
@@ -207,7 +247,7 @@ export class Translator {
     const out: string[] = [];
     let changed = false;
     let complete = true;
-    for (let i = 0; i < n; ) {
+    for (let i = 0; i < n;) {
       let taken = false;
       for (let j = n; j > i; j--) {
         if (j - i === n) continue;
@@ -265,8 +305,7 @@ export class Translator {
       return f.complete;
     };
     // pattern ที่ใช้กับข้อความเดิมก่อน (มี "น." อยู่ในต้นฉบับ) แล้วค่อยแบบแปลงวันที่
-    const patterns = (min: number, max?: number) =>
-      tryFound(this.byPattern(k, depth, min, max)) ?? (dated !== k ? tryFound(this.byPattern(dated, depth, min, max)) : undefined);
+    const patterns = (min: number, max?: number) => tryFound(this.byPattern(k, depth, min, max)) ?? (dated !== k ? tryFound(this.byPattern(dated, depth, min, max)) : undefined);
 
     // 1) pattern ที่มีส่วนตายตัวยาวพอ (เจาะจง) 2) แยกตามตัวคั่น 3) pattern สั้น ๆ ("{0} กก.") 4) ขอบอีโมจิ/วงเล็บ 5) แยกตามช่องว่าง 6) ตัดท้ายที่ไม่ใช่ภาษาไทย
     let r = patterns(4);

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Check, Clock3, FlaskConical, Laptop, MapPin, MessageCircle, PencilLine, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Clock3, Flag, FlaskConical, Laptop, MapPin, MessageCircle, PencilLine, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { data, useMutation, useQuery, type BudgetRange, type JobPost, type Proposal, type SkillCategory } from "@/lib/data";
-import { baht, dateTime, timeAgo } from "@/lib/format";
+import { baht, dateTime, timeAgo, whenAgo } from "@/lib/format";
 import { matchesQuery } from "@/lib/search";
 import {
   BRIEF_QUESTIONS,
@@ -28,7 +28,7 @@ import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
 import { GateSheet, useCapabilities, useRunnerMode } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Chip } from "@/components/ui/chip";
@@ -110,7 +110,7 @@ function JobPostForm({ initial }: { initial?: JobPost }) {
   // หมวดไม่ตั้งให้เอง (เคยเริ่มที่เว็บ/แอปเสมอ → โพสต์ผิดหมวด) · มาจากหน้าหมวด = ?cat= · มาจากคำค้น = เดาจาก ?q=
   const catParam = params.get("cat");
   const qParam = (params.get("q") ?? "").trim();
-  const guessed = qParam ? SKILL_CATEGORIES.find((s) => s.key !== "other" && matchesQuery(`${s.label} ${s.short} ${s.hint}`, qParam))?.key : undefined;
+  const guessed = qParam ? SKILL_CATEGORIES.find((s) => s.key !== "other" && matchesQuery([s.label, s.short, s.hint], qParam))?.key : undefined;
   const initialCat = initial?.category ?? (isSkillCategory(catParam) ? catParam : guessed);
   const [category, setCategoryRaw] = useState<SkillCategory>(initialCat ?? "web");
   const [catChosen, setCatChosen] = useState(Boolean(initialCat));
@@ -404,7 +404,12 @@ export function JobPostScreen() {
 
   return (
     <>
-      <TopBar title={mine ? "โพสต์ของฉัน" : "งานที่ลูกค้าโพสต์"} subtitle={typeLabel(post)} backHref={mine ? "/freelance/jobs?tab=mine" : "/freelance/jobs"} />
+      <TopBar
+        title={mine ? "โพสต์ของฉัน" : "งานที่ลูกค้าโพสต์"}
+        subtitle={typeLabel(post)}
+        backHref={mine ? "/freelance/jobs?tab=mine" : "/freelance/jobs"}
+        right={mine ? undefined : <IconButton aria-label="รายงานโพสต์นี้" size="icon-sm" icon={<Flag />} onClick={() => router.push(`/report?target=jobpost:${post.id}`)} />}
+      />
       <div className="flex flex-col gap-4 px-4 pb-10">
         <Card className="flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -422,7 +427,7 @@ export function JobPostScreen() {
           {!mine && post.editedAt && post.status === "open" ? (
             <p className="flex items-start gap-2 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink-soft">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
-              ผู้จ้างแก้ไขโพสต์เมื่อ {timeAgo(post.editedAt)} · อ่านรายละเอียดล่าสุดก่อนรับงาน ข้อเสนอที่ส่งก่อนแก้ถูกปิดแล้ว
+              {`${whenAgo("ผู้จ้างแก้ไขโพสต์เมื่อ", post.editedAt)} · อ่านรายละเอียดล่าสุดก่อนรับงาน ข้อเสนอที่ส่งก่อนแก้ถูกปิดแล้ว`}
             </p>
           ) : null}
           <h1 className="text-2xl font-semibold leading-snug text-ink">{post.title}</h1>
@@ -485,7 +490,7 @@ export function JobPostScreen() {
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-ink-muted">ผู้จ้าง (คนโพสต์)</p>
               <p className="truncate font-semibold text-ink">{requester.name}</p>
-              <p className="flex items-center gap-1 truncate text-xs text-ink-muted">
+              <p className="flex flex-wrap items-center gap-x-1 text-xs text-ink-muted">
                 {requester.reviewCount ? (
                   <>
                     <StarGlyph className="text-[12px]" />
@@ -884,7 +889,7 @@ function ProposalBox({
         </Field>
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold text-ink">แบ่งรับเงินเป็นงวด</span>
-          <div role="radiogroup" aria-label="แบ่งงวด" className="flex gap-2">
+          <div role="radiogroup" aria-label="แบ่งงวด" className="flex flex-wrap gap-2">
             {([1, 2, 3] as const).map((k) => (
               <Chip key={k} role="radio" selected={parts === k} onClick={() => setParts(k)}>
                 {MILESTONE_PRESETS[k].label}
@@ -903,7 +908,7 @@ function ProposalBox({
             <div className="flex flex-wrap gap-2">
               {myGigs.map((g) => (
                 <Chip key={g.id} selected={gigId === g.id} onClick={() => setGigId(gigId === g.id ? undefined : g.id)}>
-                  {g.title.slice(0, 22)}
+                  <span className="truncate">{g.title.slice(0, 22)}</span>
                 </Chip>
               ))}
             </div>

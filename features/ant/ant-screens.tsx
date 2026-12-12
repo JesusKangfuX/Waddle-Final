@@ -280,7 +280,13 @@ export function AntJobScreen() {
   const block = useMutation(data.blockUser);
 
   if (loading && !task) return <PageSkeleton />;
-  if (!task) return <EmptyState goose="error" title="ไม่พบงานนี้" />;
+  if (!task)
+    return (
+      <>
+        <TopBar title="งาน" backHref="/ant/jobs" />
+        <EmptyState goose="error" title="ไม่พบงานนี้" />
+      </>
+    );
   const mine = task.antId === session?.userId;
   const freelance = task.kind === "freelance";
   const shop = Boolean(store?.ownerId && store.ownerId === task.antId);
@@ -288,7 +294,14 @@ export function AntJobScreen() {
   const errand = !freelance && !shop;
   // งานบริการ (ช่วยยกของ/ต่อคิว/งานอื่น ๆ ที่ไม่มีค่าของ เช่น ถ่ายรูป) ไม่มีของให้ส่ง → ใช้คำว่า "ทำงานเสร็จ"
   const service = task.kind === "custom" && (task.requestCategory === "carry" || task.requestCategory === "queue" || (task.requestCategory === "other" && !(task.itemsTotal > 0)));
-  const receiptDue = !freelance && !shop && !market && task.status === "in_progress" && !task.receipt && task.itemsTotal > 0 && (["custom", "parcel", "gift"].includes(task.kind) || (task.kind === "food" && task.items.some((i) => i.name.startsWith("เมนูอื่น ๆ"))));
+  const receiptDue =
+    !freelance &&
+    !shop &&
+    !market &&
+    task.status === "in_progress" &&
+    !task.receipt &&
+    task.itemsTotal > 0 &&
+    (["custom", "parcel", "gift"].includes(task.kind) || (task.kind === "food" && task.items.some((i) => i.name.startsWith("เมนูอื่น ๆ"))));
   const client = freelance ? "ผู้จ้าง" : shop ? "ลูกค้า" : "คนฝาก";
   const revealed = mine && contactRevealed(task.status);
   const open = task.status === "open" && !task.antId;
@@ -621,13 +634,13 @@ export function AntJobScreen() {
         open={extendOpen}
         onOpenChange={setExtendOpen}
         tone="primary"
-        title="ขอเลื่อนกำหนดส่ง"
-        description="ผู้จ้างจะเห็นข้อความในแชทพร้อมเหตุผล · เลื่อนได้ครั้งละไม่เกิน 14 วัน"
-        confirmLabel="ขอเลื่อน"
+        title="เลื่อนกำหนดส่ง"
+        description="มีผลทันที · ผู้จ้างเห็นข้อความในแชทพร้อมเหตุผล และเปิดแจ้งปัญหาได้ถ้าไม่ตกลง · เลื่อนได้ไม่เกิน 2 ครั้ง รวมไม่เกิน 14 วัน"
+        confirmLabel="เลื่อนกำหนดส่ง"
         cancelLabel="ไม่เลื่อน"
         onConfirm={async () => {
           if (!(await extend.mutate(task.id, Number(extendDays), extendWhy)).ok) return false;
-          toast("แจ้งผู้จ้างแล้วว่าขอเลื่อนกำหนดส่ง", "success");
+          toast("เลื่อนกำหนดส่งแล้ว · แจ้งผู้จ้างแล้ว", "success");
           setExtendWhy("");
         }}
       >
@@ -727,7 +740,7 @@ function ReceiptCard({ task }: { task: Task }) {
       <p className="text-sm text-ink-soft">
         ถ่ายใบเสร็จที่จ่ายไป แล้วใส่ยอดจริง · งบที่คนฝากตั้งไว้ {baht(task.itemsTotal)} ถ้าจ่ายน้อยกว่า ระบบคืนส่วนต่างให้คนฝากเอง และคุณได้ค่าของตามใบเสร็จ + ค่าหิ้ว {baht(task.fee)}
       </p>
-      <PosterPicker id="receipt-photo" label="รูปใบเสร็จ" value={photo} onChange={setPhoto} buttonLabel="ถ่าย / เลือกรูปใบเสร็จ" />
+      <PosterPicker id="receipt-photo" label="รูปใบเสร็จ" required value={photo} onChange={setPhoto} buttonLabel="ถ่าย / เลือกรูปใบเสร็จ" />
       <Field label="ยอดตามใบเสร็จ (บาท)" htmlFor="receipt-amount" hint={`จำนวนเต็มบาท ไม่เกินงบ ${baht(task.itemsTotal)} · เกินงบให้ทักแชทตกลงกับคนฝากก่อน`}>
         <BahtInput id="receipt-amount" value={amount} onChange={setAmount} placeholder="เช่น 45" />
       </Field>

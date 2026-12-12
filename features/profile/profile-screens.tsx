@@ -116,7 +116,17 @@ function PhoneRow({ phone }: { phone: string }) {
           toast(digits ? "บันทึกเบอร์แล้ว" : "ลบเบอร์แล้ว", "success");
         }}
       >
-        <Input id="set-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={12} placeholder="08x-xxx-xxxx" value={value} onChange={(e) => setValue(e.target.value)} className="min-w-0 flex-1" />
+        <Input
+          id="set-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          maxLength={12}
+          placeholder="08x-xxx-xxxx"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="min-w-0 flex-1"
+        />
         <Button type="submit" variant="secondary" disabled={!changed || save.pending}>
           บันทึก
         </Button>
@@ -264,6 +274,11 @@ export function SettingsScreen() {
             </Card>
           </section>
         ) : null}
+        <Card>
+          <ul className="divide-y divide-ink/6">
+            <MenuRow href="/privacy" icon={ShieldCheck} label="ความเป็นส่วนตัว · ขอลบบัญชี" />
+          </ul>
+        </Card>
         <div className="flex flex-col gap-3">
           <ResetDemoButton />
           <ConfirmButton

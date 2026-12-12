@@ -26,9 +26,12 @@ export function ChatOptionsSheet({
   onOpenChange,
   onSafety,
   onMembers,
+  otherLastAt,
 }: {
   thread: ChatThread;
   other: UserSummary | undefined;
+  /** ข้อความล่าสุดของอีกฝ่าย — สถานะออนไลน์ตรงกับหัวห้องแชท (B-51) */
+  otherLastAt?: string;
   nickname: string | undefined;
   /** บทบาทของอีกฝ่าย + เรื่องที่คุยอยู่ */
   role?: { role: string; topic: string };
@@ -82,10 +85,12 @@ export function ChatOptionsSheet({
               {!thread.group && nickname ? `ชื่อจริง ${other?.name} · ` : ""}
               {thread.group ? "" : thread.title}
             </SheetDescription>
-            {other && !thread.group ? (
-              <span className={`mt-1 mr-1.5 inline-flex items-center gap-1 text-xs ${presenceOf(other.id).online ? "font-semibold text-[#15803d]" : "text-ink-muted"}`}>
-                <span aria-hidden className={`size-2 rounded-full ${presenceOf(other.id).online ? "bg-[#22c55e]" : "bg-ink/25"}`} />
-                {presenceOf(other.id).label}
+            {other && !thread.group && presenceOf(other.id, otherLastAt ?? (thread.awaitingReply ? thread.lastAt : undefined)).label ? (
+              <span
+                className={`mt-1 mr-1.5 inline-flex items-center gap-1 text-xs ${presenceOf(other.id, otherLastAt ?? (thread.awaitingReply ? thread.lastAt : undefined)).online ? "font-semibold text-[#15803d]" : "text-ink-muted"}`}
+              >
+                <span aria-hidden className={`size-2 rounded-full ${presenceOf(other.id, otherLastAt ?? (thread.awaitingReply ? thread.lastAt : undefined)).online ? "bg-[#22c55e]" : "bg-ink/25"}`} />
+                {presenceOf(other.id, otherLastAt ?? (thread.awaitingReply ? thread.lastAt : undefined)).label}
               </span>
             ) : null}
             {role && !thread.group ? <span className="mt-1 inline-block rounded-md bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">{role.role}</span> : null}

@@ -13,7 +13,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { KMUTT_EMAIL } from "@/lib/identity";
 import { PASSWORD_RULE, passwordProblem } from "@/lib/auth-rules";
 import { moderateServer } from "@/lib/server/moderation";
-import { blockMessage } from "@/lib/moderation";
+import { blockMessage, reservedNameProblem } from "@/lib/moderation";
+import { clientIp, rateLimit } from "@/lib/server/rate-limit";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -35,6 +36,8 @@ function sameOrigin(request: NextRequest) {
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured() || !isAdminConfigured()) return reply(503, { error: "ระบบหลังบ้านยังไม่ได้ตั้งค่า (Supabase)" });
   if (!sameOrigin(request)) return reply(403, { error: "คำขอนี้ไม่ได้มาจากแอป Waddle" });
+  // กันสมัครรัว/ไล่เช็กอีเมล (B-26 · B-23): 5 ครั้ง/ชม./IP
+  if (!rateLimit(`signup:${clientIp(request)}`, 5, 60 * 60_000)) return reply(429, { error: "สมัครถี่เกินไป รอสักครู่แล้วลองใหม่" });
 
   let body: { email?: unknown; password?: unknown; name?: unknown };
   try {
@@ -54,6 +57,9 @@ export async function POST(request: NextRequest) {
   // ชื่อที่แสดงขึ้นในแชท/รีวิว/การ์ดงาน → คัดกรองเหมือนตอนเปลี่ยนชื่อทีหลัง (set_my_name · B-94)
   const verdict = await moderateServer([name], { where: "ชื่อที่แสดง", what: "ใช้ชื่อนี้" });
   if (verdict.level === "block") return reply(422, { error: blockMessage(verdict, "ใช้ชื่อนี้"), field: "name" });
+
+  const reserved = reservedNameProblem(name);
+  if (reserved) return reply(422, { error: reserved, field: "name" });
 
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.createUser({

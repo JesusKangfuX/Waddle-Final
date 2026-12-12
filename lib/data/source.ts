@@ -365,6 +365,8 @@ export interface DataSource {
   /** Host ชวนเพื่อนมาช่วยดูแลร้าน / เอาออก */
   addShopStaff(userId: string): Promise<void>;
   removeShopStaff(userId: string): Promise<void>;
+  /** ผู้ช่วยออกจากร้านเอง (B-99) */
+  leaveShopStaff(): Promise<void>;
   getFavoriteStoreIds(): Promise<string[]>;
   /** เมนูอาหารที่กดหัวใจไว้ (ทุกเมนูกดได้) */
   getFavoriteItemIds(): Promise<string[]>;
@@ -490,6 +492,10 @@ export interface DataSource {
   /** เข้าร่วมแล้วระบบสร้าง/เข้าห้องแชทกลุ่มของกิจกรรมให้ — คืน id ห้อง */
   joinActivity(id: string): Promise<string>;
   leaveActivity(id: string): Promise<void>;
+  /** คนจัดยกเลิกกิจกรรม — ลบกิจกรรมและห้องแชทกลุ่ม แจ้งสมาชิกทุกคน (B-79) */
+  cancelActivity(id: string): Promise<void>;
+  /** คนจัดแก้ไขกิจกรรม (ประเภทเปลี่ยนไม่ได้ · ที่นั่งไม่ต่ำกว่าคนที่เข้าร่วมแล้ว) (B-79) */
+  updateActivity(id: string, input: NewActivityInput): Promise<void>;
   /** ห้องแชทกลุ่มของกิจกรรม (เฉพาะผู้ชวน/สมาชิก) — null ถ้ายังไม่ได้เข้าร่วม */
   getActivityChat(id: string): Promise<string | null>;
 
@@ -498,6 +504,10 @@ export interface DataSource {
   getLostFound(id: string): Promise<LostFoundPost | null>;
   createLostFound(input: NewLostFoundInput): Promise<LostFoundPost>;
   resolveLostFound(id: string): Promise<void>;
+  /** เจ้าของลบประกาศ (B-79) */
+  deleteLostFound(id: string): Promise<void>;
+  /** เจ้าของแก้ไขประกาศ (ประเภทหาย/เจอเปลี่ยนไม่ได้) (B-79) */
+  updateLostFound(id: string, input: NewLostFoundInput): Promise<void>;
 
   // chat
   listThreads(): Promise<ChatThread[]>;

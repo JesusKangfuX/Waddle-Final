@@ -6,6 +6,7 @@ import { RotateCcw } from "lucide-react";
 import { data, type Task } from "@/lib/data";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 /** ออเดอร์ร้านที่สั่งซ้ำได้: มีร้าน · จบแล้ว (ได้ของ/ยกเลิก/หมดเวลา) */
 export function canReorder(task: Task): boolean {
@@ -19,6 +20,8 @@ export function canReorder(task: Task): boolean {
 export function ReorderButton({ task, size = "lg", className }: { task: Task; size?: "sm" | "lg"; className?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  // B-60: ตะกร้ามีของอยู่แล้ว → ถามก่อนล้าง (เดิมล้างทิ้งเงียบ ๆ)
+  const [askReplace, setAskReplace] = useState(false);
   if (!canReorder(task) || !task.storeId) return null;
   const storeId = task.storeId;
 
@@ -96,9 +99,27 @@ export function ReorderButton({ task, size = "lg", className }: { task: Task; si
     }
   };
 
+  const start = async () => {
+    const cart = await data.getCart().catch(() => null);
+    if (cart && cart.lines.length > 0) setAskReplace(true);
+    else await run();
+  };
+
   return (
-    <Button size={size} variant="secondary" className={className} disabled={busy} onClick={run}>
-      <RotateCcw aria-hidden /> สั่งเหมือนเดิม
-    </Button>
+    <>
+      <Button size={size} variant="secondary" className={className} disabled={busy} onClick={start}>
+        <RotateCcw aria-hidden /> สั่งเหมือนเดิม
+      </Button>
+      <ConfirmDialog
+        open={askReplace}
+        onOpenChange={setAskReplace}
+        tone="primary"
+        title="แทนที่ของในตะกร้า?"
+        description="ตะกร้ามีของอยู่แล้ว · สั่งเหมือนเดิมจะล้างของในตะกร้าตอนนี้ แล้วใส่เมนูจากออเดอร์นี้แทน"
+        confirmLabel="ล้างแล้วใส่ใหม่"
+        cancelLabel="เก็บตะกร้าเดิม"
+        onConfirm={() => void run()}
+      />
+    </>
   );
 }

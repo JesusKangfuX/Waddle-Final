@@ -41,21 +41,23 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
   const hidden = "แสดงหลังคนฝากชำระเงิน";
   if (task.parcel) {
     const p = task.parcel;
-    const sizeText = { S: "ใส่เป้ได้ ไม่เกิน 2 กก.", M: "ถือมือเดียว ไม่เกิน 5 กก.", L: "ต้องใช้สองมือ ไม่เกิน 15 กก." }[p.size];
-    rows.push(["ขนาดพัสดุ", `${p.size} · ${sizeText}${p.fragile ? " · แตกง่าย ถือระวัง" : ""}`]);
+    // ข้อมูลพัสดุผิดรูป (ไม่ใช่ข้อความ) ต้องไม่ทำให้หน้างานพัง (B-25)
+    const txt = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+    const sizeText = ({ S: "ใส่เป้ได้ ไม่เกิน 2 กก.", M: "ถือมือเดียว ไม่เกิน 5 กก.", L: "ต้องใช้สองมือ ไม่เกิน 15 กก." } as Record<string, string>)[txt(p.size)] ?? "";
+    rows.push(["ขนาดพัสดุ", `${txt(p.size)} · ${sizeText}${p.fragile ? " · แตกง่าย ถือระวัง" : ""}`]);
     if (p.mode === "pickup") {
-      rows.push(["ชื่อหน้ากล่อง", revealed ? (p.labelName ?? "—") : hidden]);
-      if (p.tracking) rows.push(["เลขพัสดุ", revealed ? p.tracking : hidden]);
-      if (p.carrier) rows.push(["ขนส่ง", p.carrier]);
+      rows.push(["ชื่อหน้ากล่อง", revealed ? txt(p.labelName) || "—" : hidden]);
+      if (p.tracking) rows.push(["เลขพัสดุ", revealed ? txt(p.tracking) : hidden]);
+      if (txt(p.carrier)) rows.push(["ขนส่ง", txt(p.carrier)]);
     }
     if (p.cod) rows.push(["เก็บเงินปลายทาง", `${baht(p.cod)} · คนรับงานสำรองจ่าย`]);
     if (p.toDoor) rows.push(["ส่งถึง", "หน้าห้อง (เลขห้องอยู่ที่จุดส่ง)"]);
-    if (p.receiverName) rows.push(["ผู้รับปลายทาง", p.receiverName]);
+    if (txt(p.receiverName)) rows.push(["ผู้รับปลายทาง", revealed ? txt(p.receiverName) : hidden]);
     if (isPhotoUrl(p.photo))
       rows.push([
         "รูปพัสดุ",
         // eslint-disable-next-line @next/next/no-img-element
-        <img key="photo" src={p.photo} alt="รูปพัสดุ" className="max-h-48 w-auto rounded-xl object-cover" />,
+        <img loading="lazy" decoding="async" key="photo" src={p.photo} alt="รูปพัสดุ" className="max-h-48 w-auto rounded-xl object-cover" />,
       ]);
   }
   if (task.receipt) {
@@ -67,10 +69,11 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
   }
   if (task.gift) {
     const g = task.gift;
-    rows.push(["ผู้รับ", g.recipientName]);
+    // B-24: ชื่อผู้รับ/การ์ดข้อความแสดงหลังจ่าย (ฐานจริงก็ไม่ส่งมาให้คนที่ยังไม่ได้รับงาน)
+    rows.push(["ผู้รับ", revealed ? g.recipientName || "—" : hidden]);
     rows.push(["ถึงมือผู้รับ", g.deliverAt ? dateTime(g.deliverAt) : "เร็วที่สุดหลังได้ของ"]);
     if (g.anonymous) rows.push(["ผู้ส่ง", "ไม่บอกชื่อ (เซอร์ไพรส์)"]);
-    if (g.message) rows.push(["การ์ดข้อความ", `“${g.message}”`]);
+    if (g.message) rows.push(["การ์ดข้อความ", revealed ? `“${g.message}”` : hidden]);
   }
   if (task.laundry) {
     const l = task.laundry;
@@ -138,7 +141,7 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
   if (task.note)
     rows.push([
       "หมายเหตุ",
-      <span key="note" translate="no">
+      <span key="note" translate="no" className="break-all [overflow-wrap:anywhere]">
         {task.note}
       </span>,
     ]);
@@ -272,7 +275,7 @@ export function Receipt({ task, viewer = "requester", revealed = true, className
             {rows.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-ink-muted">{k}</dt>
-                <dd className="text-ink">{v}</dd>
+                <dd className="min-w-0 text-ink">{v}</dd>
               </div>
             ))}
           </dl>
@@ -288,7 +291,7 @@ export function Receipt({ task, viewer = "requester", revealed = true, className
           </div>
           {task.kind === "freelance" || shopOrder ? null : (
             <div className="flex justify-between text-ink-soft">
-              <dt>ค่าหิ้ว</dt>
+              <dt>{task.requestCategory === "borrow" ? "ค่ายืม" : "ค่าหิ้ว"}</dt>
               <dd className="tabular-nums">{task.openPrice ? "รอข้อเสนอ" : baht(task.fee)}</dd>
             </div>
           )}
@@ -360,13 +363,13 @@ function Dashed() {
 
 /** รูปจริงมีที่อยู่เป็น URL · ใบเสร็จจากปุ่ม DEMO "จำลองขั้นต่อไป" เป็น "demo-photo" (หรือไม่ได้แนบรูป) → กล่องภาพจำลองแทนไอคอนรูปเสีย (D-124) */
 export function isPhotoUrl(photo: string | null | undefined): photo is string {
-  return Boolean(photo && /^(https?:|data:|blob:|\/)/.test(photo));
+  return typeof photo === "string" && /^(https?:|data:|blob:|\/)/.test(photo);
 }
 
 export function ReceiptPhoto({ photo, className }: { photo?: string | null; className?: string }) {
   if (isPhotoUrl(photo)) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={photo} alt="ใบเสร็จค่าของ" className={cn("rounded-xl object-cover", className)} />;
+    return <img loading="lazy" decoding="async" src={photo} alt="ใบเสร็จค่าของ" className={cn("rounded-xl object-cover", className)} />;
   }
   return (
     <span className="inline-flex items-center gap-2 rounded-lg border border-line bg-cream-deep px-2.5 py-2 text-xs text-ink-soft">
@@ -382,7 +385,7 @@ export function HandoffPhoto({ photo, caption = "รูปตอนส่งข�
     return (
       <figure className="flex flex-col gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo} alt={caption} className="max-h-64 w-auto self-start rounded-xl object-cover" />
+        <img loading="lazy" decoding="async" src={photo} alt={caption} className="max-h-64 w-auto self-start rounded-xl object-cover" />
         <figcaption className="text-sm font-semibold text-ink">{caption}</figcaption>
       </figure>
     );

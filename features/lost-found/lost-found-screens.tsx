@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Clock, Flag, Gem, MapPin, MessageCircle, Plus, Truck } from "lucide-react";
+import { Clock, Flag, Gem, MapPin, MessageCircle, Pencil, Plus, Truck } from "lucide-react";
 import { data, useMutation, useQuery, type LostFoundPost } from "@/lib/data";
 import { dateTime, timeAgo } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -24,6 +24,7 @@ import { PageSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RatingStars } from "@/components/ui/task-bits";
 import { Thumb } from "@/components/ui/thumb-art";
+import { useCapabilities } from "@/components/ui/access";
 import { TopBar } from "@/components/ui/top-bar";
 import { LF_CATEGORIES, lfCategory } from "@/features/lost-found/lf-meta";
 
@@ -47,10 +48,15 @@ function PostCard({ post }: { post: LostFoundPost }) {
             ) : null}
             {post.status === "resolved" ? <Badge size="sm">คืนแล้ว</Badge> : null}
           </div>
-          <p className="mt-1 font-bold text-ink" translate="no">{post.title}</p>
+          <p className="mt-1 font-bold text-ink" translate="no">
+            {post.title}
+          </p>
           <p className="flex items-center gap-1 text-sm text-ink-muted">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate" translate="no">{post.place}</span> · {timeAgo(post.at)}
+            <span className="truncate" translate="no">
+              {post.place}
+            </span>{" "}
+            · {timeAgo(post.at)}
           </p>
         </div>
       </Link>
@@ -61,11 +67,12 @@ function PostCard({ post }: { post: LostFoundPost }) {
 /** LF1 บอร์ด Lost & Found */
 export function LostFoundBoardScreen() {
   const { data: posts, loading } = useQuery("lostfound", () => data.listLostFound());
+  const { caps: accCaps, known: accKnown, guest: accGuest } = useCapabilities();
+  const outsider = accKnown && !accGuest && !accCaps.isKmutt; // B-35: ลงประกาศได้เฉพาะคน มจธ. (D-123)
   const list = (type: "lost" | "found") => {
     const items = posts?.filter((p) => p.type === type) ?? [];
     if (loading && !posts) return <ListSkeleton rows={3} />;
-    if (items.length === 0)
-      return <EmptyState goose="searching" title={type === "lost" ? "ยังไม่มีใครแจ้งของหาย" : "ยังไม่มีใครเจอของ"} description="ลงประกาศได้ที่ปุ่มด้านล่าง" />;
+    if (items.length === 0) return <EmptyState goose="searching" title={type === "lost" ? "ยังไม่มีใครแจ้งของหาย" : "ยังไม่มีใครเจอของ"} description="ลงประกาศได้ที่ปุ่มด้านล่าง" />;
     return (
       <div className="flex flex-col gap-3">
         {items.map((p) => (
@@ -86,13 +93,15 @@ export function LostFoundBoardScreen() {
         </>
       }
       action={
-        <StickyAction>
-          <Button asChild size="lg" className="w-full">
-            <Link href="/lost-found/new">
-              <Plus aria-hidden /> ลงประกาศ
-            </Link>
-          </Button>
-        </StickyAction>
+        outsider ? undefined : (
+          <StickyAction>
+            <Button asChild size="lg" className="w-full">
+              <Link href="/lost-found/new">
+                <Plus aria-hidden /> ลงประกาศ
+              </Link>
+            </Button>
+          </StickyAction>
+        )
       }
     >
       <Tabs defaultValue="lost">
@@ -109,15 +118,26 @@ export function LostFoundBoardScreen() {
 
 /** LF2 ลงประกาศ */
 export function LostFoundNewScreen() {
+  // ?edit=<id> = แก้ไขประกาศของตัวเอง (B-79)
+  const editId = useSearchParams().get("edit");
+  const { data: post, loading } = useQuery(editId ? `lf:${editId}` : null, () => data.getLostFound(editId ?? ""));
+  const { data: me } = useQuery("me", () => data.getMe());
+  if (editId && !post) return loading ? <PageSkeleton /> : <EmptyState goose="error" title="ไม่พบประกาศนี้" />;
+  if (post && me && post.posterId !== me.id) return <EmptyState goose="error" title="แก้ไขได้เฉพาะประกาศของคุณ" />;
+  return <LostFoundForm key={post?.id ?? "new"} post={post ?? undefined} />;
+}
+
+function LostFoundForm({ post }: { post?: LostFoundPost }) {
   const router = useRouter();
-  const [type, setType] = useState<"lost" | "found">("lost");
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<LostFoundPost["category"]>("other");
-  const [place, setPlace] = useState("");
-  const [description, setDescription] = useState("");
-  const [valuable, setValuable] = useState(false);
+  const [type, setType] = useState<"lost" | "found">(post?.type ?? "lost");
+  const [title, setTitle] = useState(post?.title ?? "");
+  const [category, setCategory] = useState<LostFoundPost["category"]>(post?.category ?? "other");
+  const [place, setPlace] = useState(post?.place ?? "");
+  const [description, setDescription] = useState(post?.description ?? "");
+  const [valuable, setValuable] = useState(post?.valuable ?? false);
   const [tried, setTried] = useState(false);
   const create = useMutation(data.createLostFound);
+  const update = useMutation(data.updateLostFound);
   const isValuable = valuable || lfCategory(category).valuable;
 
   const errors = {
@@ -128,7 +148,15 @@ export function LostFoundNewScreen() {
   const submit = async () => {
     setTried(true);
     if (title.trim().length < 3 || !place.trim()) return;
-    const res = await create.mutate({ type, title: title.trim(), category, place: place.trim(), description: description.trim(), valuable: isValuable });
+    const input = { type, title: title.trim(), category, place: place.trim(), description: description.trim(), valuable: isValuable };
+    if (post) {
+      if ((await update.mutate(post.id, input)).ok) {
+        toast("บันทึกการแก้ไขแล้ว", "success");
+        router.replace(`/lost-found/${post.id}`);
+      }
+      return;
+    }
+    const res = await create.mutate(input);
     if (res.ok) {
       toast("ลงประกาศแล้ว", "success");
       router.replace(`/lost-found/${res.value.id}`);
@@ -137,24 +165,26 @@ export function LostFoundNewScreen() {
 
   return (
     <FlowPage
-      title="ลงประกาศ"
-      backHref="/lost-found"
+      title={post ? "แก้ไขประกาศ" : "ลงประกาศ"}
+      backHref={post ? `/lost-found/${post.id}` : "/lost-found"}
       action={
         <StickyAction>
-          <Button size="lg" className="w-full" onClick={submit} loading={create.pending}>
-            ลงประกาศ
+          <Button size="lg" className="w-full" onClick={submit} loading={create.pending || update.pending}>
+            {post ? "บันทึกการแก้ไข" : "ลงประกาศ"}
           </Button>
         </StickyAction>
       }
     >
-      <div role="radiogroup" aria-label="ประเภทประกาศ" className="grid grid-cols-2 gap-2">
-        <Chip role="radio" selected={type === "lost"} onClick={() => setType("lost")} className="h-12 justify-center">
-          ฉันทำของหาย
-        </Chip>
-        <Chip role="radio" selected={type === "found"} onClick={() => setType("found")} className="h-12 justify-center">
-          ฉันเจอของ
-        </Chip>
-      </div>
+      {post ? null : (
+        <div role="radiogroup" aria-label="ประเภทประกาศ" className="grid grid-cols-2 gap-2">
+          <Chip role="radio" selected={type === "lost"} onClick={() => setType("lost")} className="h-12 justify-center">
+            ฉันทำของหาย
+          </Chip>
+          <Chip role="radio" selected={type === "found"} onClick={() => setType("found")} className="h-12 justify-center">
+            ฉันเจอของ
+          </Chip>
+        </div>
+      )}
       <FormSection>
         <Field label="ชื่อประกาศ" htmlFor="lf-title" error={errors.title}>
           <Input id="lf-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น กระบอกน้ำสีฟ้า สติกเกอร์แมว" aria-invalid={Boolean(errors.title)} maxLength={60} />
@@ -203,9 +233,18 @@ export function LostFoundDetailScreen() {
   const { data: me } = useQuery("me", () => data.getMe());
   const openThread = useMutation(data.openThread);
   const resolve = useMutation(data.resolveLostFound);
+  const remove = useMutation(data.deleteLostFound);
+  const { caps, known, guest } = useCapabilities();
+  const outsider = known && !guest && !caps.isKmutt;
 
   if (loading && !post) return <PageSkeleton />;
-  if (!post) return <EmptyState goose="error" title="ไม่พบประกาศนี้" />;
+  if (!post)
+    return (
+      <>
+        <TopBar title="ของหาย" backHref="/lost-found" />
+        <EmptyState goose="error" title="ไม่พบประกาศนี้" />
+      </>
+    );
   const cat = lfCategory(post.category);
   const mine = post.posterId === me?.id;
 
@@ -231,7 +270,9 @@ export function LostFoundDetailScreen() {
           ) : null}
           {post.status === "resolved" ? <Badge tone="ink">คืนแล้ว</Badge> : null}
         </div>
-        <h2 className="font-display text-2xl font-bold" translate="no">{post.title}</h2>
+        <h2 className="font-display text-2xl font-bold" translate="no">
+          {post.title}
+        </h2>
         <div className="flex flex-col gap-1 text-sm text-ink-soft">
           <p className="flex items-center gap-1.5">
             <MapPin className="size-4" aria-hidden /> <span translate="no">{post.place}</span>
@@ -240,7 +281,11 @@ export function LostFoundDetailScreen() {
             <Clock className="size-4" aria-hidden /> {dateTime(post.at)}
           </p>
         </div>
-        {post.description ? <p className="text-ink" translate="no">{post.description}</p> : null}
+        {post.description ? (
+          <p className="text-ink" translate="no">
+            {post.description}
+          </p>
+        ) : null}
         {poster ? (
           <Card asChild interactive>
             <Link href={`/users/${poster.id}`} className="flex items-center gap-3 p-3">
@@ -257,6 +302,32 @@ export function LostFoundDetailScreen() {
           <Notice tone="safety" title="ของมีค่า">
             {VALUABLE_RULE}
           </Notice>
+        ) : null}
+        {mine && post.status === "open" ? (
+          <Button asChild variant="secondary" size="sm" className="self-center">
+            <Link href={`/lost-found/new?edit=${post.id}`}>
+              <Pencil aria-hidden /> แก้ไขประกาศ
+            </Link>
+          </Button>
+        ) : null}
+        {mine ? (
+          <ConfirmButton
+            variant="ghost"
+            size="sm"
+            className="self-center text-red-600"
+            title="ลบประกาศนี้?"
+            description="ประกาศจะหายจากรายการทันที · ย้อนกลับไม่ได้"
+            confirmLabel="ลบประกาศ"
+            cancelLabel="ไม่ลบ"
+            onConfirm={async () => {
+              if ((await remove.mutate(post.id)).ok) {
+                toast("ลบประกาศแล้ว", "info");
+                router.replace("/lost-found");
+              }
+            }}
+          >
+            ลบประกาศ
+          </ConfirmButton>
         ) : null}
       </div>
       {post.status === "open" ? (
@@ -278,7 +349,8 @@ export function LostFoundDetailScreen() {
             </ConfirmButton>
           ) : (
             <>
-              {!post.valuable ? (
+              {/* B-63: ส่งพัสดุในมอ = เฉพาะคน มจธ. → คนนอกไม่เห็นปุ่มที่กดแล้วเจอกำแพง */}
+              {!post.valuable && !outsider ? (
                 <Button asChild variant="secondary" size="lg" className="flex-1">
                   <Link href={`/parcel?item=${encodeURIComponent(post.title)}`}>
                     <Truck aria-hidden /> ให้คนรับงานส่ง

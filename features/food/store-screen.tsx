@@ -101,7 +101,7 @@ export function StoreScreen() {
             <FoodArt kind={store.category} className="size-28" />
           )}
           <ExampleTag className="absolute left-3 top-3" />
-          <FavoriteButton storeId={store.id} name={store.name} className="absolute right-3 top-3" />
+          <FavoriteButton ownerId={store.ownerId} storeId={store.id} name={store.name} className="absolute right-3 top-3" />
           {!store.isOpen ? (
             <span className="absolute inset-0 grid place-items-center bg-ink/55">
               <span className="rounded-full border border-line bg-white px-4 py-1.5 font-bold text-ink">{`ปิดอยู่ · ${nextOpenLabel(store.openHours) ?? `เปิด ${store.openHours}`}`}</span>
@@ -227,7 +227,7 @@ export function StoreScreen() {
                     <span className="relative block aspect-square overflow-hidden rounded-[16px] bg-cream">
                       {m.photo ? (
                         // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าของร้าน
-                        <img src={m.photo} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <img loading="lazy" decoding="async" src={m.photo} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
                       ) : (
                         <span className="grid size-full place-items-center">
                           <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" />
@@ -237,7 +237,7 @@ export function StoreScreen() {
                     <span className="mt-2 line-clamp-2 min-h-10 px-0.5 text-sm font-semibold leading-snug text-ink">{m.name}</span>
                     <span className="px-0.5 text-base font-bold text-orange-600">{baht(m.price)}</span>
                   </Link>
-                  <FavoriteButton itemId={m.id} name={m.name} className="absolute right-3.5 top-3.5 z-10 size-8" />
+                  <FavoriteButton ownerId={store.ownerId} itemId={m.id} name={m.name} className="absolute right-3.5 top-3.5 z-10 size-8" />
                 </li>
               ))}
             </ul>
@@ -261,7 +261,13 @@ export function StoreScreen() {
                     <span className="relative block aspect-[4/3] overflow-hidden rounded-[18px] bg-cream">
                       {m.photo ? (
                         // eslint-disable-next-line @next/next/no-img-element -- รูปเมนูตัวอย่าง
-                        <img src={m.photo} alt="" className={cn("size-full object-cover transition-transform duration-500 group-hover:scale-105", disabled && "grayscale")} />
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={m.photo}
+                          alt=""
+                          className={cn("size-full object-cover transition-transform duration-500 group-hover:scale-105", disabled && "grayscale")}
+                        />
                       ) : (
                         <span className="grid size-full place-items-center">
                           <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" />
@@ -297,7 +303,7 @@ export function StoreScreen() {
                         {card}
                       </Link>
                     )}
-                    <FavoriteButton itemId={m.id} name={m.name} className="absolute right-4 top-4 z-10 size-8" />
+                    <FavoriteButton ownerId={store.ownerId} itemId={m.id} name={m.name} className="absolute right-4 top-4 z-10 size-8" />
                   </li>
                 );
               })}
@@ -319,7 +325,13 @@ export function StoreScreen() {
                       <span className="relative block aspect-square overflow-hidden rounded-[16px] bg-cream">
                         {m.photo ? (
                           // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าของร้าน
-                          <img src={m.photo} alt="" className={cn("size-full object-cover transition-transform duration-500 group-hover:scale-105", disabled && "grayscale")} />
+                          <img
+                            loading="lazy"
+                            decoding="async"
+                            src={m.photo}
+                            alt=""
+                            className={cn("size-full object-cover transition-transform duration-500 group-hover:scale-105", disabled && "grayscale")}
+                          />
                         ) : (
                           <span className="grid size-full place-items-center">
                             <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} tone={store.tone} size="lg" className={disabled ? "grayscale" : undefined} />
@@ -364,10 +376,10 @@ export function StoreScreen() {
                         </p>
                       </div>
                       <div className="relative shrink-0">
-                        <FavoriteButton itemId={m.id} name={m.name} className="absolute -left-2 -top-2 z-10 size-7 [&_svg]:size-3.5" />
+                        <FavoriteButton ownerId={store.ownerId} itemId={m.id} name={m.name} className="absolute -left-2 -top-2 z-10 size-7 [&_svg]:size-3.5" />
                         {m.photo ? (
                           // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าตัวอย่าง
-                          <img src={m.photo} alt="" className={cn("size-20 shrink-0 rounded-2xl object-cover", disabled && "grayscale")} />
+                          <img loading="lazy" decoding="async" src={m.photo} alt="" className={cn("size-20 shrink-0 rounded-2xl object-cover", disabled && "grayscale")} />
                         ) : (
                           <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} photo={m.photo} tone={store.tone} size="lg" className={disabled ? "grayscale" : undefined} />
                         )}
@@ -394,7 +406,7 @@ export function StoreScreen() {
                             {gridCard}
                           </Link>
                         )}
-                        <FavoriteButton itemId={m.id} name={m.name} className="absolute right-3.5 top-3.5 z-10 size-8" />
+                        <FavoriteButton ownerId={store.ownerId} itemId={m.id} name={m.name} className="absolute right-3.5 top-3.5 z-10 size-8" />
                       </li>
                     );
                   return (
@@ -438,7 +450,11 @@ function StoreReviews({ storeId }: { storeId: string }) {
               <b className="text-ink">{r.fromId === me?.id ? "คุณ" : (users?.find((u) => u.id === r.fromId)?.name ?? "ลูกค้า")}</b>
               <RatingStars value={r.rating} />
             </div>
-            {r.comment ? <p className="mt-1 text-sm text-ink-soft" translate="no">{r.comment}</p> : null}
+            {r.comment ? (
+              <p className="mt-1 text-sm text-ink-soft" translate="no">
+                {r.comment}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>

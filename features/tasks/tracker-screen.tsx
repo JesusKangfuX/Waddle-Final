@@ -4,12 +4,12 @@ import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Ban, EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
+import { Ban, EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, RotateCcw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
 import { nextOpenLabel } from "@/lib/store-hours";
 import { data, useMutation, useQuery, type Task } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
 import { taskKindLabel } from "@/lib/services";
-import { canConfirmReceived, contactRevealed, statusMetaFor, WITHDRAW_REASONS } from "@/lib/status";
+import { canConfirmReceived, contactRevealed, reviewable, statusMetaFor, WITHDRAW_REASONS } from "@/lib/status";
 import { toast } from "@/lib/toast";
 import { AutoReleaseNote } from "@/components/ui/auto-release";
 import { StarGlyph } from "@/components/ui/task-art";
@@ -32,7 +32,6 @@ import { currentMilestone, DeliveryHistory, FreelanceBrief, ReviewWorkCard } fro
 import { EditTaskSheet, useRepost } from "@/features/tasks/tasks-screen";
 import { StepTrack } from "@/components/ui/task-card";
 import { cn } from "@/lib/utils";
-import { dataSourceMode } from "@/lib/supabase/env";
 import { ReorderButton } from "@/features/food/reorder-button";
 import { demoBots } from "@/lib/demo-scope";
 
@@ -261,8 +260,15 @@ export function TrackerScreen() {
           <Card tone="sky" className="flex items-start gap-3 p-4 text-sm text-ink-soft">
             <UserRoundX className="mt-0.5 size-5 shrink-0 text-sky-700" aria-hidden />
             <p>
-              <span className="block font-semibold text-ink">{lastLeft.by === "ant" ? `${userName(lastLeft.antId)} ถอนตัวจากงานนี้` : `เปลี่ยนคนรับงานแทน${userName(lastLeft.antId)}แล้ว`}</span>
-              {lastLeft.by === "ant" ? (WITHDRAW_REASONS.find((r) => r.key === lastLeft.reason)?.label ?? "") : "ตามที่คุณขอ"} · งานกลับขึ้นบอร์ดแล้ว รอคนรับงานคนใหม่รับงาน ถ้าจ่ายไปแล้วระบบคืนเงินให้ (DEMO)
+              <span className="block font-semibold text-ink">
+                {lastLeft.reason === "unpaid" ? "ไม่ได้ชำระเงินภายใน 15 นาที" : lastLeft.by === "ant" ? `${userName(lastLeft.antId)} ถอนตัวจากงานนี้` : `เปลี่ยนคนรับงานแทน${userName(lastLeft.antId)}แล้ว`}
+              </span>
+              {lastLeft.reason === "unpaid"
+                ? `ระบบปล่อยงานคืนจาก${userName(lastLeft.antId)}อัตโนมัติ`
+                : lastLeft.by === "ant"
+                  ? (WITHDRAW_REASONS.find((r) => r.key === lastLeft.reason)?.label ?? "")
+                  : "ตามที่คุณขอ"}{" "}
+              · งานกลับขึ้นบอร์ดแล้ว รอคนรับงานคนใหม่รับงาน ถ้าจ่ายไปแล้วระบบคืนเงินให้ (DEMO)
             </p>
           </Card>
         ) : null}
@@ -272,6 +278,9 @@ export function TrackerScreen() {
           <Button asChild size="lg">
             <Link href={`/checkout?task=${task.id}`}>ชำระเงิน (DEMO) · {baht(task.total)}</Link>
           </Button>
+        ) : null}
+        {task.status === "awaiting_payment" && !freelance && task.kind !== "market" && !task.requestId && !task.listingId && !store?.ownerId ? (
+          <p className="-mt-2 text-center text-xs text-ink-muted">ชำระภายใน 15 นาทีหลังมีคนรับงาน ไม่อย่างนั้นงานจะกลับขึ้นบอร์ดให้คนอื่นรับ</p>
         ) : null}
         {task.status === "paid" ? <p className="rounded-xl bg-sky-100 px-4 py-3 text-sm text-sky-700">{`จ่ายแล้ว ระบบถือเงินไว้ · รอ${runnerWord}เริ่มงาน`}</p> : null}
         {freelance && task.status === "delivered" ? <ReviewWorkCard task={task} onApprove={() => setConfirm("received")} /> : null}
@@ -307,7 +316,7 @@ export function TrackerScreen() {
             </Button>
           </Card>
         ) : null}
-        {task.status === "released" ? (
+        {reviewable(task) && mine ? (
           task.review ? (
             <Card className="flex flex-col gap-1 p-4">
               <p className="text-sm text-ink-muted">รีวิวของคุณ</p>
@@ -317,7 +326,7 @@ export function TrackerScreen() {
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-soft">
                   รีวิวร้าน <RatingStars value={task.storeReview.rating} />
                 </p>
-              ) : task.storeId && mine && task.fee > 0 && dataSourceMode() === "mock" ? (
+              ) : task.storeId && mine && task.fee > 0 ? (
                 <Button asChild size="sm" variant="soft" className="mt-2">
                   <Link href={`/tasks/${task.id}/review`}>
                     <StarGlyph className="text-[16px]" /> รีวิวร้าน
@@ -334,6 +343,14 @@ export function TrackerScreen() {
           ) : null
         ) : null}
         {mine ? <ReorderButton task={task} /> : null}
+        {/* B-64: จบงานแล้วจ้างฟรีแลนซ์คนเดิมอีกครั้งได้ */}
+        {mine && task.status === "released" && task.kind === "freelance" && task.freelance?.gigId ? (
+          <Button asChild variant="secondary" size="lg">
+            <Link href={`/freelance/${task.freelance.gigId}`}>
+              <RotateCcw aria-hidden /> จ้างอีกครั้ง
+            </Link>
+          </Button>
+        ) : null}
         {task.status === "disputed" && task.dispute ? (
           <Card tone="red" className="p-4 text-sm text-ink-soft">
             <p className="font-bold text-ink">แจ้งปัญหาเมื่อ {clock(task.dispute.openedAt)}</p>

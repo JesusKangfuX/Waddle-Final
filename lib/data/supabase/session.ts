@@ -67,6 +67,9 @@ export async function myBlockedIds(uid: string | null): Promise<Set<string>> {
   if (!uid) return new Set();
   // หลายรายการเรียกพร้อมกันตอนเปิดหน้า → ใช้คำขอเดียว (lib/data/dedupe.ts)
   const ids = await sameTurn(`blocked:${uid}`, async () => {
+    // B-130: ซ่อนทั้งสองทาง (คนที่ฉันบล็อก + คนที่บล็อกฉัน) — RLS อ่านแถวที่คนอื่นบล็อกเราตรง ๆ ไม่ได้ จึงถามผ่านฟังก์ชันในฐาน
+    const peers = await sb().rpc("my_block_peers");
+    if (!peers.error && Array.isArray(peers.data)) return (peers.data as unknown[]).map((r) => String(typeof r === "object" && r ? ((r as Row).my_block_peers ?? Object.values(r as Row)[0]) : r));
     const { data } = await sb().from("user_blocks").select("blocked_id").eq("user_id", uid);
     return (data ?? []).map((r: Row) => String(r.blocked_id));
   });
@@ -130,10 +133,7 @@ async function loadSession(uid: string | null): Promise<Session> {
   if (!uid) {
     return { userId: "", loggedIn: false, role: "user", antOnline: false, blockedUserIds: [], pinnedThreadIds: [], nicknames: {}, evolution: null };
   }
-  const [prefs, blocked] = await Promise.all([
-    sb().from("user_prefs").select("*").eq("user_id", uid).maybeSingle(),
-    myBlockedIds(uid),
-  ]);
+  const [prefs, blocked] = await Promise.all([sb().from("user_prefs").select("*").eq("user_id", uid).maybeSingle(), myBlockedIds(uid)]);
   const p = (prefs.data ?? {}) as Row;
   return {
     userId: uid,
@@ -149,10 +149,7 @@ async function loadSession(uid: string | null): Promise<Session> {
 
 async function loadMe(uid: string | null): Promise<Me> {
   if (!uid) return { ...GUEST_ME, account: mapAccount(null) };
-  const [profile, account] = await Promise.all([
-    sb().from("profiles").select("*").eq("id", uid).maybeSingle(),
-    sb().from("accounts").select("*").eq("user_id", uid).maybeSingle(),
-  ]);
+  const [profile, account] = await Promise.all([sb().from("profiles").select("*").eq("id", uid).maybeSingle(), sb().from("accounts").select("*").eq("user_id", uid).maybeSingle()]);
   if (!profile.data) return { ...GUEST_ME, id: uid, account: mapAccount(account.data as Row | null) };
   const p = profile.data as Row;
   const a = (account.data ?? null) as Row | null;
@@ -339,9 +336,7 @@ export const sessionPart: Pick<
   async linkSocial(provider) {
     const redirectTo = `${window.location.origin}/auth/callback?next=/verify`;
     const uid = await currentUserId();
-    const { error } = uid
-      ? await sb().auth.linkIdentity({ provider, options: { redirectTo } })
-      : await sb().auth.signInWithOAuth({ provider, options: { redirectTo } });
+    const { error } = uid ? await sb().auth.linkIdentity({ provider, options: { redirectTo } }) : await sb().auth.signInWithOAuth({ provider, options: { redirectTo } });
     if (error) throw authError(error, "เชื่อมบัญชีไม่สำเร็จ ลองอีกครั้ง");
   },
 
@@ -352,10 +347,7 @@ export const sessionPart: Pick<
     if (passport && !isPassportValid(idNumber)) throw new Error("เลขพาสปอร์ตต้องเป็นตัวอักษรหรือตัวเลข 6–9 ตัว");
     if (passport && !country?.trim()) throw new Error("ระบุประเทศที่ออกพาสปอร์ต");
     const uid = await requireUserId();
-    const [cardPath, selfiePath] = await Promise.all([
-      uploadDataUrl("id-docs", `${uid}/`, cardPhoto),
-      uploadDataUrl("id-docs", `${uid}/`, selfie),
-    ]);
+    const [cardPath, selfiePath] = await Promise.all([uploadDataUrl("id-docs", `${uid}/`, cardPhoto), uploadDataUrl("id-docs", `${uid}/`, selfie)]);
     await rpc("submit_id_card", {
       p_id_number: passport ? normalizePassport(idNumber) : idNumber.replace(/\D/g, ""),
       p_card_path: cardPath,

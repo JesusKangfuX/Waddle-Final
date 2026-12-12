@@ -26,10 +26,7 @@ import { cn } from "@/lib/utils";
 import { dataSourceMode } from "@/lib/supabase/env";
 
 /** หมายเหตุท้ายหน้าเข้าสู่ระบบ: บอกตามจริงว่าข้อมูลอยู่ที่ไหน (mock = ในเครื่อง · supabase = ฐานข้อมูลของโครงงาน) · D-125 */
-const DATA_NOTE =
-  dataSourceMode() === "supabase"
-    ? "DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง · ข้อมูลเก็บในฐานข้อมูลของโครงงาน"
-    : "DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง ไม่ส่งข้อมูลออกนอกเครื่อง";
+const DATA_NOTE = dataSourceMode() === "supabase" ? "DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง · ข้อมูลเก็บในฐานข้อมูลของโครงงาน" : "DEMO · โครงงานรายวิชา ไม่มีการเก็บเงินจริง ไม่ส่งข้อมูลออกนอกเครื่อง";
 
 const POINTS = [
   { emoji: "💼", title: "จ้างฟรีแลนซ์นักศึกษา มจธ.", body: "ทำเว็บ ออกแบบ ถ่ายรูป ติว — ดูผลงานก่อนจ้าง" },
@@ -116,7 +113,7 @@ const WHO: Record<Who, { title: string; body: string; emoji: string }> = {
 const REQUIREMENTS: Record<Who, { need: string; unlocks: string; later?: boolean }[]> = {
   kmutt: [
     { need: "อีเมล @mail.kmutt.ac.th + รหัส 6 หลักทางอีเมล", unlocks: "ใช้ได้ทันที: จ้างฟรีแลนซ์ ฝากงานในมอ ซื้อของในตลาด" },
-    { need: "รหัสนักศึกษา 11 หลัก + รูปบัตรนักศึกษา (ระบบตรวจอัตโนมัติ ผ่านทันที)", unlocks: "รับงาน เปิดบริการฟรีแลนซ์ เปิดร้าน", later: true },
+    { need: "รหัสนักศึกษา 11 หลัก + รูปบัตรนักศึกษา (เดโม: เช็กรูปแบบรหัสแล้วอนุมัติทันที ยังไม่ได้ตรวจกับทะเบียนจริง)", unlocks: "รับงาน เปิดบริการฟรีแลนซ์ เปิดร้าน", later: true },
   ],
   external: [
     {
@@ -292,6 +289,10 @@ function ExternalLogin() {
           การดำเนินการต่อถือว่ายอมรับ{" "}
           <Link href="/safety" className="font-semibold text-orange-700 underline underline-offset-2">
             กฎความปลอดภัย
+          </Link>
+          {" และ "}
+          <Link href="/privacy" className="font-semibold text-orange-700 underline underline-offset-2">
+            นโยบายความเป็นส่วนตัว
           </Link>
         </p>
       </div>
@@ -518,7 +519,11 @@ function KmuttLogin() {
           <span className="min-w-0 flex-1">
             DEMO: ยังไม่ส่งอีเมลจริง รหัสคือ <span className="font-bold tracking-widest text-ink">{demoCode}</span>
           </span>
-          <Button type="button" size="sm" variant="secondary" onClick={() => {
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
               // กรอกแล้วเข้าสู่ระบบให้เลย ไม่ต้องกดซ้ำอีกปุ่ม (D-126)
               setCode(demoCode);
               void confirmCode(demoCode);

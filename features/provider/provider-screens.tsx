@@ -583,7 +583,15 @@ export function ProviderJobsScreen() {
           s ? (
             <p className={cn("flex items-center gap-1.5 text-sm font-semibold", s.mine ? "text-orange-700" : "text-ink-muted")}>
               {s.mine ? <PackageCheck className="size-4 shrink-0" aria-hidden /> : <Clock3 className="size-4 shrink-0" aria-hidden />}
-              {s.mine ? `ตาคุณ · ${s.text}` : s.text}
+              {s.mine ? (
+                <span>
+                  <span>ตาคุณ</span>
+                  {" · "}
+                  <span>{s.text}</span>
+                </span>
+              ) : (
+                s.text
+              )}
             </p>
           ) : t.status === "released" ? (
             <p className="text-sm font-semibold text-grass-700">{`ได้รับเงินแล้ว ${baht(earnOf(t))}`}</p>
@@ -854,7 +862,13 @@ export function GigEditorScreen() {
   const id = params.id && params.id !== "new" ? params.id : undefined;
   const { data: gig, loading } = useQuery(id ? `gig:${id}` : null, () => data.getGig(id ?? ""));
   if (id && loading && !gig) return <PageSkeleton />;
-  if (id && !gig) return <EmptyState goose="error" title="ไม่พบบริการนี้" />;
+  if (id && !gig)
+    return (
+      <>
+        <TopBar title="บริการ" backHref="/ant/services" />
+        <EmptyState goose="error" title="ไม่พบบริการนี้" />
+      </>
+    );
   return <GigEditor key={gig?.id ?? "new"} gig={gig ?? undefined} />;
 }
 

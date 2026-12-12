@@ -204,7 +204,7 @@ export function Avatar({
         </span>
       ) : src ? (
         // eslint-disable-next-line @next/next/no-img-element -- รูปโปรไฟล์ที่ผู้ใช้อัปโหลด (data URL ในเดโม)
-        <img src={src} alt="" className={cn("block rounded-full bg-cream-deep object-cover", SIZES[size])} />
+        <img loading="lazy" decoding="async" src={src} alt="" className={cn("block rounded-full bg-cream-deep object-cover", SIZES[size])} />
       ) : (
         <span
           aria-hidden

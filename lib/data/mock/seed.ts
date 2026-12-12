@@ -89,7 +89,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 75;
+export const DB_VERSION = 76;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -101,6 +101,8 @@ export function createSeed(now: number = Date.now()): DB {
     t.setHours(h, m, 0, 0);
     return t.toISOString();
   };
+  /** วันในสัปดาห์ถัดไป (0 = อาทิตย์ … 3 = พุธ) — ชื่อกิจกรรมที่บอกวันต้องตรงกับวันที่จริง (B-82) */
+  const nextWeekday = (dow: number, h: number, m = 0) => day(((dow - new Date(now).getDay() + 7) % 7) || 7, h, m);
   const timeline = (status: TaskStatus, startMinAgo: number, steps: TaskStatus[]) =>
     steps.map((s, i) => ({ status: s, at: ago(startMinAgo - i * 6) })).concat(steps.includes(status) ? [] : [{ status, at: ago(Math.max(1, startMinAgo - steps.length * 6)) }]);
 
@@ -1098,7 +1100,7 @@ export function createSeed(now: number = Date.now()): DB {
       startAt: day(9, 7),
       place: "จ.ราชบุรี (เดินทางรถมหาวิทยาลัย)",
       capacity: 30,
-      participantIds: ["u-ploy", "u-nut", "u-bank"],
+      participantIds: ["u-ton", "u-ploy", "u-nut", "u-bank"],
       description: "ค่ายอาสา 2 วัน 1 คืน ฝึกทำฝาย ปลูกป่า มีพี่เลี้ยงดูแล ไม่มีค่าใช้จ่าย",
       isExample: true,
       days: 2,
@@ -1127,7 +1129,7 @@ export function createSeed(now: number = Date.now()): DB {
       hostId: "u-bank",
       title: "ฟุตซอลเย็นวันพุธ",
       category: "sport",
-      startAt: day(2, 17, 30),
+      startAt: nextWeekday(3, 17, 30),
       place: "สนามฟุตซอลในร่ม",
       capacity: 10,
       participantIds: ["u-bank", "u-ton", "u-nut", "u-ploy", "u-may", "u-admin", "u-x1", "u-x2", "u-x3", "u-x4"],
@@ -1415,7 +1417,15 @@ export function createSeed(now: number = Date.now()): DB {
     version: DB_VERSION,
     session: { userId: ME_ID, loggedIn: true, role: "user", antOnline: true, blockedUserIds: [], pinnedThreadIds: ["th-1"], nicknames: {} },
     me,
-    users: [...users, ...online.users],
+    // ผู้ใช้ตัวอย่าง x1–x9 (มีในฐานจริง) — สมาชิกกิจกรรม/รายงาน/คัดกรองอ้างถึง ต้องมีชื่อ ไม่ขึ้น id ดิบ (B-51)
+    users: [
+      ...users,
+      ...online.users,
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9]
+        .map((n) => `u-x${n}`)
+        .filter((id) => !users.some((u) => u.id === id) && !online.users.some((u) => u.id === id))
+        .map((id): UserSummary => ({ id, name: `ผู้ใช้ตัวอย่าง ${id.slice(2)}`, faculty: "", tone: "ink", rating: 0, reviewCount: 0, antJobsDone: 0, verified: false, joinedAt: day(-30, 9) })),
+    ],
     pickupPoints,
     stores,
     menu,

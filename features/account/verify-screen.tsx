@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Check, ChevronRight, Clock3, Mail, X } from "lucide-react";
 import { data, useMutation, useQuery, type Account } from "@/lib/data";
@@ -28,6 +28,7 @@ const allows = (c: Capabilities, need: Capability) => (need === "run" ? c.canRun
  */
 export function VerifyScreen() {
   const params = useSearchParams();
+  const router = useRouter();
   const next = safeNext(params.get("next"), "") || null;
   const needParam = params.get("need");
   const need: Capability = isCapability(needParam) ? needParam : "request";
@@ -56,14 +57,21 @@ export function VerifyScreen() {
 
         {current === "kmutt" ? <KmuttSteps account={me.account} /> : <ExternalSteps account={me.account} />}
 
-        {current === "kmutt" ? (
-          <p className="text-center text-xs text-ink-muted">DEMO: ไม่มีการส่งอีเมล/SMS จริง รหัสจะแสดงบนจอ · ห้ามใช้บัตรจริงตอนทดสอบ</p>
-        ) : null}
+        {current === "kmutt" ? <p className="text-center text-xs text-ink-muted">DEMO: ไม่มีการส่งอีเมล/SMS จริง รหัสจะแสดงบนจอ · ห้ามใช้บัตรจริงตอนทดสอบ</p> : null}
       </div>
       {ready && next ? (
         <StickyAction>
           <Button asChild size="lg" className="w-full">
-            <Link href={next}>
+            {/* B-82: กลับไปหน้าโหมดรับงาน (/ant…) → สลับเป็นโหมดรับงานก่อน ไม่อย่างนั้นหน้า /ant เด้งกลับหน้าแรก */}
+            <Link
+              href={next}
+              onClick={async (e) => {
+                if (!next.startsWith("/ant")) return;
+                e.preventDefault();
+                await data.setRole("ant").catch(() => undefined);
+                router.push(next);
+              }}
+            >
               กลับไปทำต่อ
               <ChevronRight aria-hidden />
             </Link>
@@ -114,7 +122,7 @@ function PendingBox({ what }: { what: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-sun-100 p-3 text-sm text-ink-soft">
       <p>
-        ส่ง{what}แล้ว ระบบกำลังตรวจอัตโนมัติ · เก็บเฉพาะผลการตรวจ <b>ไม่เก็บรูปบัตร</b> หลังตรวจเสร็จ
+        ส่ง{what}แล้ว เดโมอนุมัติอัตโนมัติ (ยังไม่ได้ตรวจกับทะเบียนจริง) · เก็บเฉพาะผลการตรวจ <b>ไม่เก็บรูปบัตร</b> หลังตรวจเสร็จ
       </p>
       <Button
         size="sm"
@@ -135,7 +143,15 @@ function OtpBox({ demoCode, onConfirm, pending }: { demoCode: string; onConfirm:
   return (
     <div className="flex flex-col gap-2">
       <Field label="รหัส 6 หลัก" htmlFor="otp" hint={`DEMO: รหัสคือ ${demoCode}`}>
-        <Input id="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="text-center text-lg tracking-[0.4em]" />
+        <Input
+          id="otp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          className="text-center text-lg tracking-[0.4em]"
+        />
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="secondary" onClick={() => setCode(demoCode)}>

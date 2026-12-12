@@ -39,7 +39,6 @@ function sameOrigin(request: NextRequest) {
   }
 }
 
-
 async function readArgs(request: NextRequest): Promise<{ ok: true; args: RpcArgs } | { ok: false; status: number; error: string }> {
   const type = request.headers.get("content-type") ?? "";
   if (!type.toLowerCase().startsWith("application/json")) return { ok: false, status: 415, error: "ต้องส่งข้อมูลเป็น JSON" };
@@ -128,7 +127,10 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ fn: st
 
   try {
     const { data, error } = await admin.rpc(fn, { p_actor: user.id, ...args });
-    if (error) return mapDbError(fn, error);
+    if (error) {
+      if (spec.onError) await spec.onError(args, user.id).catch((e) => console.error(`[api/rpc/${fn}] onError hook failed: ${e instanceof Error ? e.message : String(e)}`));
+      return mapDbError(fn, error);
+    }
     if (spec.after) {
       try {
         await spec.after(data);

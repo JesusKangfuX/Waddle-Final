@@ -12,6 +12,8 @@ export const FEE_MIN = 10;
 
 /** ข้อความปุ่มโพสต์ตอนตั้งราคาเองแต่ค่าหิ้วยังว่าง/ไม่ถูก — ยังกดได้ (กดแล้วพาไปช่องที่ต้องแก้) */
 export const FEE_MISSING_LABEL = `ใส่ค่าหิ้วก่อน (ขั้นต่ำ ฿${FEE_MIN})`;
+/** ค่าหิ้วเกินเพดาน (B-62) */
+export const FEE_OVER_LABEL = `ค่าหิ้วสูงสุด ฿${PRICE_CAP}`;
 
 /**
  * ค่าหิ้วของงานในมอ: คนฝากตั้งเอง (ค่าเริ่มต้น = ราคาที่แนะนำ) → คนรับงานกดรับได้ทันทีในราคานี้ (฿10–PRICE_CAP จำนวนเต็มบาท)
@@ -25,7 +27,10 @@ export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?:
   const valid = value !== "" && Number.isInteger(n) && n >= FEE_MIN && n <= PRICE_CAP;
   const open = false;
   const fee = open ? 0 : valid ? n : 0;
+  const over = value !== "" && n > PRICE_CAP;
   return {
+    /** ใส่เกินเพดาน (ใช้แสดงข้อความให้ถูก แทน "ขั้นต่ำ") */
+    over,
     value,
     setValue: setRaw,
     suggested,
@@ -44,7 +49,7 @@ export function useRunnerFee(suggested: number, init?: { fixed: boolean; value?:
     /** ยอดรวม = ค่าของ + ค่าหิ้ว (รอข้อเสนอ = ยังไม่รู้ค่าหิ้ว) */
     total: (items: number): number | string | null => (open ? (items ? `${baht(items)} + ค่าหิ้ว` : "ตามข้อเสนอ") : valid ? items + n : null),
     /** ข้อความปุ่มโพสต์ */
-    postLabel: (items: number) => (open ? "โพสต์งาน · รอคนเสนอราคา" : valid ? `โพสต์งาน · ${baht(items + n)}` : FEE_MISSING_LABEL),
+    postLabel: (items: number) => (open ? "โพสต์งาน · รอคนเสนอราคา" : valid ? `โพสต์งาน · ${baht(items + n)}` : over ? FEE_OVER_LABEL : FEE_MISSING_LABEL),
   };
 }
 
@@ -67,12 +72,12 @@ export function RunnerFeeField({
   const noun = wage ? "ค่าจ้าง" : "ค่าหิ้ว";
   const { suggested } = fee;
   const options = [suggested, suggested + 10, suggested + 20].filter((v) => v >= FEE_MIN && v <= PRICE_CAP);
-  const error = fee.fixed && (tried || fee.touched) && !fee.ok ? `${noun}ขั้นต่ำ ฿${FEE_MIN} (จำนวนเต็มบาท)` : undefined;
+  const error = fee.fixed && (tried || fee.touched) && !fee.ok ? (fee.over ? `${noun}สูงสุด ฿${PRICE_CAP} ต่องาน` : `${noun}ขั้นต่ำ ฿${FEE_MIN} (จำนวนเต็มบาท)`) : undefined;
   return (
     <div className="flex flex-col gap-2.5">
       {fee.fixed ? (
         <>
-          <Field label={`จะให้${noun}เท่าไร`} htmlFor={id} error={error} hint={`฿${FEE_MIN} ขึ้นไป · คนแรกที่กดรับได้งานในราคานี้`}>
+          <Field label={`จะให้${noun}เท่าไร`} htmlFor={id} error={error} hint={`฿${FEE_MIN}–${PRICE_CAP} · คนแรกที่กดรับได้งานในราคานี้`}>
             <BahtInput id={id} value={fee.value} onChange={fee.setValue} aria-invalid={Boolean(error) || undefined} />
           </Field>
           <div className="flex flex-wrap gap-2" role="group" aria-label={`${noun}ที่แนะนำ`}>

@@ -7,7 +7,7 @@ import type { DataSource } from "@/lib/data/source";
 import type { AdminChatLine, AdminStats, Task } from "@/lib/data/types";
 import { emitChange } from "@/lib/data/supabase/bus";
 import { rpc } from "@/lib/data/supabase/rpc";
-import { mapModerationLog, mapOffer, mapReport, mapRequest, mapTask, mapWallet, type Row } from "@/lib/data/supabase/mappers";
+import { mapModerationLog, mapOffer, mapReport, mapRequest, mapReview, mapTask, mapWallet, type Row } from "@/lib/data/supabase/mappers";
 import { currentUserId, myBlockedIds, requireUserId, sb } from "@/lib/data/supabase/session";
 import { publicImage, signedUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
 
@@ -47,6 +47,11 @@ async function taskById(id: string): Promise<Task | null> {
   if (t.dispute?.photos?.length) {
     const photos = await Promise.all(t.dispute.photos.map((p) => signedUrl("evidence", p)));
     t.dispute = { ...t.dispute, photos: photos.filter((p): p is string => Boolean(p)) };
+  }
+  // รีวิวร้านของงานนี้ (B-112) → หน้ารีวิวรู้ว่าร้านไหนรีวิวแล้ว
+  if (t.storeId && t.status === "released") {
+    const { data: sr } = await sb().from("store_reviews").select("*").eq("task_id", t.id);
+    if (sr?.length) t.storeReviews = (sr as Row[]).map((r) => mapReview({ ...r, to_id: r.store_id }));
   }
   return t;
 }
@@ -171,12 +176,13 @@ export const tasksPart: Pick<
     const paths = await Promise.all((photos ?? []).slice(0, 4).map((p) => uploadDataUrl("evidence", `${id}/`, p)));
     await rpc("open_dispute", { p_task: id, p_reason: reason, p_detail: detail, p_photos: paths });
   },
-  // รีวิวร้านแยกจากรีวิวคนรับงาน: ฐานจริงยังไม่มีตารางรีวิวร้าน → หน้าจอซ่อนส่วนนี้ในโหมด supabase
-  async submitStoreReview() {
-    throw new Error("ยังรีวิวร้านแยกไม่ได้ในเวอร์ชันนี้");
+  // รีวิวร้านแยกจากรีวิวคนรับงาน (B-112: ตาราง store_reviews)
+  async submitStoreReview(id, rating, comment, storeId) {
+    await rpc("submit_store_review", { p_task: id, p_store: storeId ?? null, p_rating: rating, p_comment: comment });
   },
-  async listStoreReviews() {
-    return [];
+  async listStoreReviews(storeId) {
+    const { data } = await sb().from("store_reviews").select("*").eq("store_id", storeId).order("at", { ascending: false }).limit(50);
+    return ((data ?? []) as Row[]).map((r) => mapReview({ ...r, to_id: r.store_id }));
   },
 
   async submitReview(id, rating, comment) {

@@ -2,9 +2,7 @@
 
 export function baht(amount: number): string {
   const rounded = Math.round(amount * 100) / 100;
-  const text = Number.isInteger(rounded)
-    ? rounded.toLocaleString("th-TH")
-    : rounded.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const text = Number.isInteger(rounded) ? rounded.toLocaleString("th-TH") : rounded.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `฿${text}`;
 }
 
@@ -41,7 +39,16 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr} ชม.ที่แล้ว`;
   const day = Math.floor(hr / 24);
-  return `${day} วันที่แล้ว`;
+  if (day < 30) return `${day} วันที่แล้ว`;
+  // B-100: เดิมนับเป็นวันไปเรื่อย ๆ ("365 วันที่แล้ว")
+  if (day < 365) return `${Math.floor(day / 30)} เดือนที่แล้ว`;
+  return `${Math.floor(day / 365)} ปีที่แล้ว`;
+}
+
+/** "ลงเมื่อ …" / "แก้ไขเมื่อ …" — timeAgo ขึ้นต้นด้วย "เมื่อสักครู่" ได้ → ไม่ให้คำว่า "เมื่อ" ซ้ำ (B-100) */
+export function whenAgo(prefix: string, iso: string, now?: number): string {
+  const t = timeAgo(iso, now);
+  return t === "เมื่อสักครู่" ? `${prefix}${t.replace(/^เมื่อ/, "")}` : `${prefix} ${t}`;
 }
 
 const LEADING_VOWELS = new Set(["เ", "แ", "โ", "ใ", "ไ"]);

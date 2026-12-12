@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { ChevronRight, LoaderCircle, Search } from "lucide-react";
 import { ArtGlyph, ArtTile } from "@/components/ui/task-art";
 import { data, useQuery } from "@/lib/data";
@@ -64,40 +64,41 @@ export function SearchScreen() {
   const { data: gigs } = useQuery(q ? `gigs:all:${q}` : null, () => data.listGigs({ category: "all", query: q }));
   // โหลดร้าน/เมนูไว้ตั้งแต่เปิดหน้า (ระหว่างที่ยังพิมพ์) → กดค้นแล้วเจอร้านทันที
   const { data: catalog } = useQuery("search:catalog", loadCatalog);
-  const { data: listings } = useQuery(q ? `listings:search:${q}` : null, () => data.listListings({ query: q }));
+  // B-123: ไม่โชว์ของที่ขายแล้ว (เหมือนหน้าตลาด)
+  const { data: listings } = useQuery(q ? `listings:search:${q}` : null, async () => (await data.listListings({ query: q })).filter((l) => l.status !== "sold"));
   const { data: activities } = useQuery(q ? "activities:all" : null, () => data.listActivities("all"));
+  // B-73: ค้นของหาย/ได้คืนด้วย (เดิมค้น "หูฟัง" ไม่เจอประกาศของหาย)
+  const { data: lostFound } = useQuery(q ? "lostfound" : null, () => data.listLostFound());
+  // B-73: พิมพ์แล้วลิงก์อัปเดตตาม → รีเฟรช/แชร์ลิงก์แล้วคำค้นไม่หาย
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get("q") ?? "") === q) return;
+    if (q) url.searchParams.set("q", q);
+    else url.searchParams.delete("q");
+    window.history.replaceState(window.history.state, "", url);
+  }, [q]);
   const { data: users } = useQuery("users", () => data.listUsers());
-  const campus = q && !outsider ? CAMPUS_SERVICES.filter((s) => matchesQuery(`${s.label} ${s.short} ${s.hint}`, q)) : [];
-  const stores = q ? (catalog?.stores ?? []).filter((s) => matchesQuery(`${s.name} ${s.tagline} ${s.location}`, q)) : [];
-  const menuItems = q ? (catalog?.menu ?? []).filter((m) => matchesQuery(`${m.name} ${m.description} ${m.section}`, q)) : [];
-  const acts = q ? (activities ?? []).filter((a) => matchesQuery(`${a.title} ${a.description} ${a.place}`, q)) : [];
-  const loaded = Boolean(gigs && catalog && listings && activities);
-  const total = (gigs?.length ?? 0) + campus.length + stores.length + menuItems.length + (listings?.length ?? 0) + acts.length;
+  const campus = q && !outsider ? CAMPUS_SERVICES.filter((s) => matchesQuery([s.label, s.short, s.hint], q)) : [];
+  const stores = q ? (catalog?.stores ?? []).filter((s) => matchesQuery([s.name, s.tagline, s.location], q)) : [];
+  const menuItems = q ? (catalog?.menu ?? []).filter((m) => matchesQuery([m.name, m.description, m.section], q)) : [];
+  const acts = q ? (activities ?? []).filter((a) => matchesQuery([a.title, a.description, a.place], q)) : [];
+  const lost = q ? (lostFound ?? []).filter((p) => p.status === "open" && matchesQuery([p.title, p.description, p.place], q)) : [];
+  const loaded = Boolean(gigs && catalog && listings && activities && lostFound);
+  const total = (gigs?.length ?? 0) + campus.length + stores.length + menuItems.length + (listings?.length ?? 0) + acts.length + lost.length;
   const enc = encodeURIComponent(q);
 
   // ค้นของกิน (เจอเมนู/ร้าน แต่ไม่เจอบริการฟรีแลนซ์) → ไม่ชวนโพสต์หาฟรีแลนซ์ เช่น ค้น "กะเพรา"
   const foodOnly = !gigs?.length && (menuItems.length > 0 || stores.length > 0);
   // ระหว่างโหลดยังไม่ชวน "โพสต์หาฟรีแลนซ์" (ดูเหมือนหาไม่เจอ ทั้งที่ผลยังมาไม่ครบ)
-  const fallbacks = q && loaded ? (
-    <div className="flex flex-col gap-2">
-      {foodOnly ? null : (
-        <FallbackLink
-          href={`/freelance/post?q=${enc}`}
-          emoji="📣"
-          title={gigs?.length ? "ไม่เจอคนที่ใช่? โพสต์งาน" : `โพสต์หาฟรีแลนซ์ “${q}”`}
-          body="บอกว่าอยากได้อะไร ให้ฟรีแลนซ์เสนอราคาเข้ามาให้เลือก"
-        />
-      )}
-      {kmutt ? (
-        <FallbackLink
-          href={`/request/new?category=buy&title=${enc}`}
-          emoji="🛒"
-          title={`ฝากซื้อ “${q}”`}
-          body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน"
-        />
-      ) : null}
-    </div>
-  ) : null;
+  const fallbacks =
+    q && loaded ? (
+      <div className="flex flex-col gap-2">
+        {foodOnly ? null : (
+          <FallbackLink href={`/freelance/post?q=${enc}`} emoji="📣" title={gigs?.length ? "ไม่เจอคนที่ใช่? โพสต์งาน" : `โพสต์หาฟรีแลนซ์ “${q}”`} body="บอกว่าอยากได้อะไร ให้ฟรีแลนซ์เสนอราคาเข้ามาให้เลือก" />
+        )}
+        {kmutt ? <FallbackLink href={`/request/new?category=buy&title=${enc}`} emoji="🛒" title={`ฝากซื้อ “${q}”`} body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน" /> : null}
+      </div>
+    ) : null;
 
   return (
     <>
@@ -129,7 +130,7 @@ export function SearchScreen() {
           <>
             <EmptyState
               goose="searching"
-              title={`ไม่พบ “${q}”`}
+              title={`ไม่พบ “${q.length > 40 ? `${q.slice(0, 40)}…` : q}”`}
               description={<KeepWords text="ลองคำที่สั้นลงหรือคำอื่น เช่น “เว็บ” “ถ่ายรูป” “ปริ้น” — หรือให้คนช่วยตามด้านล่าง" />}
             />
             {fallbacks}
@@ -195,8 +196,11 @@ export function SearchScreen() {
                   return (
                     <Card key={l.id} asChild interactive>
                       <Link href={`/market/${l.id}`} className="flex items-center gap-3 p-3">
-                        <Thumb emoji={cat.emoji} tone={l.tone} size="sm" />
-                        <span className="flex-1 font-semibold">{l.title}</span>
+                        <Thumb emoji={cat.emoji} photo={l.photo} tone={l.tone} size="sm" />
+                        <span className="flex-1 font-semibold">
+                          {l.title}
+                          {l.status === "reserved" ? <span className="ml-1.5 text-xs font-normal text-ink-muted">(มีคนจองแล้ว)</span> : null}
+                        </span>
                         <span className="font-bold">{baht(l.price)}</span>
                       </Link>
                     </Card>
@@ -220,6 +224,21 @@ export function SearchScreen() {
                     </Card>
                   );
                 })}
+              </Section>
+            ) : null}
+            {lost.length ? (
+              <Section title="ของหาย / ได้คืน">
+                {lost.map((p) => (
+                  <Card key={p.id} asChild interactive>
+                    <Link href={`/lost-found/${p.id}`} className="flex items-center gap-3 p-3">
+                      <Thumb emoji={p.type === "lost" ? "🔍" : "📦"} tone={p.type === "lost" ? "orange" : "grass"} size="sm" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{p.title}</span>
+                        <span className="text-sm text-ink-muted">{`${p.type === "lost" ? "ของหาย" : "เก็บได้"} · ${p.place}`}</span>
+                      </span>
+                    </Link>
+                  </Card>
+                ))}
               </Section>
             ) : null}
             {loaded ? null : (

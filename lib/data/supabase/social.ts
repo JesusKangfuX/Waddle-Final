@@ -18,15 +18,7 @@ import { currentUserId, myBlockedIds, requireUserId } from "@/lib/data/supabase/
 import { publicImage, publicUrl, uploadDataUrl } from "@/lib/data/supabase/uploads";
 import { buildMarketItems } from "@/lib/data/supabase/market-items";
 import { loadActivities, loadMarketSource } from "@/lib/data/supabase/market";
-import {
-  defaultStorefront,
-  mapLostFound,
-  mapStorefront,
-  sortLostFound,
-  toIso,
-  type LostFoundRow,
-  type StorefrontRow,
-} from "@/lib/data/supabase/market-mappers";
+import { defaultStorefront, mapLostFound, mapStorefront, sortLostFound, toIso, type LostFoundRow, type StorefrontRow } from "@/lib/data/supabase/market-mappers";
 
 const sb = () => createClient();
 
@@ -87,6 +79,10 @@ export const socialPart: Pick<
   | "createActivity"
   | "joinActivity"
   | "leaveActivity"
+  | "cancelActivity"
+  | "updateActivity"
+  | "updateLostFound"
+  | "deleteLostFound"
   | "listLostFound"
   | "getLostFound"
   | "createLostFound"
@@ -178,10 +174,7 @@ export const socialPart: Pick<
   async listFollowing() {
     const uid = await currentUserId();
     if (!uid) return [];
-    const [res, blocked] = await Promise.all([
-      sb().from("follows").select("followee_id").eq("follower_id", uid).order("at", { ascending: true }),
-      myBlockedIds(uid),
-    ]);
+    const [res, blocked] = await Promise.all([sb().from("follows").select("followee_id").eq("follower_id", uid).order("at", { ascending: true }), myBlockedIds(uid)]);
     const ids = ((res.data ?? []) as { followee_id: string }[]).map((f) => f.followee_id).filter((id) => !blocked.has(id));
     return usersByIds(ids);
   },
@@ -237,10 +230,7 @@ export const socialPart: Pick<
   /* ---------------- กิจกรรม ---------------- */
   async listActivities(category = "all"): Promise<Activity[]> {
     const uid = await currentUserId();
-    const [list, blocked] = await Promise.all([
-      loadActivities(category === "all" ? undefined : { category }),
-      myBlockedIds(uid),
-    ]);
+    const [list, blocked] = await Promise.all([loadActivities(category === "all" ? undefined : { category }), myBlockedIds(uid)]);
     return list.filter((a) => !blocked.has(a.hostId)).sort((a, b) => a.startAt.localeCompare(b.startAt));
   },
   async getActivity(id) {
@@ -279,6 +269,31 @@ export const socialPart: Pick<
   async leaveActivity(id) {
     await rpc("leave_activity", { p_activity: id });
   },
+  async cancelActivity(id) {
+    await rpc("cancel_activity", { p_activity: id });
+  },
+  async updateActivity(id, input) {
+    const uid = await requireUserId();
+    await rpc("update_activity", {
+      p_activity: id,
+      p_title: input.title,
+      p_start_at: input.startAt,
+      p_place: input.place,
+      p_capacity: input.capacity,
+      p_description: input.description,
+      p_extra: {
+        poster: (await publicImage(uid, input.poster)) ?? null,
+        deadline: input.deadline ?? null,
+        teamSize: input.teamSize ?? null,
+        prize: input.prize ?? null,
+        days: input.days ?? null,
+        link: input.link ?? null,
+        level: input.level ?? null,
+        subject: input.subject ?? null,
+        bring: input.bring ?? null,
+      },
+    });
+  },
 
   /* ---------------- ของหาย ---------------- */
   async listLostFound(type): Promise<LostFoundPost[]> {
@@ -305,5 +320,18 @@ export const socialPart: Pick<
   },
   async resolveLostFound(id) {
     await rpc("resolve_lost_found", { p_id: id });
+  },
+  async deleteLostFound(id) {
+    await rpc("delete_lost_found", { p_id: id });
+  },
+  async updateLostFound(id, input) {
+    await rpc("update_lost_found", {
+      p_id: id,
+      p_title: input.title,
+      p_description: input.description,
+      p_place: input.place,
+      p_valuable: input.valuable,
+      p_category: input.category,
+    });
   },
 };

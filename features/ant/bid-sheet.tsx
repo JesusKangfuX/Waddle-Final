@@ -38,6 +38,8 @@ function BidForm({ task, mine, onDone }: { task: Task; mine?: ReturnType<typeof 
   const withdraw = useMutation(data.withdrawBid);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   // รอเสนอราคา = เริ่มที่ราคาทั่วไป · คนฝากตั้งราคาไว้ = เริ่มที่ราคานั้น +10
+  // B-106: ข้อเสนอต้องไม่ต่ำกว่าค่าหิ้วขั้นต่ำ ฿10 แบบเดียวกับตอนโพสต์
+  const BID_MIN = 10;
   const base = task.openPrice ? (task.suggestedFee ?? 20) : task.fee;
   const [fee, setFee] = useState(String(mine?.fee ?? (task.openPrice ? base : Math.min(PRICE_CAP, task.fee + 10))));
   // เวลาที่ไปถึง (ไม่บังคับ) — ใส่ไว้หน้าข้อความ คนฝากเห็นในการ์ดข้อเสนอ ใช้เทียบข้อเสนอได้นอกจากราคา
@@ -50,11 +52,11 @@ function BidForm({ task, mine, onDone }: { task: Task; mine?: ReturnType<typeof 
   const [tried, setTried] = useState(false);
   const bid = useMutation(data.bidJob);
   const n = Number(fee);
-  const valid = fee !== "" && Number.isInteger(n) && n >= 5 && n <= PRICE_CAP;
+  const valid = fee !== "" && Number.isInteger(n) && n >= BID_MIN && n <= PRICE_CAP;
   const same = !task.openPrice && n === task.fee;
-  const error = !tried && fee !== "" ? undefined : !valid ? `ใส่ค่าหิ้ว ฿5–${PRICE_CAP} (จำนวนเต็มบาท)` : same ? "เท่ากับราคาที่คนฝากตั้งไว้ — กดรับงานได้เลย" : undefined;
+  const error = !tried && fee !== "" ? undefined : !valid ? `ใส่ค่าหิ้ว ฿${BID_MIN}–${PRICE_CAP} (จำนวนเต็มบาท)` : same ? "เท่ากับราคาที่คนฝากตั้งไว้ — กดรับงานได้เลย" : undefined;
   const msgMax = 120 - (eta ? `ถึงใน ~${eta} นาที · `.length : 0);
-  const chips = (task.openPrice ? [base - 5, base, base + 5, base + 10] : [base - 5, base + 5, base + 10, base + 20]).filter((v) => v >= 5 && v <= PRICE_CAP);
+  const chips = (task.openPrice ? [base - 5, base, base + 5, base + 10] : [base - 5, base + 5, base + 10, base + 20]).filter((v) => v >= BID_MIN && v <= PRICE_CAP);
 
   return (
     <div className="flex flex-col gap-4 pb-2">

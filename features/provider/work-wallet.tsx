@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowDownLeft, ArrowDownToLine, Wallet, ArrowUpRight, Bike, BriefcaseBusiness, Check, Hourglass, Landmark, ShieldCheck } from "lucide-react";
 import { data, useMutation, useQuery } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
+import { sanitizeBaht } from "@/lib/money";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -23,6 +24,7 @@ export const WITHDRAW_MIN = 20;
  */
 export function WithdrawSheet({ scope, available, open, onOpenChange, target }: { scope: "rider" | "shop"; available: number; open: boolean; onOpenChange: (v: boolean) => void; target: string }) {
   const [amount, setAmount] = useState("");
+  const [draft, setDraft] = useState<string | null>(null);
   const [bank, setBank] = useState(BANKS[0].id);
   const withdraw = useMutation(data.withdraw);
   const n = Number(amount);
@@ -47,8 +49,13 @@ export function WithdrawSheet({ scope, available, open, onOpenChange, target }: 
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-ink-muted">฿</span>
               <input
                 inputMode="numeric"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 7))}
+                value={draft ?? amount}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^\d.,]/g, "");
+                  setDraft(raw);
+                  setAmount(sanitizeBaht(raw, 7));
+                }}
+                onBlur={() => setDraft(null)}
                 placeholder="0"
                 aria-invalid={amount !== "" && !ok}
                 className="h-14 w-full rounded-2xl border border-line bg-white pl-9 pr-3 text-2xl font-bold tabular-nums outline-none focus-visible:border-orange-500 focus-visible:ring-4 focus-visible:ring-orange-500/20"
@@ -142,7 +149,7 @@ export function WorkWallet() {
         kind: e.kind === "refund" ? "refund" : "in",
       })),
     hold: work.filter((e) => e.kind === "hold").map((e) => ({ id: e.id, title: entryTitle(e), sub: `รอลูกค้ายืนยัน · ${timeAgo(e.at)}`, amount: e.amount, kind: "hold" })),
-    out: riderPayouts.map((p) => ({ id: p.id, title: `ถอนเข้า ${p.bank === "WADDLE_WALLET" ? "กระเป๋า Waddle" : p.bank}`, sub: timeAgo(p.at), amount: p.amount, kind: "out" })),
+    out: riderPayouts.map((p) => ({ id: p.id, title: p.bank === "WADDLE_WALLET" ? "โอนเข้ากระเป๋า Waddle" : `ถอนเข้า ${p.bank}`, sub: timeAgo(p.at), amount: p.amount, kind: "out" })),
   };
   const tabs = [
     { key: "in" as const, label: "เงินเข้า", n: rows.in.filter((x) => x.kind === "in").length },
@@ -175,10 +182,10 @@ export function WorkWallet() {
       </section>
 
       {/* แยกรายได้ */}
-      <dl className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5">
         <Stat icon={<Bike className="size-4" aria-hidden />} label="รายได้รับหิ้ว" value={baht(sum.errand)} href="/ant/jobs?part=errand" />
         <Stat icon={<BriefcaseBusiness className="size-4" aria-hidden />} label="รายได้ฟรีแลนซ์" value={baht(sum.freelance)} href="/ant/jobs?part=freelance" />
-      </dl>
+      </div>
 
       {/* รายการ */}
       <section aria-labelledby="wallet-rows" className="flex flex-col gap-2">
@@ -253,15 +260,16 @@ export function WorkWallet() {
 }
 
 function Stat({ label, value, hint, icon, href }: { label: string; value: string; hint?: string; icon?: React.ReactNode; href?: string }) {
+  // ลิงก์ครอบ dt/dd ไม่ได้ (dl ต้องมี dt/dd เป็นลูกตรง · B-32) → dl อยู่ในการ์ดแต่ละใบ
   const body = (
-    <>
+    <dl>
       <dt className="flex items-center gap-1 text-xs text-ink-muted">
         {icon}
         {label}
       </dt>
       <dd className="text-xl font-bold tabular-nums text-ink">{value}</dd>
       {hint ? <dd className="text-[11px] leading-snug text-ink-muted">{hint}</dd> : null}
-    </>
+    </dl>
   );
   return href ? (
     <Link href={href} className="press rounded-2xl bg-white p-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">

@@ -1,6 +1,6 @@
 import type { Gig } from "@/lib/data/types";
 import { skillOf } from "@/lib/skills";
-import { englishAlternatives } from "@/lib/i18n/dom";
+import { englishAlternatives, peekEnglish } from "@/lib/i18n/dom";
 
 /**
  * ค้นหาแบบแยกคำ + คำพ้อง (D-051)
@@ -28,11 +28,7 @@ const SYNONYMS: string[][] = [
 ];
 
 /** คำที่ใช้ตัดคำภาษาไทยที่พิมพ์ติดกัน (คำพ้องทั้งหมด + คำที่พบบ่อย) */
-const DICTIONARY = [
-  ...SYNONYMS.flat(),
-  "รับปริญญา", "สินค้า", "งานเลี้ยง", "วันเกิด", "ร้านค้า", "โปสเตอร์", "เมนู", "เรซูเม่", "พอร์ต", "ทำผม", "ดอกไม้", "ของขวัญ",
-  "ฝากซื้อ", "ซื้อ", "อาหาร", "ขนม", "หนังสือ",
-]
+const DICTIONARY = [...SYNONYMS.flat(), "รับปริญญา", "สินค้า", "งานเลี้ยง", "วันเกิด", "ร้านค้า", "โปสเตอร์", "เมนู", "เรซูเม่", "พอร์ต", "ทำผม", "ดอกไม้", "ของขวัญ", "ฝากซื้อ", "ซื้อ", "อาหาร", "ขนม", "หนังสือ"]
   .map((w) => w.toLowerCase())
   .sort((a, b) => b.length - a.length);
 
@@ -92,17 +88,30 @@ export function queryTerms(q: string): string[][] {
     });
 }
 
-/** ข้อความนี้ตรงกับคำค้นไหม (ช่องว่าง = ตรงทุกอย่าง) */
-export function matchesQuery(text: string, q: string): boolean {
+/**
+ * ข้อความนี้ตรงกับคำค้นไหม (ช่องว่าง = ตรงทุกอย่าง)
+ * ส่งเป็นรายการช่อง (ชื่อ, รายละเอียด, …) ได้ → โหมดอังกฤษเทียบกับคำแปลของแต่ละช่องด้วย
+ * เช่น ค้น "racket" เจอ "ไม้แบดมินตัน + ลูก 3 ลูก" ที่จอแสดงเป็น "Badminton racket + 3 shuttlecocks" (B-73)
+ */
+export function matchesQuery(text: string | readonly (string | null | undefined)[], q: string): boolean {
   const terms = queryTerms(q);
   if (!terms.length) return true;
-  const hay = norm(text);
+  const parts = (typeof text === "string" ? [text] : text).filter((p): p is string => Boolean(p));
+  const latin = /[a-z]/i.test(q);
+  const hay = norm(
+    parts
+      .map((p) => {
+        const en = latin ? peekEnglish(p) : null;
+        return en ? `${p} ${en}` : p;
+      })
+      .join(" "),
+  );
   return terms.every((alts) => alts.some((a) => hay.includes(a)));
 }
 
 /** ข้อความที่ใช้ค้นหาบริการฟรีแลนซ์ (ชื่อ สรุป รายละเอียด หมวด ประเภทที่ตั้งเอง คำค้น) */
-export function gigSearchText(g: Pick<Gig, "title" | "summary" | "description" | "category" | "customType" | "tags">): string {
-  return `${g.title} ${g.summary} ${g.description} ${skillOf(g.category).label} ${g.customType ?? ""} ${(g.tags ?? []).join(" ")}`;
+export function gigSearchText(g: Pick<Gig, "title" | "summary" | "description" | "category" | "customType" | "tags">): string[] {
+  return [g.title, g.summary, g.description, skillOf(g.category).label, g.customType ?? "", ...(g.tags ?? [])];
 }
 
 /**
@@ -110,5 +119,5 @@ export function gigSearchText(g: Pick<Gig, "title" | "summary" | "description" |
  * (ไม่งั้น "ถ่ายภาพและวิดีโอ" ทำให้ทุกบริการในหมวดเข้าหมวดย่อย "ตัดต่อคลิป" ผ่านคำพ้อง วิดีโอ↔ตัดต่อ)
  */
 export function inSubcategory(g: Pick<Gig, "title" | "summary" | "description" | "customType" | "tags">, q: string): boolean {
-  return matchesQuery(`${g.title} ${g.summary} ${g.description} ${g.customType ?? ""} ${(g.tags ?? []).join(" ")}`, q);
+  return matchesQuery([g.title, g.summary, g.description, g.customType, ...(g.tags ?? [])], q);
 }

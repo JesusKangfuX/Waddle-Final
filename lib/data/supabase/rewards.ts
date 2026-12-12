@@ -6,15 +6,7 @@ import type { DataSource } from "@/lib/data/source";
 import type { Coupon, RewardsView } from "@/lib/data/types";
 import { rpc } from "@/lib/data/supabase/rpc";
 
-export const rewardsPart: Pick<
-  DataSource,
-  | "getRewards"
-  | "checkIn"
-  | "watchAd"
-  | "claimQuest"
-  | "redeemCoupon"
-  | "listMyCoupons"
-> = {
+export const rewardsPart: Pick<DataSource, "getRewards" | "checkIn" | "watchAd" | "claimQuest" | "redeemCoupon" | "listMyCoupons"> = {
   // อ่านอย่างเดียว → silent: ถ้าแจ้ง "ข้อมูลเปลี่ยน" ทุก useQuery จะโหลดใหม่แล้วเรียก get_rewards ซ้ำวนไม่หยุด (D-124)
   async getRewards() {
     return rpc<RewardsView>("get_rewards", {}, { silent: true });

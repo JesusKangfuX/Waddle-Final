@@ -2,9 +2,9 @@
 
 import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { ArrowDownUp, CalendarDays, ChevronRight, Clock, Flag, HeartHandshake, ExternalLink, MapPin, MessagesSquare, Plus, Search, Share2, SlidersHorizontal, Users, X } from "lucide-react";
+import { ArrowDownUp, CalendarDays, ChevronRight, Clock, Flag, HeartHandshake, ExternalLink, MapPin, MessagesSquare, Pencil, Plus, Search, Share2, SlidersHorizontal, Users, X } from "lucide-react";
 import { ArtGlyph } from "@/components/ui/task-art";
 import { data, useMutation, useQuery, type Activity, type ActivityCategory, type ActivityLevel } from "@/lib/data";
 import { clock, dateTime, shortDate } from "@/lib/format";
@@ -26,6 +26,8 @@ import { RuleAck } from "@/components/ui/rule-ack";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Thumb } from "@/components/ui/thumb-art";
+import { matchesQuery } from "@/lib/search";
+import { useCapabilities } from "@/components/ui/access";
 import { TopBar } from "@/components/ui/top-bar";
 import { ACTIVITY_CATEGORIES, activityCategory } from "@/features/activities/activity-meta";
 import { cn } from "@/lib/utils";
@@ -90,7 +92,8 @@ function addToCalendar(a: Activity) {
       .replace(/[-:]/g, "")
       .replace(/\.\d{3}/, "");
   const start = new Date(a.startAt);
-  const end = new Date(start.getTime() + 2 * 3600_000);
+  // B-100: ค่ายหลายวันลงปฏิทินครบทุกวัน (เดิม = เริ่ม + 2 ชม. เสมอ)
+  const end = new Date(start.getTime() + (a.days && a.days > 1 ? (a.days - 1) * 24 * 3600_000 + 10 * 3600_000 : 2 * 3600_000));
   const esc = (t: string) => t.replace(/[,;\\]/g, (c) => `\\${c}`).replace(/\n/g, " ");
   const ics = [
     "BEGIN:VCALENDAR",
@@ -111,7 +114,8 @@ function addToCalendar(a: Activity) {
   el.href = url;
   el.download = `${a.id}.ics`;
   el.click();
-  URL.revokeObjectURL(url);
+  // มือถือบางเครื่องดาวน์โหลดไม่ทันถ้าคืน URL ทันที (B-100)
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
   toast("บันทึกไฟล์ปฏิทินแล้ว", "success");
 }
 
@@ -181,7 +185,10 @@ function ActivityCard({
           <p className="flex items-center gap-1 text-xs text-ink-muted">
             <Clock className="size-3.5 shrink-0" aria-hidden /> {clock(a.startAt)}
             <span aria-hidden>·</span>
-            <MapPin className="size-3.5 shrink-0" aria-hidden /> <span className="truncate" translate="no">{a.place}</span>
+            <MapPin className="size-3.5 shrink-0" aria-hidden />{" "}
+            <span className="truncate" translate="no">
+              {a.place}
+            </span>
           </p>
         </div>
       </div>
@@ -221,6 +228,8 @@ function ActivityCard({
 
 /** A1 บอร์ดหาเพื่อนทำกิจกรรม (ไม่เกี่ยวกับเงิน) */
 export function ActivitiesScreen() {
+  const { caps: accCaps, known: accKnown, guest: accGuest } = useCapabilities();
+  const outsider = accKnown && !accGuest && !accCaps.isKmutt; // B-35: สร้างกิจกรรมได้เฉพาะคน มจธ. (D-123)
   const [cat, setCat] = useState<ActivityCategory | "all">("all");
   const [mineOnly, setMineOnly] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
@@ -237,9 +246,7 @@ export function ActivitiesScreen() {
   const upcoming = (activities ?? []).filter((x) => !hasEnded(x));
   // เต็มแล้วซ่อนจากรายการหลัก (ยกเว้นกิจกรรมของฉัน)
   const visible = upcoming.filter((x) => isMine(x) || !isFull(x));
-  const matches = visible
-    .filter((x) => cat === "all" || x.category === cat)
-    .filter((x) => !q || [x.title, x.description, x.place, activityCategory(x.category).label].some((t) => t.toLowerCase().includes(q)));
+  const matches = visible.filter((x) => cat === "all" || x.category === cat).filter((x) => !q || matchesQuery([x.title, x.description, x.place, activityCategory(x.category).label], q));
   const mineList = matches.filter(isMine).sort(byStart);
   const others = mineOnly ? [] : matches.filter((x) => !isMine(x)).sort((x, y) => (sort === "seats" ? y.capacity - y.participantIds.length - (x.capacity - x.participantIds.length) : byStart(x, y)));
   const shownCount = mineList.length + others.length;
@@ -256,13 +263,15 @@ export function ActivitiesScreen() {
       title="หาเพื่อนทำกิจกรรม"
       subtitle={<ExampleTag label="กิจกรรมตัวอย่าง" className="mt-0.5" />}
       action={
-        <StickyAction>
-          <Button asChild size="lg" className="w-full">
-            <Link href="/activities/new">
-              <Plus aria-hidden /> สร้างกิจกรรม
-            </Link>
-          </Button>
-        </StickyAction>
+        outsider ? undefined : (
+          <StickyAction>
+            <Button asChild size="lg" className="w-full">
+              <Link href="/activities/new">
+                <Plus aria-hidden /> สร้างกิจกรรม
+              </Link>
+            </Button>
+          </StickyAction>
+        )
       }
     >
       {myNext ? (
@@ -416,16 +425,25 @@ export function ActivityScreen() {
   const { data: me } = useQuery("me", () => data.getMe());
   const join = useMutation(data.joinActivity);
   const leave = useMutation(data.leaveActivity);
+  const cancelAct = useMutation(data.cancelActivity);
+  const [openedAt] = useState(() => Date.now());
   // ห้องแชทกลุ่มของกิจกรรม — มีเฉพาะผู้ชวนและคนที่เข้าร่วมแล้ว (key ตามรายชื่อสมาชิก จะดึงใหม่เมื่อเข้า/ออก)
   const { data: chatId } = useQuery(me && a ? `activity-chat:${id}:${me.id}:${a.participantIds.join(",")}` : null, () => data.getActivityChat(id));
 
   usePageTitle(a?.title);
   if (loading && !a) return <PageSkeleton />;
-  if (!a) return <EmptyState goose="error" title="ไม่พบกิจกรรมนี้" />;
+  if (!a)
+    return (
+      <>
+        <TopBar title="กิจกรรม" backHref="/activities" />
+        <EmptyState goose="error" title="ไม่พบกิจกรรมนี้" />
+      </>
+    );
   const cat = activityCategory(a.category);
   const host = users?.find((u) => u.id === a.hostId);
   const joined = Boolean(me && a.participantIds.includes(me.id));
   const isHost = me?.id === a.hostId;
+  const ended = new Date(a.startAt).getTime() <= openedAt; // เริ่มแล้วแก้ไขไม่ได้ (B-79)
   const full = a.participantIds.length >= a.capacity;
   const people = a.participantIds.map((pid) => users?.find((u) => u.id === pid) ?? { id: pid, name: "สมาชิก", tone: "sky" as const });
 
@@ -435,14 +453,14 @@ export function ActivityScreen() {
         title={a.title}
         subtitle={cat.label}
         backHref="/activities"
-        right={<IconButton aria-label="รายงานกิจกรรมนี้" size="icon-sm" icon={<Flag />} onClick={() => router.push(`/report?target=user:${a.hostId}`)} />}
+        right={<IconButton aria-label="รายงานกิจกรรมนี้" size="icon-sm" icon={<Flag />} onClick={() => router.push(`/report?target=activity:${a.id}`)} />}
       />
       <div className="flex flex-col gap-4 px-4 pb-action">
         <div className="relative">
           {a.poster ? (
             <div className="overflow-hidden rounded-xl bg-cream-deep">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={a.poster} alt={`โปสเตอร์ ${a.title}`} className="max-h-96 w-full object-contain" />
+              <img loading="lazy" decoding="async" src={a.poster} alt={`โปสเตอร์ ${a.title}`} className="max-h-96 w-full object-contain" />
             </div>
           ) : (
             <Thumb emoji={cat.emoji} tone={cat.tone} className="aspect-[16/9] h-auto w-full rounded-xl p-10" />
@@ -493,7 +511,9 @@ export function ActivityScreen() {
             ))}
           </Card>
         ) : null}
-        <p className="text-ink" translate="no">{a.description}</p>
+        <p className="text-ink" translate="no">
+          {a.description}
+        </p>
         {a.link ? (
           <Button asChild variant="secondary" size="lg" className="w-full">
             <a href={a.link} target="_blank" rel="noopener noreferrer nofollow">
@@ -544,7 +564,32 @@ export function ActivityScreen() {
             </Link>
           </Button>
         ) : null}
-        {isHost ? null : joined ? (
+        {isHost && !ended ? (
+          <Button asChild variant="secondary" size="lg" className="w-full">
+            <Link href={`/activities/new?edit=${a.id}`}>
+              <Pencil aria-hidden /> แก้ไขกิจกรรม
+            </Link>
+          </Button>
+        ) : null}
+        {isHost ? (
+          <ConfirmButton
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            title="ยกเลิกกิจกรรมนี้?"
+            description="กิจกรรมและแชทกลุ่มจะถูกลบ สมาชิกทุกคนได้แจ้งเตือนว่ายกเลิกแล้ว · ย้อนกลับไม่ได้"
+            confirmLabel="ยกเลิกกิจกรรม"
+            cancelLabel="ไม่ยกเลิก"
+            onConfirm={async () => {
+              if ((await cancelAct.mutate(a.id)).ok) {
+                toast("ยกเลิกกิจกรรมแล้ว · แจ้งสมาชิกแล้ว", "info");
+                router.replace("/activities");
+              }
+            }}
+          >
+            ยกเลิกกิจกรรม
+          </ConfirmButton>
+        ) : joined ? (
           <ConfirmButton
             variant="secondary"
             size="lg"
@@ -583,29 +628,48 @@ export function ActivityScreen() {
   );
 }
 
-/** A3 สร้างกิจกรรม */
+/** วันที่/เวลาตามเครื่องจาก ISO → ค่าในช่อง input type=date/time */
+function localParts(iso?: string): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+}
+
+/** A3 สร้างกิจกรรม · ?edit=<id> = คนจัดแก้ไขกิจกรรม (B-79) */
 export function NewActivityScreen() {
+  const editId = useSearchParams().get("edit");
+  const { data: act, loading } = useQuery(editId ? `activity:${editId}` : null, () => data.getActivity(editId ?? ""));
+  const { data: me } = useQuery("me", () => data.getMe());
+  if (editId && !act) return loading ? <PageSkeleton /> : <EmptyState goose="error" title="ไม่พบกิจกรรมนี้" />;
+  if (act && me && act.hostId !== me.id) return <EmptyState goose="error" title="แก้ไขได้เฉพาะคนจัดกิจกรรม" />;
+  return <ActivityForm key={act?.id ?? "new"} act={act ?? undefined} />;
+}
+
+function ActivityForm({ act }: { act?: Activity }) {
   const router = useRouter();
   const [nowMs] = useState(() => Date.now());
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<ActivityCategory>("sport");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("17:00");
-  const [place, setPlace] = useState("");
-  const [capacity, setCapacity] = useState(6);
-  const [description, setDescription] = useState("");
-  const [poster, setPoster] = useState("");
-  const [deadline, setDeadline] = useState("");
-  const [days, setDays] = useState(2);
-  const [teamSize, setTeamSize] = useState(3);
-  const [prize, setPrize] = useState("");
-  const [link, setLink] = useState("");
-  const [level, setLevel] = useState<ActivityLevel>("all");
-  const [subject, setSubject] = useState("");
-  const [bring, setBring] = useState("");
-  const [ack, setAck] = useState(false);
+  const start = localParts(act?.startAt);
+  const [title, setTitle] = useState(act?.title ?? "");
+  const [category, setCategory] = useState<ActivityCategory>(act?.category ?? "sport");
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time || "17:00");
+  const [place, setPlace] = useState(act?.place ?? "");
+  const [capacity, setCapacity] = useState(act?.capacity ?? 6);
+  const [description, setDescription] = useState(act?.description ?? "");
+  const [poster, setPoster] = useState(act?.poster ?? "");
+  const [deadline, setDeadline] = useState(localParts(act?.deadline).date);
+  const [days, setDays] = useState(act?.days ?? 2);
+  const [teamSize, setTeamSize] = useState(act?.teamSize ?? 3);
+  const [prize, setPrize] = useState(act?.prize ?? "");
+  const [link, setLink] = useState(act?.link ?? "");
+  const [level, setLevel] = useState<ActivityLevel>(act?.level ?? "all");
+  const [subject, setSubject] = useState(act?.subject ?? "");
+  const [bring, setBring] = useState(act?.bring ?? "");
+  const [ack, setAck] = useState(Boolean(act));
   const [tried, setTried] = useState(false);
   const create = useMutation(data.createActivity);
+  const update = useMutation(data.updateActivity);
 
   // วันนี้ตามเครื่อง (ใช้เป็นค่าต่ำสุดของช่องวันที่) · เวลาเริ่มต้องยังไม่ผ่านไป (B-77)
   const now = new Date();
@@ -625,7 +689,7 @@ export function NewActivityScreen() {
   const submit = async () => {
     setTried(true);
     if (title.trim().length < 4 || !date || startPast || !place.trim() || !ack || errors.deadline || errors.link || errors.subject) return;
-    const res = await create.mutate({
+    const input = {
       title: title.trim(),
       category,
       startAt: new Date(`${date}T${time || "00:00"}:00`).toISOString(),
@@ -641,7 +705,15 @@ export function NewActivityScreen() {
       level: category === "sport" || category === "exercise" || category === "study_buddy" ? level : undefined,
       subject: category === "study_buddy" ? subject.trim() : undefined,
       bring: category === "study_buddy" ? undefined : bring.trim() || undefined,
-    });
+    };
+    if (act) {
+      if ((await update.mutate(act.id, input)).ok) {
+        toast("บันทึกการแก้ไขแล้ว", "success");
+        router.replace(`/activities/${act.id}`);
+      }
+      return;
+    }
+    const res = await create.mutate(input);
     if (res.ok) {
       toast("สร้างกิจกรรมแล้ว", "success");
       router.replace(`/activities/${res.value.id}`);
@@ -650,12 +722,12 @@ export function NewActivityScreen() {
 
   return (
     <FlowPage
-      title="สร้างกิจกรรม"
-      backHref="/activities"
+      title={act ? "แก้ไขกิจกรรม" : "สร้างกิจกรรม"}
+      backHref={act ? `/activities/${act.id}` : "/activities"}
       action={
         <StickyAction>
-          <Button size="lg" className="w-full" onClick={submit} loading={create.pending}>
-            สร้างกิจกรรม
+          <Button size="lg" className="w-full" onClick={submit} loading={create.pending || update.pending}>
+            {act ? "บันทึกการแก้ไข" : "สร้างกิจกรรม"}
           </Button>
         </StickyAction>
       }
@@ -664,7 +736,7 @@ export function NewActivityScreen() {
         <Field label="ชื่อกิจกรรม" htmlFor="ac-title" error={errors.title}>
           <Input id="ac-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="เช่น แบดมินตันเย็นวันศุกร์" aria-invalid={Boolean(errors.title)} maxLength={60} />
         </Field>
-        <div className="flex flex-col gap-2">
+        <div className={act ? "hidden" : "flex flex-col gap-2"}>
           <span className="text-base font-semibold">หมวด</span>
           <div role="radiogroup" aria-label="หมวดกิจกรรม" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
             {ACTIVITY_CATEGORIES.map((c) => (

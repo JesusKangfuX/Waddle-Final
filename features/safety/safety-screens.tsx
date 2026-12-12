@@ -30,7 +30,7 @@ const EMERGENCY = [
 ];
 
 export const RULES = [
-  "ส่งที่จุดนัดรับเป็นค่าเริ่มต้น เบอร์และเลขห้องแสดงหลังคนรับงานเท่านั้น",
+  "ส่งที่จุดนัดรับเป็นค่าเริ่มต้น เบอร์และเลขห้องแสดงหลังคนฝากชำระเงินเท่านั้น",
   "มีคนรับงานก่อน คนฝากจึงจ่าย (ระบบถือเงินไว้) · ได้ของแล้วคนฝากกด “ได้รับของแล้ว” เงินจึงโอนให้คนรับงาน",
   "ทุกโพสต์และแชทถูกคัดกรองอัตโนมัติ: คำหยาบ เนื้อหาทางเพศ หาคู่/แก้เหงา ขายบริการ",
   "ห้ามซื้อขายหรือฝากส่งสินค้าต้องห้าม",
@@ -170,6 +170,10 @@ const TARGET_LABEL: Record<ReportTarget["type"], string> = {
   listing: "สินค้าในตลาด",
   message: "ข้อความ",
   lostfound: "ประกาศของหาย / เจอของ",
+  activity: "กิจกรรม",
+  gig: "บริการฟรีแลนซ์",
+  jobpost: "โพสต์หาฟรีแลนซ์",
+  general: "เรื่องทั่วไป",
 };
 
 /** ชื่อของสิ่งที่ถูกรายงาน (ชื่องาน/ชื่อผู้ใช้/ชื่อสินค้า) แทนรหัสภายใน เช่น t-mwfky4g20k2 */
@@ -181,6 +185,8 @@ function useTargetName(target: ReportTarget | null) {
     if (target.type === "user") return (await data.getUser(target.id))?.name ?? null;
     if (target.type === "listing") return (await data.getListing(target.id))?.title ?? null;
     if (target.type === "lostfound") return (await data.getLostFound(target.id))?.title ?? null;
+    if (target.type === "activity") return (await data.getActivity(target.id))?.title ?? null;
+    if (target.type === "gig") return (await data.getGig(target.id))?.title ?? null;
     return null;
   });
   if (!target) return "เรื่องทั่วไป";
@@ -204,7 +210,7 @@ export function ReportScreen() {
   const submit = async () => {
     setTried(true);
     if (!reason || detail.trim().length < 5) return revealFirstError();
-    const t = target ?? { type: "user" as const, id: me?.id ?? "general" };
+    const t = target ?? { type: "general" as const, id: "general" };
     if ((await report.mutate(t, reason, detail.trim())).ok) {
       toast("ส่งรายงานแล้ว ขอบคุณที่ช่วยดูแลชุมชน", "success");
       router.back();

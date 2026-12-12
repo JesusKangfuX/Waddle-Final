@@ -1,5 +1,6 @@
 "use client";
 
+import { TopBar } from "@/components/ui/top-bar";
 import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -68,6 +69,28 @@ function useThreadRole(t: ChatThread | undefined): { role: string; topic: string
  * แชทของโหมดที่ใช้อยู่ (D-058): จ้าง/ฝากงาน = ฝั่งที่ฉันจ้าง ฝาก ซื้อ · รับงาน = ฝั่งที่ฉันรับงาน ขาย ตอบลูกค้า · ร้านค้า = ออเดอร์/คำถามของร้านฉัน
  * ใช้ทั้งหน้ารายการแชทและป้ายตัวเลขบนแถบเมนูล่าง (ให้ตัวเลขตรงกับรายการที่เห็น)
  */
+/** B-88: ลิงก์ http(s) ในข้อความแชทกดเปิดได้ (แท็บใหม่ · noopener) — ตัดเครื่องหมายท้ายประโยคออกจากลิงก์ */
+function linkifyText(text: string, mine: boolean) {
+  const out: React.ReactNode[] = [];
+  const re = /https?:\/\/[^\s<>"]+/gi;
+  let last = 0;
+  let k = 0;
+  for (const m of text.matchAll(re)) {
+    const idx = m.index ?? 0;
+    const url = m[0].replace(/[.,;:!?)\]}'”’]+$/u, "");
+    if (idx > last) out.push(text.slice(last, idx));
+    out.push(
+      <a key={k++} href={url} target="_blank" rel="noopener noreferrer" className={cn("break-all underline underline-offset-2", mine ? "text-orange-800" : "text-sky-700")}>
+        {url}
+      </a>,
+    );
+    last = idx + url.length;
+  }
+  if (last === 0) return text;
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 export function useModeThreads() {
   const { data: threads, loading } = useQuery("threads", () => data.listThreads());
   const { data: me } = useQuery("me", () => data.getMe());
@@ -354,7 +377,7 @@ function ThreadRow({ thread: t, other, nickname, onMenu }: { thread: ChatThread;
             <Users className="size-6" />
           </span>
         ) : other ? (
-          <Avatar name={other.name} tone={other.tone} src={other.avatar} size="mdm" online={presenceOf(other.id).online} />
+          <Avatar name={other.name} tone={other.tone} src={other.avatar} size="mdm" online={presenceOf(other.id, t.awaitingReply ? t.lastAt : undefined).online} />
         ) : (
           <Avatar name="?" />
         )}
@@ -529,7 +552,13 @@ export function ChatThreadScreen() {
 
   usePageTitle(thread ? (thread.group ? thread.title : displayName(otherOf(thread, users, me?.id), session?.nicknames)) : null);
   if (loading && !thread) return <PageSkeleton />;
-  if (!thread) return <EmptyState goose="error" title="ไม่พบห้องแชทนี้" />;
+  if (!thread)
+    return (
+      <>
+        <TopBar title="แชท" backHref="/chat" />
+        <EmptyState goose="error" title="ไม่พบห้องแชทนี้" />
+      </>
+    );
   const other = otherOf(thread, users, me?.id);
   // ข้อความล่าสุดของอีกฝ่าย → ใช้บอกสถานะออนไลน์ให้ตรงกับที่เห็นในห้อง
   const otherLastAt = other ? messages?.filter((m) => m.senderId === other.id).at(-1)?.at : undefined;
@@ -612,7 +641,7 @@ export function ChatThreadScreen() {
                       <span className="font-medium text-[#15803d]">ออนไลน์</span>
                       {" · "}
                     </>
-                  ) : other ? (
+                  ) : other && presenceOf(other.id, otherLastAt).label ? (
                     `${presenceOf(other.id, otherLastAt).label} · `
                   ) : null}
                   {thread.title}
@@ -804,11 +833,11 @@ export function ChatThreadScreen() {
                 </div>
               ) : null}
               <div className={cn("flex items-start", mine ? "justify-end" : "justify-start", joinPrev ? "mt-0.5" : mine ? "mt-3" : "mt-0")}>
-                <div className={cn("flex max-w-[78%] flex-col", mine ? "items-end" : "items-start")}>
+                <div className={cn("flex min-w-0 max-w-[78%] flex-col", mine ? "items-end" : "items-start")}>
                   <div
                     className={cn(
-                      "rounded-3xl border text-base text-ink",
-                      m.voice ? "px-2 py-1.5" : m.photo ? "overflow-hidden p-1" : "whitespace-pre-wrap break-words px-4 py-2",
+                      "max-w-full rounded-3xl border text-base text-ink",
+                      m.voice ? "px-2 py-1.5" : m.photo ? "overflow-hidden p-1" : "whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-4 py-2",
                       mine ? "border-orange-100 bg-orange-100" : "border-line bg-white",
                       mine && joinPrev && "rounded-tr-md",
                       mine && joinNext && "rounded-br-md",
@@ -821,11 +850,11 @@ export function ChatThreadScreen() {
                     ) : m.photo ? (
                       <a href={m.photo} target="_blank" rel="noreferrer" className="block">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={m.photo} alt="รูปที่ส่งในแชท" className="max-h-72 w-full rounded-[20px] object-cover" />
+                        <img loading="lazy" decoding="async" src={m.photo} alt="รูปที่ส่งในแชท" className="max-h-72 w-full rounded-[20px] object-cover" />
                       </a>
                     ) : (
                       // ข้อความที่คนพิมพ์เอง: โหมดอังกฤษไม่แปลทับ (เดิมแปลบางคำทำให้ความหมายเพี้ยน)
-                      <span translate="no">{m.text}</span>
+                      <span translate="no">{linkifyText(m.text, mine)}</span>
                     )}
                   </div>
                   {!joinNext ? <span className="mt-0.5 px-1 text-xs text-ink-muted">{clock(m.at)}</span> : null}
@@ -1053,6 +1082,7 @@ export function ChatThreadScreen() {
       <ChatOptionsSheet
         thread={thread}
         other={other}
+        otherLastAt={otherLastAt}
         nickname={nickname}
         role={threadRole}
         open={menuOpen}

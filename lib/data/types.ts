@@ -423,6 +423,8 @@ export type Task = {
   freelance?: FreelanceMeta;
   /** ใบเสร็จค่าของที่คนรับงานสำรองจ่าย — ระบบคืนส่วนต่างจากงบให้คนฝาก */
   receipt?: TaskReceipt;
+  /** ร้านกดเตือนลูกค้าล่าสุดเมื่อไร (เว้นอย่างน้อย 30 นาที · B-122) */
+  remindedAt?: string;
   review?: Review;
   /** รีวิวร้าน (แยกจากรีวิวคนรับงาน) — ออเดอร์ร้านที่มีคนรับงานคนอื่นไปรับให้ · toId = id ร้าน */
   storeReview?: Review;
@@ -624,6 +626,9 @@ export type FreelanceMeta = {
   /** รายละเอียดงานที่ลูกค้าบอก */
   brief: string;
   days: number;
+  /** ฟรีแลนซ์เลื่อนกำหนดส่งไปแล้วกี่ครั้ง / รวมกี่วัน (สูงสุด 2 ครั้ง · 14 วัน · B-86) */
+  extensions?: number;
+  extendedDays?: number;
   revisionsTotal: number;
   revisionsLeft: number;
   /** ส่งงานแต่ละรอบ (รอบล่าสุดอยู่ท้าย) */
@@ -863,7 +868,7 @@ export type AppNotification = {
   href: string;
 };
 
-export type ReportTarget = { type: "task" | "user" | "listing" | "message" | "lostfound"; id: string };
+export type ReportTarget = { type: "task" | "user" | "listing" | "message" | "lostfound" | "activity" | "gig" | "jobpost" | "general"; id: string };
 export type ReportReason = "unsafe" | "prohibited_item" | "academic_dishonesty" | "harassment" | "scam" | "other";
 
 export type Report = {

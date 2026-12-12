@@ -355,7 +355,8 @@ export const marketPart: Pick<
     const list = ((res.data ?? []) as ListingRow[])
       .map(mapListing)
       .filter((l) => !blocked.has(l.sellerId))
-      .filter((l) => !query || l.title.toLowerCase().includes(query) || l.description.toLowerCase().includes(query));
+      // B-123: ค้นแบบแยกคำ + คำพ้อง เหมือนโหมดเดโม (เดิมเจอแค่คำที่ติดกันตรงตัว)
+      .filter((l) => !query || matchesQuery([l.title, l.description], query));
     return sortListings(list);
   },
   getListing: (id) => fetchListing(id),
@@ -382,7 +383,7 @@ export const marketPart: Pick<
     const q = query.trim().toLowerCase();
     if (!q) return { stores: [], menuItems: [], listings: [], activities: [] };
     // แยกคำ + คำพ้อง + คำที่สะกดผิดบ่อย (lib/search.ts) — "กระเพรา" เจอ "กะเพรา"
-    const has = (...s: (string | undefined)[]) => matchesQuery(s.filter(Boolean).join(" "), q);
+    const has = (...s: (string | undefined)[]) => matchesQuery(s, q);
     const uid = await currentUserId();
     const [storesRes, menuRes, listingsRes, activities, blocked] = await Promise.all([
       sb().from("stores").select("*"),

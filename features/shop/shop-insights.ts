@@ -136,7 +136,8 @@ export function ledger(orders: Task[], payouts: Payout[], nameOf: (id: string) =
     if (isDone(o)) rows.push({ id: o.id, at, label: `ขายให้ ${nameOf(o.requesterId)}`, detail: what, amount: o.total, dir: "in" });
     else if (o.status === "cancelled" && o.timeline.some((s) => s.status === "paid")) rows.push({ id: o.id, at, label: `คืนเงิน ${nameOf(o.requesterId)}`, detail: what, amount: o.total, dir: "out" });
   }
-  for (const p of payouts) rows.push({ id: p.id, at: p.at, label: "ถอนเข้าบัญชีเจ้าของร้าน", detail: p.bank, amount: p.amount, dir: "out" });
+  for (const p of payouts)
+    rows.push({ id: p.id, at: p.at, label: p.bank === "WADDLE_WALLET" ? "โอนเข้ากระเป๋า Waddle" : "ถอนเข้าบัญชีเจ้าของร้าน", detail: p.bank === "WADDLE_WALLET" ? "" : p.bank, amount: p.amount, dir: "out" });
   return rows.sort((a, b) => b.at.localeCompare(a.at));
 }
 

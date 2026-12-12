@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Clapperboard, Gift, Percent, Ticket, Truck } from "lucide-react";
 import { data, useMutation, useQuery } from "@/lib/data";
 import { toast } from "@/lib/toast";
+import { shortDate } from "@/lib/format";
 import { AD_DAILY_MAX, AD_REWARD, AD_SECONDS, CHECKIN_REWARDS, COUPON_DAYS, REWARD_SHOP } from "@/lib/rewards";
 import type { QuestView } from "@/lib/data/types";
+import { useCapabilities } from "@/components/ui/access";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -23,7 +25,10 @@ export function RewardsScreen() {
   const claim = useMutation(data.claimQuest);
   const redeem = useMutation(data.redeemCoupon);
   const [ad, setAd] = useState(false);
+  const [now] = useState(() => Date.now());
   const shopRef = useRef<HTMLElement>(null);
+  const { caps, known, guest } = useCapabilities();
+  const outsider = known && !guest && !caps.isKmutt;
   if (!r) return <PageSkeleton />;
 
   const doCheckIn = async () => {
@@ -104,19 +109,50 @@ export function RewardsScreen() {
             </li>
 
             {/* ภารกิจ */}
-            {r.quests.map((q) => (
-              <QuestRow
-                key={q.id}
-                q={q}
-                busy={claim.pending}
-                onClaim={async () => {
-                  const res = await claim.mutate(q.id);
-                  if (res.ok) toast(`รับ ${res.value} เหรียญแล้ว`, "success");
-                }}
-              />
-            ))}
+            {/* B-63: คนนอกฝากงาน/สั่งอาหาร/ลงขายไม่ได้ → ไม่โชว์ภารกิจที่ทำไม่ได้ */}
+            {r.quests
+              .filter((q) => !outsider || q.id === "review")
+              .map((q) => (
+                <QuestRow
+                  key={q.id}
+                  q={q}
+                  busy={claim.pending}
+                  onClaim={async () => {
+                    const res = await claim.mutate(q.id);
+                    if (res.ok) toast(`รับ ${res.value} เหรียญแล้ว`, "success");
+                  }}
+                />
+              ))}
           </ul>
         </section>
+
+        {/* B-64: คูปองที่แลกแล้ว (เดิมเห็นได้แค่ตอนชำระเงิน) */}
+        {(() => {
+          const mine = r.coupons.filter((c) => !c.usedAt && new Date(c.expiresAt).getTime() > now);
+          return mine.length ? (
+            <section aria-labelledby="my-coupons" className="flex flex-col gap-2">
+              <h2 id="my-coupons" className="text-lg font-bold text-ink">
+                {`คูปองของฉัน (${mine.length})`}
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {mine.map((c) => {
+                  const Icon = c.kind === "freeship" ? Truck : Percent;
+                  return (
+                    <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-dashed border-orange-500/50 bg-white p-3">
+                      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", c.kind === "freeship" ? "bg-grass-100 text-grass-700" : "bg-orange-100 text-orange-700")}>
+                        <Icon className="size-5" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-ink">{c.label}</span>
+                        <span className="block text-xs text-ink-muted">{`ใช้ได้ถึง ${shortDate(c.expiresAt)} · เลือกใช้ตอนชำระเงิน`}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null;
+        })()}
 
         {/* แลกรางวัล */}
         <section ref={shopRef} aria-labelledby="shop" className="scroll-mt-16 flex flex-col gap-2.5">

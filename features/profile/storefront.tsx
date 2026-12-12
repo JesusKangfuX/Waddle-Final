@@ -152,7 +152,13 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
   const [gate, setGate] = useState(false);
 
   if (loading && !user) return <PageSkeleton />;
-  if (!user) return <EmptyState goose="error" title="ไม่พบผู้ใช้นี้" />;
+  if (!user)
+    return (
+      <>
+        <TopBar title="โปรไฟล์" backHref="/" />
+        <EmptyState goose="error" title="ไม่พบผู้ใช้นี้" />
+      </>
+    );
   const owner = !guest && (sf?.isMe ?? session?.userId === user.id);
   const isMe = owner && !preview;
   const blocked = session?.blockedUserIds.includes(user.id);
@@ -427,7 +433,7 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
                   <p>รีวิวจากลูกค้าและคนที่เคยทำงานกับคุณ</p>
                 ) : (
                   <>
-                    <p>{myReview ? "คุณรีวิวไปแล้ว แก้ไขได้" : "เคยซื้อหรือทำงานด้วยกัน? ชมหรือรีวิวได้เลย"}</p>
+                    <p>{myReview ? "คุณรีวิวไปแล้ว แก้ไขได้" : "เคยซื้อขายหรือทำงานด้วยกัน? รีวิวได้เลย (เฉพาะคนที่เคยมีงานหรือแชทซื้อขายกัน)"}</p>
                     <Button size="sm" className="mt-2" onClick={() => (guest ? setGate(true) : setReviewOpen(true))} disabled={blocked || preview}>
                       <PencilLine aria-hidden /> {myReview ? "แก้รีวิวของฉัน" : "เขียนรีวิว"}
                     </Button>
@@ -541,7 +547,7 @@ function ShopSections({ items, seller, pinnedIds }: { items: MarketItem[]; selle
   return (
     <div className="flex flex-col gap-2.5">
       {sorted.map((item) => (
-        <ProductCard key={item.id} item={item} seller={seller} highlightNew={false} compact />
+        <ProductCard key={item.id} item={item} seller={seller} highlightNew={false} compact hideSeller />
       ))}
     </div>
   );
@@ -918,6 +924,7 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
               <input
                 ref={avatarRef}
                 id="sf-avatar-upload"
+                aria-label="อัปโหลดรูปโปรไฟล์"
                 type="file"
                 accept="image/*"
                 className="sr-only"

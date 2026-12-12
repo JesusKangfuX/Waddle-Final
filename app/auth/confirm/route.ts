@@ -7,19 +7,9 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { safeNext } from "@/lib/server/safe-next";
 
 const OTP_TYPES: readonly EmailOtpType[] = ["signup", "invite", "magiclink", "recovery", "email_change", "email"];
-
-/** รับเฉพาะ path ในเว็บเดียวกัน (กัน open redirect) */
-function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  try {
-    const u = new URL(next, "http://local.invalid");
-    return u.origin === "http://local.invalid" ? `${u.pathname}${u.search}${u.hash}` : "/";
-  } catch {
-    return "/";
-  }
-}
 
 function go(request: NextRequest, path: string) {
   const res = NextResponse.redirect(new URL(path, request.nextUrl.origin));

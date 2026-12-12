@@ -161,9 +161,7 @@ type BidJson = { id: string; antId: string; fee: number; message?: string | null
 
 /** task_view → Task */
 export function mapTask(row: Row): Task {
-  const items: TaskItem[] = arr<ItemJson>(row.items).map((i) =>
-    compact({ name: i.name, qty: num(i.qty), price: num(i.price), detail: i.detail ?? undefined }),
-  );
+  const items: TaskItem[] = arr<ItemJson>(row.items).map((i) => compact({ name: i.name, qty: num(i.qty), price: num(i.price), detail: i.detail ?? undefined }));
   const timeline: TaskTimelineEntry[] = arr<EventJson>(row.timeline).map((e) => ({ status: e.status, at: isoReq(e.at) }));
   const runners = obj<RunnerJson[]>(row.runner_history);
   const review = obj<ReviewJson>(row.review);
@@ -198,9 +196,7 @@ export function mapTask(row: Row): Task {
     handoffPhoto: str(row.handoff_photo),
     expiresAt: iso(row.expires_at),
     closedReason: str(row.closed_reason),
-    runnerHistory: runners?.length
-      ? runners.map((c) => compact({ antId: String(c.antId), at: isoReq(c.at), by: c.by, reason: c.reason, note: c.note ?? undefined }))
-      : undefined,
+    runnerHistory: runners?.length ? runners.map((c) => compact({ antId: String(c.antId), at: isoReq(c.at), by: c.by, reason: c.reason, note: c.note ?? undefined })) : undefined,
     contactPhone: String(row.contact_phone ?? ""),
     note: str(row.note),
     etaMin: optNum(row.eta_min),
@@ -224,9 +220,7 @@ export function mapTask(row: Row): Task {
     autoReleased: row.auto_released ? (true as const) : undefined,
     bids: (() => {
       const b = obj<BidJson[]>(row.bids);
-      return b?.length
-        ? b.map((x) => compact({ id: String(x.id), antId: String(x.antId), fee: num(x.fee), message: x.message ?? undefined, at: isoReq(x.at), status: x.status }))
-        : undefined;
+      return b?.length ? b.map((x) => compact({ id: String(x.id), antId: String(x.antId), fee: num(x.fee), message: x.message ?? undefined, at: isoReq(x.at), status: x.status })) : undefined;
     })(),
     // ฟรีแลนซ์ (migration 20261210001200): FreelanceMeta เก็บเป็น jsonb ตามรูปเดิม
     freelance: meta<Task["freelance"]>(row.freelance),

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { useReducedMotion } from "framer-motion";
 import { usePrefs } from "@/lib/prefs";
 import { smoothCenterChild } from "@/lib/smooth-scroll";
 import type { Poster } from "@/lib/market";
@@ -29,7 +30,7 @@ function PosterSlide({ poster, index, total, rule, clone = false }: { poster: Po
     >
       {poster.image ? (
         // eslint-disable-next-line @next/next/no-img-element -- รูปโปสเตอร์ที่ทีมใส่เอง (public/posters)
-        <img src={poster.image} alt="" className="absolute inset-0 size-full object-cover" />
+        <img loading="lazy" decoding="async" src={poster.image} alt="" className="absolute inset-0 size-full object-cover" />
       ) : (
         <>
           <span aria-hidden className={cn("absolute -right-8 top-1/2 size-44 -translate-y-1/2 rounded-full", t.blob)} />
@@ -107,7 +108,10 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
   const activeK = useRef(offset);
   const holdUntil = useRef(0);
   const settle = useRef(0);
-  const { reduceMotion } = usePrefs();
+  const prefs = usePrefs();
+  // B-132: เชื่อทั้งสวิตช์ในแอปและค่า "ลดการเคลื่อนไหว" ของเครื่อง
+  const osReduce = useReducedMotion();
+  const reduceMotion = Boolean(osReduce || prefs.reduceMotion);
 
   // เปิดมาที่แผ่นจริงแผ่นแรก
   useLayoutEffect(() => {

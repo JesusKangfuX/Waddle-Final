@@ -193,7 +193,9 @@ export function CartScreen() {
                   : samePoint
                     ? "เลือกจุดส่งใหม่ก่อน"
                     : feeMissing
-                      ? FEE_MISSING_LABEL
+                      ? runner.over
+                        ? "ค่าหิ้วสูงสุด ฿500"
+                        : FEE_MISSING_LABEL
                       : preAssigned
                         ? `ชำระเงิน · ${baht(totals.total)}`
                         : customFee && runner.open
@@ -393,7 +395,7 @@ export function CartScreen() {
             <Field
               label={<span className="sr-only">จะให้ค่าหิ้วเท่าไร</span>}
               htmlFor="cart-fee-input"
-              error={(tried || runner.touched) && feeMissing ? `ค่าหิ้วขั้นต่ำ ${baht(minFee)} · ตั้งต่ำกว่านี้ไม่ได้` : undefined}
+              error={(tried || runner.touched) && feeMissing ? (runner.over ? "ค่าหิ้วสูงสุด ฿500 ต่องาน" : `ค่าหิ้วขั้นต่ำ ${baht(minFee)} · ตั้งต่ำกว่านี้ไม่ได้`) : undefined}
               hint={`ขั้นต่ำ ${baht(minFee)}${minFee > 10 ? ` (สั่ง ${itemCount} ชิ้น)` : ""} · ตั้งเพิ่มได้ตามความเหมาะสม`}
             >
               <BahtInput id="cart-fee-input" placeholder="ราคาตามความเหมาะสม" value={runner.value} onChange={runner.setValue} aria-invalid={((tried || runner.touched) && feeMissing) || undefined} />

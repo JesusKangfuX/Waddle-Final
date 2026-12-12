@@ -118,7 +118,8 @@ export function ItemScreen() {
   const { data: item, loading } = useQuery(`item:${itemId}`, () => data.getMenuItem(itemId));
   const { data: store } = useQuery(`store:${storeId}`, () => data.getStore(storeId));
   const { data: cart } = useQuery("cart", () => data.getCart());
-  const { me } = useCapabilities();
+  const { me, caps, known, guest } = useCapabilities();
+  const outsider = known && !guest && !caps.isKmutt;
   const { data: cartStore } = useQuery(cart?.storeId && cart.storeId !== storeId ? `store:${cart.storeId}` : null, () => data.getStore(cart?.storeId ?? ""));
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
@@ -131,7 +132,13 @@ export function ItemScreen() {
 
   usePageTitle(item?.name);
   if (loading && !item) return <PageSkeleton />;
-  if (!item || item.storeId !== storeId) return <EmptyState goose="error" title="ไม่พบเมนูนี้" />;
+  if (!item || item.storeId !== storeId)
+    return (
+      <>
+        <TopBar title="เมนู" backHref="/food" />
+        <EmptyState goose="error" title="ไม่พบเมนูนี้" />
+      </>
+    );
 
   const options: CartLineOption[] = item.optionGroups.flatMap((g) =>
     (selected[g.id] ?? []).map((oid) => {
@@ -183,6 +190,11 @@ export function ItemScreen() {
   };
 
   const addToCart = async (replace = false) => {
+    // B-63: คนนอกใส่ตะกร้าได้แต่สั่งไม่ได้ (ตะกร้าเฉพาะคน มจธ.) → บอกตั้งแต่ตอนกด
+    if (outsider) {
+      toast("สั่งอาหารในมอได้เฉพาะคน มจธ. · บุคคลทั่วไปจ้างฟรีแลนซ์และทักแชทได้", "error");
+      return;
+    }
     const res = await add.mutate(storeId, { itemId: item.id, name: item.name, art: item.art, photo: item.photo, basePrice: item.price, options: allOptions, qty, note: note.trim() }, { replace });
     if (!res.ok) return;
     if (res.value.split) {
@@ -207,7 +219,7 @@ export function ItemScreen() {
               ) : (
                 <span className="grid size-full place-items-center">{item.custom ? <EmojiArt emoji="📝" className="size-32" /> : <FoodArt kind={item.art} className="size-36" />}</span>
               )}
-              <FavoriteButton itemId={item.id} name={item.name} className="absolute right-3 top-3 size-10" />
+              <FavoriteButton ownerId={store?.ownerId} itemId={item.id} name={item.name} className="absolute right-3 top-3 size-10" />
               {item.popular ? <span className="absolute left-3 top-3 rounded-full bg-red-600 px-3 py-1 text-xs font-bold text-white shadow-soft">ขายดี</span> : null}
             </div>
             <div className="flex flex-col gap-1 p-4">
@@ -264,7 +276,7 @@ export function ItemScreen() {
             <FoodArt kind={item.art} className="size-32" />
           )}
           <ExampleTag className="absolute left-3 top-3" />
-          <FavoriteButton itemId={item.id} name={item.name} className="absolute right-3 top-3" />
+          <FavoriteButton ownerId={store?.ownerId} itemId={item.id} name={item.name} className="absolute right-3 top-3" />
         </div>
         <div hidden={shop}>
           <p className="text-ink-soft">{item.description}</p>

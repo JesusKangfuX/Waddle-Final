@@ -8,6 +8,7 @@
 import { moderateServer } from "@/lib/server/moderation";
 import { isSupabaseConfigured, SUPABASE_URL } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { clientIp, rateLimit } from "@/lib/server/rate-limit";
 
 const MAX_TEXTS = 10;
 const MAX_CHARS = 2000;
@@ -16,6 +17,9 @@ const MAX_WHERE = 60;
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
 export async function POST(request: Request) {
+  // กันใช้โควตา LLM รัว ๆ (B-26): 60 ครั้ง/นาที/IP
+  if (!rateLimit(`moderate:${clientIp(request)}`, 60, 60_000)) return bad("ตรวจถี่เกินไป รอสักครู่แล้วลองใหม่", 429);
+
   if (SUPABASE_URL) {
     if (!isSupabaseConfigured()) return bad("ระบบยังตั้งค่าไม่ครบ", 503);
     try {

@@ -34,10 +34,10 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
         <span aria-hidden className={`relative block overflow-hidden ${store.logo ? "aspect-square" : "aspect-[4/3]"}`}>
           {store.logo ? (
             // eslint-disable-next-line @next/next/no-img-element -- โลโก้ร้านที่ร้านให้มา (public/brand/stores)
-            <img src={store.logo} alt="" className="size-full object-cover" />
+            <img loading="lazy" decoding="async" src={store.logo} alt="" className="size-full object-cover" />
           ) : store.photo && store.canteen === "campus" ? (
             // eslint-disable-next-line @next/next/no-img-element -- รูปปกร้านที่ทีมส่งมา
-            <img src={store.photo} alt="" className="size-full object-cover" />
+            <img loading="lazy" decoding="async" src={store.photo} alt="" className="size-full object-cover" />
           ) : store.canteen ? (
             <StorefrontArt name={store.name} tone={store.tone} category={store.category} emoji={store.counterEmoji} className="size-full" />
           ) : (
@@ -59,7 +59,7 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
             </span>
           </span>
         </span>
-        <FavoriteButton storeId={store.id} name={store.name} className="absolute right-2 top-2" />
+        <FavoriteButton ownerId={store.ownerId} storeId={store.id} name={store.name} className="absolute right-2 top-2" />
       </Link>
     );
   }
@@ -68,10 +68,10 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
       <Link href={`/food/${store.id}`} className="flex items-center gap-3 p-3">
         {store.logo ? (
           // eslint-disable-next-line @next/next/no-img-element -- โลโก้ร้านที่ร้านให้มา
-          <img src={store.logo} alt="" className="size-20 shrink-0 rounded-xl border border-line object-cover" />
+          <img loading="lazy" decoding="async" src={store.logo} alt="" className="size-20 shrink-0 rounded-xl border border-line object-cover" />
         ) : store.photo && store.canteen === "campus" ? (
           // eslint-disable-next-line @next/next/no-img-element -- รูปปกร้านที่ทีมส่งมา
-          <img src={store.photo} alt="" className="size-20 shrink-0 rounded-lg border border-line object-cover" />
+          <img loading="lazy" decoding="async" src={store.photo} alt="" className="size-20 shrink-0 rounded-lg border border-line object-cover" />
         ) : store.canteen ? (
           // ร้านในโรงอาหาร/ในมอ: ภาพหน้าร้าน ไม่ใช่รูปอาหาร (D-090)
           <span aria-hidden className="size-20 shrink-0 overflow-hidden rounded-lg border border-line">
@@ -109,7 +109,7 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
             )}
           </div>
         </div>
-        <FavoriteButton storeId={store.id} name={store.name} className="self-start bg-cream" />
+        <FavoriteButton ownerId={store.ownerId} storeId={store.id} name={store.name} className="self-start bg-cream" />
       </Link>
     </Card>
   );

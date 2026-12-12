@@ -95,9 +95,17 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
     if (r.ok) toast(`ส่งข้อความเตือน ${nameOf(o.requesterId)} แล้ว`, "success");
   };
   const nudgeAll = async () => {
-    const targets = orders.filter((o) => needsNudge(o));
-    for (const o of targets) await remind.mutate(o.id);
-    toast(`เตือนลูกค้า ${new Set(targets.map((o) => o.requesterId)).size} คนแล้ว`, "success");
+    // B-122: เตือนคนละครั้ง (ออเดอร์ล่าสุดของแต่ละคน) · ข้ามออเดอร์ที่เพิ่งเตือนไปใน 30 นาที
+    const recent = (o: Task) => Boolean(o.remindedAt && Date.now() - new Date(o.remindedAt).getTime() < 30 * 60000);
+    const perBuyer = new Map<string, Task>();
+    for (const o of orders.filter((x) => needsNudge(x) && !recent(x))) if (!perBuyer.has(o.requesterId)) perBuyer.set(o.requesterId, o);
+    if (!perBuyer.size) {
+      toast("เพิ่งเตือนทุกคนไปแล้ว · เตือนซ้ำได้อีกครั้งหลัง 30 นาที", "error");
+      return;
+    }
+    let sent = 0;
+    for (const o of perBuyer.values()) if ((await remind.mutate(o.id)).ok) sent += 1;
+    if (sent) toast(`เตือนลูกค้า ${sent} คนแล้ว`, "success");
   };
 
   /* ---- มุมมองแยกตามสินค้า ---- */

@@ -33,12 +33,25 @@ export type RpcSpec = {
   resetKey?: true;
   /** ทำต่อหลังฟังก์ชันสำเร็จ (เช่น ลบไฟล์) · ล้มได้โดยไม่ทำให้คำขอล้ม */
   after?: (data: unknown) => Promise<void>;
+  /** ทำต่อเมื่อฐานปฏิเสธ (เช่น ลบรูปบัตรที่เพิ่งอัป ไม่ให้ค้างใน storage · B-133) · userId = ผู้เรียก */
+  onError?: (args: RpcArgs, userId: string) => Promise<void>;
 };
 
 /** ลบรูปเอกสารที่ตรวจแล้วออกจาก bucket id-docs (FR-30) · import ตอนใช้ เพื่อให้ไฟล์นี้ไม่ผูกกับ server-only */
 const removeVerifiedDocs = async (data: unknown) => {
   const cleanup = await import("@/lib/server/storage-cleanup");
   await cleanup.removeVerifiedDocs(data);
+};
+
+/** ฐานปฏิเสธเอกสาร → ลบรูปที่เพิ่งอัป (เฉพาะไฟล์ในโฟลเดอร์ของผู้เรียกเอง) */
+const removeRejectedDocs = async (args: RpcArgs, userId: string) => {
+  const paths = [args.p_doc_path, args.p_card_path, args.p_selfie_path]
+    .filter((p): p is string => typeof p === "string" && p.length > 0 && !p.includes(".."))
+    .map((p) => p.replace(/^id-docs\//, ""))
+    .filter((p) => p.startsWith(`${userId}/`));
+  if (!paths.length) return;
+  const cleanup = await import("@/lib/server/storage-cleanup");
+  await cleanup.removeStorageObjects("id-docs", paths);
 };
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
@@ -160,6 +173,7 @@ export const RPC: Record<string, RpcSpec> = {
   sweep_expired: { where: "ปิดงานหมดเวลา" },
   open_dispute: { where: "เปิดข้อพิพาท" },
   submit_review: { where: "รีวิว", what: "ส่งรีวิว", texts: (a) => [str(a.p_comment)] },
+  submit_store_review: { where: "รีวิวร้าน", what: "ส่งรีวิว", texts: (a) => [str(a.p_comment)] },
 
   /* ---------- ประกาศขอยืม + ข้อเสนอ (D-025) ---------- */
   create_request: {
@@ -199,8 +213,8 @@ export const RPC: Record<string, RpcSpec> = {
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 
   /* ---------- ยืนยันตัวตน (migration 700 · FR-26, FR-27, FR-30) — ไม่คัดกรอง ไม่มีข้อความที่คนอื่นเห็น ---------- */
-  submit_student_card: { where: "ส่งบัตรนักศึกษา", after: removeVerifiedDocs },
-  submit_id_card: { where: "ส่งเอกสารยืนยันตัวตน", after: removeVerifiedDocs },
+  submit_student_card: { where: "ส่งบัตรนักศึกษา", after: removeVerifiedDocs, onError: removeRejectedDocs },
+  submit_id_card: { where: "ส่งเอกสารยืนยันตัวตน", after: removeVerifiedDocs, onError: removeRejectedDocs },
   review_verification: { where: "ตรวจเอกสาร (แอดมิน)", after: removeVerifiedDocs },
   demo_approve_verification: { where: "DEMO: อนุมัติเอกสาร", demo: true, after: removeVerifiedDocs },
 
@@ -241,6 +255,7 @@ export const RPC: Record<string, RpcSpec> = {
   // ร้าน: โปรด · ผู้ช่วยร้าน · ทวงลูกค้า (D-115)
   toggle_favorite: { where: "รายการโปรด" },
   set_shop_staff: { where: "ผู้ช่วยร้าน" },
+  leave_shop_staff: { where: "ผู้ช่วยร้าน" },
   remind_shop_customer: { where: "ทวงลูกค้า" },
   seed_shop_demo: { where: "DEMO: เติมข้อมูลตัวอย่างร้าน", demo: true },
   // บัญชี · กิจกรรม

@@ -88,10 +88,8 @@ async function call<K extends keyof DataSource>(name: K, args: unknown[], write:
   return translate(result, toDbMap());
 }
 
-const read = <K extends keyof DataSource>(name: K) =>
-  ((...args: unknown[]) => call(name, args, false)) as unknown as DataSource[K];
-const write = <K extends keyof DataSource>(name: K) =>
-  ((...args: unknown[]) => call(name, args, true)) as unknown as DataSource[K];
+const read = <K extends keyof DataSource>(name: K) => ((...args: unknown[]) => call(name, args, false)) as unknown as DataSource[K];
+const write = <K extends keyof DataSource>(name: K) => ((...args: unknown[]) => call(name, args, true)) as unknown as DataSource[K];
 
 /* ---------------- งาน/ห้องแชทที่เป็นของ mock (ส่วนฟรีแลนซ์) ---------------- */
 
@@ -124,11 +122,7 @@ export async function bridgedTask(id: string): Promise<Task | null> {
 export async function bridgedThreads(): Promise<ChatThread[]> {
   if (FREELANCE_DB) return [];
   try {
-    const [list, mine, jobs] = await Promise.all([
-      call("listThreads", [], false) as Promise<ChatThread[]>,
-      bridgedTasks("mine"),
-      bridgedTasks("jobs"),
-    ]);
+    const [list, mine, jobs] = await Promise.all([call("listThreads", [], false) as Promise<ChatThread[]>, bridgedTasks("mine"), bridgedTasks("jobs")]);
     const taskIds = new Set([...mine, ...jobs].map((t) => t.id));
     return list.filter((th) => Boolean(th.gigId) || Boolean(th.taskId && taskIds.has(th.taskId)));
   } catch {
@@ -147,10 +141,8 @@ export async function isBridgedTaskId(taskId: string): Promise<boolean> {
 }
 
 /** เรียกเมธอดเดียวกันของ mock ตรง ๆ (ใช้ตอนงาน/ห้องเป็นของ mock) */
-export const viaMock = <K extends keyof DataSource>(name: K, ...args: Parameters<DataSource[K]>) =>
-  call(name, args, true) as ReturnType<DataSource[K]>;
-export const viaMockRead = <K extends keyof DataSource>(name: K, ...args: Parameters<DataSource[K]>) =>
-  call(name, args, false) as ReturnType<DataSource[K]>;
+export const viaMock = <K extends keyof DataSource>(name: K, ...args: Parameters<DataSource[K]>) => call(name, args, true) as ReturnType<DataSource[K]>;
+export const viaMockRead = <K extends keyof DataSource>(name: K, ...args: Parameters<DataSource[K]>) => call(name, args, false) as ReturnType<DataSource[K]>;
 
 /** ข้อมูล mock เปลี่ยน (เช่น ตัวจับเวลาโอนอัตโนมัติ) → หน้าจอดึงใหม่ */
 export function subscribeMock(listener: () => void): () => void {

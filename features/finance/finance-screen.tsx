@@ -6,6 +6,7 @@ import { ArrowDownLeft, ArrowUpRight, BadgeCheck, Crown, MessageCircle, Package,
 import { data, useMutation, useQuery } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
 import { toast } from "@/lib/toast";
+import { ConfirmButton } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,18 +74,18 @@ function CustomerPanel() {
   return (
     <>
       <WalletCard large className="mx-0" />
-      <dl className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={() => setView("spent")} className="press rounded-2xl bg-white p-3 text-left shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40">
-          <dt className="text-xs text-ink-muted">ค่าใช้จ่ายทั้งหมด · ดูรายการ</dt>
-          <dd className="text-xl font-bold" data-testid="spent-total">
+          <span className="block text-xs text-ink-muted">ค่าใช้จ่ายทั้งหมด · ดูรายการ</span>
+          <span className="block text-xl font-bold" data-testid="spent-total">
             {baht(spent)}
-          </dd>
+          </span>
         </button>
         <button type="button" onClick={() => setView("topup")} className="press rounded-2xl bg-white p-3 text-left shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40">
-          <dt className="text-xs text-ink-muted">เติมเงินทั้งหมด · ดูรายการ</dt>
-          <dd className="text-xl font-bold">{baht(topped)}</dd>
+          <span className="block text-xs text-ink-muted">เติมเงินทั้งหมด · ดูรายการ</span>
+          <span className="block text-xl font-bold">{baht(topped)}</span>
         </button>
-      </dl>
+      </div>
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-bold">รายการเงินเข้า–ออก</h2>
         {log && log.length ? (
@@ -162,6 +163,7 @@ function ShopPanel() {
   const { data: me } = useQuery("me", () => data.getMe());
   const add = useMutation(data.addShopStaff);
   const remove = useMutation(data.removeShopStaff);
+  const leave = useMutation(data.leaveShopStaff);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
 
@@ -277,7 +279,23 @@ function ShopPanel() {
               <UserPlus aria-hidden /> ชวน
             </Button>
           </div>
-        ) : null}
+        ) : (
+          // B-99: ผู้ช่วยออกจากร้านเองได้ (เดิมต้องรอเจ้าของร้านเอาออก)
+          <ConfirmButton
+            variant="ghost"
+            size="sm"
+            className="self-start text-red-600"
+            title="ออกจากการเป็นผู้ช่วยร้าน?"
+            description="คุณจะไม่เห็นออเดอร์และแชทของร้านนี้อีก · เจ้าของร้านชวนใหม่ได้"
+            confirmLabel="ออกจากร้าน"
+            cancelLabel="อยู่ต่อ"
+            onConfirm={async () => {
+              if ((await leave.mutate()).ok) toast("ออกจากร้านแล้ว", "info");
+            }}
+          >
+            ออกจากร้าน
+          </ConfirmButton>
+        )}
       </section>
       <WithdrawSheet scope="shop" available={available} open={open} onOpenChange={setOpen} target={host?.name ? `เจ้าของร้าน (${host.name})` : "เจ้าของร้าน"} />
     </>

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Lock, Sparkles } from "lucide-react";
-import { data, useMutation } from "@/lib/data";
+import { data, useMutation, useQuery } from "@/lib/data";
+import { demoBots } from "@/lib/demo-scope";
 import { STAGES, TRACK_META, type GooseTrack } from "@/components/goose/evolution";
 import { Goose } from "@/components/goose/goose";
 import { useMyGoose } from "@/components/goose/my-goose";
@@ -34,20 +35,14 @@ export function GooseScreen() {
 function TrackView({ track }: { track: GooseTrack }) {
   const g = useMyGoose(track);
   const bump = useMutation(data.bumpGoose);
+  const { data: me } = useQuery("me", () => data.getMe());
   const meta = TRACK_META[track];
   return (
     <>
       <Card className="flex flex-col items-center gap-1 overflow-hidden px-4 pb-5 pt-6 text-center">
         <div className="relative">
           <span aria-hidden className="absolute inset-x-6 bottom-3 top-10 rounded-full bg-orange-50" />
-          <Goose
-            state={g.stage.level === 5 ? "activity" : "idle"}
-            look={g.stage.look}
-            size={210}
-            className="relative"
-            label={`${meta.title} ระดับ ${g.stage.level} ${g.stage.name}`}
-            allowMany
-          />
+          <Goose state={g.stage.level === 5 ? "activity" : "idle"} look={g.stage.look} size={210} className="relative" label={`${meta.title} ระดับ ${g.stage.level} ${g.stage.name}`} allowMany />
         </div>
         <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">
           {meta.title} · Lv.{g.stage.level}
@@ -89,22 +84,9 @@ function TrackView({ track }: { track: GooseTrack }) {
             const unlocked = g.count >= s.min;
             const current = s.level === g.stage.level;
             return (
-              <li
-                key={s.level}
-                className={cn(
-                  "flex w-[112px] shrink-0 flex-col items-center gap-1 rounded-2xl border bg-white p-2 text-center",
-                  current ? "border-orange-500" : "border-line",
-                )}
-              >
+              <li key={s.level} className={cn("flex w-[112px] shrink-0 flex-col items-center gap-1 rounded-2xl border bg-white p-2 text-center", current ? "border-orange-500" : "border-line")}>
                 <div className="relative">
-                  <Goose
-                    state="idle"
-                    look={s.look}
-                    size={88}
-                    decorative
-                    allowMany
-                    className={unlocked ? undefined : "opacity-15 [filter:brightness(0)]"}
-                  />
+                  <Goose state="idle" look={s.look} size={88} decorative allowMany className={unlocked ? undefined : "opacity-15 [filter:brightness(0)]"} />
                   {!unlocked ? (
                     <span className="absolute inset-0 grid place-items-center">
                       <Lock className="size-5 text-ink-muted" aria-hidden />
@@ -122,18 +104,17 @@ function TrackView({ track }: { track: GooseTrack }) {
 
       <Card tone="cream" className="flex flex-col gap-1 p-4 text-sm text-ink-soft">
         <p className="font-semibold text-ink">ห่านโตยังไง</p>
-        {track === "user" ? (
-          <p>ทุกครั้งที่ฝากงานสำเร็จ (กด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p>
-        ) : (
-          <p>ทุกครั้งที่หิ้วงานสำเร็จ (คนฝากกด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p>
-        )}
+        {track === "user" ? <p>ทุกครั้งที่ฝากงานสำเร็จ (กด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p> : <p>ทุกครั้งที่หิ้วงานสำเร็จ (คนฝากกด &ldquo;ได้รับของแล้ว&rdquo;) ได้ +1 งาน</p>}
         <p>ห่านของคุณจะโชว์ในโปรไฟล์ และในการ์ดข้อเสนอราคาเวลาเป็นคนรับงาน</p>
       </Card>
 
-      <Button variant="secondary" onClick={() => bump.mutate(track, 1)} loading={bump.pending}>
-        <Sparkles aria-hidden />
-        DEMO: +1 งานสำเร็จ (ลองดูห่านกลายร่าง)
-      </Button>
+      {/* B-89: บัญชีจริงห้ามปั๊มตัวเลข "ส่งแล้ว X งาน" ที่คนอื่นเห็น — ปุ่มนี้เฉพาะบัญชีตัวอย่าง */}
+      {demoBots(me?.id) ? (
+        <Button variant="secondary" onClick={() => bump.mutate(track, 1)} loading={bump.pending}>
+          <Sparkles aria-hidden />
+          DEMO: +1 งานสำเร็จ (ลองดูห่านกลายร่าง)
+        </Button>
+      ) : null}
     </>
   );
 }

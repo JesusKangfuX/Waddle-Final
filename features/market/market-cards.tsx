@@ -110,7 +110,20 @@ export function PopularCard({ item, rank, seller, clone = false }: { item: Marke
 }
 
 /** การ์ดสินค้าแบบตาราง (New Product / ดูทั้งหมด) */
-export function ProductCard({ item, seller, highlightNew = true, compact = false }: { item: MarketItem; seller?: UserSummary; highlightNew?: boolean; compact?: boolean }) {
+export function ProductCard({
+  item,
+  seller,
+  highlightNew = true,
+  compact = false,
+  hideSeller = false,
+}: {
+  item: MarketItem;
+  seller?: UserSummary;
+  highlightNew?: boolean;
+  compact?: boolean;
+  /** อยู่ในหน้าร้าน/โปรไฟล์ของผู้ขายเองแล้ว → ไม่ต้องเขียน "ขายโดย X" ซ้ำทุกการ์ด (B-51) */
+  hideSeller?: boolean;
+}) {
   const cat = marketCategoryOf(item.category);
   if (compact) {
     return (
@@ -118,7 +131,7 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
         href={item.href}
         className={cn(
           "press group relative flex items-center gap-3 rounded-[20px] bg-white p-2 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
-          item.status === "soldout" && "opacity-75",
+          item.status === "soldout" && "[&_img]:opacity-60",
         )}
       >
         <span className={cn("relative grid size-[78px] shrink-0 place-items-center overflow-hidden rounded-[14px]", cat.bg)}>
@@ -129,10 +142,12 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
           <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink" translate="no">
             {item.title}
           </span>
-          <SellerLink item={item} seller={seller} className="flex items-center gap-1 truncate text-xs text-ink-muted">
-            <Store className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{sellerLabel(item, seller)}</span>
-          </SellerLink>
+          {hideSeller ? null : (
+            <SellerLink item={item} seller={seller} className="flex items-center gap-1 truncate text-xs text-ink-muted">
+              <Store className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{sellerLabel(item, seller)}</span>
+            </SellerLink>
+          )}
           <span className="flex items-center gap-3">
             <span className="text-base font-bold text-ink">{baht(item.price)}</span>
             {item.soldCount ? (
@@ -155,7 +170,7 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
         "press group relative flex h-full flex-col bg-white shadow-soft",
         compact ? "rounded-[22px] p-2" : "rounded-[26px] p-2.5",
         " outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
-        item.status === "soldout" && "opacity-75",
+        item.status === "soldout" && "[&_img]:opacity-60",
       )}
     >
       <span className={cn("relative grid place-items-center overflow-hidden", compact ? "aspect-square rounded-[16px]" : "aspect-square rounded-[20px]", cat.bg)}>
@@ -201,7 +216,7 @@ export function CompactProductCard({ item, seller }: { item: MarketItem; seller?
       href={item.href}
       className={cn(
         "press group relative flex w-[164px] shrink-0 snap-start flex-col rounded-[20px] bg-white p-2 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40",
-        item.status === "soldout" && "opacity-75",
+        item.status === "soldout" && "[&_img]:opacity-60",
       )}
     >
       <span className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-[14px]", cat.bg)}>
