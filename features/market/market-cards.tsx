@@ -111,7 +111,7 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
             ) : null}
           </span>
         </span>
-        <FavoriteButton itemId={item.id} name={item.title} className="size-7 shrink-0 [&_svg]:size-3.5" />
+        <FavoriteButton itemId={item.id} name={item.title} ownerId={item.sellerId} className="size-7 shrink-0 [&_svg]:size-3.5" />
         <span className="sr-only">
           {cat.label}
           {item.soldCount ? ` · ขายแล้ว ${item.soldCount}` : ""}
@@ -137,7 +137,7 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
         />
         {/* ป้าย "ร้านใหม่" เฉพาะร้านที่ยังขายได้ไม่มาก — เดิมร้านขายแล้ว 142 ชิ้นก็ขึ้น "ร้านใหม่" เพราะดูแค่อายุบัญชีผู้ขาย (D-125) */}
         {highlightNew && item.newSeller && item.soldCount < NEW_BADGE_MAX_SOLD ? <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span> : null}
-        <FavoriteButton itemId={item.id} name={item.title} className={cn("absolute right-2 top-2", compact ? "size-7 [&_svg]:size-3.5" : "size-9")} />
+        <FavoriteButton itemId={item.id} name={item.title} ownerId={item.sellerId} className={cn("absolute right-2 top-2", compact ? "size-7 [&_svg]:size-3.5" : "size-9")} />
         <StatusTag item={item} />
       </span>
       <span className={cn("flex flex-1 flex-col gap-0.5 px-1", compact ? "pt-2" : "pt-2.5")}>
@@ -178,7 +178,7 @@ export function CompactProductCard({ item, seller }: { item: MarketItem; seller?
     >
       <span className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-[14px]", cat.bg)}>
         <ProductArt photo={item.photo} category={item.category} className={cn(item.photo ? "absolute inset-0 size-full rounded-none" : "size-16")} />
-        <FavoriteButton itemId={item.id} name={item.title} className="absolute right-1.5 top-1.5 size-7 [&_svg]:size-3.5" />
+        <FavoriteButton itemId={item.id} name={item.title} ownerId={item.sellerId} className="absolute right-1.5 top-1.5 size-7 [&_svg]:size-3.5" />
         <StatusTag item={item} />
       </span>
       <span className="mt-2 line-clamp-2 min-h-[2.6rem] px-0.5 text-sm font-semibold leading-snug text-ink">{item.title}</span>

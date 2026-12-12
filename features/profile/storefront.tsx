@@ -38,7 +38,8 @@ import { Chip } from "@/components/ui/chip";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KeepWords } from "@/components/ui/keep-words";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { joinFaculty, KMUTT_FACULTIES, OUTSIDER_PREFIX, outsiderNote, parseFaculty, STUDY_LEVELS, type StudyLevel } from "@/lib/faculties";
 import { ProductArt } from "@/components/ui/market-art";
 import { StickyAction } from "@/components/ui/mobile-frame";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -688,6 +689,14 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
   const [avatar, setAvatar] = useState<string | undefined>(me.avatar);
   const [name, setName] = useState(me.name);
   const [username, setUsername] = useState(me.username ?? "");
+  // คณะ/ชั้นปี (D-129): คน มจธ. เลือกจากรายการ · บุคคลทั่วไปแก้คำบอกสั้น ๆ
+  const { caps } = useCapabilities();
+  const parsed = parseFaculty(me.faculty, me.year);
+  const [faculty, setFaculty] = useState(parsed.faculty);
+  const [level, setLevel] = useState<StudyLevel>(parsed.level);
+  const [note, setNote] = useState(outsiderNote(me.faculty));
+  const saveFaculty = useMutation(data.setMyFaculty);
+  const facultyInList = (KMUTT_FACULTIES as readonly string[]).includes(faculty);
   const [bgOpen, setBgOpen] = useState(false);
   const [triedName, setTriedName] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -726,6 +735,13 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
     }
     if (cleanName !== me.name && !(await saveName.mutate(cleanName)).ok) return;
     if (cleanUser !== (me.username ?? "") && !(await saveUsername.mutate(cleanUser)).ok) return;
+    if (caps.isKmutt) {
+      const next = joinFaculty(faculty, level);
+      if ((next.faculty !== me.faculty || (next.year ?? undefined) !== (me.year ?? undefined)) && !(await saveFaculty.mutate(next.faculty, next.year)).ok) return;
+    } else {
+      const next = note.trim() ? `${OUTSIDER_PREFIX} · ${note.trim()}` : OUTSIDER_PREFIX;
+      if (next !== me.faculty && !(await saveFaculty.mutate(next, null)).ok) return;
+    }
     if (avatar !== me.avatar && !(await saveAvatar.mutate(avatar ?? null)).ok) return;
     const res = await save.mutate({ theme, bannerImage: image ?? null, headline, pinnedIds: pinned, bio, sections });
     if (!res.ok) return;
@@ -735,7 +751,7 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
 
   return (
     <>
-      <TopBar title="แก้ไขโปรไฟล์" subtitle="ชื่อ · รูป · แบนเนอร์ · ข้อความ · สินค้าแนะนำ" backHref="/profile" />
+      <TopBar title="แก้ไขโปรไฟล์" subtitle="ชื่อ · คณะ · รูป · แบนเนอร์ · ข้อความ · สินค้าแนะนำ" backHref="/profile" />
       <Sheet open={bgOpen} onOpenChange={setBgOpen}>
         <SheetContent>
           <SheetTitle>พื้นหลังแบนเนอร์</SheetTitle>
@@ -826,7 +842,7 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
 
         <section aria-labelledby="sf-name-title" className="flex flex-col gap-3 px-4">
           <h2 id="sf-name-title" className="text-lg font-semibold">
-            ชื่อและชื่อผู้ใช้
+            ชื่อ ชื่อผู้ใช้ และคณะ
           </h2>
           <Field label="ชื่อหลัก" htmlFor="sf-name" error={triedName ? nameError : undefined} hint="ชื่อที่คนอื่นเห็น ชื่อเล่นก็ได้ · แสดงในแชท รีวิว และหน้าโปรไฟล์">
             <Input id="sf-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoComplete="nickname" aria-invalid={Boolean(triedName && nameError)} />
@@ -839,7 +855,7 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
               <Input
                 id="sf-username"
                 value={username}
-                onChange={(e) => setUsername(e.target.value.replace(/[^A-Za-z0-9_.@]/g, "").slice(0, 21))}
+                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.@]/g, "").slice(0, 21))}
                 maxLength={21}
                 autoComplete="username"
                 autoCapitalize="none"
@@ -850,6 +866,33 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
               />
             </div>
           </Field>
+          {caps.isKmutt ? (
+            <div className="grid grid-cols-[1fr_auto] gap-3">
+              <Field label="คณะ" htmlFor="sf-faculty">
+                <Select id="sf-faculty" value={faculty} onChange={(e) => setFaculty(e.target.value)}>
+                  {!facultyInList ? <option value={faculty}>{faculty || "เลือกคณะ"}</option> : null}
+                  {KMUTT_FACULTIES.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="ชั้นปี" htmlFor="sf-level">
+                <Select id="sf-level" value={level} onChange={(e) => setLevel(e.target.value as StudyLevel)}>
+                  {STUDY_LEVELS.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+          ) : (
+            <Field label="แนะนำสั้น ๆ" htmlFor="sf-note" optional hint={`แสดงต่อจาก “${OUTSIDER_PREFIX} ·” เช่น เจ้าของร้านกาแฟ`}>
+              <Input id="sf-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={40} placeholder="เช่น เจ้าของร้านกาแฟ" />
+            </Field>
+          )}
         </section>
 
         <section aria-labelledby="sf-avatar" className="flex flex-col gap-3 px-4">

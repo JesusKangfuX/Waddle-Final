@@ -455,6 +455,8 @@ export interface DataSource {
   setMyAvatar(avatar: string | null): Promise<void>;
   /** ชื่อที่แสดง (ชื่อเล่นก็ได้) 2–30 ตัวอักษร */
   setMyName(name: string): Promise<void>;
+  /** คณะ/ชั้นปีของฉัน (คน มจธ. เลือกจาก lib/faculties.ts · บุคคลทั่วไป = "บุคคลทั่วไป · คำบอกสั้น ๆ") · D-129 */
+  setMyFaculty(faculty: string, year: number | null): Promise<void>;
   /** ชื่อผู้ใช้ (@username) ไม่ซ้ำ · ส่ง "" = ลบ */
   setMyUsername(username: string): Promise<void>;
   /** ฐานลูกค้า = คนที่ติดตามฉัน */

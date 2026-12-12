@@ -806,7 +806,8 @@ export function ChatThreadScreen() {
                         <img src={m.photo} alt="รูปที่ส่งในแชท" className="max-h-72 w-full rounded-[20px] object-cover" />
                       </a>
                     ) : (
-                      m.text
+                      // ข้อความที่คนพิมพ์เอง: โหมดอังกฤษไม่แปลทับ (เดิมแปลบางคำทำให้ความหมายเพี้ยน)
+                      <span translate="no">{m.text}</span>
                     )}
                   </div>
                   {!joinNext ? <span className="mt-0.5 px-1 text-xs text-ink-muted">{clock(m.at)}</span> : null}

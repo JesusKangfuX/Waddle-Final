@@ -234,6 +234,7 @@ export const RPC: Record<string, RpcSpec> = {
   // บัญชี · กิจกรรม
   set_my_name: { where: "ชื่อที่แสดง", what: "บันทึกชื่อ", texts: (a) => [str(a.p_name)] },
   set_my_username: { where: "ชื่อผู้ใช้", what: "บันทึกชื่อผู้ใช้", texts: (a) => [str(a.p_username)] },
+  set_my_faculty: { where: "คณะ/คำบอกสั้น ๆ", what: "บันทึกคณะ", texts: (a) => [str(a.p_faculty)] },
   activity_chat: { where: "แชทกลุ่มกิจกรรม" },
   demo_reset_by: { where: "DEMO: รีเซ็ตข้อมูลเดโม", demo: true, resetKey: true },
 };

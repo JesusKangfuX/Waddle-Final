@@ -137,7 +137,8 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
     if (task.freelance.milestones) rows.push(["แบ่งโอน", task.freelance.milestones.map((m, i) => `${i + 1}) ${m.title} ${baht(m.amount)}${m.status === "released" ? " ✓" : ""}`).join(" · ")]);
   }
   if (task.etaMin && !["released", "cancelled", "expired"].includes(task.status)) rows.push(["เวลาโดยประมาณ", `${task.etaMin} นาที`]);
-  if (task.note) rows.push(["หมายเหตุ", task.note]);
+  // หมายเหตุที่คนพิมพ์เอง: โหมดอังกฤษไม่แปลทับ
+  if (task.note) rows.push(["หมายเหตุ", <span key="note" translate="no">{task.note}</span>]);
   return rows;
 }
 

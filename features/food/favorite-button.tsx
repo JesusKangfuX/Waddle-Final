@@ -6,10 +6,25 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /** หัวใจชื่นชอบร้าน — กดแล้วไปอยู่ในหน้า “ที่ชื่นชอบ” (หัวใจมุมบนขวาของหน้าแรก) ไว้สั่งซ้ำ */
-export function FavoriteButton({ storeId, itemId, name, className }: { storeId?: string; itemId?: string; name?: string; className?: string }) {
+export function FavoriteButton({
+  storeId,
+  itemId,
+  name,
+  className,
+  ownerId,
+}: {
+  storeId?: string;
+  itemId?: string;
+  name?: string;
+  className?: string;
+  /** เจ้าของสินค้า/ร้าน → ของตัวเองไม่ต้องมีหัวใจ */
+  ownerId?: string;
+}) {
   const { data: storeIds } = useQuery("favorites", () => data.getFavoriteStoreIds());
   const { data: itemIds } = useQuery("favorites-items", () => data.getFavoriteItemIds());
+  const { data: session } = useQuery(ownerId ? "session" : null, () => data.getSession());
   const on = Boolean(itemId ? itemIds?.includes(itemId) : storeId ? storeIds?.includes(storeId) : false);
+  if (ownerId && session?.loggedIn && session.userId === ownerId) return null;
   return (
     <button
       type="button"

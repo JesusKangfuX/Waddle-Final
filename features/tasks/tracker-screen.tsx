@@ -270,7 +270,7 @@ export function TrackerScreen() {
           </Button>
         ) : null}
         {freelance ? <FreelanceBrief task={task} /> : null}
-        {freelance ? <DeliveryHistory task={task} /> : null}
+        {freelance ? <DeliveryHistory task={task} hideLatest={task.status === "delivered"} /> : null}
         {!freelance && canConfirmReceived(task.status) ? (
           <Card className="flex flex-col gap-3 p-4">
             <HandoffPhoto />
@@ -490,12 +490,12 @@ export function TrackerScreen() {
         title={partial && ms ? `อนุมัติงวดที่ ${ms.i + 1} “${ms.m.title}”?` : freelance ? "อนุมัติงานนี้?" : "ได้รับของครบแล้วใช่ไหม?"}
         description={
           partial && ms
-            ? `ระบบโอนเฉพาะงวดนี้ ${baht(ms.m.amount)} ให้${ant?.name ?? "ฟรีแลนซ์"} (DEMO) ส่วนที่เหลือระบบยังถือไว้ไว้จนงวดถัดไป · โอนแล้วย้อนกลับไม่ได้`
+            ? `ระบบโอนเฉพาะงวดนี้ ${baht(ms.m.amount)} ให้${ant?.name ?? "ฟรีแลนซ์"} (DEMO) ส่วนที่เหลือระบบยังถือไว้จนงวดถัดไป · โอนแล้วย้อนกลับไม่ได้`
             : freelance
-              ? `ระบบจะโอน${f?.milestones ? "งวดสุดท้าย" : ""} ${baht(ms ? ms.m.amount : task.total)} ให้${ant?.name ?? "ฟรีแลนซ์"}ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ${
+              ? `ระบบจะโอน${f?.milestones ? "งวดสุดท้าย" : ""} ${baht(ms ? ms.m.amount : task.total)} ให้${ant?.name ?? "ฟรีแลนซ์"} ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ${
                   noRevisionsLeft ? "ถ้างานไม่ตรงที่ตกลง ให้กด “แจ้งปัญหา” แทน" : "ถ้ายังไม่ตรงใจให้กด “ขอแก้” แทน"
                 }`
-              : `ระบบจะโอน ${baht(task.total)} ให้${ant?.name ?? "คนรับงาน"}ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ถ้าของไม่ครบให้กด “มีปัญหา” แทน`
+              : `ระบบจะโอน ${baht(task.total)} ให้${ant?.name ?? "คนรับงาน"} ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ถ้าของไม่ครบให้กด “มีปัญหา” แทน`
         }
         confirmLabel={freelance ? "อนุมัติ โอนเงิน" : "ได้รับแล้ว โอนเงิน"}
         cancelLabel="ยังก่อน"

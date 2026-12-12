@@ -42,7 +42,7 @@ export function QuoteCard({ quote, canRespond, onAccept, isSeller = false, hasNe
           {STATUS[quote.status].label}
         </Badge>
       </div>
-      <p className="text-sm text-ink-soft">{quote.scope}</p>
+      <p className="text-sm text-ink-soft" translate="no">{quote.scope}</p>
       {quote.meetAt ? (
         <p className="flex items-start gap-1.5 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink">
           <MapPin className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />

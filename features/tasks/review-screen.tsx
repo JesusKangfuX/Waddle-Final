@@ -75,9 +75,9 @@ export function ReviewScreen() {
   const send = async () => {
     setTried(true);
     if (storeOnly) {
-      if (!storeRating) return revealFirstError("แตะดาวให้คะแนนร้านก่อนส่งรีวิว");
+      if (!storeRating) return revealFirstError();
     } else {
-      if (!rating) return revealFirstError("แตะดาวให้คะแนนก่อนส่งรีวิว");
+      if (!rating) return revealFirstError();
       const text = [tags.join(" · "), comment.trim()].filter(Boolean).join(" — ");
       if (!(await submit.mutate(task.id, rating, text)).ok) return;
     }

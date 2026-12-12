@@ -31,6 +31,7 @@ import { taskEmoji } from "@/lib/campus";
 import type { Account, AdminChatLine, MilestonePlan } from "@/lib/data/types";
 import { isPassportValid, passwordProblem } from "@/lib/auth-rules";
 import { heldAmount } from "@/lib/money";
+import { KMUTT_FACULTIES, OUTSIDER_PREFIX, outsiderNote } from "@/lib/faculties";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
 import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS } from "@/lib/market";
@@ -2977,6 +2978,34 @@ export const data: DataSource = {
     d.me.name = n;
     const row = d.users.find((u) => u.id === ME_ID);
     if (row) row.name = n;
+    commit();
+  },
+  async setMyFaculty(faculty, year) {
+    const d = load();
+    const v = faculty.trim().replace(/\s+/g, " ");
+    let next: string;
+    let nextYear: number | undefined;
+    if (d.me.account.type === "kmutt") {
+      const base = v.replace(/\s*\((ป\.โท|ป\.เอก)\)$/, "");
+      if (!(KMUTT_FACULTIES as readonly string[]).includes(base)) throw new Error("เลือกคณะจากรายการ");
+      if (v !== base && year != null) throw new Error("ป.โท/ป.เอก ไม่ต้องระบุชั้นปี");
+      if (year != null && (year < 1 || year > 6)) throw new Error("ชั้นปี 1–6 หรือไม่ระบุ");
+      next = v;
+      nextYear = year ?? undefined;
+    } else {
+      const note = outsiderNote(v).trim();
+      if (note.length > 40) throw new Error("คำบอกสั้น ๆ ไม่เกิน 40 ตัวอักษร");
+      if (note) guard("คณะ/คำบอกสั้น ๆ", [note], { what: "บันทึกคณะ" });
+      next = note ? `${OUTSIDER_PREFIX} · ${note}` : OUTSIDER_PREFIX;
+      nextYear = undefined;
+    }
+    d.me.faculty = next;
+    d.me.year = nextYear;
+    const row = d.users.find((u) => u.id === ME_ID);
+    if (row) {
+      row.faculty = next;
+      row.year = nextYear;
+    }
     commit();
   },
   async setMyUsername(username) {

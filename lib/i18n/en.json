@@ -7104,7 +7104,31 @@
     "เปิดอยู่": "Open",
     "ตลาด กิจกรรม และของหายทั้งหมด · แตะเพื่อเปิดดู": "All market, activity and lost & found posts · Tap to open",
     "กำลังโหลดบัญชี": "Loading account",
-    "ต้องทำตอนนี้": "To do now"
+    "ต้องทำตอนนี้": "To do now",
+    "ชื่อ · คณะ · รูป · แบนเนอร์ · ข้อความ · สินค้าแนะนำ": "Name · Faculty · Photo · Banner · Text · Featured items",
+    "ชื่อ ชื่อผู้ใช้ และคณะ": "Name, username and faculty",
+    "เลือกคณะ": "Choose a faculty",
+    "ชั้นปี": "Year",
+    "แนะนำสั้น ๆ": "Short intro",
+    "เช่น เจ้าของร้านกาแฟ": "e.g. café owner",
+    "ค่าหิ้วสูงสุดตอนนี้ · ทำระหว่างวันได้": "Highest fee right now · Can do during the day",
+    "ค่าหิ้วสูงสุดตอนนี้": "Highest fee right now",
+    "เกินยอดที่ถอนได้": "More than you can withdraw",
+    "เลือกคณะจากรายการ": "Choose a faculty from the list",
+    "ป.โท/ป.เอก ไม่ต้องระบุชั้นปี": "Master's/PhD doesn't need a year",
+    "ชั้นปี 1–6 หรือไม่ระบุ": "Year 1–6 or not specified",
+    "คำบอกสั้น ๆ ไม่เกิน 40 ตัวอักษร": "Short intro up to 40 characters",
+    "คณะ/คำบอกสั้น ๆ": "Faculty/short intro",
+    "บันทึกคณะ": "Save faculty",
+    "คณะทรัพยากรชีวภาพและเทคโนโลยี": "School of Bioresources and Technology",
+    "บัณฑิตวิทยาลัยการจัดการและนวัตกรรม": "Graduate School of Management and Innovation",
+    "บัณฑิตวิทยาลัยร่วมด้านพลังงานและสิ่งแวดล้อม": "Joint Graduate School of Energy and Environment",
+    "สถาบันวิทยาการหุ่นยนต์ภาคสนาม": "Institute of Field Robotics",
+    "ป.โท": "Master's",
+    "ป.เอก": "PhD",
+    "ไม่ระบุ": "Not specified",
+    "ส่งงานในแอป": "delivered in the app",
+    "ทำงานออนไลน์ · ส่งงานในแอป": "Works online · delivered in the app"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8141,6 +8165,10 @@
     "แอดมินตัดสิน: คืนคนฝาก ฿{0} · โอนให้คนรับงาน ฿{1} (DEMO){2}": "Admin decision: ฿{0} to the requester · ฿{1} to the runner (DEMO){2}",
     "ผู้ใช้ {0}": "User {0}",
     "ประกาศ {0}": "Listing {0}",
-    "งาน #{0}": "Job #{0}"
+    "งาน #{0}": "Job #{0}",
+    "ระบบโอนเฉพาะงวดนี้ {0} ให้{1} (DEMO) ส่วนที่เหลือระบบยังถือไว้จนงวดถัดไป · โอนแล้วย้อนกลับไม่ได้": "Only this milestone's {0} goes to {1} now (DEMO). Waddle holds the rest until the next milestone · Payments can't be reversed",
+    "ระบบจะโอน{0} {1} ให้{2} ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ {3}": "Waddle will send {1} to {2} right away (DEMO) · Payments can't be reversed. {3}",
+    "ระบบจะโอน {0} ให้{1} ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ถ้าของไม่ครบให้กด “มีปัญหา” แทน": "Waddle will send {0} to {1} right away (DEMO) · Payments can't be reversed. If anything's missing, report a problem instead",
+    "แสดงต่อจาก “{0} ·” เช่น เจ้าของร้านกาแฟ": "Shown after “{0} ·”, e.g. café owner"
   }
 }

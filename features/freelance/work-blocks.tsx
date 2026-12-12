@@ -79,7 +79,7 @@ export function FreelanceBrief({ task }: { task: Task }) {
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <FileText className="size-5" aria-hidden /> รายละเอียดงาน
       </h2>
-      {f.brief ? <p className="whitespace-pre-line text-[15px] text-ink">{f.brief}</p> : null}
+      {f.brief ? <p className="whitespace-pre-line text-[15px] text-ink" translate="no">{f.brief}</p> : null}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl bg-cream px-3 py-2.5 text-sm">
         <dt className="text-ink-muted">วิธีทำงาน</dt>
         <dd className="flex items-center gap-1.5 text-ink">
@@ -126,13 +126,18 @@ export function FreelanceBrief({ task }: { task: Task }) {
   );
 }
 
-/** ประวัติส่งงาน/ขอแก้ เรียงตามเวลา */
-export function DeliveryHistory({ task }: { task: Task }) {
+/**
+ * ประวัติส่งงาน/ขอแก้ เรียงตามเวลา
+ * hideLatest: การ์ดตรวจงานด้านบนโชว์งานที่ส่งล่าสุดอยู่แล้ว → ไม่ซ้ำในประวัติ (ซ่อนทั้งการ์ดถ้าไม่มีอย่างอื่นเหลือ)
+ */
+export function DeliveryHistory({ task, hideLatest = false }: { task: Task; hideLatest?: boolean }) {
   const f = task.freelance;
   if (!f || (!f.deliveries.length && !f.revisionNotes.length)) return null;
-  const rows = [...f.deliveries.map((d, i) => ({ kind: "deliver" as const, n: i + 1, ...d })), ...f.revisionNotes.map((d, i) => ({ kind: "revise" as const, n: i + 1, ...d }))].sort((a, b) =>
+  const deliveries = hideLatest ? f.deliveries.slice(0, -1) : f.deliveries;
+  const rows = [...deliveries.map((d, i) => ({ kind: "deliver" as const, n: i + 1, ...d })), ...f.revisionNotes.map((d, i) => ({ kind: "revise" as const, n: i + 1, ...d }))].sort((a, b) =>
     a.at.localeCompare(b.at),
   );
+  if (!rows.length) return null;
   return (
     <Card className="flex flex-col gap-3 p-4">
       <h2 className="text-lg font-bold">ส่งงานและขอแก้</h2>
@@ -146,7 +151,7 @@ export function DeliveryHistory({ task }: { task: Task }) {
               </span>
               <span className="font-normal">{dateTime(r.at)}</span>
             </p>
-            <p className="mt-1 text-sm text-ink">{r.note}</p>
+            <p className="mt-1 text-sm text-ink" translate="no">{r.note}</p>
             {"link" in r && r.link ? <WorkLink link={r.link} /> : null}
           </li>
         ))}
@@ -219,7 +224,7 @@ function LatestDelivery({ d }: { d: Deliverable }) {
         </span>
         <span className="font-normal">{dateTime(d.at)}</span>
       </p>
-      <p className="mt-1 text-sm text-ink">{d.note}</p>
+      <p className="mt-1 text-sm text-ink" translate="no">{d.note}</p>
       {d.link ? <WorkLink link={d.link} /> : <p className="mt-1 text-xs text-ink-muted">ไม่มีลิงก์ไฟล์ · ขอดูไฟล์งานในแชทได้</p>}
     </div>
   );

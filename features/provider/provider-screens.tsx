@@ -364,7 +364,7 @@ function recommendJobs(gigs: Gig[], posts: JobPost[], open: Task[], sentJobs: Se
           kind: "campus",
           title: top.title,
           price: top.openPrice ? `เสนอราคา ~${baht(top.suggestedFee ?? 0)}` : `ค่าหิ้ว ${baht(top.fee)}`,
-          reason: top.openPrice ? "คนฝากรอข้อเสนอ · เสนอค่าหิ้วได้เลย" : cats.size ? "งานในมอค่าหิ้วสูงสุดตอนนี้ · ทำระหว่างวันได้" : "งานในมอค่าหิ้วสูงสุดตอนนี้",
+          reason: top.openPrice ? "คนฝากรอข้อเสนอ · เสนอค่าหิ้วได้เลย" : cats.size ? "ค่าหิ้วสูงสุดตอนนี้ · ทำระหว่างวันได้" : "ค่าหิ้วสูงสุดตอนนี้",
           emoji: taskEmoji(top),
           at: top.createdAt,
           done: bidJobs.has(top.id) ? "เสนอค่าหิ้วแล้ว" : undefined,

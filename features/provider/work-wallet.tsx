@@ -93,7 +93,7 @@ export function WithdrawSheet({ scope, available, open, onOpenChange, target }: 
           </div>
           {ok ? <p className="rounded-xl bg-grass-100 px-3 py-2 text-sm text-ink">{`ได้รับ ${baht(n)} เต็มจำนวน (ไม่มีค่าธรรมเนียมช่วงทดลอง) · เหลือในกระเป๋า ${baht(available - n)}`}</p> : null}
           <Button size="lg" onClick={submit} loading={withdraw.pending} disabled={!ok}>
-            <Landmark aria-hidden /> {ok ? `ยืนยันถอน ${baht(n)}` : "ใส่จำนวนเงิน"}
+            <Landmark aria-hidden /> {ok ? `ยืนยันถอน ${baht(n)}` : amount === "" ? "ใส่จำนวนเงิน" : n < WITHDRAW_MIN ? `ขั้นต่ำ ${baht(WITHDRAW_MIN)}` : "เกินยอดที่ถอนได้"}
           </Button>
         </div>
       </SheetContent>
