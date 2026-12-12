@@ -84,7 +84,8 @@ export function LibraryScreen() {
       items: [],
       ...runner.input,
       note: note.trim() || undefined,
-      library: { date: new Date(`${date}T00:00:00`).toISOString(), startTime: start, holdMinutes: hold, seats, zone, needsPlug: plug || undefined },
+      // วันที่ส่งเป็นเวลาไทยตรง ๆ — ไม่แปลงเป็น UTC (ไม่งั้นฐานตัด 10 ตัวแรกได้วันก่อนหน้า · B-111)
+      library: { date: `${date}T00:00:00+07:00`, startTime: start, holdMinutes: hold, seats, zone, needsPlug: plug || undefined },
     });
     if (res.ok) router.push(`/tasks/${res.value.id}`);
   };

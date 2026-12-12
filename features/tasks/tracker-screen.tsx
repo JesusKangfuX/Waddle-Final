@@ -32,6 +32,7 @@ import { StepTrack } from "@/components/ui/task-card";
 import { cn } from "@/lib/utils";
 import { dataSourceMode } from "@/lib/supabase/env";
 import { ReorderButton } from "@/features/food/reorder-button";
+import { demoBots } from "@/lib/demo-scope";
 
 type Confirm = null | "cancel" | "replace" | "received";
 
@@ -136,6 +137,11 @@ export function TrackerScreen() {
         paid: "จำลอง: คนรับงานเริ่มงาน",
         in_progress: "จำลอง: คนรับงานกดส่งของแล้ว",
       };
+  // ปุ่มจำลองทำแทนได้เฉพาะคนรับงานที่เป็นบอท (บัญชีตัวอย่าง) — คนรับงานจริงไม่ถูกจำลองแทน (D-130)
+  const botRunner = demoBots(task.antId);
+  const demoSim = Boolean(demoLabel[task.status]) && botRunner;
+  const demoExpire = task.status === "open";
+  const demoLeave = !freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) && Boolean(task.antId) && botRunner;
 
   const doRepost = async (thenEdit: boolean) => {
     if (!(await repost.run(task))) return;
@@ -426,22 +432,22 @@ export function TrackerScreen() {
           </section>
         ) : null}
 
-        {demoLabel[task.status] || (!freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status)) ? (
+        {demoSim || demoExpire || demoLeave ? (
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียวเล่นได้ทั้งสองฝั่ง)
             </p>
-            {demoLabel[task.status] ? (
+            {demoSim ? (
               <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id)}>
                 {demoLabel[task.status]}
               </Button>
             ) : null}
-            {task.status === "open" ? (
+            {demoExpire ? (
               <Button variant="secondary" size="sm" loading={expire.pending} onClick={() => expire.mutate({ type: "task", id: task.id })}>
                 จำลอง: หมดเวลาทันที
               </Button>
             ) : null}
-            {!freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) ? (
+            {demoLeave ? (
               <Button variant="secondary" size="sm" loading={runnerLeaves.pending} onClick={() => runnerLeaves.mutate(task.id)}>
                 จำลอง: คนรับงานมีเหตุฉุกเฉิน ถอนตัว
               </Button>

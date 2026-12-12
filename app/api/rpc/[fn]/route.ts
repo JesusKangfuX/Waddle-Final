@@ -10,6 +10,7 @@
  * 6. ฟังก์ชันที่ติด demo: true → 404 เว้นแต่ตั้ง ALLOW_DEMO_RPC=true · spec.after รันหลังสำเร็จ (ล้มได้ ไม่กระทบผลลัพธ์)
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { sameSecret } from "@/lib/server/secret";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { blockMessage } from "@/lib/moderation";
 import { moderateServer } from "@/lib/server/moderation";
@@ -38,15 +39,6 @@ function sameOrigin(request: NextRequest) {
   }
 }
 
-/** เทียบรหัสแบบใช้เวลาเท่ากัน (กันเดารหัสจากเวลาตอบ) */
-function sameSecret(a: string, b: string) {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  if (x.length !== y.length) return false;
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-  return diff === 0;
-}
 
 async function readArgs(request: NextRequest): Promise<{ ok: true; args: RpcArgs } | { ok: false; status: number; error: string }> {
   const type = request.headers.get("content-type") ?? "";

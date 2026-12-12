@@ -95,11 +95,16 @@ select pg_temp.ok((select count(*) = 1 from follows where follower_id = :S2 and 
 select pg_temp.fails(format('select demo_seller_post_new(%L, %L)', :S1, :S1), 'ใช้กับร้านของคนอื่น');
 create temp table ids (k text primary key, v text);
 grant all on ids to authenticated;
-insert into ids values ('newl', demo_seller_post_new(:S3, :S1));
-select pg_temp.ok((select seller_id = :S1 and category = 'sticker' and status = 'available'
-  from listings where id = (select v from ids where k = 'newl')), 'demo listing created for seller');
-select pg_temp.ok(exists (select 1 from notifications where user_id = :S2 and title = 'ของใหม่จาก ร้านเอส1'
+-- D-130 (B-07): บัญชีจริงถูกจำลองลงของในชื่อไม่ได้ · ใช้ได้เฉพาะร้านของบัญชีตัวอย่าง
+select pg_temp.fails(format('select demo_seller_post_new(%L, %L)', :S3, :S1), 'บัญชีตัวอย่าง');
+select pg_temp.ok(not exists (select 1 from notifications where user_id = :S2 and title like 'ของใหม่จาก%'), 'no spam for real seller followers');
+select set_follow(:S2, '00000000-0000-4000-8000-000000000001', true);
+insert into ids values ('newl', demo_seller_post_new(:S3, '00000000-0000-4000-8000-000000000001'));
+select pg_temp.ok((select seller_id = '00000000-0000-4000-8000-000000000001' and status = 'available'
+  from listings where id = (select v from ids where k = 'newl')), 'demo listing created for demo seller');
+select pg_temp.ok(exists (select 1 from notifications where user_id = :S2 and title like 'ของใหม่จาก %'
   and href = '/market/' || (select v from ids where k = 'newl')), 'follower notified');
+select set_follow(:S2, '00000000-0000-4000-8000-000000000001', false);
 select pg_temp.ok(not exists (select 1 from notifications where user_id = :S3 and title like 'ของใหม่จาก%'), 'non-follower not notified');
 select set_follow(:S2, :S1, false);
 select pg_temp.ok(not exists (select 1 from follows where follower_id = :S2), 'unfollow');
@@ -179,15 +184,16 @@ select demo_simulate_next(:S3, (select v from ids where k = 't2'));
 select pg_temp.ok((select ant_id is not null and ant_id <> :TON from tasks where id = (select v from ids where k = 't2')), 'next sim ant differs');
 select pg_temp.fails(format('select demo_runner_withdraw(%L, %L)', :S3, (select v from ids where k = 't1')), 'ส่งของไปแล้ว');
 
--- เดโม: ฉัน = มด → จำลองผู้ฝากจ่าย/ได้รับของ
+-- เดโม: ฉัน = มด (ผู้ใช้จริง) → จำลองผู้ฝากจ่าย/ได้รับของไม่ได้ เพราะเงินจะเข้าบัญชีจริง (D-130 · B-03)
 insert into ids values ('t3', create_task(:MAY, 'custom', 'ปริ้นงานให้หน่อย', '{"label":"ตึก 2"}', '{"label":"ตึก 2"}', '[]', 25));
 select accept_job(:S2, (select v from ids where k = 't3'));
-select demo_simulate_next(:S2, (select v from ids where k = 't3'));
-select pg_temp.ok((select status = 'paid' from tasks where id = (select v from ids where k = 't3')), 'sim requester paid');
+select pg_temp.fails(format('select demo_simulate_next(%L, %L)', :S2, (select v from ids where k = 't3')), 'บัญชีตัวอย่าง');
+select pg_temp.ok((select status = 'awaiting_payment' from tasks where id = (select v from ids where k = 't3')), 'no simulated payment to a real runner');
+select pay_task(:MAY, (select v from ids where k = 't3'));
 select start_job(:S2, (select v from ids where k = 't3'));
 select deliver_job(:S2, (select v from ids where k = 't3'));
-select demo_simulate_next(:S2, (select v from ids where k = 't3'));
-select pg_temp.ok((select status = 'released' from tasks where id = (select v from ids where k = 't3')), 'sim requester released');
+select pg_temp.fails(format('select demo_simulate_next(%L, %L)', :S2, (select v from ids where k = 't3')), 'บัญชีตัวอย่าง');
+select pg_temp.ok((select status = 'delivered' from tasks where id = (select v from ids where k = 't3')), 'no simulated release to a real runner');
 
 -- เดโม: หมดเวลา (เฉพาะเจ้าของ)
 insert into ids values ('t4', create_task(:S3, 'custom', 'ต่อคิวแทน', '{"label":"ตึก 3"}', '{"label":"ตึก 3"}', '[]', 15));

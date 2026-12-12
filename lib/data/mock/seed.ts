@@ -80,6 +80,8 @@ export type DB = {
   /** กระเป๋า Waddle ของผู้ซื้อ: ยอดคงเหลือ + ประวัติ (D-114) */
   credit: number;
   creditLog: CreditEntry[];
+  /** ช่องทางที่ใช้จ่ายแต่ละงาน (คืนเงินเข้ากระเป๋าเฉพาะงานที่จ่ายด้วยกระเป๋า เหมือน wallet_refund_to_credit ในฐานจริง · B-55) */
+  payments?: Record<string, { method: string }>;
   payouts: Payout[];
   favoriteStoreIds: string[];
   favoriteItemIds: string[];

@@ -4,7 +4,8 @@
  *
  * kmutt    → "ฟ้า" ในข้อมูลตัวอย่าง (คน มจธ. ยืนยันแล้ว ฝากงาน/รับงาน/เปิดร้านได้)
  * ant      → "ต้น" (มดในข้อมูลตัวอย่าง) — เปิดอีกเบราว์เซอร์เป็นฝั่งรับงานตอนพรีเซนต์
- * admin    → "แอดมิน" ในข้อมูลตัวอย่าง (ตรวจบัตร ตัดสินข้อพิพาท)
+ * admin    → "แอดมิน" ในข้อมูลตัวอย่าง (ตรวจบัตร ตัดสินข้อพิพาท) — ต้องส่ง key = DEMO_RESET_KEY ด้วย
+ *            เพราะแอดมินเห็นข้อมูลส่วนตัวของผู้ใช้ทุกคน (B-17) · ไม่ตั้ง env = ปิดปุ่มแอดมิน
  * external → "ผู้ใช้ตัวอย่าง x9" (คนนอกที่ยังไม่ยืนยัน = ดูได้อย่างเดียว)
  *
  * วิธี: admin.generateLink(magiclink) → เอา hashed_token มา verifyOtp เอง (ไม่ส่งอีเมล)
@@ -14,6 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/supabase/env";
+import { sameSecret } from "@/lib/server/secret";
 
 /** อีเมลของบัญชีตัวอย่าง (ตรงกับ supabase/seed.sql) */
 const DEMO_ACCOUNTS = {
@@ -46,12 +48,20 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return reply(403, { error: "คำขอนี้ไม่ได้มาจากแอป Waddle" });
 
   let persona: unknown;
+  let key = "";
   try {
-    persona = ((await request.json()) as { persona?: unknown }).persona;
+    const body = (await request.json()) as { persona?: unknown; key?: unknown };
+    persona = body.persona;
+    key = typeof body.key === "string" ? body.key.trim() : "";
   } catch {
     return reply(400, { error: "ข้อมูลที่ส่งมาไม่ถูกต้อง" });
   }
   if (!isPersona(persona)) return reply(400, { error: "เลือกบัญชีตัวอย่างไม่ถูกต้อง" });
+  if (persona === "admin") {
+    const expected = process.env.DEMO_RESET_KEY;
+    if (!expected) return reply(403, { error: "ปิดการเข้าบัญชีแอดมินตัวอย่างบนเว็บนี้อยู่" });
+    if (!sameSecret(key, expected)) return reply(403, { error: "รหัสของทีมไม่ถูกต้อง" });
+  }
   const email = DEMO_ACCOUNTS[persona];
 
   // เน็ตจากเครื่องไป Supabase สะดุดได้ (fetch failed) → ลองใหม่สูงสุด 3 ครั้ง

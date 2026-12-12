@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { data } from "@/lib/data/active";
 import { toast } from "@/lib/toast";
 import { onI18nReady } from "@/lib/i18n/dom";
@@ -64,17 +64,33 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
  */
 export type MutationResult<R> = { ok: true; value: R } | { ok: false; error: string };
 
+/** หลังทำสำเร็จ กันกดซ้ำด้วยค่าเดิมอีกช่วงสั้น ๆ ระหว่างรอปิดหน้าต่าง/เปลี่ยนหน้า (B-74) */
+const REPEAT_GUARD_MS = 1500;
+
 export function useMutation<A extends unknown[], R>(fn: (...args: A) => Promise<R>) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // กันดับเบิลคลิก: คำสั่งเดียวกันด้วยค่าเดียวกันที่ยังทำอยู่ หรือเพิ่งสำเร็จ → ไม่ยิงซ้ำ (ปุ่ม disabled ตาม pending ไม่ทันคลิกที่สอง)
+  const inFlight = useRef(new Map<string, number>());
   const mutate = useCallback(
     async (...args: A): Promise<MutationResult<R>> => {
+      let key = "";
+      try {
+        key = JSON.stringify(args) ?? "";
+      } catch {
+        /* ค่าที่แปลงเป็นข้อความไม่ได้ → ใช้ key ว่าง (ยังกันระหว่างทำอยู่ได้) */
+      }
+      const until = inFlight.current.get(key);
+      if (until !== undefined && until > Date.now()) return { ok: false, error: "" };
+      inFlight.current.set(key, Number.POSITIVE_INFINITY);
       setPending(true);
       setError(null);
       try {
         const value = await fn(...args);
+        inFlight.current.set(key, Date.now() + REPEAT_GUARD_MS);
         return { ok: true, value };
       } catch (e) {
+        inFlight.current.delete(key);
         const message = e instanceof Error ? e.message : "เกิดข้อผิดพลาด ลองอีกครั้ง";
         setError(message);
         toast(message, "error");

@@ -146,7 +146,7 @@ export const RPC: Record<string, RpcSpec> = {
   cancel_task: { where: "ยกเลิกงาน" },
   replace_runner: { where: "เปลี่ยนคนรับงาน" },
   repost_task: { where: "โพสต์งานอีกครั้ง" },
-  withdraw_job: { where: "ถอนตัวจากงาน" },
+  withdraw_job: { where: "ถอนตัวจากงาน", what: "บันทึกเหตุผล", texts: (a) => [str(a.p_note)] },
   sweep_expired: { where: "ปิดงานหมดเวลา" },
   open_dispute: { where: "เปิดข้อพิพาท" },
   submit_review: { where: "รีวิว", what: "ส่งรีวิว", texts: (a) => [str(a.p_comment)] },

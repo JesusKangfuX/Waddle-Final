@@ -7128,7 +7128,19 @@
     "ป.เอก": "PhD",
     "ไม่ระบุ": "Not specified",
     "ส่งงานในแอป": "delivered in the app",
-    "ทำงานออนไลน์ · ส่งงานในแอป": "Works online · delivered in the app"
+    "ทำงานออนไลน์ · ส่งงานในแอป": "Works online · delivered in the app",
+    "ปิดการเข้าบัญชีแอดมินตัวอย่างบนเว็บนี้อยู่": "Demo admin sign-in is turned off on this site",
+    "รหัสของทีมไม่ถูกต้อง": "Wrong team code",
+    "คืนเข้ากระเป๋า Waddle ของคุณ": "refunded to your Waddle wallet",
+    "คืนไปยังช่องทางที่จ่าย": "refunded to the payment method you used",
+    "งานนี้มีประวัติการเงินหรือข้อพิพาท ลบไม่ได้": "This job has payment or dispute history and can't be deleted",
+    "ถอนตัวจากงาน": "Leave job",
+    "บันทึกเหตุผล": "Save reason",
+    "ปุ่มจำลองใช้ได้เฉพาะกับบัญชีตัวอย่าง (บอท) — ทำแทนผู้ใช้จริงไม่ได้": "Demo buttons only work with sample (bot) accounts, not on behalf of real users",
+    "รหัสของทีม (เฉพาะบัญชีแอดมิน)": "Team code (admin account only)",
+    "รหัสเดียวกับปุ่มเริ่มข้อมูลเดโมใหม่": "Same code as the demo reset button",
+    "แอดมินเห็นข้อมูลส่วนตัวของผู้ใช้ทุกคน จึงล็อกไว้ให้เฉพาะทีม": "Admins can see every user's personal data, so this is locked to the team",
+    "ตรวจบัตร ตัดสินข้อพิพาท รายงาน · ต้องใส่รหัสของทีม": "Check IDs, settle disputes, reports · needs the team code"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8169,6 +8181,14 @@
     "ระบบโอนเฉพาะงวดนี้ {0} ให้{1} (DEMO) ส่วนที่เหลือระบบยังถือไว้จนงวดถัดไป · โอนแล้วย้อนกลับไม่ได้": "Only this milestone's {0} goes to {1} now (DEMO). Waddle holds the rest until the next milestone · Payments can't be reversed",
     "ระบบจะโอน{0} {1} ให้{2} ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ {3}": "Waddle will send {1} to {2} right away (DEMO) · Payments can't be reversed. {3}",
     "ระบบจะโอน {0} ให้{1} ทันที (DEMO) · โอนแล้วย้อนกลับไม่ได้ ถ้าของไม่ครบให้กด “มีปัญหา” แทน": "Waddle will send {0} to {1} right away (DEMO) · Payments can't be reversed. If anything's missing, report a problem instead",
-    "แสดงต่อจาก “{0} ·” เช่น เจ้าของร้านกาแฟ": "Shown after “{0} ·”, e.g. café owner"
+    "แสดงต่อจาก “{0} ·” เช่น เจ้าของร้านกาแฟ": "Shown after “{0} ·”, e.g. café owner",
+    "คืนเงิน “{0}” (DEMO)": "Refund for “{0}” (DEMO)",
+    "฿{0} จาก \"{1}\" {2}": "฿{0} from \"{1}\" {2}",
+    "คืนเงินตามที่แอดมินตัดสิน “{0}” (DEMO)": "Refund by admin decision “{0}” (DEMO)",
+    "ร้านยกเลิกออเดอร์: {0}": "The shop cancelled the order: {0}",
+    "ร้านยกเลิกออเดอร์: {0} · คืนเงินลูกค้าเต็มจำนวนแล้ว": "The shop cancelled the order: {0} · full refund to the customer",
+    "{0} ยกเลิกออเดอร์นี้ ({1}) · ระบบคืนเงินให้ลูกค้าเต็มจำนวนแล้ว": "{0} cancelled this order ({1}) · the customer got a full refund",
+    "{0} ยกเลิกออเดอร์นี้ · ระบบคืนเงินให้ลูกค้าเต็มจำนวนแล้ว": "{0} cancelled this order · the customer got a full refund",
+    "{0} ยกเลิกออเดอร์นี้ ({1})": "{0} cancelled this order ({1})"
   }
 }

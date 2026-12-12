@@ -40,6 +40,7 @@ import { TopBar } from "@/components/ui/top-bar";
 import { HandoffPhoto, Receipt, ReceiptPhoto, shortRef } from "@/components/ui/task-blocks";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RadioGroup, RadioRow } from "@/components/ui/radio-group";
+import { demoBots } from "@/lib/demo-scope";
 
 type JobSort = "new" | "fee" | "soon";
 
@@ -512,7 +513,8 @@ export function AntJobScreen() {
           />
         </section>
 
-        {mine && (task.status === "awaiting_payment" || (freelance ? task.status === "delivered" : canConfirmReceived(task.status))) ? (
+        {/* จำลองคนฝากจ่าย/ได้รับของ = เงินเข้าคนรับงาน → ทั้งสองฝ่ายต้องเป็นบัญชีตัวอย่าง (D-130) */}
+        {mine && demoBots(task.requesterId, task.antId) && (task.status === "awaiting_payment" || (freelance ? task.status === "delivered" : canConfirmReceived(task.status))) ? (
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียว)

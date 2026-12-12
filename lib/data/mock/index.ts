@@ -30,7 +30,7 @@ import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags
 import { taskEmoji } from "@/lib/campus";
 import type { Account, AdminChatLine, MilestonePlan } from "@/lib/data/types";
 import { isPassportValid, passwordProblem } from "@/lib/auth-rules";
-import { heldAmount } from "@/lib/money";
+import { heldAmount, releasedMilestones } from "@/lib/money";
 import { KMUTT_FACULTIES, OUTSIDER_PREFIX, outsiderNote } from "@/lib/faculties";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
@@ -679,9 +679,16 @@ function refundHolds(t: Task) {
   d.wallet.forEach((w) => {
     if (w.taskId === t.id && w.kind === "hold") w.kind = "refund";
   });
-  // คืนเฉพาะที่จ่ายจริง (ยอดหักคูปองแล้ว)
-  const back = Math.max(t.total - (t.coupon?.amount ?? 0), 0);
-  if (t.requesterId === ME_ID) notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" คืนเข้ากระเป๋าของคุณ`, `/tasks/${t.id}`);
+  // คืนเฉพาะที่จ่ายจริง (ยอดหักคูปองแล้ว) · จ่ายด้วยกระเป๋า Waddle → เงินกลับเข้ากระเป๋าจริง (B-55)
+  const back = Math.max(heldAmount(t) - (t.coupon?.amount ?? 0), 0);
+  const toWallet = d.payments?.[t.id]?.method === "credit";
+  if (d.payments) delete d.payments[t.id];
+  if (t.requesterId !== ME_ID) return;
+  if (toWallet && back > 0) {
+    d.credit += back;
+    d.creditLog.unshift({ id: uid("cr"), label: `คืนเงิน “${t.title}” (DEMO)`, amount: back, at: nowIso() });
+  }
+  notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" ${toWallet ? "คืนเข้ากระเป๋า Waddle ของคุณ" : "คืนไปยังช่องทางที่จ่าย"}`, `/tasks/${t.id}`);
 }
 
 /**
@@ -1652,12 +1659,13 @@ export const data: DataSource = {
       t.coupon = { label: c.label, amount: off };
       pay = t.total - off;
     }
+    const d = load();
     if (method === "credit") {
-      const d = load();
       if (d.credit < pay) throw new Error("เงินในกระเป๋า Waddle ไม่พอ — เติมเงินที่หน้าแรก");
       d.credit -= pay;
       d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” (DEMO)`, amount: -pay, at: nowIso() });
     }
+    (d.payments ??= {})[t.id] = { method: method ?? "demo" };
     markPaid(t);
     commit();
   },
@@ -1788,6 +1796,8 @@ export const data: DataSource = {
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("ลบได้เฉพาะงานของคุณ");
     if (t.status !== "expired" && t.status !== "cancelled") throw new Error("ลบได้เฉพาะงานที่หมดเวลาหรือยกเลิกแล้ว");
+    // งวดที่โอนแล้ว / ข้อพิพาท = ประวัติเงิน ลบแล้วเงินของอีกฝ่ายจะหาย (D-130 · B-08)
+    if (d.wallet.some((w) => w.taskId === t.id && w.kind === "release") || releasedMilestones(t) > 0 || t.dispute) throw new Error("งานนี้มีประวัติการเงินหรือข้อพิพาท ลบไม่ได้");
     d.tasks = d.tasks.filter((x) => x.id !== id);
     commit();
   },
@@ -2032,13 +2042,7 @@ export const data: DataSource = {
     setStatus(t, "cancelled");
     t.closedReason = `คนรับงานยกเลิกตามที่คนฝากขอ${note ? `: ${note}` : ""}${wasPaid ? " · คืนเงินเต็มจำนวน (DEMO)" : ""}`;
     t.expiresAt = undefined;
-    if (wasPaid) {
-      refundHolds(t);
-      if (t.requesterId === ME_ID) {
-        d.credit += t.receipt ? t.receipt.amount + t.fee : t.total;
-        d.creditLog.unshift({ id: uid("cr"), label: `คืนเงินงานที่ยกเลิก “${t.title}” (DEMO)`, amount: t.receipt ? t.receipt.amount + t.fee : t.total, at: nowIso() });
-      }
-    }
+    if (wasPaid) refundHolds(t); // คืนเข้ากระเป๋าเฉพาะงานที่จ่ายด้วยกระเป๋า (B-55)
     releaseListing(t);
     if (t.requestId) {
       const r = d.requests.find((x) => x.id === t.requestId);
@@ -2074,6 +2078,7 @@ export const data: DataSource = {
     const t = task(id);
     if (t.antId !== ME_ID) throw new Error("ถอนตัวได้เฉพาะงานที่คุณรับไว้");
     if (!canWithdraw(t.status)) throw new Error("ส่งของไปแล้ว ถอนตัวไม่ได้ — ใช้ SOS หรือแชทกับคนฝาก");
+    guard("ถอนตัวจากงาน", [note ?? ""], { what: "บันทึกเหตุผล" });
     const shop = shopOrderStore(t);
     if (shop) {
       // ร้านยกเลิกออเดอร์ของตัวเอง: คืนเงินลูกค้า คืนสต็อก ไม่ขึ้นบอร์ดงานหิ้ว (D-050)
@@ -3911,6 +3916,11 @@ export const data: DataSource = {
       const w = load().wallet.find((x) => x.taskId === t.id && x.kind === "hold");
       if (w) w.amount = toRunner;
       releaseFunds(t);
+      const d = load();
+      if (t.requesterId === ME_ID && d.payments?.[t.id]?.method === "credit") {
+        d.credit += refund;
+        d.creditLog.unshift({ id: uid("cr"), label: `คืนเงินตามที่แอดมินตัดสิน “${t.title}” (DEMO)`, amount: refund, at: nowIso() });
+      }
       t.closedReason = `แอดมินตัดสินแบ่งเงิน: คืนคนฝาก ฿${refund} · โอนคนรับงาน ฿${toRunner} (DEMO)`;
       if (t.requesterId === ME_ID) notify("แอดมินตัดสินแล้ว", `"${t.title}" · คืนเงินให้คุณ ฿${refund} (DEMO)`, `/tasks/${t.id}`);
       systemMessage(t.threadId, `แอดมินตัดสิน: คืนคนฝาก ฿${refund} · โอนให้คนรับงาน ฿${toRunner} (DEMO)${why}`);

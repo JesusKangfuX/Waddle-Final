@@ -26,6 +26,7 @@ import { TaskArt } from "@/components/ui/task-art";
 import { MyRequestsList } from "@/features/request/request-screens";
 import { MyJobPostsList } from "@/features/freelance/my-job-posts";
 import { cn } from "@/lib/utils";
+import { releasedMilestones } from "@/lib/money";
 
 const isFreelance = (t: Task) => t.kind === "freelance";
 
@@ -319,9 +320,12 @@ export function TasksScreen() {
                             <RotateCcw aria-hidden /> ฝากซ้ำ
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" className={STRIP + " bg-red-100 text-red-700 hover:bg-red-200"} onClick={() => setDeleting(t)} aria-label={`ลบ: ${t.title}`}>
-                          <Trash2 aria-hidden /> ลบ
-                        </Button>
+                        {/* มีงวดที่โอนแล้วหรือมีข้อพิพาท = มีประวัติเงิน ลบไม่ได้ (D-130 · B-08) */}
+                        {releasedMilestones(t) > 0 || t.dispute ? null : (
+                          <Button size="sm" variant="ghost" className={STRIP + " bg-red-100 text-red-700 hover:bg-red-200"} onClick={() => setDeleting(t)} aria-label={`ลบ: ${t.title}`}>
+                            <Trash2 aria-hidden /> ลบ
+                          </Button>
+                        )}
                       </div>
                     ) : view === "history" ? (
                       (t.status === "released" && !t.review) || canReorder(t) ? (

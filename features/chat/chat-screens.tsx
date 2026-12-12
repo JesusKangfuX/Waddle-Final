@@ -39,6 +39,7 @@ import { OfferFormSheet } from "@/features/request/offer-form";
 import { ProductArt } from "@/components/ui/market-art";
 import { jobPriceShort, SKILL_EMOJI } from "@/lib/skills";
 import { cn } from "@/lib/utils";
+import { demoBots } from "@/lib/demo-scope";
 
 /** C1 รายการแชท (ทุกห้องผูกกับงานหรือประกาศ) — ⋯ ปักหมุด/ตั้งชื่อเล่น */
 /** บทบาทของอีกฝ่ายในห้องนี้ + เรื่องที่คุยอยู่ (แสดงตอนดูข้อมูลคู่สนทนา) */
@@ -751,6 +752,8 @@ export function ChatThreadScreen() {
                       <Button size="sm" variant="secondary" className="flex-1" onClick={() => setEditOffer(o)}>
                         แก้ราคา
                       </Button>
+                      {/* จำลองคนฝากได้เฉพาะเมื่อคนฝากเป็นบัญชีตัวอย่าง (D-130) */}
+                      {demoBots(req?.requesterId) ? (
                       <Button
                         size="sm"
                         variant="soft"
@@ -766,6 +769,7 @@ export function ChatThreadScreen() {
                       >
                         DEMO: คนฝากกดยอมรับ
                       </Button>
+                      ) : null}
                     </div>
                   ) : null}
                   <span className="px-1 text-xs text-ink-muted">{clock(m.at)}</span>

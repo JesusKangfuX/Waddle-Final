@@ -52,6 +52,7 @@ import { ProductCard } from "@/features/market/market-cards";
 import { GigCard } from "@/features/freelance/freelance-bits";
 import { GateSheet, useCapabilities } from "@/components/ui/access";
 import { cn } from "@/lib/utils";
+import { demoBots } from "@/lib/demo-scope";
 
 /* ================================================================== */
 /* แบนเนอร์หลังรูปโปรไฟล์                                                */
@@ -392,7 +393,8 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
                 </span>
               </Link>
             ) : null}
-            {!owner ? (
+            {/* จำลองร้านลงของใหม่ได้เฉพาะโปรไฟล์ของบัญชีตัวอย่าง (D-130 · B-07) */}
+            {!owner && demoBots(user.id) ? (
               <div className="rounded-2xl border-2 border-dashed border-ink/20 p-3 text-sm">
                 <p className="font-semibold text-ink-soft">เครื่องมือเดโม</p>
                 <Button
