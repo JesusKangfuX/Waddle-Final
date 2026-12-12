@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageTitle } from "@/lib/use-page-title";
 import { nextOpenLabel } from "@/lib/store-hours";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -8,6 +9,7 @@ import { Bike, Clock, DoorOpen, MapPin, Plus, Store as StoreIcon, TriangleAlert,
 import { data, useQuery } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
 import { TONE_SOFT_BG } from "@/lib/services";
+import { useCapabilities } from "@/components/ui/access";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FavoriteButton } from "@/features/food/favorite-button";
@@ -28,12 +30,14 @@ export function StoreScreen() {
   const { data: store, loading } = useQuery(`store:${storeId}`, () => data.getStore(storeId));
   const { data: menu } = useQuery(`menu:${storeId}`, () => data.listMenu(storeId));
   const { data: rounds } = useQuery(roundId ? "rounds" : null, () => data.listRounds());
+  const { me } = useCapabilities();
   // สั่งรวมรอบ: ค่าหิ้วเป็นของรอบ (หารกันแล้ว) ไม่ใช่ค่าหิ้วแนะนำของร้าน
   const round = roundId ? rounds?.find((r) => r.id === roundId) : undefined;
   const now = useNow(30_000);
   const roundLeft = Boolean(round && now && Date.parse(round.departAt) <= now);
 
   const [sec, setSec] = useState<string>("all");
+  usePageTitle(store?.name);
   if (loading && !store) return <PageSkeleton />;
   if (!store)
     return (
@@ -64,6 +68,8 @@ export function StoreScreen() {
   const shownSections = sec === "all" ? sections : sections.filter((x) => x === sec);
   // ร้านนักศึกษา: โชว์เป็นการ์ดสินค้า (กริด) + สินค้ามาใหม่ แทนรายการยาว
   const shop = Boolean(store.ownerId);
+  // ร้านของฉันเอง: สั่งเองไม่ได้ → ซ่อนปุ่ม + และบอกว่าลูกค้าจะเห็นปุ่มสั่งตรงนี้
+  const mine = Boolean(store.ownerId && me && store.ownerId === me.id);
   const fresh = shop
     ? (menu ?? [])
         .filter((m) => !m.soldOut)
@@ -129,6 +135,10 @@ export function StoreScreen() {
               <span className="inline-flex items-center gap-1">
                 <MapPin className="size-4" aria-hidden /> รับเองที่ {shopPickupName(store)}
               </span>
+            ) : store.ownerId && store.delivery === "both" ? (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-4" aria-hidden /> รับเองที่ {shopPickupName(store)} หรือให้คนหิ้วส่ง
+              </span>
             ) : (
               <span className="inline-flex items-center gap-1">
                 <Bike className="size-4" aria-hidden /> {round && !roundLeft ? `ค่าหิ้วรอบนี้ ${baht(round.feeShare)}` : `ค่าหิ้วแนะนำ ${baht(store.fee)}`}
@@ -140,6 +150,14 @@ export function StoreScreen() {
           </div>
         </div>
 
+        {mine ? (
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-sun-100 p-3 text-sm font-medium text-ink">
+            <span>สินค้าของร้านคุณ · ลูกค้าเห็นปุ่มสั่งตรงนี้</span>
+            <Link href="/shop/manage" className="shrink-0 font-semibold text-orange-700 underline-offset-2 hover:underline">
+              จัดการร้าน
+            </Link>
+          </div>
+        ) : null}
         {store.ownerId ? (
           <div className="flex flex-col gap-2 rounded-2xl bg-grass-100 p-3 text-sm text-ink-soft">
             <p className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
@@ -157,7 +175,11 @@ export function StoreScreen() {
             </p>
             <p className="flex items-center gap-1.5">
               <MapPin className="size-4 shrink-0" aria-hidden />
-              {store.delivery === "pickup" ? `รับเองที่ ${shopPickupName(store)} · ไม่มีค่าหิ้ว` : "คนรับงานมารับที่ร้านแล้วส่งให้คุณ"}
+              {store.delivery === "pickup"
+                ? `รับเองที่ ${shopPickupName(store)} · ไม่มีค่าหิ้ว`
+                : store.delivery === "both"
+                  ? `รับเองที่ ${shopPickupName(store)} (ไม่มีค่าหิ้ว) หรือให้คนรับงานมารับแล้วส่งให้คุณ`
+                  : "คนรับงานมารับที่ร้านแล้วส่งให้คุณ"}
             </p>
             {store.allergens ? (
               <p className="flex items-start gap-1.5">
@@ -258,7 +280,7 @@ export function StoreScreen() {
                     <span className="line-clamp-1 text-xs text-ink-muted">{m.description}</span>
                     <span className="mt-1.5 flex items-center justify-between">
                       <span className="text-base font-bold text-ink">{baht(m.price)}</span>
-                      {!disabled ? (
+                      {!disabled && !mine ? (
                         <span className="grid size-8 place-items-center rounded-full bg-orange-500 shadow-soft">
                           <Plus className="size-[18px] text-ink" strokeWidth={3} aria-hidden />
                         </span>
@@ -315,7 +337,7 @@ export function StoreScreen() {
                       <span className="line-clamp-1 px-0.5 text-xs text-ink-muted">{m.description}</span>
                       <span className="mt-1 flex items-center justify-between px-0.5">
                         <span className="text-base font-bold text-orange-600">{baht(m.price)}</span>
-                        {!disabled ? (
+                        {!disabled && !mine ? (
                           <span className="grid size-8 place-items-center rounded-full bg-ink">
                             <Plus className="size-[18px] text-white" strokeWidth={3} aria-hidden />
                           </span>
@@ -354,7 +376,7 @@ export function StoreScreen() {
                         ) : (
                           <Thumb art={m.custom ? undefined : m.art} emoji={m.custom ? "📝" : undefined} photo={m.photo} tone={store.tone} size="lg" className={disabled ? "grayscale" : undefined} />
                         )}
-                        {!disabled ? (
+                        {!disabled && !mine ? (
                           <span className="absolute -bottom-2 -right-2 grid size-9 place-items-center rounded-full border border-line bg-orange-500 shadow-pop-sm">
                             <Plus className="size-5 text-ink" strokeWidth={3} aria-hidden />
                           </span>

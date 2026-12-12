@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -39,6 +40,7 @@ import { OfferFormSheet } from "@/features/request/offer-form";
 import { ProductArt } from "@/components/ui/market-art";
 import { jobPriceShort, SKILL_EMOJI } from "@/lib/skills";
 import { cn } from "@/lib/utils";
+import { goBack } from "@/lib/nav-history";
 
 /** C1 รายการแชท (ทุกห้องผูกกับงานหรือประกาศ) — ⋯ ปักหมุด/ตั้งชื่อเล่น */
 /** บทบาทของอีกฝ่ายในห้องนี้ + เรื่องที่คุยอยู่ (แสดงตอนดูข้อมูลคู่สนทนา) */
@@ -515,6 +517,7 @@ export function ChatThreadScreen() {
     // การ์ดใบเสนอราคา/คำขอขึ้นหลังข้อมูลโหลด → เลื่อนอีกครั้งเมื่อมีการ์ดใหม่ (ไม่ให้ซ่อนใต้แถบล่าง)
   }, [messages?.length, quotes?.length, quoteRequests?.length]);
 
+  usePageTitle(thread ? (thread.group ? thread.title : displayName(otherOf(thread, users, me?.id), session?.nicknames)) : null);
   if (loading && !thread) return <PageSkeleton />;
   if (!thread) return <EmptyState goose="error" title="ไม่พบห้องแชทนี้" />;
   const other = otherOf(thread, users, me?.id);
@@ -554,7 +557,9 @@ export function ChatThreadScreen() {
         : ["กำลังไป", "ถึงร้านแล้ว รอของอยู่", "ของหมด เปลี่ยนเป็นอะไรดี?", "ถึงจุดนัดรับแล้ว"]
       : task.kind === "freelance"
         ? ["ขอบคุณนะ", "ตอนนี้ถึงไหนแล้ว?", "ขอแก้นิดนึงนะ"]
-        : ["ถึงไหนแล้ว?", "รออยู่ที่จุดนัดรับ", "ไม่รีบ ขอบคุณนะ", "ได้รับของแล้ว ขอบคุณ"];
+        : task.status === "delivered"
+          ? ["ถึงไหนแล้ว?", "รออยู่ที่จุดนัดรับ", "ไม่รีบ ขอบคุณนะ", "ได้รับของแล้ว ขอบคุณ"]
+          : ["ถึงไหนแล้ว?", "รออยู่ที่จุดนัดรับ", "ไม่รีบ ขอบคุณนะ"];
   const callBlockedReason = !thread.taskId
     ? "ห้องนี้ยังไม่ได้ผูกกับงานที่ชำระเงิน คุยผ่านแชทหรือส่งข้อความเสียง แล้วนัดเจอที่จุดนัดรับเท่านั้น เพื่อความเป็นส่วนตัวของทั้งสองฝ่าย"
     : task && isClosed(task.status)
@@ -564,7 +569,7 @@ export function ChatThreadScreen() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-30 flex min-h-16 items-center gap-0.5 border-b border-line bg-cream/95 px-1.5 py-2 backdrop-blur supports-[backdrop-filter]:bg-cream/85">
-        <IconButton aria-label="ย้อนกลับ" icon={<ChevronLeft className="size-6" strokeWidth={2.2} />} onClick={() => (window.history.length > 1 ? router.back() : router.push("/chat"))} />
+        <IconButton aria-label="ย้อนกลับ" icon={<ChevronLeft className="size-6" strokeWidth={2.2} />} onClick={() => goBack(router, "/chat")} />
         <HeaderTarget group={Boolean(thread.group)} href={other ? `/users/${other.id}` : "/chat"} label={thread.group ? `ดูสมาชิกในห้อง ${name}` : `ดูโปรไฟล์ ${name}`} onGroup={() => setMembersOpen(true)}>
           {thread.group ? (
             <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sun-100 text-sun-700">

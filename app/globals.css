@@ -383,16 +383,16 @@ html[data-reduce-motion="true"] ::after {
  */
 html.dark {
   color-scheme: dark;
-  --color-white: #182036;
-  --color-surface: #182036;
-  --color-cream: #0e1322;
-  --color-cream-deep: #222a42;
+  --color-white: #1e1e1e;
+  --color-surface: #1e1e1e;
+  --color-cream: #121212;
+  --color-cream-deep: #2c2c2c;
 
-  --color-ink: #e9ecf6;
-  --color-ink-soft: #c5cbdd;
-  --color-ink-muted: #9aa3bd;
-  --color-line: rgb(233 236 246 / 0.1);
-  --color-line-strong: rgb(233 236 246 / 0.22);
+  --color-ink: #ededed;
+  --color-ink-soft: #cdcdcd;
+  --color-ink-muted: #9a9a9a;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-strong: rgb(255 255 255 / 0.22);
 
   --color-orange-50: #2e2013;
   --color-orange-100: #4a2f15;
@@ -425,7 +425,7 @@ html.dark {
   --shadow-pop-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 3px 10px -6px rgb(0 0 0 / 0.5);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -18px rgb(0 0 0 / 0.6);
   --shadow-float: 0 10px 30px -12px rgb(0 0 0 / 0.7);
-  --shadow-sticker: 0 4px 0 #05070d;
+  --shadow-sticker: 0 4px 0 #000;
   --shadow-sticker-sm: 0 3px 0 #05070d;
   --shadow-chunky: 0 4px 0 rgb(0 0 0 / 0.35);
   --shadow-chunky-sm: 0 3px 0 rgb(0 0 0 / 0.35);
@@ -452,7 +452,7 @@ html.dark .text-sticker {
   text-shadow: 0 0.07em 0 #1f2a4a;
 }
 html.dark .bg-dots {
-  --dot-color: rgb(233 236 246 / 0.08);
+  --dot-color: rgb(255 255 255 / 0.08);
 }
 /* รูปสินค้า/ภาพประกอบ: หรี่ลงนิดให้ไม่จ้าตาบนพื้นมืด */
 html.dark img:not([data-no-dim]) {

@@ -12,6 +12,7 @@ import { heldAmount, releasedMilestones } from "@/lib/money";
 import { serviceFor, taskKindLabel, effectiveFee } from "@/lib/services";
 import { AUTO_RELEASE_HOURS, canConfirmReceived, canWithdraw, contactRevealed, WITHDRAW_REASONS } from "@/lib/status";
 import { toast } from "@/lib/toast";
+import { nextOpenLabel } from "@/lib/store-hours";
 import { AutoReleaseNote } from "@/components/ui/auto-release";
 import { Goose } from "@/components/goose/goose";
 import { MyGooseWalker } from "@/components/goose/my-goose";
@@ -59,6 +60,13 @@ export function CampusBoardScreen() {
   const [sort, setSort] = useState<JobSort>("new");
   const [accepting, setAccepting] = useState<Task | null>(null);
   const accept = useMutation(data.acceptJob);
+  const { data: stores } = useQuery("stores:all", () => data.listStores("all"));
+  const closedNoteOf = (t: Task) => {
+    if (t.kind !== "food" || !stores) return null;
+    const ids = new Set([t.storeId, ...t.items.map((i) => i.storeId)].filter(Boolean));
+    const closed = stores.find((x) => ids.has(x.id) && !x.isOpen);
+    return closed ? `ร้านปิดอยู่ · ${nextOpenLabel(closed.openHours) ?? `เปิด ${closed.openHours}`}` : null;
+  };
   const doing = mine?.filter((t) => ["awaiting_payment", "paid", "in_progress", "delivered"].includes(t.status)) ?? [];
 
   const kinds = [...new Set((jobs ?? []).map((t) => t.kind))];
@@ -119,7 +127,7 @@ export function CampusBoardScreen() {
                   })}
                 </div>
                 {shown.map((t) => (
-                  <JobCard key={t.id} task={t} onAccept={() => setAccepting(t)} />
+                  <JobCard key={t.id} task={t} onAccept={() => setAccepting(t)} closedNote={closedNoteOf(t)} />
                 ))}
                 <p className="text-center text-xs text-ink-muted">คนฝากจ่ายให้ระบบถือไว้หลังคุณรับ · งานที่มีคนรับหรือหมดเวลาจะหายจากรายการทันที</p>
               </>
@@ -166,7 +174,7 @@ function CardBody({ href, children }: { href?: string; children: React.ReactNode
 }
 
 /** การ์ดงานรอคนรับ: ค่าหิ้วเด่น เส้นทางรับ→ส่ง เวลาที่เหลือ · ปุ่มเสนอค่าหิ้ว + รับงานทันที (ไม่ส่ง onAccept = ดูอย่างเดียว) */
-export function JobCard({ task: t, onAccept, viewOnly = false }: { task: Task; onAccept?: () => void; viewOnly?: boolean }) {
+export function JobCard({ task: t, onAccept, viewOnly = false, closedNote = null }: { task: Task; onAccept?: () => void; viewOnly?: boolean; closedNote?: string | null }) {
   const same = t.pickup.label === t.dropoff.label;
   return (
     <article className="flex flex-col gap-3 rounded-[22px] bg-white p-4 shadow-soft">
@@ -215,13 +223,15 @@ export function JobCard({ task: t, onAccept, viewOnly = false }: { task: Task; o
           ) : t.itemsTotal ? (
             <span className="rounded-full bg-sun-100 px-2.5 py-1 text-xs font-medium text-sun-700">สำรองจ่าย {baht(t.itemsTotal)}</span>
           ) : null}
+          {closedNote ? <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">{closedNote}</span> : null}
         </div>
         {onAccept ? (
-          <Button size="sm" onClick={onAccept} aria-label={`รับงานทันที: ${t.title}`}>
+          <Button size="sm" onClick={onAccept} disabled={Boolean(closedNote)} aria-label={`รับงานทันที: ${t.title}`}>
             รับงาน
           </Button>
         ) : null}
       </div>
+      {closedNote ? <p className="-mt-1 text-xs text-red-700">ร้านปิดอยู่ตอนนี้ รับงานได้เมื่อร้านเปิด</p> : null}
     </article>
   );
 }
@@ -532,7 +542,10 @@ export function AntJobScreen() {
 
       {open ? (
         <StickyAction>
-          <Button size="lg" className="w-full" onClick={() => setConfirm("accept")}>
+          {task.kind === "food" && store && !store.ownerId && !store.isOpen ? (
+            <p className="mb-2 text-center text-xs text-red-700">{`ร้านปิดอยู่ตอนนี้ รับงานได้เมื่อร้านเปิด · ${nextOpenLabel(store.openHours) ?? `เปิด ${store.openHours}`}`}</p>
+          ) : null}
+          <Button size="lg" className="w-full" onClick={() => setConfirm("accept")} disabled={task.kind === "food" && Boolean(store) && !store?.ownerId && !store?.isOpen}>
             รับงานนี้ · {baht(task.fee)}
           </Button>
         </StickyAction>

@@ -15,7 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-tracker";
 import { Thumb } from "@/components/ui/thumb-art";
-import { isDone, isNotReceived, isOpenOrder, isToPrepare, isUnpaid, isWaitingReceipt } from "./shop-insights";
+import { isDone, isNotReceived, isOpenOrder, isReady, isToPrepare, isUnpaid, isWaitingReceipt } from "./shop-insights";
 
 export type OrderFilter = "all" | "unpaid" | "prepare" | "receipt" | "done" | "cancelled";
 
@@ -23,12 +23,24 @@ const FILTERS: { key: OrderFilter; label: string; test: (o: Task) => boolean }[]
   { key: "all", label: "ทั้งหมด", test: () => true },
   { key: "unpaid", label: "รอจ่าย", test: isUnpaid },
   { key: "prepare", label: "ต้องเตรียมของ", test: isToPrepare },
-  { key: "receipt", label: "รอลูกค้ารับ", test: isWaitingReceipt },
+  { key: "receipt", label: "รอลูกค้ารับ", test: (o) => isWaitingReceipt(o) || isReady(o) },
   { key: "done", label: "เสร็จแล้ว", test: isDone },
   { key: "cancelled", label: "ยกเลิกแล้ว", test: (o) => o.status === "cancelled" },
 ];
 
 type View = "order" | "product";
+
+/** ร้านแจ้งพร้อมให้รับแล้ว = “พร้อมให้รับ” (ไม่ใช่ “กำลังทำ”) */
+/** ค้างนานพอจะเตือน: รอจ่ายเกิน 15 นาที · ส่งมอบแล้วแต่ยังไม่กดรับเกิน 30 นาที (เพิ่งส่งมอบ/เพิ่งสั่งยังไม่ต้องเตือน) */
+function needsNudge(o: Task, now = Date.now()) {
+  const since = [...o.timeline].reverse().find((t) => t.status === o.status)?.at ?? o.createdAt;
+  const min = (now - new Date(since).getTime()) / 60_000;
+  return (isUnpaid(o) && min > 15) || (isWaitingReceipt(o) && min > 30);
+}
+const statusLabel = (o: Task) => (isReady(o) ? "พร้อมให้รับ" : TASK_STATUS_META[o.status].label);
+function OrderBadge({ order }: { order: Task }) {
+  return isReady(order) ? <span className="shrink-0 rounded-full bg-grass-100 px-2.5 py-1 text-xs font-semibold text-grass-700">พร้อมให้รับ</span> : <StatusBadge status={order.status} />;
+}
 
 /** แท็บ “ออเดอร์”: ดูตามออเดอร์หรือแยกตามสินค้า · คนที่ยังไม่ได้รับของ · ทวง/ส่งมอบได้ทันที */
 export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filter: OrderFilter; onFilter: (f: OrderFilter) => void }) {
@@ -82,7 +94,7 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
     if (r.ok) toast(`ส่งข้อความเตือน ${nameOf(o.requesterId)} แล้ว`, "success");
   };
   const nudgeAll = async () => {
-    const targets = orders.filter((o) => isUnpaid(o) || isWaitingReceipt(o));
+    const targets = orders.filter((o) => needsNudge(o));
     for (const o of targets) await remind.mutate(o.id);
     toast(`เตือนลูกค้า ${new Set(targets.map((o) => o.requesterId)).size} คนแล้ว`, "success");
   };
@@ -120,11 +132,11 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
         <Sum label="ต้องเตรียม (ชิ้น)" value={toPrepareQty} />
       </dl>
 
-      {orders.some((o) => isUnpaid(o) || isWaitingReceipt(o)) ? (
+      {orders.some((o) => needsNudge(o)) ? (
         <div className="flex items-center gap-3 rounded-2xl bg-orange-50 p-3">
           <HandCoins className="size-6 shrink-0 text-orange-600" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-ink-soft">
-            <b className="text-ink">{`มี ${new Set(orders.filter((o) => isUnpaid(o) || isWaitingReceipt(o)).map((o) => o.requesterId)).size} คนที่ยังไม่ได้ของ/ยังไม่จ่าย`}</b>
+            <b className="text-ink">{`มี ${new Set(orders.filter((o) => needsNudge(o)).map((o) => o.requesterId)).size} คนที่ยังไม่จ่ายหรือยังไม่กดรับของ`}</b>
             <br />
             กดเตือนทุกคนในครั้งเดียวได้
           </p>
@@ -189,10 +201,10 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
                     </span>
                     <span className="block truncate text-sm text-ink-muted">{o.items.map((i) => `${i.name} ×${i.qty}`).join(", ")}</span>
                     <span className="block text-xs text-ink-muted">
-                      {timeAgo(o.createdAt)} · {TASK_STATUS_META[o.status].label}
+                      {timeAgo(o.createdAt)} · {statusLabel(o)}
                     </span>
                   </span>
-                  <StatusBadge status={o.status} />
+                  <OrderBadge order={o} />
                   <ChevronRight className="size-5 shrink-0 text-ink-muted" aria-hidden />
                 </Link>
                 {a ? (
@@ -243,7 +255,7 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
                               {u?.name ?? "ลูกค้า"} <span className="font-normal text-ink-muted">× {qty}</span>
                             </span>
                             <span className="block text-xs text-ink-muted">
-                              {timeAgo(o.createdAt)} · {TASK_STATUS_META[o.status].label}
+                              {timeAgo(o.createdAt)} · {statusLabel(o)}
                             </span>
                           </Link>
                           {a ? (
@@ -251,7 +263,7 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
                               {a.label}
                             </Button>
                           ) : (
-                            <StatusBadge status={o.status} />
+                            <OrderBadge order={o} />
                           )}
                         </li>
                       );

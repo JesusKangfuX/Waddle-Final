@@ -113,7 +113,7 @@ export function ParcelScreen() {
         photo: photo || undefined,
       },
     });
-    if (res.ok) router.push(`/tasks/${res.value.id}`);
+    if (res.ok) router.replace(`/tasks/${res.value.id}`);
   };
 
   return (

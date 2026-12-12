@@ -1,6 +1,8 @@
 "use client";
 
 import { Suspense, useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { recordPath } from "@/lib/nav-history";
 import { usePrefs } from "@/lib/prefs";
 import { Toaster } from "@/components/ui/toaster";
 import { GooseRegistryProvider } from "@/components/goose/goose-registry";
@@ -34,6 +36,15 @@ function ThemeSync() {
   return null;
 }
 
+/** จำลำดับหน้าที่ผู้ใช้เปิดในแอป เพื่อให้ปุ่มย้อนกลับของ TopBar พาออกจากหน้านี้จริง ๆ */
+function NavHistoryTracker() {
+  const pathname = usePathname();
+  useEffect(() => {
+    recordPath(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <GooseRegistryProvider>
@@ -44,6 +55,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       {/* ใช้ usePathname → ต้องอยู่ใน Suspense ไม่งั้นหน้าที่มี [id] build ไม่ผ่าน */}
       <Suspense fallback={null}>
+        <NavHistoryTracker />
         <EvolutionOverlay />
       </Suspense>
       <Toaster />

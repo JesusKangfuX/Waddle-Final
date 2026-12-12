@@ -98,7 +98,7 @@ export function GiftScreen() {
         anonymous: anonymous || undefined,
       },
     });
-    if (res.ok) router.push(`/tasks/${res.value.id}`);
+    if (res.ok) router.replace(`/tasks/${res.value.id}`);
   };
 
   return (
@@ -156,7 +156,14 @@ export function GiftScreen() {
           <Input id="gf-to" value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="ชื่อเล่นก็ได้" aria-invalid={Boolean(errors.recipient)} maxLength={40} />
         </Field>
         <Field label="ช่องทางติดต่อผู้รับ" htmlFor="gf-contact" error={errors.contact} hint="ใช้นัดส่งของ · คนรับงานเห็นหลังรับงานเท่านั้น">
-          <Input id="gf-contact" value={recipientContact} onChange={(e) => setRecipientContact(e.target.value)} placeholder="เช่น LINE ID หรือเบอร์โทร" aria-invalid={Boolean(errors.contact)} maxLength={60} />
+          <Input
+            id="gf-contact"
+            value={recipientContact}
+            onChange={(e) => setRecipientContact(e.target.value)}
+            placeholder="เช่น LINE ID หรือเบอร์โทร"
+            aria-invalid={Boolean(errors.contact)}
+            maxLength={60}
+          />
         </Field>
         <PickupPointPicker value={to} onChange={setTo} label="ส่งให้เพื่อนที่" />
         {errors.same ? (
@@ -176,7 +183,14 @@ export function GiftScreen() {
           </div>
           {timed ? (
             <Field label="วันเวลาที่อยากให้ถึง" htmlFor="gf-at" error={errors.at} hint="เช่น เซอร์ไพรส์ตอนเลิกเรียน · เผื่อเวลาให้คนรับงานอย่างน้อย 30 นาที">
-              <Input id="gf-at" type="datetime-local" value={at} min={today ? `${today}T00:00` : undefined} onChange={(e) => (setAt(e.target.value), setAtError(undefined))} aria-invalid={Boolean(errors.at)} />
+              <Input
+                id="gf-at"
+                type="datetime-local"
+                value={at}
+                min={today ? `${today}T00:00` : undefined}
+                onChange={(e) => (setAt(e.target.value), setAtError(undefined))}
+                aria-invalid={Boolean(errors.at)}
+              />
             </Field>
           ) : null}
         </fieldset>
@@ -190,12 +204,7 @@ export function GiftScreen() {
       </FormSection>
 
       <FormSection title="ค่าหิ้ว">
-        <RunnerFeeField
-          id="gf-fee"
-          fee={runner}
-          tried={tried}
-          basis={buy ? `ไปซื้อแล้วเอาไปส่ง ${baht(PRICING.gift.buy)}` : `หิ้วของที่คุณมีไปส่ง ${baht(PRICING.gift.have)}`}
-        />
+        <RunnerFeeField id="gf-fee" fee={runner} tried={tried} basis={buy ? `ไปซื้อแล้วเอาไปส่ง ${baht(PRICING.gift.buy)}` : `หิ้วของที่คุณมีไปส่ง ${baht(PRICING.gift.have)}`} />
       </FormSection>
 
       <Notice tone="info" title="หลังกดโพสต์">
@@ -209,13 +218,7 @@ export function GiftScreen() {
       <RuleAck id="gf-ack" checked={ack} onChange={setAck} error={errors.ack}>
         ของที่ฝากไม่ใช่สินค้าต้องห้าม และผู้รับยินยอมรับของ
       </RuleAck>
-      <FeeSummary
-        rows={[
-          ...(buy ? [["ค่าของ (งบสูงสุด)", itemPrice] as [string, number]] : []),
-          [buy ? "ค่าหิ้ว (ซื้อ + ส่ง)" : "ค่าหิ้ว", runner.row],
-        ]}
-        total={runner.total(itemPrice)}
-      />
+      <FeeSummary rows={[...(buy ? [["ค่าของ (งบสูงสุด)", itemPrice] as [string, number]] : []), [buy ? "ค่าหิ้ว (ซื้อ + ส่ง)" : "ค่าหิ้ว", runner.row]]} total={runner.total(itemPrice)} />
     </FlowPage>
   );
 }

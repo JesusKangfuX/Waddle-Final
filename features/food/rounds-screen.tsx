@@ -1,5 +1,6 @@
 "use client";
 
+import { nextOpenLabel, parseHours } from "@/lib/store-hours";
 import Link from "next/link";
 import { Clock, MapPin, Users } from "lucide-react";
 import { data, useQuery } from "@/lib/data";
@@ -20,6 +21,14 @@ export function RoundsScreen() {
   const { data: stores } = useQuery("stores:all", () => data.listStores("all"));
   const { data: users } = useQuery("users", () => data.listUsers());
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
+
+  // ทุกร้านในมอปิดอยู่ → ไม่ใช่ "คนรับงานจะรับเร็ว ๆ นี้" แต่บอกว่าร้านเปิดอีกครั้งเมื่อไร
+  const canteens = (stores ?? []).filter((s) => !s.ownerId);
+  const allClosed = canteens.length > 0 && canteens.every((s) => !s.isOpen);
+  const earliestOpen = canteens
+    .map((s) => ({ label: nextOpenLabel(s.openHours), open: parseHours(s.openHours)?.open ?? 9999 }))
+    .filter((x): x is { label: string; open: number } => Boolean(x.label))
+    .sort((a, b) => Number(a.label.includes("พรุ่งนี้")) - Number(b.label.includes("พรุ่งนี้")) || a.open - b.open)[0]?.label;
 
   return (
     <FlowPage
@@ -75,7 +84,11 @@ export function RoundsScreen() {
           );
         })
       ) : (
-        <EmptyState goose="empty" title="ยังไม่มีรอบที่เปิดอยู่" description="สั่งแบบปกติได้เลย คนรับงานจะรับงานเร็ว ๆ นี้" />
+        <EmptyState
+          goose="empty"
+          title="ยังไม่มีรอบที่เปิดอยู่"
+          description={allClosed ? (earliestOpen ? `ตอนนี้ร้านในมอปิดหมดแล้ว · ${earliestOpen}` : "ตอนนี้ร้านในมอปิดหมดแล้ว") : "สั่งแบบปกติได้เลย คนรับงานจะรับงานเร็ว ๆ นี้"}
+        />
       )}
     </FlowPage>
   );

@@ -164,7 +164,7 @@ export function FreelanceMenu({ id = "fl-menu", title, hint, className }: { id?:
                     )}
                     <span className="relative min-w-0">
                       <span className={cn("line-clamp-2 text-sm font-semibold leading-tight", t.photo ? "text-white" : "text-ink")}>{t.label}</span>
-                      <span className={cn("mt-0.5 block truncate text-[11px]", t.photo ? "text-white/85" : "text-ink-soft")}>{t.hint}</span>
+                      <span className={cn("mt-0.5 block truncate text-[11px]", t.photo ? "text-[rgb(255_255_255/0.85)]" : "text-ink-soft")}>{t.hint}</span>
                     </span>
                   </Link>
                 </li>
@@ -252,7 +252,7 @@ export function FreelancePopular({ id = "fl-popular", title, hint, className }: 
               )}
               <span className="relative min-w-0">
                 <span className={cn("line-clamp-2 text-sm font-semibold leading-tight", t.photo ? "text-white" : "text-ink")}>{t.label}</span>
-                <span className={cn("mt-0.5 block truncate text-[11px]", t.photo ? "text-white/85" : "text-ink-soft")}>{t.hint}</span>
+                <span className={cn("mt-0.5 block truncate text-[11px]", t.photo ? "text-[rgb(255_255_255/0.85)]" : "text-ink-soft")}>{t.hint}</span>
               </span>
             </Link>
           </li>

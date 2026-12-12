@@ -87,7 +87,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 74;
+export const DB_VERSION = 75;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -1290,7 +1290,7 @@ export function createSeed(now: number = Date.now()): DB {
 
   const wallet: WalletEntry[] = [
     { id: "w-5", taskId: "t-3004", label: "ฝากส่งเอกสารไปกองทะเบียน", amount: 30, kind: "release", at: ago(60 * 18) },
-    { id: "w-1", taskId: "t-3001", label: "ชาเย็นมดแดง · เงินที่ระบบถือไว้", amount: 88, kind: "hold", at: ago(1), reimburse: 80 },
+    { id: "w-1", taskId: "t-3001", label: "ชาเย็นมดแดง · เงินที่ระบบถือไว้", amount: 90, kind: "hold", at: ago(1), reimburse: 80 },
     { id: "w-2", taskId: "t-x5", label: "ส่งพัสดุให้ดีจริง", amount: 20, kind: "release", at: ago(60 * 26) },
     { id: "w-3", taskId: "t-x6", label: "ข้าวมันไก่ 2 กล่อง", amount: 12, kind: "release", at: ago(60 * 50) },
     { id: "w-4", taskId: "t-x7", label: "งานถูกยกเลิก (คืนคนฝาก)", amount: 10, kind: "refund", at: ago(60 * 72) },
@@ -1418,7 +1418,7 @@ export function createSeed(now: number = Date.now()): DB {
     stores,
     menu,
     rounds,
-    cart: { storeId: null, lines: [], pickupPointId: "pp-lecture", roundId: null },
+    cart: { storeId: null, lines: [], pickupPointId: "pp-lecture", roundId: null, fulfil: "runner" },
     credit: 250,
     creditLog: [{ id: "cr-seed", label: "เติมเงินครั้งแรก (ตัวอย่าง)", amount: 250, at: ago(60 * 48), bank: "K PLUS" }],
     favoriteStoreIds: [],

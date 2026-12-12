@@ -6,6 +6,7 @@ import type {
   DisputeResolution,
   AppNotification,
   Cart,
+  CartFulfil,
   CartLine,
   ChatMessage,
   ChatThread,
@@ -188,7 +189,7 @@ export type NewShopInput = {
   name: string;
   tagline: string;
   category: StoreCategory;
-  delivery: "pickup" | "runner";
+  delivery: "pickup" | "runner" | "both";
   pickupPointId: string;
   homemade: boolean;
   preorder: boolean;
@@ -270,6 +271,8 @@ export interface DataSource {
   updateCartQty(lineId: string, qty: number): Promise<void>;
   setCartPickup(pointId: string): Promise<void>;
   setCartRound(roundId: string | null): Promise<void>;
+  /** เลือกวิธีรับของ (ร้านนักศึกษา/ของในตลาด): นัดรับเอง หรือให้คนรับงานหิ้วส่ง (D-130) */
+  setCartFulfil(mode: CartFulfil): Promise<void>;
   clearCart(): Promise<void>;
   /** fee = ค่าหิ้วที่ผู้สั่งตั้งเอง (ออเดอร์ปกติ · 0 = ให้คนรับงานเสนอราคา) · สั่งรวมรอบใช้ส่วนแบ่งของรอบ · ร้านนักศึกษาแบบรับเอง = 0 */
   /** mode: หลายสถานที่ → "together" ไรเดอร์คนเดียว (ค่าหิ้ว × จำนวนสถานที่) · "split" แยกเป็นงานละสถานที่ (คืนงานแรก) */
@@ -302,7 +305,8 @@ export interface DataSource {
   openDispute(id: string, reason: DisputeReason, detail: string): Promise<void>;
   submitReview(id: string, rating: number, comment: string): Promise<void>;
   /** รีวิวร้านของออเดอร์นี้ (แยกจากรีวิวคนรับงาน) · โหมด supabase ยังไม่รองรับ */
-  submitStoreReview(taskId: string, rating: number, comment: string): Promise<void>;
+  /** storeId = ร้านที่รีวิว (ออเดอร์หลายร้าน) · ไม่ระบุ = ร้านหลักของออเดอร์ */
+  submitStoreReview(taskId: string, rating: number, comment: string, storeId?: string): Promise<void>;
   /** รีวิวของร้าน (ใหม่สุดก่อน) */
   listStoreReviews(storeId: string): Promise<Review[]>;
   /** DEMO: เลื่อนสถานะแทนอีกฝ่าย (ผู้ทดสอบมีบัญชีเดียว) */
@@ -416,7 +420,7 @@ export interface DataSource {
   // ร้านของนักศึกษา
   getMyShop(): Promise<Store | null>;
   createShop(input: NewShopInput): Promise<Store>;
-  updateShop(patch: Partial<Pick<Store, "isOpen" | "tagline" | "openHours" | "preorder">>): Promise<void>;
+  updateShop(patch: Partial<Pick<Store, "isOpen" | "tagline" | "openHours" | "preorder" | "delivery" | "pickupPointId">>): Promise<void>;
   addProduct(input: NewProductInput): Promise<void>;
   updateProduct(id: string, patch: Partial<Pick<MenuItem, "price" | "stock" | "name" | "description" | "soldOut">>): Promise<void>;
   removeProduct(id: string): Promise<void>;

@@ -30,10 +30,7 @@ function AdminNav({ pathname }: { pathname: string }) {
             key={n.href}
             href={n.href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold",
-              active ? "bg-orange-500 text-ink" : "text-white hover:bg-white/10",
-            )}
+            className={cn("inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold", active ? "bg-orange-500 text-ink" : "text-white hover:bg-[rgb(255_255_255/0.1)]")}
           >
             {n.label}
           </Link>
@@ -48,7 +45,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh bg-cream">
       <header className="sticky top-0 z-30 border-b border-line bg-ink text-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-          <Link href="/profile" aria-label="กลับแอป" className="grid size-11 place-items-center rounded-full border border-white/40">
+          <Link href="/profile" aria-label="กลับแอป" className="grid size-11 place-items-center rounded-full border border-[rgb(255_255_255/0.4)]">
             <ArrowLeft className="size-5" aria-hidden />
           </Link>
           <p className="flex-1 font-display text-lg font-bold">Waddle Admin</p>

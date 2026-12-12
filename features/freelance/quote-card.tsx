@@ -42,7 +42,9 @@ export function QuoteCard({ quote, canRespond, onAccept, isSeller = false, hasNe
           {STATUS[quote.status].label}
         </Badge>
       </div>
-      <p className="text-sm text-ink-soft" translate="no">{quote.scope}</p>
+      <p className="text-sm text-ink-soft" translate="no">
+        {quote.scope}
+      </p>
       {quote.meetAt ? (
         <p className="flex items-start gap-1.5 rounded-xl bg-sun-100 px-3 py-2 text-sm text-ink">
           <MapPin className="mt-0.5 size-4 shrink-0 text-sun-700" aria-hidden />
@@ -79,7 +81,7 @@ export function QuoteCard({ quote, canRespond, onAccept, isSeller = false, hasNe
       {canRespond && live ? (
         <p className="flex items-start gap-1.5 rounded-xl bg-sky-100 px-3 py-2 text-xs text-sky-700">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span>เงินจะพักที่ระบบกลางก่อน ยังไม่โอนให้ฟรีแลนซ์ จนกว่าคุณตรวจงานครบและกดอนุมัติ · ยกเลิกได้เงินคืนเต็มจำนวน</span>
+          <span>เงินจะพักที่ระบบกลางก่อน ยังไม่โอนให้ฟรีแลนซ์ จนกว่าคุณตรวจงานครบและกดอนุมัติ · ยกเลิกก่อนฟรีแลนซ์เริ่มงาน ได้เงินคืนเต็มจำนวน · หลังเริ่มงาน คืนตามงวดที่ยังไม่อนุมัติ</span>
         </p>
       ) : null}
       {canRespond && live ? (

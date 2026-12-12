@@ -26,6 +26,7 @@ import { TopBar } from "@/components/ui/top-bar";
 import { ResetDemoButton } from "@/components/ui/reset-demo";
 import { ShopOrders, type OrderFilter } from "./shop-orders";
 import { ShopOverview } from "./shop-overview";
+import { ShopSettingsCard, SHOP_DELIVERY_OPTIONS, type ShopDelivery } from "./shop-settings";
 import { ShopProducts } from "./shop-products";
 import { isOpenOrder } from "./shop-insights";
 
@@ -45,7 +46,7 @@ export function ShopNewScreen() {
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [category, setCategory] = useState<StoreCategory>("dessert");
-  const [delivery, setDelivery] = useState<"pickup" | "runner">("pickup");
+  const [delivery, setDelivery] = useState<ShopDelivery>("pickup");
   const [pointId, setPointId] = useState("pp-library");
   const [homemade, setHomemade] = useState(true);
   const [allergens, setAllergens] = useState("");
@@ -116,12 +117,13 @@ export function ShopNewScreen() {
         </fieldset>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-semibold">ลูกค้ารับของยังไง</legend>
-          <RadioGroup value={delivery} onValueChange={(v) => setDelivery(v as "pickup" | "runner")}>
-            <RadioRow id="dl-pickup" value="pickup" title="รับเองที่จุดนัดรับ" description="ไม่มีค่าส่ง · นัดเวลารับในแชท" />
-            <RadioRow id="dl-runner" value="runner" title="ให้คนรับงานส่ง" description="ลูกค้าจ่ายค่าหิ้ว · คนรับงานมารับของที่ร้าน" />
+          <RadioGroup value={delivery} onValueChange={(v) => setDelivery(v as ShopDelivery)}>
+            {SHOP_DELIVERY_OPTIONS.map((o) => (
+              <RadioRow key={o.value} id={`dl-${o.value}`} value={o.value} title={o.title} description={o.description} />
+            ))}
           </RadioGroup>
         </fieldset>
-        <PickupPointPicker id="shop-point" value={pointId} onChange={setPointId} label="จุดนัดรับของร้าน" />
+        <PickupPointPicker id="shop-point" value={pointId} onChange={setPointId} label="จุดนัดพบของร้าน (ที่ลูกค้ารับของ)" />
         <label htmlFor="sw-home" className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3">
           <span>
             <span className="block font-semibold">ของกินทำเอง (Homemade)</span>
@@ -244,8 +246,8 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
                     รับพรีออเดอร์
                   </Badge>
                 ) : null}
-                <Badge tone={shop.delivery === "pickup" ? "grass" : "orange"} size="sm">
-                  {shop.delivery === "pickup" ? "ลูกค้ารับเอง" : "คนรับงานส่ง"}
+                <Badge tone={shop.delivery === "pickup" ? "grass" : shop.delivery === "both" ? "sky" : "orange"} size="sm">
+                  {shop.delivery === "pickup" ? "ลูกค้ารับเอง" : shop.delivery === "both" ? "รับเอง/คนหิ้วส่ง" : "คนรับงานส่ง"}
                 </Badge>
                 <Badge tone={isHost ? "sun" : "neutral"} size="sm">
                   {isHost ? "เจ้าของร้าน" : "ผู้ช่วย"}
@@ -257,6 +259,7 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
             <span className="font-medium">{shop.isOpen ? "ร้านเปิดอยู่ รับออเดอร์" : "ร้านปิดชั่วคราว"}</span>
             <Switch id="shop-open" checked={shop.isOpen} onCheckedChange={(v) => update.mutate({ isOpen: v })} />
           </label>
+          {isHost ? <ShopSettingsCard shop={shop} /> : null}
           <Button asChild variant="secondary" size="sm">
             <Link href={`/food/${shop.id}`}>ดูหน้าร้านแบบที่ลูกค้าเห็น</Link>
           </Button>

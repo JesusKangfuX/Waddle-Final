@@ -15,6 +15,8 @@ export const MARKET_RPC: Record<string, RpcSpec> = {
   cart_update_qty: { where: "แก้จำนวนในตะกร้า" },
   cart_set_pickup: { where: "เลือกจุดรับ" },
   cart_set_round: { where: "เลือกรอบสั่งรวม" },
+  cart_set_fulfil: { where: "เลือกวิธีรับของ" },
+  cart_add_listing: { where: "ใส่ของจากตลาดลงตะกร้า" },
   cart_clear: { where: "ล้างตะกร้า" },
   checkout_cart: { where: "หมายเหตุถึงมด", texts: (a) => [str(a.p_note)] },
 

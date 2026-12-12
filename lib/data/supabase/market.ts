@@ -2,7 +2,7 @@
  * ส่วนอาหาร ตะกร้า ร้านของนักศึกษา ตลาด และค้นหา ของ DataSource (โหมด supabase) — fork D2
  *
  * marketPart มี: listPickupPoints, listStores, getStore, listMenu, getMenuItem, listRounds,
- *   getCart, addToCart, updateCartQty, setCartPickup, setCartRound, clearCart, checkoutCart,
+ *   getCart, addToCart, updateCartQty, setCartPickup, setCartRound, setCartFulfil, clearCart, checkoutCart,
  *   getMyShop, createShop, updateShop, addProduct, updateProduct, removeProduct, listShopOrders, simulateShopOrder,
  *   listListings, getListing, createListing, listMarketItems, search
  * ตัวโหลดที่ social.ts ใช้ร่วม: loadMarketSource, loadActivities
@@ -115,7 +115,10 @@ export async function loadActivities(filter?: { id?: string; category?: Activity
   const { data: parts } = await sb()
     .from("activity_participants")
     .select("activity_id, user_id, joined_at")
-    .in("activity_id", rows.map((r) => r.id))
+    .in(
+      "activity_id",
+      rows.map((r) => r.id),
+    )
     .order("joined_at", { ascending: true });
   const byActivity = new Map<string, string[]>();
   for (const p of (parts ?? []) as { activity_id: string; user_id: string }[]) {
@@ -126,7 +129,7 @@ export async function loadActivities(filter?: { id?: string; category?: Activity
   return rows.map((r) => mapActivity(r, byActivity.get(r.id) ?? []));
 }
 
-const emptyCart = (pickupPointId = DEFAULT_CART_POINT): Cart => ({ storeId: null, lines: [], pickupPointId, roundId: null });
+const emptyCart = (pickupPointId = DEFAULT_CART_POINT): Cart => ({ storeId: null, lines: [], pickupPointId, roundId: null, fulfil: "runner" });
 
 export const marketPart: Pick<
   DataSource,
@@ -142,6 +145,7 @@ export const marketPart: Pick<
   | "updateCartQty"
   | "setCartPickup"
   | "setCartRound"
+  | "setCartFulfil"
   | "clearCart"
   | "checkoutCart"
   | "getMyShop"
@@ -185,7 +189,12 @@ export const marketPart: Pick<
     const PAGE = 1000;
     const rows: MenuItemRow[] = [];
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await sb().from("menu_items").select("*").in("store_id", storeIds).order("id").range(from, from + PAGE - 1);
+      const { data, error } = await sb()
+        .from("menu_items")
+        .select("*")
+        .in("store_id", storeIds)
+        .order("id")
+        .range(from, from + PAGE - 1);
       if (error) fail("เมนู");
       rows.push(...((data ?? []) as MenuItemRow[]));
       if (!data || data.length < PAGE) break;
@@ -209,17 +218,38 @@ export const marketPart: Pick<
   async getCart(): Promise<Cart> {
     const uid = await currentUserId();
     if (!uid) return emptyCart();
-    const { data } = await sb().from("carts").select("store_id, lines, pickup_point_id, round_id").eq("user_id", uid).maybeSingle();
+    const { data } = await sb().from("carts").select("store_id, lines, pickup_point_id, round_id, fulfil").eq("user_id", uid).maybeSingle();
     if (!data) return emptyCart();
-    const r = data as { store_id: string | null; lines: CartLine[] | null; pickup_point_id: string | null; round_id: string | null };
+    const r = data as { store_id: string | null; lines: CartLine[] | null; pickup_point_id: string | null; round_id: string | null; fulfil: string | null };
+    const lines = Array.isArray(r.lines) ? r.lines : [];
+    // ตะกร้าของตลาดไม่มีร้านจริง (carts.store_id อ้างตาราง stores) → ใช้รหัสร้านเสมือน "seller:<id>" จากรายการในตะกร้า
     return {
-      storeId: r.store_id,
-      lines: Array.isArray(r.lines) ? r.lines : [],
+      storeId: r.store_id ?? (lines.some((l) => l.listingId) ? (lines[0]?.storeId ?? null) : null),
+      lines,
       pickupPointId: r.pickup_point_id ?? DEFAULT_CART_POINT,
       roundId: r.round_id,
+      fulfil: r.fulfil === "pickup" ? "pickup" : "runner",
     };
   },
   async addToCart(storeId, line, opts) {
+    // สินค้าจากตลาด (ประกาศนักศึกษา): ใส่ผ่าน cart_add_listing (1 ชิ้น/ประกาศ · ผสมกับตะกร้าอื่นต้องเริ่มใหม่)
+    if (line.listingId) {
+      const uid = await requireUserId();
+      const listing = await fetchListing(line.listingId);
+      if (!listing) throw new Error("ไม่พบสินค้านี้");
+      if (listing.sellerId === uid) throw new Error("สั่งซื้อสินค้าของตัวเองไม่ได้");
+      const res = await rpc<{ replacedStore?: boolean; split?: boolean } | null>("cart_add_listing", { p_listing: line.listingId, p_replace: Boolean(opts?.replace) });
+      return { replacedStore: Boolean(res?.replacedStore), split: Boolean(res?.split) };
+    }
+    // เช็กฝั่งหน้าจอไว้ก่อน (ฐานข้อมูลก็กันซ้ำที่ checkout_cart) — ซื้อของร้านตัวเองไม่ได้
+    const [uid, store, before] = await Promise.all([currentUserId(), fetchStore(storeId), marketPart.getCart()]);
+    if (store?.ownerId && store.ownerId === uid) throw new Error("สั่งซื้อสินค้าของตัวเองไม่ได้");
+    // ตะกร้าของตลาด + เมนูร้าน = ผสมกันไม่ได้ (cart_add ไม่รู้จักรายการของตลาด) → ถามก่อนล้าง
+    if (before.lines.some((l) => l.listingId)) {
+      if (!opts?.replace) return { replacedStore: false, split: true };
+      await rpc("cart_clear");
+    }
+    const fresh = before.lines.length === 0 || before.lines.some((l) => l.listingId);
     const res = await rpc<{ replacedStore?: boolean; split?: boolean } | null>("cart_add", {
       p_store: storeId,
       p_item: line.itemId,
@@ -228,6 +258,8 @@ export const marketPart: Pick<
       p_note: line.note ?? "",
       p_replace: Boolean(opts?.replace),
     });
+    // ตะกร้าใหม่ของร้านนักศึกษา: เริ่มที่นัดรับเอง (ร้านโรงอาหารเป็นคนหิ้ว = ค่าเริ่มต้นของคอลัมน์)
+    if ((fresh || res?.replacedStore) && store?.ownerId) await rpc("cart_set_fulfil", { p_mode: "pickup" });
     return { replacedStore: Boolean(res?.replacedStore), split: Boolean(res?.split) };
   },
   async updateCartQty(lineId, qty) {
@@ -238,6 +270,9 @@ export const marketPart: Pick<
   },
   async setCartRound(roundId) {
     await rpc("cart_set_round", { p_round: roundId });
+  },
+  async setCartFulfil(mode) {
+    await rpc("cart_set_fulfil", { p_mode: mode });
   },
   async clearCart() {
     await rpc("cart_clear");

@@ -86,7 +86,7 @@ export function LibraryScreen() {
       note: note.trim() || undefined,
       library: { date: new Date(`${date}T00:00:00`).toISOString(), startTime: start, holdMinutes: hold, seats, zone, needsPlug: plug || undefined },
     });
-    if (res.ok) router.push(`/tasks/${res.value.id}`);
+    if (res.ok) router.replace(`/tasks/${res.value.id}`);
   };
 
   return (
@@ -175,12 +175,7 @@ export function LibraryScreen() {
       </FormSection>
 
       <FormSection title="ค่าหิ้ว">
-        <RunnerFeeField
-          id="lb-fee"
-          fee={runner}
-          tried={tried}
-          basis={`ตามเวลาเฝ้าที่ ${PRICING.libraryHold.map((h) => `${holdText(h.minutes)} ${baht(h.fee)}`).join(" · ")}`}
-        />
+        <RunnerFeeField id="lb-fee" fee={runner} tried={tried} basis={`ตามเวลาเฝ้าที่ ${PRICING.libraryHold.map((h) => `${holdText(h.minutes)} ${baht(h.fee)}`).join(" · ")}`} />
       </FormSection>
 
       <Notice tone="info" title="หลังกดโพสต์">

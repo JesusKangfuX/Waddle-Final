@@ -48,7 +48,7 @@ export function PickupPointPicker({
             className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-ink outline-none hover:bg-ink/5 focus-visible:ring-4 focus-visible:ring-orange-500/30"
           >
             <MapPin className="size-[18px] shrink-0 fill-orange-100 text-orange-600" strokeWidth={2.4} aria-hidden />
-            <span className="truncate">{current?.name ?? "เลือกจุดนัดรับ"}</span>
+            <span className="truncate">{current?.name ?? (points ? "เลือกจุดนัดรับ" : "กำลังโหลด…")}</span>
             <ChevronDown className="size-4 shrink-0 text-orange-600" strokeWidth={2.6} aria-hidden />
           </button>
         ) : variant === "hero" ? (
@@ -64,7 +64,7 @@ export function PickupPointPicker({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold text-orange-700">{label}</span>
-              <span className="block truncate text-lg font-bold leading-snug text-ink">{current?.name ?? "เลือกจุดนัดรับ"}</span>
+              <span className="block truncate text-lg font-bold leading-snug text-ink">{current?.name ?? (points ? "เลือกจุดนัดรับ" : "กำลังโหลด…")}</span>
               {current ? (
                 <span className="block truncate text-sm text-ink-muted">
                   {current.area} · {current.hint}
@@ -87,7 +87,7 @@ export function PickupPointPicker({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-ink-muted">{label}</span>
-              <span className="block truncate font-semibold text-ink">{current?.name ?? "เลือกจุดนัดรับ"}</span>
+              <span className="block truncate font-semibold text-ink">{current?.name ?? (points ? "เลือกจุดนัดรับ" : "กำลังโหลด…")}</span>
             </span>
             <ChevronDown className="size-5 shrink-0 text-ink" aria-hidden />
           </button>

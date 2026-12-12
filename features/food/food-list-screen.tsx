@@ -8,6 +8,7 @@ import { ArtTile } from "@/components/ui/task-art";
 import { data, useQuery, type Canteen, type StoreCategory } from "@/lib/data";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { goBack } from "@/lib/nav-history";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
@@ -56,7 +57,7 @@ export function FoodListScreen() {
         <button
           type="button"
           aria-label="ย้อนกลับ"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+          onClick={() => goBack(router, "/")}
           className="press grid size-11 place-items-center rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
         >
           <ChevronLeft className="size-6" aria-hidden />
@@ -132,7 +133,7 @@ export function FoodListScreen() {
             ))}
           </div>
           <p className="text-sm text-ink-muted">
-            {place} · {shown.length} ร้าน
+            {place} · {loading && !all ? "กำลังโหลดร้าน…" : `${shown.length} ร้าน`}
             {!q && cur?.same ? <> · สั่งหลายร้านในที่เดียวกันรวมตะกร้า ค่าหิ้วครั้งเดียว</> : null}
           </p>
           {loading && !all ? (

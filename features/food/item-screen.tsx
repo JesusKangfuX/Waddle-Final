@@ -1,7 +1,9 @@
 "use client";
 
+import { usePageTitle } from "@/lib/use-page-title";
 import { say } from "@/lib/i18n/say";
-import { kindOfStore, menuKindOf, NOTE_PLACEHOLDER, QUICK_NOTES } from "@/lib/menu-kind";
+import { kindOfStore, menuKindOf, NOTE_PLACEHOLDER, quickNotesFor } from "@/lib/menu-kind";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Check, Flame, Package, TriangleAlert } from "lucide-react";
@@ -10,6 +12,7 @@ import { nextOpenLabel } from "@/lib/store-hours";
 import { baht } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { TONE_SOFT_BG } from "@/lib/services";
+import { useCapabilities } from "@/components/ui/access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -91,7 +94,7 @@ function ChipGroup({ group, selected, onToggle, error }: { group: MenuOptionGrou
               )}
             >
               {o.name}
-              {o.price ? <span className={cn("ml-1.5 text-xs font-medium", on ? "text-white/75" : "text-ink-muted")}>+{baht(o.price)}</span> : null}
+              {o.price ? <span className={cn("ml-1.5 text-xs font-medium", on ? "text-[rgb(255_255_255/0.75)]" : "text-ink-muted")}>+{baht(o.price)}</span> : null}
             </button>
           );
         })}
@@ -115,6 +118,7 @@ export function ItemScreen() {
   const { data: item, loading } = useQuery(`item:${itemId}`, () => data.getMenuItem(itemId));
   const { data: store } = useQuery(`store:${storeId}`, () => data.getStore(storeId));
   const { data: cart } = useQuery("cart", () => data.getCart());
+  const { me } = useCapabilities();
   const { data: cartStore } = useQuery(cart?.storeId && cart.storeId !== storeId ? `store:${cart.storeId}` : null, () => data.getStore(cart?.storeId ?? ""));
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
@@ -125,6 +129,7 @@ export function ItemScreen() {
   const [extras, setExtras] = useState<string[]>([]);
   const add = useMutation(data.addToCart);
 
+  usePageTitle(item?.name);
   if (loading && !item) return <PageSkeleton />;
   if (!item || item.storeId !== storeId) return <EmptyState goose="error" title="ไม่พบเมนูนี้" />;
 
@@ -137,7 +142,7 @@ export function ItemScreen() {
   // ของเพิ่มจากปุ่มสั่งพิเศษที่คิดเงิน → นับเป็นตัวเลือกของรายการ (ราคาเพิ่มต่อชิ้น)
   const extraOptions: CartLineOption[] = item.custom
     ? []
-    : QUICK_NOTES[menuKindOf(item.name, item.art, item.section)]
+    : quickNotesFor(item.name, menuKindOf(item.name, item.art, item.section), item.optionGroups)
         .filter((c) => c.price && extras.includes(c.label))
         .map((c) => ({ groupId: "extra", optionId: c.label, name: c.label, price: c.price ?? 0 }));
   const allOptions = [...options, ...extraOptions];
@@ -158,6 +163,8 @@ export function ItemScreen() {
   // ปุ่มลัด/ตัวอย่างข้อความให้ตรงกับประเภทเมนู (เครื่องดื่มไม่ควรเจอ “ไม่ใส่ผัก”)
   const kind = item.custom && store ? kindOfStore(store.category) : menuKindOf(item.name, item.art, item.section);
   const shop = Boolean(store?.ownerId);
+  // ของในร้านตัวเอง: สั่งเองไม่ได้ (ปุ่มสั่งซ่อน · แสดงทางไปจัดการร้านแทน)
+  const mine = Boolean(store?.ownerId && me && store.ownerId === me.id);
   const unavailable = item.soldOut || (store ? !store.isOpen : false);
   const maxQty = Math.max(1, Math.min(20, item.stock ?? 20));
   // ร้านในศูนย์อาหารเดียวกันรวมตะกร้าได้ · คนละที่ = แยกออเดอร์ ไรเดอร์คนละคน → ป๊อปอัปแจ้งก่อน (D-114)
@@ -216,7 +223,7 @@ export function ItemScreen() {
               <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
                 <span className="inline-flex items-center gap-1 rounded-full bg-cream-deep px-2.5 py-1 text-ink-soft">
                   <Package className="size-3.5" aria-hidden />
-                  {store?.delivery === "pickup" ? "รับเองที่จุดนัด" : "มีคนหิ้วส่ง"}
+                  {store?.delivery === "pickup" ? "รับเองที่จุดนัด" : store?.delivery === "both" ? "รับเองหรือมีคนหิ้วส่ง" : "มีคนหิ้วส่ง"}
                 </span>
                 {store?.homemade ? <span className="rounded-full bg-sun-100 px-2.5 py-1 text-sun-800">ทำเอง</span> : null}
                 {store?.preorder ? <span className="rounded-full bg-sky-100 px-2.5 py-1 text-sky-800">รับพรีออเดอร์</span> : null}
@@ -293,7 +300,7 @@ export function ItemScreen() {
         ) : (
           <Field label="รายละเอียดเพิ่มเติม / สั่งพิเศษ" htmlFor="item-note" optional hint="บอกร้านได้เลย ร้านจะเห็นพร้อมออเดอร์">
             <div role="group" aria-label="ตัวเลือกสั่งพิเศษ" className="mb-2 flex flex-wrap gap-2">
-              {QUICK_NOTES[kind].map((c) => {
+              {quickNotesFor(item.name, kind, item.optionGroups).map((c) => {
                 const paid = Boolean(c.price);
                 const text = say(c.label);
                 const on = paid ? extras.includes(c.label) : note.split(" · ").some((x) => x.trim() === text || x.trim() === c.label);
@@ -325,12 +332,21 @@ export function ItemScreen() {
           </Field>
         )}
       </div>
-      <StickyAction className="flex items-center gap-3">
-        <QtyStepper value={Math.min(qty, maxQty)} onChange={setQty} max={maxQty} />
-        <Button size="lg" className="flex-1" onClick={submit} loading={add.pending} disabled={unavailable}>
-          {item.soldOut ? "เมนูนี้หมดแล้ว" : unavailable ? `ร้านปิดอยู่ · ${nextOpenLabel(store?.openHours) ?? `เปิด ${store?.openHours ?? ""}`}` : `ใส่ตะกร้า · ${baht(unit * Math.min(qty, maxQty))}`}
-        </Button>
-      </StickyAction>
+      {mine ? (
+        <StickyAction className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm font-medium text-ink-soft">สินค้าของร้านคุณ · ลูกค้าเห็นปุ่มสั่งตรงนี้</p>
+          <Button asChild variant="secondary" size="lg" className="shrink-0">
+            <Link href="/shop/manage">จัดการร้าน</Link>
+          </Button>
+        </StickyAction>
+      ) : (
+        <StickyAction className="flex items-center gap-3">
+          <QtyStepper value={Math.min(qty, maxQty)} onChange={setQty} max={maxQty} />
+          <Button size="lg" className="flex-1" onClick={submit} loading={add.pending} disabled={unavailable}>
+            {item.soldOut ? "เมนูนี้หมดแล้ว" : unavailable ? `ร้านปิดอยู่ · ${nextOpenLabel(store?.openHours) ?? `เปิด ${store?.openHours ?? ""}`}` : `ใส่ตะกร้า · ${baht(unit * Math.min(qty, maxQty))}`}
+          </Button>
+        </StickyAction>
+      )}
       <ConfirmDialog
         open={confirmReplace}
         onOpenChange={setConfirmReplace}

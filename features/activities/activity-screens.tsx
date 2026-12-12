@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
@@ -73,20 +74,13 @@ function startsIn(iso: string): string | null {
   return null;
 }
 
-type DayGroup = "วันนี้" | "พรุ่งนี้" | "สัปดาห์นี้" | "ถัดไป" | "ผ่านมาแล้ว";
-const GROUP_ORDER: DayGroup[] = ["วันนี้", "พรุ่งนี้", "สัปดาห์นี้", "ถัดไป", "ผ่านมาแล้ว"];
-
-function dayGroupOf(iso: string): DayGroup {
-  const now = new Date();
-  const d = new Date(iso);
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const diff = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start) / 86400000);
-  if (diff < 0) return "ผ่านมาแล้ว";
-  if (diff === 0) return "วันนี้";
-  if (diff === 1) return "พรุ่งนี้";
-  if (diff <= 7) return "สัปดาห์นี้";
-  return "ถัดไป";
+/** จบแล้วหรือยัง: ค่ายนับเป็นวัน อย่างอื่นนับ 2 ชม. จากเวลาเริ่ม */
+function hasEnded(a: Activity): boolean {
+  const span = a.days ? a.days * 24 * 3600_000 : 2 * 3600_000;
+  return new Date(a.startAt).getTime() + span < Date.now();
 }
+
+const byStart = (x: Activity, y: Activity) => new Date(x.startAt).getTime() - new Date(y.startAt).getTime();
 
 /** ดาวน์โหลดไฟล์ .ics ของกิจกรรมนี้ (สร้างในเครื่อง) */
 function addToCalendar(a: Activity) {
@@ -229,7 +223,6 @@ function ActivityCard({
 export function ActivitiesScreen() {
   const [cat, setCat] = useState<ActivityCategory | "all">("all");
   const [mineOnly, setMineOnly] = useState(false);
-  const [seat, setSeat] = useState<"all" | "open" | "full">("all");
   const [catOpen, setCatOpen] = useState(false);
   const [sort, setSort] = useState<"soon" | "seats">("soon");
   const { data: activities, loading } = useQuery("activities:all", () => data.listActivities("all"));
@@ -241,17 +234,18 @@ export function ActivitiesScreen() {
 
   const isFull = (x: Activity) => x.participantIds.length >= x.capacity;
   const isMine = (x: Activity) => Boolean(me && (x.hostId === me.id || x.participantIds.includes(me.id)));
-  const upcoming = (activities ?? []).filter((x) => dayGroupOf(x.startAt) !== "ผ่านมาแล้ว");
-  const shown = upcoming
+  const upcoming = (activities ?? []).filter((x) => !hasEnded(x));
+  // เต็มแล้วซ่อนจากรายการหลัก (ยกเว้นกิจกรรมของฉัน)
+  const visible = upcoming.filter((x) => isMine(x) || !isFull(x));
+  const matches = visible
     .filter((x) => cat === "all" || x.category === cat)
-    .filter((x) => !mineOnly || isMine(x))
-    .filter((x) => seat === "all" || (seat === "full") === isFull(x))
-    .filter((x) => !q || [x.title, x.description, x.place, activityCategory(x.category).label].some((t) => t.toLowerCase().includes(q)))
-    .sort((x, y) => (sort === "seats" ? y.capacity - y.participantIds.length - (x.capacity - x.participantIds.length) : new Date(x.startAt).getTime() - new Date(y.startAt).getTime()));
-  const filterCount = (seat !== "all" ? 1 : 0) + (mineOnly ? 1 : 0);
-  const myNext = upcoming.filter(isMine).sort((x, y) => new Date(x.startAt).getTime() - new Date(y.startAt).getTime())[0];
-  const counts = (k: ActivityCategory) => upcoming.filter((x) => x.category === k).length;
-  const groups = sort === "soon" ? GROUP_ORDER.map((g) => ({ g, list: shown.filter((x) => dayGroupOf(x.startAt) === g) })).filter((x) => x.list.length) : [{ g: null, list: shown }];
+    .filter((x) => !q || [x.title, x.description, x.place, activityCategory(x.category).label].some((t) => t.toLowerCase().includes(q)));
+  const mineList = matches.filter(isMine).sort(byStart);
+  const others = mineOnly ? [] : matches.filter((x) => !isMine(x)).sort((x, y) => (sort === "seats" ? y.capacity - y.participantIds.length - (x.capacity - x.participantIds.length) : byStart(x, y)));
+  const shownCount = mineList.length + others.length;
+  const filterCount = mineOnly ? 1 : 0;
+  const myNext = upcoming.filter(isMine).sort(byStart)[0];
+  const counts = (k: ActivityCategory) => visible.filter((x) => x.category === k).length;
 
   const doJoin = async (a: Activity) => {
     if ((await join.mutate(a.id)).ok) toast("เข้าร่วมแล้ว · สร้างแชทกลุ่มให้แล้ว เจอกันนะ", "success");
@@ -276,13 +270,13 @@ export function ActivitiesScreen() {
           href={`/activities/${myNext.id}`}
           className="press flex items-center gap-3 rounded-[22px] bg-gradient-to-br from-orange-500 to-orange-400 p-3.5 text-white shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/40"
         >
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/25">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[rgb(255_255_255/0.25)]">
             <ArtGlyph emoji={activityCategory(myNext.category).emoji} className="text-[26px]" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold text-white/85">กิจกรรมถัดไปของฉัน{startsIn(myNext.startAt) ? ` · ${startsIn(myNext.startAt)}` : ""}</span>
+            <span className="block text-xs font-semibold text-[rgb(255_255_255/0.85)]">กิจกรรมถัดไปของฉัน{startsIn(myNext.startAt) ? ` · ${startsIn(myNext.startAt)}` : ""}</span>
             <span className="block truncate text-base font-bold">{myNext.title}</span>
-            <span className="block truncate text-xs text-white/85">
+            <span className="block truncate text-xs text-[rgb(255_255_255/0.85)]">
               {dateTime(myNext.startAt)} · {myNext.place}
             </span>
           </span>
@@ -324,7 +318,7 @@ export function ActivitiesScreen() {
 
       <div role="radiogroup" aria-label="หมวดกิจกรรม" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         <Chip role="radio" selected={cat === "all"} onClick={() => setCat("all")} className="h-8 shrink-0 px-3 text-[13px]">
-          ทั้งหมด {upcoming.length}
+          ทั้งหมด {visible.length}
         </Chip>
         {ACTIVITY_CATEGORIES.map((c) => (
           <Chip key={c.key} role="radio" selected={cat === c.key} onClick={() => setCat(c.key)} icon={<ArtGlyph emoji={c.emoji} />} className="h-8 shrink-0 px-3 text-[13px]">
@@ -336,11 +330,6 @@ export function ActivitiesScreen() {
       <div className="flex items-center gap-2">
         {filterCount ? (
           <div role="group" aria-label="ตัวกรองที่ใช้อยู่" className="no-scrollbar -mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1">
-            {seat !== "all" ? (
-              <Chip selected className="h-8 shrink-0 px-3 text-sm" icon={<X />} onClick={() => setSeat("all")}>
-                {seat === "open" ? "ยังไม่เต็ม" : "เต็มแล้ว"}
-              </Chip>
-            ) : null}
             {mineOnly ? (
               <Chip selected className="h-8 shrink-0 px-3 text-sm" icon={<X />} onClick={() => setMineOnly(false)}>
                 ของฉัน
@@ -348,7 +337,7 @@ export function ActivitiesScreen() {
             ) : null}
           </div>
         ) : (
-          <span className="flex-1 text-xs text-ink-muted">{shown.length} กิจกรรม</span>
+          <span className="flex-1 text-xs text-ink-muted">{shownCount} กิจกรรม</span>
         )}
         <span className="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
           <ArrowDownUp className="size-3.5" aria-hidden />
@@ -363,21 +352,7 @@ export function ActivitiesScreen() {
           <div className="flex flex-col gap-4 px-1 pb-2">
             <div>
               <SheetTitle>คัดกรองกิจกรรม</SheetTitle>
-              <SheetDescription>เลือกสถานะที่นั่งและกิจกรรมที่อยากเห็น</SheetDescription>
-            </div>
-            <div className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-ink">สถานะที่นั่ง</p>
-              <div role="radiogroup" aria-label="สถานะที่นั่ง" className="flex flex-wrap gap-2">
-                <Chip role="radio" selected={seat === "all"} onClick={() => setSeat("all")}>
-                  ทั้งหมด
-                </Chip>
-                <Chip role="radio" selected={seat === "open"} onClick={() => setSeat("open")}>
-                  ยังไม่เต็ม
-                </Chip>
-                <Chip role="radio" selected={seat === "full"} onClick={() => setSeat("full")}>
-                  เต็มแล้ว
-                </Chip>
-              </div>
+              <SheetDescription>เลือกกิจกรรมที่อยากเห็น</SheetDescription>
             </div>
             <div className="flex flex-col gap-2">
               <p className="text-sm font-semibold text-ink">อื่นๆ</p>
@@ -388,11 +363,11 @@ export function ActivitiesScreen() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="secondary" className="flex-1" disabled={!filterCount} onClick={() => (setSeat("all"), setMineOnly(false))}>
+              <Button type="button" variant="secondary" className="flex-1" disabled={!filterCount} onClick={() => setMineOnly(false)}>
                 ล้างตัวกรอง
               </Button>
               <Button type="button" className="flex-1" onClick={() => setCatOpen(false)}>
-                ดู {shown.length} กิจกรรม
+                ดู {shownCount} กิจกรรม
               </Button>
             </div>
           </div>
@@ -400,16 +375,26 @@ export function ActivitiesScreen() {
       </Sheet>
       {loading && !activities ? (
         <ListSkeleton rows={3} />
-      ) : shown.length > 0 ? (
+      ) : shownCount > 0 ? (
         <div className="flex flex-col gap-3">
-          {groups.map(({ g, list }) => (
-            <section key={g ?? "all"} aria-label={g ?? "กิจกรรมทั้งหมด"} className="flex flex-col gap-2">
-              {g ? <h2 className="text-sm font-bold text-ink-soft">{g}</h2> : null}
-              {list.map((a) => (
+          {mineList.length > 0 ? (
+            <section aria-labelledby="my-activities" className="flex flex-col gap-2">
+              <h2 id="my-activities" className="text-sm font-bold text-ink-soft">
+                กิจกรรมของฉัน
+              </h2>
+              {mineList.map((a) => (
                 <ActivityCard key={a.id} a={a} me={me ?? undefined} users={users} onJoin={doJoin} joining={join.pending} />
               ))}
             </section>
-          ))}
+          ) : null}
+          {others.length > 0 ? (
+            <section aria-label="กิจกรรมทั้งหมด" className="flex flex-col gap-2">
+              {mineList.length > 0 ? <h2 className="text-sm font-bold text-ink-soft">กิจกรรมทั้งหมด</h2> : null}
+              {others.map((a) => (
+                <ActivityCard key={a.id} a={a} me={me ?? undefined} users={users} onJoin={doJoin} joining={join.pending} />
+              ))}
+            </section>
+          ) : null}
         </div>
       ) : (
         <EmptyState
@@ -434,6 +419,7 @@ export function ActivityScreen() {
   // ห้องแชทกลุ่มของกิจกรรม — มีเฉพาะผู้ชวนและคนที่เข้าร่วมแล้ว (key ตามรายชื่อสมาชิก จะดึงใหม่เมื่อเข้า/ออก)
   const { data: chatId } = useQuery(me && a ? `activity-chat:${id}:${me.id}:${a.participantIds.join(",")}` : null, () => data.getActivityChat(id));
 
+  usePageTitle(a?.title);
   if (loading && !a) return <PageSkeleton />;
   if (!a) return <EmptyState goose="error" title="ไม่พบกิจกรรมนี้" />;
   const cat = activityCategory(a.category);

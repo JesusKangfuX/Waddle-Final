@@ -63,7 +63,10 @@ function CustomerPanel() {
   // เงินเข้ามี 2 แบบ: เติมเงิน (มีธนาคาร) กับคืนเงินจากงานที่ยกเลิก (ไม่มีธนาคาร) → คืนเงินหักออกจากค่าใช้จ่าย ไม่นับเป็นเติมเงิน
   const spentRows = (log ?? []).filter((l) => l.amount < 0 || !l.bank);
   const topRows = (log ?? []).filter((l) => l.amount > 0 && l.bank);
-  const spent = Math.max(0, spentRows.reduce((s, l) => s - l.amount, 0));
+  const spent = Math.max(
+    0,
+    spentRows.reduce((s, l) => s - l.amount, 0),
+  );
   const topped = topRows.reduce((s, l) => s + l.amount, 0);
   const rows = view === "spent" ? spentRows : topRows;
   return (
@@ -167,7 +170,7 @@ function ShopPanel() {
       <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-6 text-center shadow-soft">
         <StoreIcon className="size-8 text-orange-600" aria-hidden />
         <p className="font-semibold">ยังไม่มีร้านค้า</p>
-        <p className="text-sm text-ink-muted">เปิดร้านแล้วคุณจะเป็น Host (เจ้าของธุรกิจ) และชวนเพื่อนมาช่วยดูแลได้</p>
+        <p className="text-sm text-ink-muted">เปิดร้านแล้วคุณจะเป็นเจ้าของร้าน และชวนเพื่อนมาช่วยดูแลได้</p>
         <Button asChild>
           <Link href="/shop/new">เปิดร้าน</Link>
         </Button>
@@ -193,12 +196,12 @@ function ShopPanel() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{shop.name}</span>
-          <span className="block text-xs text-ink-muted">{isHost ? "คุณคือ Host (เจ้าของร้าน)" : "คุณเป็นผู้ช่วยดูแลร้าน"}</span>
+          <span className="block text-xs text-ink-muted">{isHost ? "คุณเป็นเจ้าของร้าน" : "คุณเป็นผู้ช่วยดูแลร้าน"}</span>
         </span>
       </Card>
       <Card tone="sun" className="flex flex-col gap-3 p-4">
         <div>
-          <p className="text-sm text-ink-soft">รายได้ร้านที่ถอนได้ (เข้า Host เท่านั้น)</p>
+          <p className="text-sm text-ink-soft">รายได้ร้านที่ถอนได้ (ถอนได้เฉพาะเจ้าของร้าน)</p>
           <p className="font-display text-4xl font-bold" data-testid="shop-available">
             {baht(available)}
           </p>
@@ -212,7 +215,7 @@ function ShopPanel() {
             ถอนเงินร้าน
           </Button>
         ) : (
-          <p className="rounded-xl bg-white/70 p-2.5 text-sm text-ink-soft">ผู้ช่วยถอนเงินไม่ได้ — เงินร้านเข้าบัญชี Host แล้วเคลียร์กันเองภายในทีม</p>
+          <p className="rounded-xl bg-white/70 p-2.5 text-sm text-ink-soft">ผู้ช่วยถอนเงินไม่ได้ — เงินร้านเข้าบัญชีเจ้าของร้านแล้วเคลียร์กันเองภายในทีม</p>
         )}
       </Card>
       <dl className="grid grid-cols-4 gap-2 text-center">
@@ -234,8 +237,8 @@ function ShopPanel() {
         <ul className="divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white">
           <li className="flex items-center gap-3 p-3">
             <Crown className="size-5 text-sun-700" aria-hidden />
-            <span className="min-w-0 flex-1 font-semibold">{host?.name ?? "Host"}</span>
-            <span className="rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold">Host</span>
+            <span className="min-w-0 flex-1 font-semibold">{host?.name ?? "เจ้าของร้าน"}</span>
+            <span className="rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold">เจ้าของร้าน</span>
           </li>
           {staff.map((u) => (
             <li key={u.id} className="flex items-center gap-3 p-3">
@@ -275,7 +278,7 @@ function ShopPanel() {
           </div>
         ) : null}
       </section>
-      <WithdrawSheet scope="shop" available={available} open={open} onOpenChange={setOpen} target={`Host (${host?.name ?? "เจ้าของร้าน"})`} />
+      <WithdrawSheet scope="shop" available={available} open={open} onOpenChange={setOpen} target={host?.name ? `เจ้าของร้าน (${host.name})` : "เจ้าของร้าน"} />
     </>
   );
 }

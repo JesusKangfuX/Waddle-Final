@@ -39,7 +39,7 @@ export function WithdrawSheet({ scope, available, open, onOpenChange, target }: 
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent>
         <SheetTitle>ถอนเงิน</SheetTitle>
-        <SheetDescription>{`ถอนได้สูงสุด ${baht(available)} · เข้าบัญชี${target} · ขั้นต่ำ ${baht(WITHDRAW_MIN)} · จำลอง (DEMO) ไม่โอนเงินจริง`}</SheetDescription>
+        <SheetDescription>{`ถอนได้สูงสุด ${baht(available)} · เข้าบัญชี ${target} · ขั้นต่ำ ${baht(WITHDRAW_MIN)} · จำลอง (DEMO) ไม่โอนเงินจริง`}</SheetDescription>
         <div className="flex flex-col gap-4 py-4">
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink">
             จำนวนเงินที่ถอน
@@ -73,7 +73,10 @@ export function WithdrawSheet({ scope, available, open, onOpenChange, target }: 
           </div>
           <div role="radiogroup" aria-label="ถอนเข้าบัญชี" className="flex flex-col gap-2">
             <p className="text-sm font-semibold text-ink">ถอนเข้าบัญชี</p>
-            {[{ id: "WADDLE_WALLET", label: "ใช้จ่ายในแอป (กระเป๋า Waddle)", dot: "bg-orange-600" }, ...BANKS.slice(0, 3)].map((b) => (
+            {[
+              { id: "WADDLE_WALLET", label: "ใช้จ่ายในแอป (กระเป๋า Waddle)", dot: "bg-orange-600", acct: "" },
+              ...BANKS.slice(0, 3).map((x, i) => ({ ...x, acct: `xxx-x-x${1234 + i * 111}-x (ตัวอย่าง)` })),
+            ].map((b) => (
               <button
                 key={b.id}
                 type="button"
@@ -86,7 +89,10 @@ export function WithdrawSheet({ scope, available, open, onOpenChange, target }: 
                 )}
               >
                 <span aria-hidden className={cn("size-3 shrink-0 rounded-full", b.dot)} />
-                <span className="min-w-0 flex-1">{b.label}</span>
+                <span className="min-w-0 flex-1">
+                  {b.label}
+                  {b.acct ? <span className="block text-xs font-normal text-ink-muted">{b.acct}</span> : null}
+                </span>
                 {bank === b.id ? <Check className="size-5 text-orange-700" aria-hidden /> : null}
               </button>
             ))}
@@ -122,6 +128,8 @@ export function WorkWallet() {
   const { loading, entries, work, sum, riderPayouts, available, taskOf } = useWorkMoney();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"in" | "hold" | "out">("in");
+  // เงินยังโหลดไม่เสร็จ: ไม่โชว์ ฿0 (คนรับงานจะนึกว่าเงินหาย)
+  if (loading) return <ListSkeleton rows={4} />;
 
   const rows: Record<typeof tab, Row[]> = {
     in: work
@@ -129,15 +137,15 @@ export function WorkWallet() {
       .map((e) => ({
         id: e.id,
         title: entryTitle(e),
-        sub: `${entryParts(e, taskOf(e.taskId)) || "รายได้"} · ${timeAgo(e.at)}${e.kind === "refund" ? ` · ${refundTo(e, taskOf(e.taskId))}` : ""}`,
+        sub: e.kind === "refund" ? `${refundTo(e, taskOf(e.taskId))} · ไม่นับเป็นรายได้ · ${timeAgo(e.at)}` : `${entryParts(e, taskOf(e.taskId)) || "รายได้"} · ${timeAgo(e.at)}`,
         amount: e.amount,
         kind: e.kind === "refund" ? "refund" : "in",
       })),
     hold: work.filter((e) => e.kind === "hold").map((e) => ({ id: e.id, title: entryTitle(e), sub: `รอลูกค้ายืนยัน · ${timeAgo(e.at)}`, amount: e.amount, kind: "hold" })),
-    out: riderPayouts.map((p) => ({ id: p.id, title: `ถอนเข้า ${p.bank}`, sub: timeAgo(p.at), amount: p.amount, kind: "out" })),
+    out: riderPayouts.map((p) => ({ id: p.id, title: `ถอนเข้า ${p.bank === "WADDLE_WALLET" ? "กระเป๋า Waddle" : p.bank}`, sub: timeAgo(p.at), amount: p.amount, kind: "out" })),
   };
   const tabs = [
-    { key: "in" as const, label: "เงินเข้า", n: rows.in.length },
+    { key: "in" as const, label: "เงินเข้า", n: rows.in.filter((x) => x.kind === "in").length },
     { key: "hold" as const, label: "ระบบถือไว้", n: rows.hold.length },
     { key: "out" as const, label: "ถอนแล้ว", n: rows.out.length },
   ];

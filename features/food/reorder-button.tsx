@@ -14,7 +14,7 @@ export function canReorder(task: Task): boolean {
 
 /**
  * สั่งเหมือนเดิม — ใส่เมนูเดิมจากออเดอร์นี้ลงตะกร้าใหม่ (ล้างตะกร้าเดิม) แล้วไปหน้าตะกร้า
- * จับเมนูจากชื่อ · ตัวเลือกเสริมเดิมไม่ได้เก็บไว้ในออเดอร์ จึงใส่เป็นเมนูพื้นฐาน · เมนูที่หมด/ไม่มีแล้วข้ามไปและบอกผู้ใช้
+ * จับเมนูจากชื่อ · ตัวเลือกเสริมคืนให้เท่าที่ยังมีในเมนู · เมนูที่หมด/ไม่มีแล้วข้ามไปและบอกผู้ใช้ (ออเดอร์หลายร้านใส่ครบทุกร้าน)
  */
 export function ReorderButton({ task, size = "lg", className }: { task: Task; size?: "sm" | "lg"; className?: string }) {
   const router = useRouter();
@@ -25,31 +25,69 @@ export function ReorderButton({ task, size = "lg", className }: { task: Task; si
   const run = async () => {
     setBusy(true);
     try {
-      const store = await data.getStore(storeId);
-      if (!store) throw new Error("ไม่พบร้านนี้แล้ว");
-      const menu = await data.listMenu(storeId);
-      const found = task.items.map((it) => ({ it, m: menu.find((x) => x.name === it.name) ?? menu.find((x) => it.name.startsWith(x.name)) }));
+      // ออเดอร์หลายร้าน: แยกรายการตามร้าน (ออเดอร์ใหม่เก็บ storeId ไว้ในรายการ · ออเดอร์เก่าอ่านจากชื่อร้านในวงเล็บหน้ารายละเอียด)
+      const allStores = await data.listStores("all");
+      const storeOf = (it: Task["items"][number]) => {
+        if (it.storeId) return allStores.find((x) => x.id === it.storeId);
+        const m = /^\(([^)]+)\)/.exec(it.detail ?? "");
+        return (m && allStores.find((x) => x.name === m[1])) || allStores.find((x) => x.id === storeId);
+      };
+      const menus = new Map<string, Awaited<ReturnType<typeof data.listMenu>>>();
+      const found: { it: Task["items"][number]; st: NonNullable<ReturnType<typeof storeOf>>; m?: Awaited<ReturnType<typeof data.listMenu>>[number] }[] = [];
+      for (const it of task.items) {
+        const st = storeOf(it);
+        if (!st) continue;
+        if (!menus.has(st.id)) menus.set(st.id, await data.listMenu(st.id));
+        const menu = menus.get(st.id) ?? [];
+        found.push({ it, st, m: menu.find((x) => x.name === it.name) ?? menu.find((x) => it.name.startsWith(x.name)) });
+      }
       const ok = found.filter((f) => f.m && !f.m.soldOut);
-      const missing = found.length - ok.length;
       if (!ok.length) throw new Error("เมนูในออเดอร์นี้หมดหรือไม่มีแล้ว");
       await data.clearCart();
-      for (const { it, m } of ok) {
+      let optionsLost = false;
+      let added = 0;
+      for (const { it, st, m } of ok) {
         if (!m) continue;
-        await data.addToCart(storeId, {
-          itemId: m.id,
-          storeId,
-          storeName: store.name,
-          name: m.name,
-          art: store.category,
-          photo: m.photo,
-          basePrice: m.price,
-          options: [],
-          qty: it.qty,
-          note: it.detail ?? "",
+        // ตัวเลือกเสริมเดิม: จับจากชื่อในเมนูปัจจุบัน · ตัวที่หาไม่เจอต้องเลือกใหม่
+        const options = (it.options ?? []).flatMap((o) => {
+          for (const g of m.optionGroups) {
+            const hit = g.options.find((x) => x.name === o.name);
+            if (hit) return [{ groupId: g.id, optionId: hit.id, name: hit.name, price: hit.price }];
+          }
+          optionsLost = true;
+          return [];
         });
+        // ออเดอร์เก่าไม่ได้เก็บ note แยก: ตัดชื่อร้านในวงเล็บหน้ารายละเอียดออก ไม่ให้ซ้ำในใบเสร็จถัดไป
+        const note = it.note ?? (it.options ? "" : (it.detail ?? "").replace(/^\([^)]*\)\s*·?\s*/, ""));
+        const r = await data.addToCart(
+          st.id,
+          {
+            itemId: m.id,
+            storeId: st.id,
+            storeName: st.name,
+            name: m.name,
+            art: st.category,
+            photo: m.photo,
+            basePrice: m.price,
+            options,
+            qty: it.qty,
+            note,
+          },
+          { replace: false },
+        );
+        if (!r.split) added += 1;
       }
-      const added = ok.length;
-      toast(missing ? `ใส่ตะกร้าแล้ว ${added} รายการ · หมด/ไม่มีแล้ว ${missing} รายการ` : `ใส่ตะกร้าแล้ว ${added} รายการ · ตรวจตัวเลือกแล้วสั่งได้เลย`);
+      if (!added) throw new Error("ใส่ตะกร้าไม่ได้ · ร้านในออเดอร์นี้อยู่คนละสถานที่");
+      const skipped = task.items.length - added;
+      toast(
+        skipped
+          ? optionsLost
+            ? `ใส่ตะกร้าแล้ว ${added} รายการ · ${skipped} รายการหมดหรือไม่มีแล้ว · ตัวเลือกเสริมต้องเลือกใหม่`
+            : `ใส่ตะกร้าแล้ว ${added} รายการ · ${skipped} รายการหมดหรือไม่มีแล้ว`
+          : optionsLost
+            ? `ใส่ตะกร้าแล้ว ${added} รายการ · ตัวเลือกเสริมบางอย่างต้องเลือกใหม่`
+            : `ใส่ตะกร้าแล้ว ${added} รายการ · ตรวจตัวเลือกแล้วสั่งได้เลย`,
+      );
       router.push("/cart");
     } catch (e) {
       toast((e as Error).message, "error");

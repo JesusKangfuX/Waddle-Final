@@ -52,6 +52,7 @@ import { ProductCard } from "@/features/market/market-cards";
 import { GigCard } from "@/features/freelance/freelance-bits";
 import { GateSheet, useCapabilities } from "@/components/ui/access";
 import { cn } from "@/lib/utils";
+import { goBack } from "@/lib/nav-history";
 
 /* ================================================================== */
 /* แบนเนอร์หลังรูปโปรไฟล์                                                */
@@ -81,8 +82,8 @@ export function StorefrontBanner({ theme, image, headline, className, children }
         <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
       ) : (
         <>
-          <span aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-white/25" />
-          <span aria-hidden className="absolute right-24 top-20 size-24 rounded-full bg-white/20" />
+          <span aria-hidden className="absolute -right-10 -top-16 size-56 rounded-full bg-[rgb(255_255_255/0.25)]" />
+          <span aria-hidden className="absolute right-24 top-20 size-24 rounded-full bg-[rgb(255_255_255/0.2)]" />
         </>
       )}
       {headline ? (
@@ -207,11 +208,7 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
 
       {/* แถบบนแบบ IG (D-070): ย้อนกลับ · ชื่อ · ≡ ตั้งค่า (เฉพาะโปรไฟล์ของฉัน) */}
       <div className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-cream/95 px-2 backdrop-blur">
-        {own ? (
-          <span className="w-2" />
-        ) : (
-          <IconButton aria-label="ย้อนกลับ" variant="ghost" size="icon-sm" icon={<ChevronLeft className="size-6" />} onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} />
-        )}
+        {own ? <span className="w-2" /> : <IconButton aria-label="ย้อนกลับ" variant="ghost" size="icon-sm" icon={<ChevronLeft className="size-6" />} onClick={() => goBack(router, "/")} />}
         <p className="flex min-w-0 flex-1 items-center gap-1 text-lg font-semibold text-ink">
           <span className="truncate">{displayName}</span>
           {user.verified ? <BadgeCheck className="size-4.5 shrink-0 fill-sky-500 text-white" aria-label="ยืนยันตัวตนแล้ว" /> : null}
@@ -434,9 +431,7 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
             </div>
             {reviews && sf && sf.reviewCount > reviews.length ? (
               // คะแนนรวมนับทุกครั้งที่ให้ดาว · รายการด้านล่างคือรีวิวที่มีข้อความ (ตัวเลขสองที่จึงไม่เท่ากัน)
-              <p className="px-1 text-xs text-ink-muted">
-                {`ให้ดาวทั้งหมด ${sf.reviewCount} ครั้ง · แสดงรีวิวที่เขียนข้อความไว้ ${reviews.length} รายการ`}
-              </p>
+              <p className="px-1 text-xs text-ink-muted">{`ให้ดาวทั้งหมด ${sf.reviewCount} ครั้ง · แสดงรีวิวที่เขียนข้อความไว้ ${reviews.length} รายการ`}</p>
             ) : null}
             {reviews ? <ReviewFilter ratings={reviews.map((r) => r.rating)} value={starFilter} onChange={setStarFilter} /> : null}
             {!reviews ? (
@@ -855,7 +850,14 @@ function StorefrontEditor({ me, sf, items, onDone }: { me: UserSummary & { bio?:
               <Input
                 id="sf-username"
                 value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.@]/g, "").slice(0, 21))}
+                onChange={(e) =>
+                  setUsername(
+                    e.target.value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9_.@]/g, "")
+                      .slice(0, 21),
+                  )
+                }
                 maxLength={21}
                 autoComplete="username"
                 autoCapitalize="none"

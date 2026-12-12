@@ -9,7 +9,7 @@ export const SEED_LISTING_PHOTOS: Record<string, string> = {
   "l-3": "/products/fan.jpg",
   "l-4": "/products/tshirt.jpg",
   "l-5": "/products/badminton.jpg",
-  "l-8": "/products/yarn.jpg",
+  "l-8": "/products/crochet-orange.jpg",
   "l-9": "/food/stock/thaitea.webp",
   "l-10": "/food/stock/pea.webp",
   "l-11": "/products/notebook.jpg",

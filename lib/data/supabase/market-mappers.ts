@@ -65,7 +65,7 @@ export type StoreRow = {
   owner_id: string | null;
   homemade: boolean;
   preorder: boolean;
-  delivery: "pickup" | "runner" | null;
+  delivery: "pickup" | "runner" | "both" | null;
   pickup_point_id: string | null;
   allergens: string | null;
   created_at: string;

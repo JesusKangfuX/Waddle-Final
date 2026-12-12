@@ -131,8 +131,8 @@ export type Store = {
   banner?: string;
   homemade?: boolean;
   preorder?: boolean;
-  /** pickup = ผู้ซื้อมารับที่จุดนัดรับของร้าน · runner = ให้คนรับงานส่ง */
-  delivery?: "pickup" | "runner";
+  /** pickup = ผู้ซื้อมารับที่จุดนัดรับของร้าน · runner = ให้คนรับงานส่ง · both = ให้ลูกค้าเลือกเองตอนสั่ง */
+  delivery?: "pickup" | "runner" | "both";
   pickupPointId?: string;
   allergens?: string;
   createdAt?: string;
@@ -187,13 +187,21 @@ export type CartLine = {
   options: CartLineOption[];
   qty: number;
   note: string;
+  /** สินค้าจากตลาด (ประกาศของนักศึกษา) แทนเมนูร้าน — จำนวนคงที่ 1 ชิ้น · storeId = "seller:<sellerId>" (D-130) */
+  listingId?: string;
+  sellerId?: string;
 };
+
+/** วิธีรับของของตะกร้า: runner = ให้คนรับงานหิ้วส่ง · pickup = นัดรับเองกับผู้ขาย (ไม่มีค่าหิ้ว) */
+export type CartFulfil = "runner" | "pickup";
 
 export type Cart = {
   storeId: string | null;
   lines: CartLine[];
   pickupPointId: string;
   roundId: string | null;
+  /** ร้านในโรงอาหาร = runner เสมอ · ร้านนักศึกษา/ของในตลาด = เริ่มที่ pickup */
+  fulfil: CartFulfil;
 };
 
 export type OrderRound = {
@@ -206,7 +214,19 @@ export type OrderRound = {
   feeShare: number;
 };
 
-export type TaskItem = { name: string; qty: number; price: number; detail?: string };
+export type TaskItem = {
+  name: string;
+  qty: number;
+  price: number;
+  detail?: string;
+  /** ร้านที่เมนูนี้มาจาก (ออเดอร์หลายร้าน) · ใช้สั่งเหมือนเดิม/รีวิวรายร้าน */
+  storeId?: string;
+  storeName?: string;
+  /** ตัวเลือกเสริมที่เลือกไว้ (ชื่อ + ราคา) · ใช้สั่งเหมือนเดิม */
+  options?: { name: string; price: number }[];
+  /** หมายเหตุที่ผู้สั่งพิมพ์เอง (ไม่รวมตัวเลือก/ชื่อร้าน) */
+  note?: string;
+};
 
 export type TaskPlace = {
   label: string;
@@ -345,6 +365,8 @@ export type Task = {
   storeId?: string;
   listingId?: string;
   roundId?: string;
+  /** เวลาที่รอบสั่งรวมออก (เก็บไว้ตอนสั่ง เพราะรอบหายจากรายการเมื่อออกไปแล้ว) */
+  roundDepartAt?: string;
   /** งานฝากทั่วไป: หมวดที่คนฝากเลือก (ฝากซื้อของ ปริ้นงาน …) ใช้แสดงชื่อประเภทงาน */
   requestCategory?: RequestCategory;
   /** ค่าหิ้วได้มาจากการเลือกข้อเสนอของงานที่ให้เสนอราคา — เปลี่ยนคนรับงานแล้วกลับไปให้เสนอราคาใหม่ */
@@ -393,6 +415,8 @@ export type Task = {
   review?: Review;
   /** รีวิวร้าน (แยกจากรีวิวคนรับงาน) — ออเดอร์ร้านที่มีคนรับงานคนอื่นไปรับให้ · toId = id ร้าน */
   storeReview?: Review;
+  /** รีวิวร้านทุกร้านในออเดอร์หลายร้าน (storeReview = ร้านหลัก) */
+  storeReviews?: Review[];
   dispute?: Dispute;
 };
 

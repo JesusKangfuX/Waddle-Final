@@ -1,7 +1,7 @@
 import { Ban, Camera, CheckCircle2, Clock3, EyeOff, Hourglass, ReceiptText, Scale, ShieldCheck, Wallet, type LucideIcon } from "lucide-react";
 import { TaskArt } from "@/components/ui/task-art";
 import type { Task } from "@/lib/data/types";
-import { baht, dateTime } from "@/lib/format";
+import { baht, clock, dateTime } from "@/lib/format";
 import { keepThai } from "@/lib/thai";
 import { taskKindLabel } from "@/lib/services";
 import type { GooseState } from "@/components/goose/goose";
@@ -62,10 +62,7 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
     const r = task.receipt;
     rows.push(
       ["ค่าของตามใบเสร็จ", `${baht(r.amount)} (งบ ${baht(r.budget)})${r.refund > 0 ? ` · คืนคนฝาก ${baht(r.refund)}` : ""}`],
-      [
-        "ใบเสร็จ",
-        <ReceiptPhoto key="receipt" photo={r.photo} className="max-h-48 w-auto" />,
-      ],
+      ["ใบเสร็จ", <ReceiptPhoto key="receipt" photo={r.photo} className="max-h-48 w-auto" />],
     );
   }
   if (task.gift) {
@@ -138,7 +135,13 @@ function metaRows(task: Task, revealed = true): [string, React.ReactNode][] {
   }
   if (task.etaMin && !["released", "cancelled", "expired"].includes(task.status)) rows.push(["เวลาโดยประมาณ", `${task.etaMin} นาที`]);
   // หมายเหตุที่คนพิมพ์เอง: โหมดอังกฤษไม่แปลทับ
-  if (task.note) rows.push(["หมายเหตุ", <span key="note" translate="no">{task.note}</span>]);
+  if (task.note)
+    rows.push([
+      "หมายเหตุ",
+      <span key="note" translate="no">
+        {task.note}
+      </span>,
+    ]);
   return rows;
 }
 
@@ -202,6 +205,11 @@ export function Receipt({ task, viewer = "requester", revealed = true, className
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold tracking-wide text-ink-muted">ใบสรุปงาน · {shopOrder ? "ออเดอร์ร้าน" : taskKindLabel(task)}</p>
             <h2 className="text-lg font-bold leading-snug">{task.title}</h2>
+            {task.roundId ? (
+              <span className="mt-1 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">
+                {task.roundDepartAt ? `สั่งรวมรอบ · ออก ${clock(task.roundDepartAt)}` : "สั่งรวมรอบ"}
+              </span>
+            ) : null}
           </div>
           <div className="shrink-0 text-right text-xs text-ink-muted">
             <p className="font-mono font-semibold text-ink-soft">{shortRef(task.id)}</p>
@@ -230,7 +238,7 @@ export function Receipt({ task, viewer = "requester", revealed = true, className
                 ) : (
                   <span className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-muted">
                     <EyeOff className="size-4 shrink-0" aria-hidden />
-                    รายละเอียดจุดส่งแสดงหลังคนฝากชำระเงิน
+                    {task.status === "released" || task.status === "cancelled" ? "ซ่อนรายละเอียดจุดส่งแล้ว (งานจบ)" : "รายละเอียดจุดส่งแสดงหลังคนฝากชำระเงิน"}
                   </span>
                 )
               ) : null}
@@ -339,7 +347,7 @@ export function Receipt({ task, viewer = "requester", revealed = true, className
         aria-hidden
         className="h-3"
         style={{
-          background: "radial-gradient(circle at 7px 0, transparent 6.5px, var(--color-white) 7px) 0 0 / 14px 12px repeat-x",
+          background: "radial-gradient(circle at 7px 100%, transparent 6.5px, var(--color-white) 7px) 0 0 / 14px 12px repeat-x",
         }}
       />
     </section>

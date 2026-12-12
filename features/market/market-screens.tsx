@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { Check, Flag, SlidersHorizontal, ImagePlus, MapPin, MessageCircle, PencilLine, Plus, Search, Trash2, Truck } from "lucide-react";
+import { Check, Flag, SlidersHorizontal, ImagePlus, MapPin, MessageCircle, PencilLine, Plus, Search, ShoppingBasket, Trash2 } from "lucide-react";
 import { ArtIcon } from "@/components/ui/art-icon";
 import { cn } from "@/lib/utils";
 import { data, useMutation, useQuery, type Listing, type ListingCategory, type ListingCondition } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
-import { PRICING } from "@/lib/pricing";
 import { toast } from "@/lib/toast";
 import { Avatar } from "@/components/ui/avatar";
 import { GateSheet, useCapabilities, RunnerModeNotice, useRunnerMode } from "@/components/ui/access";
@@ -25,7 +24,6 @@ import { StickyAction } from "@/components/ui/mobile-frame";
 import { Notice } from "@/components/ui/notice";
 import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
 import { RuleAck } from "@/components/ui/rule-ack";
-import { RunnerFeeField, useRunnerFee } from "@/components/ui/fee-field";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { RatingStars } from "@/components/ui/task-bits";
@@ -33,7 +31,7 @@ import { Thumb } from "@/components/ui/thumb-art";
 import { TopBar } from "@/components/ui/top-bar";
 import { ProductCard } from "@/features/market/market-cards";
 import { PosterCarousel } from "@/features/home/poster-carousel";
-import { MARKET_RULE, POSTERS } from "@/lib/market";
+import { MARKET_RULE, POSTERS, sellerStoreId } from "@/lib/market";
 import { KeepWords } from "@/components/ui/keep-words";
 import { categoryOf, CONDITION_LABEL, LISTING_CATEGORIES } from "@/features/market/listing-meta";
 
@@ -159,26 +157,6 @@ export function MarketScreen() {
           })}
         </ul>
 
-        {cats.length === 1 && cats[0] === "food" ? (
-          <div role="radiogroup" aria-label="ประเภทของกิน" className="no-scrollbar -mx-4 -mt-1 flex gap-2 overflow-x-auto px-4 pb-1">
-            {([{ key: "all", label: "ทั้งหมด" }, ...FOOD_SUBS] as { key: "all" | "savory" | "sweet" | "other"; label: string }[]).map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                role="radio"
-                aria-checked={foodSub === f.key}
-                onClick={() => setFoodSub(f.key)}
-                className={cn(
-                  "press h-9 shrink-0 rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-                  foodSub === f.key ? "bg-orange-500 text-ink" : "bg-white text-ink-soft shadow-soft",
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-
         <div className="-mx-4 flex flex-col gap-5">
           <PosterCarousel posters={POSTERS} rule="ยกเว้นของผิดกฎหมาย และผิดกฎมหาลัย" />
         </div>
@@ -233,6 +211,25 @@ export function MarketScreen() {
               </button>
             </div>
           </div>
+          {cats.length === 1 && cats[0] === "food" ? (
+            <div role="radiogroup" aria-label="ประเภทของกิน" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+              {([{ key: "all", label: "ทั้งหมด" }, ...FOOD_SUBS] as { key: "all" | "savory" | "sweet" | "other"; label: string }[]).map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={foodSub === f.key}
+                  onClick={() => setFoodSub(f.key)}
+                  className={cn(
+                    "press h-9 shrink-0 rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+                    foodSub === f.key ? "bg-orange-500 text-ink" : "bg-white text-ink-soft shadow-soft",
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {loading && !items ? (
             <div className="grid grid-cols-2 gap-3">
               {[0, 1, 2, 3].map((i) => (
@@ -417,19 +414,15 @@ export function ListingScreen() {
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
   const { data: threads } = useQuery("threads", () => data.listThreads());
   const openThread = useMutation(data.openThread);
-  const create = useMutation(data.createTask);
+  const add = useMutation(data.addToCart);
   const setStatus = useMutation(data.setListingStatus);
   const remove = useMutation(data.deleteListing);
   const { caps, me, guest, known } = useCapabilities();
   const [gate, setGate] = useState(false);
   const { data: cart } = useQuery("cart", () => data.getCart());
-  const [deliverOpen, setDeliverOpen] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [pickedTo, setTo] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
-  // ให้คนรับงานส่ง: ผู้ซื้อตั้งค่าหิ้วเอง (แนะนำ ฿15) + เลือกจุดส่งเอง เริ่มที่จุด "ส่งที่" ของผู้ใช้ (D-048)
-  const runner = useRunnerFee(PRICING.marketDeliveryFee);
 
   if (loading && !listing) return <PageSkeleton />;
   if (!listing) return <EmptyState goose="error" title="ไม่พบสินค้านี้" description="อาจขายไปแล้วหรือถูกลบ" />;
@@ -454,31 +447,35 @@ export function ListingScreen() {
     const opener = `สนใจ “${listing.title}” ราคา ${baht(listing.price)} ยังอยู่ไหม`;
     router.push(existing ? `/chat/${res.value}` : `/chat/${res.value}?draft=${encodeURIComponent(opener)}`);
   };
-  const to = pickedTo ?? cart?.pickupPointId ?? "pp-lecture";
-  const samePoint = to === listing.pickupPointId;
-  const antDeliver = () => {
+  // สั่งจองล่วงหน้า: ใส่ตะกร้าก่อน แล้วเลือก "นัดรับเอง" หรือ "หาคนหิ้วให้" ในหน้าตะกร้า (D-130)
+  const inCart = Boolean(cart?.lines.some((l) => l.listingId === listing.id));
+  const addCart = async (replace = false) => {
     if (!caps.canRequest) return setGate(true);
-    setDeliverOpen(true);
-  };
-  const confirmDeliver = async () => {
-    setTried(true);
-    if (!runner.ok || samePoint) return;
-    const res = await create.mutate({
-      kind: "market",
-      title: listing.title,
-      listingId: listing.id,
-      pickup: {
-        label: point?.name ?? "จุดนัดรับของผู้ขาย",
-        pointId: listing.pickupPointId,
+    const virtualStore = sellerStoreId(listing.sellerId);
+    const res = await add.mutate(
+      virtualStore,
+      {
+        listingId: listing.id,
+        sellerId: listing.sellerId,
+        itemId: listing.id,
+        storeId: virtualStore,
+        storeName: `ร้านของ ${seller?.name ?? "ผู้ขาย"}`,
+        name: listing.title,
+        art: listing.art ?? "snack",
+        photo: listing.photo,
+        basePrice: listing.price,
+        options: [],
+        qty: 1,
+        note: "",
       },
-      dropoff: {
-        label: points?.find((p) => p.id === to)?.name ?? "จุดนัดรับ",
-        pointId: to,
-      },
-      items: [{ name: listing.title, qty: 1, price: listing.price }],
-      ...runner.input,
-    });
-    if (res.ok) router.push(`/tasks/${res.value.id}`);
+      { replace },
+    );
+    if (!res.ok) return;
+    if (res.value.split) {
+      setConfirmReplace(true);
+      return;
+    }
+    toast("ใส่ตะกร้าแล้ว · เลือกนัดรับเองหรือให้คนหิ้วส่งได้ในตะกร้า", "success");
   };
   const changeStatus = async (status: "available" | "reserved" | "sold", done: string) => {
     if ((await setStatus.mutate(listing.id, status)).ok) toast(done, "success");
@@ -529,10 +526,16 @@ export function ListingScreen() {
             <p className="text-sm text-ink-soft">
               <b className="block text-ink">ประกาศของคุณ · {listing.status === "available" ? "เปิดขายอยู่" : listing.status === "reserved" ? "ติดจอง" : "ขายแล้ว"}</b>
               {listing.status === "available"
-                ? "ผู้ซื้อทักแชทถามได้ และสั่งให้คนรับงานไปรับจากคุณ · จ่ายผ่านแอปเท่านั้น ขายแล้วกด “ขายแล้ว” ให้ประกาศปิด"
+                ? "ผู้ซื้อทักแชทถามได้ และกด “ใส่ตะกร้า” สั่งจองไว้ล่วงหน้า (นัดรับกับคุณเอง หรือให้คนหิ้วมารับ) · จ่ายผ่านแอปเท่านั้น ขายแล้วกด “ขายแล้ว” ให้ประกาศปิด"
                 : listing.status === "reserved"
                   ? "มีคนจองไว้ · ถ้าตกลงกันไม่ได้ กด “ยกเลิกจอง” ให้คนอื่นซื้อได้"
                   : "ประกาศปิดแล้ว ผู้ซื้อเห็นว่าขายแล้ว · มีของอีกชิ้นกด “เปิดขายอีกครั้ง”"}
+            </p>
+            <p className="text-sm text-ink-soft">
+              สินค้าของร้านคุณ · ลูกค้าเห็นปุ่มสั่งตรงนี้{" "}
+              <Link href="/profile?tab=items" className="font-semibold text-orange-700 underline-offset-2 hover:underline">
+                จัดการสินค้า
+              </Link>
             </p>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
@@ -561,7 +564,9 @@ export function ListingScreen() {
             บุคคลทั่วไปดูสินค้าได้ แต่ซื้อหรือนัดรับไม่ได้ · จ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด
           </Notice>
         ) : (
-          <Notice tone="info">ซื้อผ่านแอปเท่านั้น: กด “สั่ง” ให้คนรับงานไปรับจากผู้ขายแล้วมาส่ง = ราคาสินค้า + ค่าหิ้ว (ตั้งเอง ~{baht(PRICING.marketDeliveryFee)}) ระบบถือเงินไว้จนคุณได้ของ · แชทไว้ถามรายละเอียดสินค้า</Notice>
+          <Notice tone="info" title="สั่งจองล่วงหน้า · นัดรับเองหรือให้คนหิ้วส่ง">
+            ใส่ตะกร้าแล้วเลือกวิธีรับในตะกร้า: นัดรับเองกับผู้ขาย (ไม่มีค่าหิ้ว) หรือให้คนรับงานหิ้วมาส่ง (ค่าหิ้วตั้งเอง) · ซื้อผ่านแอปเท่านั้น ระบบถือเงินไว้จนคุณได้ของ · แชทไว้ถามรายละเอียดสินค้า
+          </Notice>
         )}
       </div>
       {mine ? (
@@ -590,51 +595,27 @@ export function ListingScreen() {
           <Button variant="secondary" size="lg" className="min-w-0 flex-1" onClick={chat} loading={openThread.pending}>
             <MessageCircle aria-hidden /> แชทผู้ขาย
           </Button>
-          <Button size="lg" className="min-w-0 flex-1" onClick={antDeliver}>
-            <Truck aria-hidden /> สั่งให้ไปส่ง
-          </Button>
+          {inCart ? (
+            <Button size="lg" className="min-w-0 flex-[1.4]" onClick={() => router.push("/cart")}>
+              <ShoppingBasket aria-hidden /> ไปตะกร้า
+            </Button>
+          ) : (
+            <Button size="lg" className="min-w-0 flex-[1.4]" onClick={() => addCart()} loading={add.pending}>
+              <ShoppingBasket aria-hidden /> ใส่ตะกร้า
+            </Button>
+          )}
         </StickyAction>
       ) : null}
-      <Sheet open={deliverOpen} onOpenChange={setDeliverOpen}>
-        <SheetContent>
-          <SheetTitle>ให้คนรับงานไปรับแล้วมาส่ง</SheetTitle>
-          <SheetDescription>
-            คนรับงานไปรับ “{listing.title}” จากผู้ขายที่ {point?.name ?? "จุดนัดรับของผู้ขาย"} แล้วเอามาส่งให้คุณ · ประกาศจะติดจองไว้ให้คุณระหว่างนี้
-          </SheetDescription>
-          <div className="flex flex-col gap-4 py-4">
-            <PickupPointPicker id="mk-deliver-to" value={to} onChange={setTo} label="ส่งให้ฉันที่" />
-            {samePoint ? (
-              <p role="alert" className="-mt-2 text-sm font-medium text-red-700">
-                เลือกจุดส่งที่ต่างจากจุดนัดรับของผู้ขาย (ซื้อขายต้องจ่ายผ่านแอปเท่านั้น)
-              </p>
-            ) : null}
-            <RunnerFeeField id="mk-fee" fee={runner} tried={tried} basis={`ไปรับจากผู้ขายแล้วมาส่ง ${baht(PRICING.marketDeliveryFee)}`} />
-            <Card className="flex flex-col gap-2 p-4">
-              <div className="flex justify-between text-ink-soft">
-                <span>ราคาสินค้า</span>
-                <span>{baht(listing.price)}</span>
-              </div>
-              <div className="flex justify-between text-ink-soft">
-                <span>ค่าหิ้ว</span>
-                <span>{runner.open ? "รอข้อเสนอ" : baht(runner.fee)}</span>
-              </div>
-              <div className="flex justify-between border-t border-dashed border-line pt-2 text-lg font-bold">
-                <span>รวม</span>
-                <span>{runner.open ? `${baht(listing.price)} + ค่าหิ้ว` : baht(listing.price + runner.fee)}</span>
-              </div>
-              <p className="text-xs text-ink-muted">
-                เมื่อคุณกด “ได้รับของแล้ว” ระบบโอน {baht(listing.price)} ให้ผู้ขาย และค่าหิ้ว
-                {runner.open ? "ตามข้อเสนอที่คุณเลือก" : ` ${baht(runner.fee)}`}
-                ให้คนรับงาน · คนรับงานไม่ต้องสำรองจ่ายค่าของ
-              </p>
-            </Card>
-            <Button id="mk-deliver-post" size="lg" className="w-full" onClick={confirmDeliver} loading={create.pending} disabled={samePoint}>
-              {runner.open ? "โพสต์งาน · รอคนเสนอราคา" : `โพสต์งาน · ${baht(listing.price + runner.fee)}`}
-            </Button>
-            <p className="-mt-2 text-center text-xs text-ink-muted">ยังไม่ตัดเงินจนกว่าจะมีคนรับงาน · ระบบถือเงินไว้จนคุณได้ของ</p>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <ConfirmDialog
+        open={confirmReplace}
+        onOpenChange={setConfirmReplace}
+        tone="primary"
+        title="ตะกร้ามีของอื่นอยู่"
+        description="ตะกร้าใส่ได้ทีละร้าน/ทีละชิ้นจากตลาด · ไปสั่งตะกร้าเดิมให้เสร็จก่อน หรือเริ่มตะกร้าใหม่ (ของเดิมในตะกร้าจะถูกล้าง)"
+        confirmLabel="เริ่มตะกร้าใหม่"
+        cancelLabel="เก็บตะกร้าเดิม"
+        onConfirm={() => addCart(true)}
+      />
       {mine ? (
         <>
           <EditListingSheet key={`${listing.title}|${listing.price}|${listing.description}`} listing={listing} open={editOpen} onOpenChange={setEditOpen} />

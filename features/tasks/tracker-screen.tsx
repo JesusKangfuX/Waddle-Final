@@ -1,9 +1,11 @@
 "use client";
 
+import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Ban, EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
+import { nextOpenLabel } from "@/lib/store-hours";
 import { data, useMutation, useQuery, type Task } from "@/lib/data";
 import { baht, clock } from "@/lib/format";
 import { taskKindLabel } from "@/lib/services";
@@ -76,6 +78,9 @@ export function TrackerScreen() {
   const antId = task?.antId;
   const gigId = task?.freelance?.gigId;
   const { data: gig } = useQuery(gigId ? `gig:${gigId}` : null, () => data.getGig(gigId ?? ""));
+  const foodStoreId = task?.kind === "food" ? task.storeId : undefined;
+  const { data: foodStore } = useQuery(foodStoreId ? `store:${foodStoreId}` : null, () => data.getStore(foodStoreId ?? ""));
+  usePageTitle(task?.title);
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
   const { me } = useCapabilities();
   // ?do=received จากปุ่ม "ได้รับของแล้ว" ในรอคุณทำต่อ → เปิดกล่องยืนยันทันที (ยืนยันก่อนโอนเงินเสมอ)
@@ -169,6 +174,10 @@ export function TrackerScreen() {
               <span className="mt-1 inline-block rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">แก้ไขแล้ว · คนรับงานเห็นข้อมูลล่าสุด</span>
             ) : null}
             {task.status === "open" && !task.expiresAt && task.kind === "food" ? <p className="mt-2 text-xs text-ink-muted">ออเดอร์ค้างไว้จนกว่าจะมีคนรับ · ไม่ปิดเอง ยกเลิกได้ทุกเมื่อ (ยังไม่เสียเงิน)</p> : null}
+            {task.status === "in_progress" && task.readyAt ? <p className="mt-2 text-sm font-semibold text-grass-700">{`ร้านแจ้งว่าของพร้อมแล้ว · ${task.dropoff.label}`}</p> : null}
+            {task.status === "open" && task.kind === "food" && foodStore && !foodStore.ownerId && !foodStore.isOpen ? (
+              <p className="mt-2 text-xs font-semibold text-red-700">{`ร้านปิดแล้ว — ยกเลิกได้ฟรี หรือรอร้านเปิด ${nextOpenLabel(foodStore.openHours) ?? foodStore.openHours}`}</p>
+            ) : null}
             {/* มีแผนที่ตำแหน่งแล้ว เวลาถึงอยู่ในแผนที่ (คำนวณสด) — ไม่แสดงซ้ำที่นี่ */}
             {task.etaMin && !canTrack && ["paid", "in_progress"].includes(task.status) ? <p className="mt-1 text-sm font-semibold text-ink">ถึงประมาณ {task.etaMin} นาที</p> : null}
           </div>
@@ -368,7 +377,11 @@ export function TrackerScreen() {
             <Ban className="size-6 shrink-0 text-sun-700" aria-hidden />
             <p className="flex-1 text-sm text-ink-soft">
               <b className="block text-ink">จ่ายเงินแล้ว ยกเลิกเองไม่ได้</b>
-              {`ทักแชทบอก${runnerWord}ให้กดยกเลิกงานให้${task.status === "awaiting_payment" ? "" : " · ระบบคืนเงินเต็มจำนวนทันทีที่ยกเลิก"}`}
+              {task.status === "awaiting_payment"
+                ? `ทักแชทบอก${runnerWord}ให้กดยกเลิกงานให้`
+                : freelance
+                  ? "ทักแชทให้ฟรีแลนซ์กดยกเลิก · ถ้าไม่ตอบ กด “เปลี่ยนคนรับงาน” ได้เงินคืนเต็มทันที"
+                  : "ทักแชทให้คนรับงานกดยกเลิก · ถ้าไม่ตอบ กด “เปลี่ยนคนรับงาน” ได้เงินคืนเต็มทันที"}
             </p>
             {task.threadId ? (
               <Button size="sm" variant="secondary" onClick={() => router.push(`/chat/${task.threadId}`)}>
@@ -394,10 +407,6 @@ export function TrackerScreen() {
               <Button variant="danger" size="sm" className={actions === 1 ? "col-span-2" : undefined} onClick={() => setConfirm("cancel")}>
                 ยกเลิกงาน
               </Button>
-            ) : null}
-            {canReplace && task.status === "paid" ? (
-              // จ่ายแล้วยกเลิกเองไม่ได้ (D-118) → บอกทางที่ได้เงินคืน: เปลี่ยนคนรับงาน = คืนเงินเต็ม แล้วงานกลับขึ้นบอร์ด
-              <p className="col-span-2 text-xs text-ink-muted">จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)</p>
             ) : null}
           </div>
         ) : null}
@@ -436,7 +445,7 @@ export function TrackerScreen() {
                 {demoLabel[task.status]}
               </Button>
             ) : null}
-            {task.status === "open" ? (
+            {task.status === "open" && !(task.kind === "food" && !task.expiresAt) ? (
               <Button variant="secondary" size="sm" loading={expire.pending} onClick={() => expire.mutate({ type: "task", id: task.id })}>
                 จำลอง: หมดเวลาทันที
               </Button>

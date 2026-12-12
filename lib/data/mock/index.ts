@@ -34,10 +34,11 @@ import { heldAmount } from "@/lib/money";
 import { KMUTT_FACULTIES, OUTSIDER_PREFIX, outsiderNote } from "@/lib/faculties";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
-import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS } from "@/lib/market";
+import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS, resolveFulfil, sellerStoreId } from "@/lib/market";
 import { AVATAR_PRESETS } from "@/components/ui/avatar";
 import { gigSearchText, matchesQuery } from "@/lib/search";
 import { storeGroup, GROUP_LABEL } from "@/lib/store-group";
+import { PRICING } from "@/lib/pricing";
 import { AD_DAILY_MAX, AD_REWARD, CHECKIN_REWARDS, COUPON_DAYS, couponValue, QUESTS, REWARD_SHOP } from "@/lib/rewards";
 import type { Coupon, QuestId, RewardsView } from "@/lib/data/types";
 import { createSeed, DB_VERSION, ME_ID, type DB } from "@/lib/data/mock/seed";
@@ -154,7 +155,7 @@ function freshAccountSeed(account: string): DB {
   d.activities = d.activities.filter((a) => !mine(a.hostId)).map((a) => ({ ...a, participantIds: a.participantIds.filter((x) => !mine(x)) }));
   d.lostFound = d.lostFound.filter((p) => !mine(p.posterId));
   d.session = { ...d.session, loggedIn: true, role: "user", antOnline: false, pinnedThreadIds: [], nicknames: {}, blockedUserIds: [], evolution: null };
-  d.cart = { storeId: null, lines: [], pickupPointId: "pp-lecture", roundId: null };
+  d.cart = { storeId: null, lines: [], pickupPointId: "pp-lecture", roundId: null, fulfil: "runner" };
   const local = account.split("@")[0].split(/[._-]/)[0];
   const via = external ? account.slice("external:".length) : "";
   const profile = {
@@ -603,7 +604,8 @@ function markPaid(t: Task) {
     d.wallet.unshift({ id: uid("w"), taskId: t.id, label: `${t.title} · เงินที่ระบบถือไว้`, amount, kind: "hold", at: nowIso(), ...parts });
     notify(`${payer}จ่ายเงินแล้ว`, shop ? `"${t.title}" เตรียมของแล้วนัดลูกค้ารับได้เลย` : `"${t.title}" เริ่มงานได้เลย`, `/ant/jobs/${t.id}`);
   }
-  if (t.requesterId === ME_ID) notify("ชำระเงิน (DEMO) แล้ว", `${t.title} — ระบบถือเงินไว้จน${t.kind === "freelance" ? "คุณอนุมัติงาน" : "คุณกด “ได้รับของแล้ว”"}`, `/tasks/${t.id}`);
+  if (t.requesterId === ME_ID)
+    notify("ชำระเงิน (DEMO) แล้ว", `${t.title} #${t.id.replace(/^t-/, "").slice(-6).toUpperCase()} — ระบบถือเงินไว้จน${t.kind === "freelance" ? "คุณอนุมัติงาน" : "คุณกด “ได้รับของแล้ว”"}`, `/tasks/${t.id}`);
 }
 
 /** คนฝากได้รับของ → โอนเงินให้คนรับงานทันที */
@@ -1284,6 +1286,72 @@ export function mirrorAccountStatus(s: { emailVerified?: boolean; studentCard?: 
   commit();
 }
 
+/**
+ * ตะกร้าที่เป็นสินค้าจากตลาด → งาน "market" แบบสั่งจองล่วงหน้า (D-130)
+ * นัดรับเอง = ผู้ขายรับออเดอร์ทันที (รอจ่าย ไม่มีค่าหิ้ว) · ให้คนหิ้ว = ขึ้นบอร์ดให้คนรับงาน ค่าหิ้วผู้ซื้อตั้งเอง · ประกาศติดจองทันที
+ */
+async function checkoutListingCart(note?: string, feeInput?: number): Promise<Task> {
+  const d = load();
+  const cart = d.cart;
+  const line = cart.lines.find((l) => l.listingId);
+  const listing = d.listings.find((l) => l.id === line?.listingId);
+  if (!line || !listing) throw new Error("ประกาศนี้ถูกลบแล้ว — เอาออกจากตะกร้าก่อน");
+  if (listing.sellerId === ME_ID) throw new Error("สั่งซื้อสินค้าของตัวเองไม่ได้");
+  if (listing.status !== "available") throw new Error(`“${listing.title}” ติดจองหรือขายไปแล้ว — เอาออกจากตะกร้าก่อน`);
+  guard("หมายเหตุถึงผู้ขาย", [note]);
+  const pickup = (cart.fulfil ?? "pickup") === "pickup";
+  const sellerPoint = d.pickupPoints.find((pp) => pp.id === listing.pickupPointId);
+  const point = d.pickupPoints.find((p) => p.id === cart.pickupPointId);
+  let fee = 0;
+  // ค่าหิ้ว: ผู้ซื้อตั้งเอง (0 = ให้คนรับงานเสนอราคา) · นัดรับเอง = 0
+  const openPrice = !pickup && feeInput === 0;
+  if (!pickup) {
+    if (cart.pickupPointId === listing.pickupPointId) throw new Error("เลือกจุดส่งที่ต่างจากจุดนัดรับของผู้ขาย หรือเปลี่ยนเป็น “นัดรับเอง”");
+    if (!openPrice) {
+      fee = Math.round(feeInput ?? 15);
+      if (!(fee >= 10 && fee <= PRICE_CAP)) throw new Error("ค่าหิ้วขั้นต่ำ ฿10");
+    }
+  }
+  const sellerPointName = sellerPoint?.name ?? "จุดนัดรับของผู้ขาย";
+  const t: Task = {
+    id: uid("t"),
+    kind: "market",
+    title: listing.title,
+    status: pickup ? "awaiting_payment" : "open",
+    createdAt: nowIso(),
+    requesterId: ME_ID,
+    listingId: listing.id,
+    antId: pickup ? listing.sellerId : undefined,
+    pickup: { label: sellerPointName, pointId: listing.pickupPointId },
+    dropoff: pickup ? { label: `รับเองที่ ${sellerPointName}`, pointId: sellerPoint?.id } : { label: point?.name ?? "จุดนัดรับ", pointId: point?.id },
+    items: [{ name: listing.title, qty: 1, price: listing.price }],
+    itemsTotal: listing.price,
+    fee,
+    total: listing.price + fee,
+    ...(openPrice ? { openPrice: true, suggestedFee: PRICING.marketDeliveryFee } : {}),
+    contactPhone: d.me.phone,
+    note: note?.trim() || undefined,
+    timeline: pickup
+      ? [
+          { status: "open", at: nowIso() },
+          { status: "awaiting_payment", at: nowIso() },
+        ]
+      : [{ status: "open", at: nowIso() }],
+    expiresAt: undefined,
+  };
+  d.tasks.unshift(t);
+  listing.status = "reserved";
+  if (pickup) {
+    ensureTaskThread(t);
+    systemMessage(t.threadId, `${userName(listing.sellerId)} รับออเดอร์แล้ว · ชำระ (DEMO) แล้วนัดเวลารับที่ ${sellerPointName} ในแชท`);
+  } else {
+    notify(openPrice ? "สั่งแล้ว รอคนเสนอราคา" : "สั่งแล้ว รอคนหิ้วรับงาน", `"${t.title}" ${openPrice ? "คนรับงานจะเสนอค่าหิ้วมาให้เลือก" : "ใครว่างก็กดรับได้"} งานจะค้างไว้จนกว่าจะมีคนรับ หรือคุณยกเลิกเอง`, `/tasks/${t.id}`);
+  }
+  d.cart = { storeId: null, lines: [], pickupPointId: cart.pickupPointId, roundId: null, fulfil: "runner" };
+  commit();
+  return clone(t);
+}
+
 export const data: DataSource = {
   subscribe(listener) {
     listeners.add(listener);
@@ -1425,22 +1493,52 @@ export const data: DataSource = {
     const m = load().menu.find((x) => x.id === itemId);
     return ok(m ? { ...m, soldOut: m.soldOut || m.stock === 0 } : null);
   },
-  listRounds: () => ok(load().rounds.filter((r) => new Date(r.departAt).getTime() > Date.now())),
-  getCart: () => ok(load().cart),
+  listRounds: () =>
+    ok(
+      load()
+        .rounds.filter((r) => new Date(r.departAt).getTime() > Date.now() && r.slotsLeft > 0)
+        .sort((a, b) => new Date(a.departAt).getTime() - new Date(b.departAt).getTime()),
+    ),
+  getCart: () => {
+    const d = load();
+    const c = d.cart;
+    // ตะกร้าเก่าที่ยังไม่มีวิธีรับของ: ร้านนักศึกษา/ของในตลาดเริ่มที่นัดรับเอง · ร้านโรงอาหารคนหิ้ว
+    const fulfil = c.fulfil ?? (c.lines.some((l) => l.listingId) || d.stores.find((st) => st.id === c.storeId)?.ownerId ? "pickup" : "runner");
+    return ok({ ...c, fulfil });
+  },
   async addToCart(storeId, line, opts) {
     guard("หมายเหตุเมนู", [line.note]);
     const d = load();
     const cart = d.cart;
+    // สินค้าจากตลาด (ประกาศของนักศึกษา): ตะกร้า "seller:<id>" · 1 ชิ้นต่อ 1 ประกาศ · ผสมกับตะกร้าอื่นไม่ได้ (D-130)
+    if (line.listingId) {
+      const listing = d.listings.find((l) => l.id === line.listingId);
+      if (!listing) throw new Error("ไม่พบสินค้านี้");
+      if (listing.sellerId === ME_ID) throw new Error("สั่งซื้อสินค้าของตัวเองไม่ได้");
+      if (listing.status !== "available") throw new Error("สินค้านี้ติดจองหรือขายไปแล้ว");
+      if (cart.lines.some((l) => l.listingId === listing.id)) return { replacedStore: false, split: false };
+      if (cart.lines.length > 0 && !opts?.replace) return { replacedStore: false, split: true };
+      const replaced = cart.lines.length > 0;
+      const virtualId = sellerStoreId(listing.sellerId);
+      cart.lines = [{ ...line, storeId: virtualId, storeName: `ร้านของ ${userName(listing.sellerId)}`, sellerId: listing.sellerId, options: [], qty: 1, lineId: uid("cl") }];
+      cart.storeId = virtualId;
+      cart.roundId = null;
+      cart.fulfil = "pickup";
+      commit();
+      return { replacedStore: replaced, split: false };
+    }
     const store = d.stores.find((s) => s.id === storeId);
     if (!store) throw new Error("ไม่พบร้านนี้");
+    if (store.ownerId === ME_ID) throw new Error("สั่งซื้อสินค้าของตัวเองไม่ได้");
     const cartStore = cart.lines.length ? d.stores.find((s) => s.id === cart.storeId) : undefined;
-    // สั่งทีละสถานที่: ร้านในที่เดียวกัน (ศูนย์อาหารเดียวกัน) ใส่ตะกร้าเดียวกันได้ · คนละที่ = ต้องเริ่มตะกร้าใหม่
-    const split = Boolean(cartStore && storeGroup(cartStore) !== storeGroup(store));
+    // สั่งทีละสถานที่: ร้านในที่เดียวกัน (ศูนย์อาหารเดียวกัน) ใส่ตะกร้าเดียวกันได้ · คนละที่ = ต้องเริ่มตะกร้าใหม่ · ตะกร้าของตลาดผสมกับเมนูร้านไม่ได้
+    const split = cart.lines.some((l) => l.listingId) || Boolean(cartStore && storeGroup(cartStore) !== storeGroup(store));
     if (split && !opts?.replace) return { replacedStore: false, split: true };
     if (split || cart.lines.length === 0) {
       cart.lines = [];
       cart.roundId = null;
       cart.storeId = storeId;
+      cart.fulfil = store.ownerId ? "pickup" : "runner";
     }
     cart.lines.push({ ...line, storeId, storeName: store.name, lineId: uid("cl") });
     commit();
@@ -1448,7 +1546,8 @@ export const data: DataSource = {
   },
   async updateCartQty(lineId, qty) {
     const cart = load().cart;
-    cart.lines = qty <= 0 ? cart.lines.filter((l) => l.lineId !== lineId) : cart.lines.map((l) => (l.lineId === lineId ? { ...l, qty } : l));
+    // ของจากตลาดมีชิ้นเดียว: เพิ่มจำนวนไม่ได้ (ลดเป็น 0 = เอาออก)
+    cart.lines = qty <= 0 ? cart.lines.filter((l) => l.lineId !== lineId) : cart.lines.map((l) => (l.lineId === lineId ? { ...l, qty: l.listingId ? 1 : qty } : l));
     if (cart.lines.length === 0) {
       cart.storeId = null;
       cart.roundId = null;
@@ -1468,9 +1567,17 @@ export const data: DataSource = {
     if (round) d.cart.pickupPointId = round.pickupPointId;
     commit();
   },
+  async setCartFulfil(mode) {
+    if (mode !== "runner" && mode !== "pickup") throw new Error("เลือกวิธีรับของ");
+    const d = load();
+    d.cart.fulfil = mode;
+    // นัดรับเอง = ไม่มีคนหิ้ว จึงไม่ใช้รอบสั่งรวม
+    if (mode === "pickup") d.cart.roundId = null;
+    commit();
+  },
   async clearCart() {
     const d = load();
-    d.cart = { storeId: null, lines: [], pickupPointId: d.cart.pickupPointId, roundId: null };
+    d.cart = { storeId: null, lines: [], pickupPointId: d.cart.pickupPointId, roundId: null, fulfil: "runner" };
     commit();
   },
   async checkoutCart(note, feeInput, mode) {
@@ -1478,6 +1585,7 @@ export const data: DataSource = {
     assertCampus();
     const d = load();
     const cart = d.cart;
+    if (cart.lines.some((l) => l.listingId)) return checkoutListingCart(note, feeInput);
     // หลายสถานที่ (คนละศูนย์อาหาร): split = แยกเป็นงานละสถานที่ (ไรเดอร์คนละคน ค่าหิ้วแยก) · together = งานเดียว ค่าหิ้วคูณจำนวนสถานที่
     const lineStore = (l: { storeId?: string }) => d.stores.find((st) => st.id === (l.storeId ?? cart.storeId));
     const groupsOf = new Map<string, typeof cart.lines>();
@@ -1492,10 +1600,17 @@ export const data: DataSource = {
       const parts = [...groupsOf.values()];
       const baseCart = { ...cart };
       let first: Task | undefined;
-      for (const lines of parts) {
+      for (const [i, lines] of parts.entries()) {
         d.cart = { ...baseCart, storeId: lines[0].storeId ?? baseCart.storeId, lines, roundId: null };
-        const t = await data.checkoutCart(note, feeInput, "together");
-        first ??= t;
+        try {
+          const t = await data.checkoutCart(note, feeInput, "together");
+          first ??= t;
+        } catch (e) {
+          // งานส่วนที่สั่งไปแล้วหายจากตะกร้า · ส่วนที่ยังไม่ได้สั่งต้องอยู่ในตะกร้าครบ (ไม่ให้ตะกร้าหายเงียบ ๆ)
+          d.cart = { ...baseCart, storeId: lines[0].storeId ?? baseCart.storeId, lines: parts.slice(i).flat(), roundId: null };
+          commit();
+          throw e;
+        }
       }
       return first as Task;
     }
@@ -1506,12 +1621,18 @@ export const data: DataSource = {
       const ls = d.stores.find((s) => s.id === (l.storeId ?? cart.storeId));
       if (ls && !storeOpenNow(ls)) throw new Error(`${ls.name} ปิดอยู่ตอนนี้ — กลับมาสั่งตอนร้านเปิด`);
     }
-    const shopPickup = store.ownerId && store.delivery === "pickup";
+    // ร้านนักศึกษา: รับเอง/คนหิ้วตามที่ร้านตั้ง ("both" = ตามที่ผู้ซื้อเลือกในตะกร้า)
+    const shopPickup = Boolean(store.ownerId) && resolveFulfil(cart.fulfil, store) === "pickup";
     const round = d.rounds.find((r) => r.id === cart.roundId);
     if (round && new Date(round.departAt).getTime() <= Date.now()) {
       cart.roundId = null;
       commit();
       throw new Error("รอบนี้ออกไปแล้ว — สั่งแบบปกติ หรือรอรอบถัดไป");
+    }
+    if (round && round.slotsLeft <= 0) throw new Error("รอบนี้เต็มแล้ว — สั่งแบบปกติ หรือรอรอบถัดไป");
+    if (round && cart.lines.some((l) => (l.storeId ?? cart.storeId) !== round.storeId)) {
+      const roundStoreName = d.stores.find((s) => s.id === round.storeId)?.name ?? "ร้านของรอบนี้";
+      throw new Error(`สั่งรวมรอบได้เฉพาะเมนูของ ${roundStoreName} — เอาเมนูร้านอื่นออก หรือสั่งแบบปกติ`);
     }
     // ออเดอร์ปกติ = ผู้สั่งตั้งค่าหิ้วเอง (D-048) · สั่งรวมรอบ = ส่วนแบ่งที่คนรับงานตั้งไว้ · รับเองที่ร้านนักศึกษา = 0
     // ออเดอร์ปกติไม่ตั้งค่าหิ้ว (0) = ให้คนรับงานเสนอราคา (D-057)
@@ -1540,6 +1661,10 @@ export const data: DataSource = {
       qty: l.qty,
       price: l.basePrice + l.options.reduce((s, o) => s + o.price, 0),
       detail: [multi ? `(${l.storeName ?? store.name})` : "", ...l.options.map((o) => o.name), l.note].filter(Boolean).join(" · ") || undefined,
+      storeId: l.storeId ?? store.id,
+      storeName: l.storeName ?? store.name,
+      options: l.options.map((o) => ({ name: o.name, price: o.price })),
+      note: l.note || undefined,
     }));
     const itemsTotal = items.reduce((s, i) => s + i.price * i.qty, 0);
     guard("หมายเหตุถึงคนรับงาน", [note]);
@@ -1554,6 +1679,7 @@ export const data: DataSource = {
       requesterId: ME_ID,
       storeId: store.id,
       roundId: round?.id,
+      roundDepartAt: round?.departAt,
       antId: shopPickup ? store.ownerId : round?.antId,
       pickup: { label: multi ? `${storeNames.join(" + ")} · ${store.location}` : `${store.name} · ${store.location}` },
       dropoff: shopPickup ? { label: `รับเองที่ ${shopPoint?.name ?? "จุดนัดรับของร้าน"}`, pointId: shopPoint?.id } : { label: point?.name ?? "จุดนัดรับ", pointId: point?.id },
@@ -1575,11 +1701,12 @@ export const data: DataSource = {
       expiresAt: undefined,
     };
     d.tasks.unshift(t);
+    if (round) round.slotsLeft = Math.max(0, round.slotsLeft - 1);
     if (preAssigned) {
       ensureTaskThread(t);
       systemMessage(t.threadId, shopPickup ? `${store.name} รับออเดอร์แล้ว · ชำระ (DEMO) แล้วนัดรับที่จุดนัดรับของร้าน` : `${userName(t.antId)} รับงานแล้ว (สั่งรวมรอบ) · ชำระ (DEMO) เพื่อเริ่มงาน`);
     }
-    d.cart = { storeId: null, lines: [], pickupPointId: cart.pickupPointId, roundId: null };
+    d.cart = { storeId: null, lines: [], pickupPointId: cart.pickupPointId, roundId: null, fulfil: "runner" };
     commit();
     return clone(t);
   },
@@ -1656,7 +1783,7 @@ export const data: DataSource = {
       const d = load();
       if (d.credit < pay) throw new Error("เงินในกระเป๋า Waddle ไม่พอ — เติมเงินที่หน้าแรก");
       d.credit -= pay;
-      d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” (DEMO)`, amount: -pay, at: nowIso() });
+      d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” #${t.id.replace(/^t-/, "").slice(-6).toUpperCase()} (DEMO)`, amount: -pay, at: nowIso() });
     }
     markPaid(t);
     commit();
@@ -1742,18 +1869,21 @@ export const data: DataSource = {
     }
     commit();
   },
-  async submitStoreReview(id, rating, comment) {
+  async submitStoreReview(id, rating, comment, storeId) {
     const d = load();
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("รีวิวได้เฉพาะออเดอร์ของคุณ");
     if (t.status !== "released" || !t.storeId) throw new Error("รีวิวร้านได้หลังได้รับของแล้ว");
-    if (t.storeReview) throw new Error("รีวิวร้านนี้ไปแล้ว");
+    const targetId = storeId ?? t.storeId;
+    if (targetId !== t.storeId && !t.items.some((i) => i.storeId === targetId)) throw new Error("ร้านนี้ไม่ได้อยู่ในออเดอร์");
+    if (d.reviews.some((r) => r.taskId === t.id && r.toId === targetId) || (targetId === t.storeId && t.storeReview)) throw new Error("รีวิวร้านนี้ไปแล้ว");
     if (!(rating >= 1 && rating <= 5)) throw new Error("ให้คะแนน 1–5 ดาว");
     guard("รีวิว", [comment], { what: "ส่งรีวิว" });
-    const st = d.stores.find((s) => s.id === t.storeId);
+    const st = d.stores.find((s) => s.id === targetId);
     if (!st) throw new Error("ไม่พบร้านนี้");
     const review = { id: uid("rv"), taskId: t.id, fromId: ME_ID, toId: st.id, rating, comment, at: nowIso() };
-    t.storeReview = review;
+    if (targetId === t.storeId) t.storeReview = review;
+    t.storeReviews = [...(t.storeReviews ?? []), review];
     d.reviews.unshift(review);
     const n = st.ratingCount ?? 0;
     st.rating = Math.round((((st.rating ?? 0) * n + rating) / (n + 1)) * 10) / 10;
@@ -2614,7 +2744,15 @@ export const data: DataSource = {
   async updateShop(patch) {
     const st = myShop();
     if (!st) throw new Error("ยังไม่มีร้าน");
+    if (patch.delivery !== undefined && !["pickup", "runner", "both"].includes(patch.delivery)) throw new Error("เลือกวิธีส่งของ");
+    if (patch.pickupPointId !== undefined) {
+      const point = load().pickupPoints.find((pp) => pp.id === patch.pickupPointId);
+      if (!point) throw new Error("ไม่พบจุดนัดรับที่เลือก");
+      st.location = `ร้านนักศึกษา · รับที่${point.name}`;
+    }
     Object.assign(st, patch);
+    // รับเองอย่างเดียว = ไม่มีค่าหิ้ว · เปลี่ยนกลับมาให้คนหิ้วส่งได้ ใช้ค่าหิ้วแนะนำเริ่มต้น
+    if (patch.delivery !== undefined) st.fee = patch.delivery === "pickup" ? 0 : st.fee || 10;
     commit();
   },
   async addProduct(input) {
@@ -3932,16 +4070,14 @@ export const data: DataSource = {
     if (!t.threadId) return [];
     return load()
       .messages.filter((m) => m.threadId === t.threadId)
-      .map(
-        (m): AdminChatLine => ({
-          id: m.id,
-          role: m.senderId === "system" ? "system" : m.senderId === t.requesterId ? "requester" : m.senderId === t.antId ? "runner" : "other",
-          ...(m.senderId === "system" ? {} : { senderName: userName(m.senderId) }),
-          text: m.text,
-          ...(m.voice ? { voice: true } : {}),
-          at: m.at,
-        }),
-      );
+      .map((m): AdminChatLine => ({
+        id: m.id,
+        role: m.senderId === "system" ? "system" : m.senderId === t.requesterId ? "requester" : m.senderId === t.antId ? "runner" : "other",
+        ...(m.senderId === "system" ? {} : { senderName: userName(m.senderId) }),
+        text: m.text,
+        ...(m.voice ? { voice: true } : {}),
+        at: m.at,
+      }));
   },
   async setReportStatus(id, status) {
     const r = load().reports.find((x) => x.id === id);

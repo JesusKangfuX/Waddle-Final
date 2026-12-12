@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Store, User } from "lucide-react";
 import type { MarketItem, UserSummary } from "@/lib/data/types";
 import { baht } from "@/lib/format";
@@ -11,6 +14,29 @@ import { cn } from "@/lib/utils";
 const NEW_BADGE_MAX_SOLD = 30;
 
 const sellerLabel = (item: MarketItem, seller?: UserSummary) => item.shopName ?? (seller ? `ขายโดย ${seller.name}` : "นักศึกษา มจธ.");
+
+/**
+ * แถว "ขายโดย X" กดไปโปรไฟล์ผู้ขาย — การ์ดทั้งใบเป็นลิงก์อยู่แล้ว จึงใช้ปุ่มแทน <a> ซ้อน <a>
+ * (ห้ามปล่อยให้คลิกลอยขึ้นไปเปิดหน้าสินค้า) · กด Enter/Space ได้เหมือนปุ่มทั่วไป
+ */
+function SellerLink({ item, seller, className, children }: { item: MarketItem; seller?: UserSummary; className?: string; children: React.ReactNode }) {
+  const router = useRouter();
+  const name = seller?.name ?? item.shopName ?? "ผู้ขาย";
+  return (
+    <button
+      type="button"
+      aria-label={`ดูโปรไฟล์ ${name}`}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        router.push(`/users/${item.sellerId}`);
+      }}
+      className={cn("relative z-[1] min-w-0 max-w-full self-start rounded-md text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-orange-500/50", className)}
+    >
+      {children}
+    </button>
+  );
+}
 
 function StatusTag({ item }: { item: MarketItem }) {
   if (item.status === "soldout") return <span className="absolute bottom-2 left-2 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white">หมดแล้ว</span>;
@@ -69,7 +95,9 @@ export function PopularCard({ item, rank, seller, clone = false }: { item: Marke
       </span>
       <StatusTag item={item} />
       <span className="relative mt-1 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-ink">{item.title}</span>
-      <span className="relative w-full truncate text-xs text-ink-muted">{sellerLabel(item, seller)}</span>
+      <SellerLink item={item} seller={seller} className="w-full truncate text-center text-xs text-ink-muted">
+        {sellerLabel(item, seller)}
+      </SellerLink>
       <span className="relative mt-2 text-lg font-bold text-ink">{baht(item.price)}</span>
       <span className="relative inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
         <FireIcon />
@@ -97,10 +125,10 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
           <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink">{item.title}</span>
-          <span className="flex items-center gap-1 truncate text-xs text-ink-muted">
+          <SellerLink item={item} seller={seller} className="flex items-center gap-1 truncate text-xs text-ink-muted">
             <Store className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">{sellerLabel(item, seller)}</span>
-          </span>
+          </SellerLink>
           <span className="flex items-center gap-3">
             <span className="text-base font-bold text-ink">{baht(item.price)}</span>
             {item.soldCount ? (
@@ -112,10 +140,7 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
           </span>
         </span>
         <FavoriteButton itemId={item.id} name={item.title} ownerId={item.sellerId} className="size-7 shrink-0 [&_svg]:size-3.5" />
-        <span className="sr-only">
-          {cat.label}
-          {item.soldCount ? ` · ขายแล้ว ${item.soldCount}` : ""}
-        </span>
+        <span className="sr-only">{cat.label}</span>
       </Link>
     );
   }
@@ -136,31 +161,30 @@ export function ProductCard({ item, seller, highlightNew = true, compact = false
           className={cn("transition-transform duration-700 ease-out group-hover:scale-[1.05]", item.photo ? "absolute inset-0 size-full rounded-none" : compact ? "size-16" : "size-20")}
         />
         {/* ป้าย "ร้านใหม่" เฉพาะร้านที่ยังขายได้ไม่มาก — เดิมร้านขายแล้ว 142 ชิ้นก็ขึ้น "ร้านใหม่" เพราะดูแค่อายุบัญชีผู้ขาย (D-125) */}
-        {highlightNew && item.newSeller && item.soldCount < NEW_BADGE_MAX_SOLD ? <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span> : null}
+        {highlightNew && item.newSeller && item.soldCount < NEW_BADGE_MAX_SOLD ? (
+          <span className="absolute left-2 top-2 rounded-full bg-sky-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-soft">ร้านใหม่</span>
+        ) : null}
         <FavoriteButton itemId={item.id} name={item.title} ownerId={item.sellerId} className={cn("absolute right-2 top-2", compact ? "size-7 [&_svg]:size-3.5" : "size-9")} />
         <StatusTag item={item} />
       </span>
       <span className={cn("flex flex-1 flex-col gap-0.5 px-1", compact ? "pt-2" : "pt-2.5")}>
         <span className={cn("line-clamp-2 font-semibold leading-snug text-ink", compact ? "min-h-9 text-sm" : "min-h-10 text-[15px]")}>{item.title}</span>
-        <span className={cn("flex items-center gap-1 truncate text-ink-muted", compact ? "text-[11px]" : "text-xs")}>
+        <SellerLink item={item} seller={seller} className={cn("flex items-center gap-1 truncate text-ink-muted", compact ? "text-[11px]" : "text-xs")}>
           <Store className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{sellerLabel(item, seller)}</span>
-        </span>
+        </SellerLink>
         <span className={cn("mt-auto flex items-center justify-between", compact ? "pt-1" : "pt-2")}>
           <span className={cn("font-bold text-ink", compact ? "text-base" : "text-lg")}>{baht(item.price)}</span>
           {item.soldCount ? (
             // เดิมเป็นไฟ + ตัวเลขเฉย ๆ ผู้ใช้ไม่รู้ว่าคืออะไร → เขียนบอกว่าขายไปแล้วกี่ชิ้น
-            <span aria-hidden className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
+            <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-muted">
               <FireIcon />
               ขายแล้ว {item.soldCount}
             </span>
           ) : null}
         </span>
       </span>
-      <span className="sr-only">
-        {cat.label}
-        {item.soldCount ? ` · ขายแล้ว ${item.soldCount}` : ""}
-      </span>
+      <span className="sr-only">{cat.label}</span>
     </Link>
   );
 }
@@ -182,10 +206,10 @@ export function CompactProductCard({ item, seller }: { item: MarketItem; seller?
         <StatusTag item={item} />
       </span>
       <span className="mt-2 line-clamp-2 min-h-[2.6rem] px-0.5 text-sm font-semibold leading-snug text-ink">{item.title}</span>
-      <span className="mt-0.5 flex items-center gap-1 px-0.5 text-xs text-ink-muted">
+      <SellerLink item={item} seller={seller} className="mt-0.5 flex items-center gap-1 px-0.5 text-xs text-ink-muted">
         <User className="size-3 shrink-0" aria-hidden />
         <span className="truncate">{seller?.name ?? item.shopName ?? "นักศึกษา มจธ."}</span>
-      </span>
+      </SellerLink>
       <span className="mt-1 flex items-center justify-between px-0.5">
         <span className="text-base font-bold text-ink">{baht(item.price)}</span>
         {item.soldCount ? (

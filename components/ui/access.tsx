@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { TopBar } from "@/components/ui/top-bar";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { goBack } from "@/lib/nav-history";
 
 /**
  * สิทธิ์ของผู้ใช้ปัจจุบัน (ตามการยืนยันตัวตน) · ยังไม่เข้าสู่ระบบ = guest (me เป็น undefined)
@@ -267,7 +268,7 @@ export function CampusOnly() {
               จ้างฟรีแลนซ์แทน
             </Link>
           </Button>
-          <Button variant="secondary" onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}>
+          <Button variant="secondary" onClick={() => goBack(router, "/")}>
             กลับไปดูต่อ
           </Button>
         </div>
@@ -296,7 +297,7 @@ export function RouteGate({ children }: { children: React.ReactNode }) {
                 เข้าสู่ระบบ / สมัครสมาชิก
               </NextLink>
             </Button>
-            <Button variant="secondary" onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}>
+            <Button variant="secondary" onClick={() => goBack(router, "/")}>
               กลับไปดูต่อ
             </Button>
           </div>
@@ -328,7 +329,7 @@ export function RouteGate({ children }: { children: React.ReactNode }) {
               </NextLink>
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}>
+          <Button variant="secondary" onClick={() => goBack(router, "/")}>
             กลับไปดูต่อ
           </Button>
         </div>

@@ -6,11 +6,11 @@ import { ArrowLeft, Check, ChevronDown, MessageCircle, Navigation, Phone, Store 
 import { data, useMutation, useQuery, type Task } from "@/lib/data";
 import { baht } from "@/lib/format";
 import { toast } from "@/lib/toast";
-import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
+import { goBack } from "@/lib/nav-history";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
-import { routeProgress } from "@/components/ui/live-location";
+import { shortRef } from "@/components/ui/task-blocks";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 
@@ -23,8 +23,6 @@ const ROUTE: [number, number][] = [
   [276, 176],
   [276, 92],
 ];
-const ROUTE_M = 650;
-const SPEED_M_PER_MIN = 90;
 
 function along(t: number) {
   const segs = ROUTE.slice(1).map((p, i) => ({ a: ROUTE[i], b: p, len: Math.hypot(p[0] - ROUTE[i][0], p[1] - ROUTE[i][1]) }));
@@ -41,12 +39,12 @@ function along(t: number) {
   return { x: last[0], y: last[1], angle: 0 };
 }
 
-const STEPS = ["รับงานแล้ว", "ซื้อของ", "กำลังมาส่ง", "ถึงแล้ว"];
+// ขั้นตามสถานะจริงเท่านั้น (ไม่เดาจากเวลา): จ่ายแล้ว = รอเริ่มงาน · กำลังทำ = คนรับงานกำลังซื้อ/รับของ · ส่งแล้ว
+const STEPS = ["รอเริ่มงาน", "กำลังซื้อ/รับของ", "ส่งแล้ว"];
 
-function stepIndex(task: Task, t: number) {
-  if (t >= 1 || ["delivered", "released"].includes(task.status)) return 3;
-  if (task.status === "in_progress") return 2;
-  if (t > 0.08) return 1;
+function stepIndex(task: Task) {
+  if (["delivered", "released"].includes(task.status)) return 2;
+  if (task.status === "in_progress") return 1;
   return 0;
 }
 
@@ -57,7 +55,6 @@ export function TrackScreen() {
   const { data: task, loading } = useQuery(`task:${id}`, () => data.getTask(id));
   const antId = task?.antId;
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
-  const now = useNow(4000);
   const [open, setOpen] = useState(true);
   const [dragY, setDragY] = useState<number | null>(null);
   const openThread = useMutation(data.openThread);
@@ -71,12 +68,13 @@ export function TrackScreen() {
       </>
     );
 
-  const t = now === null ? 0 : routeProgress(task, now);
+  // ยังไม่มีขั้น "รับของแล้ว กำลังไปส่ง" ในฝั่งคนรับงาน → ไม่ขยับหมุดตามเวลา · หมุดอยู่ที่ร้านจนกว่าจะส่งแล้ว
+  const arrived = ["delivered", "released"].includes(task.status);
+  const t = arrived ? 1 : 0;
   const me = along(t);
-  const arrived = t >= 1;
-  const left = Math.round(ROUTE_M * (1 - t));
-  const eta = Math.max(1, Math.ceil(left / SPEED_M_PER_MIN));
-  const step = stepIndex(task, t);
+  const eta = Math.max(1, task.etaMin ?? 12);
+  const step = stepIndex(task);
+  const statusLine = arrived ? "ถึงจุดส่งแล้ว · ตรวจของแล้วกด “ได้รับของแล้ว”" : task.status === "paid" ? "คนรับงานยังไม่เริ่มงาน" : `กำลังซื้อของที่ร้าน · ประมาณ ${eta} นาที`;
   const pts = ROUTE.map((p) => p.join(",")).join(" ");
   const fromName = task.pickup.label.split(" · ")[0];
   const qty = task.items?.reduce((s, i) => s + i.qty, 0) ?? 0;
@@ -84,13 +82,7 @@ export function TrackScreen() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-ink">
       <div className="relative min-h-0 flex-1">
-        <svg
-          viewBox="0 0 340 400"
-          role="img"
-          aria-label={arrived ? "คนรับงานถึงจุดส่งแล้ว" : `คนรับงานอีกประมาณ ${left} เมตร`}
-          className="absolute inset-0 block size-full bg-[#eef0f4]"
-          preserveAspectRatio="xMidYMid slice"
-        >
+        <svg viewBox="0 0 340 400" role="img" aria-label={statusLine} className="absolute inset-0 block size-full bg-[#eef0f4]" preserveAspectRatio="xMidYMid slice">
           {/* ถนนและบล็อกตึก (ภาพประกอบ) */}
           <g className="fill-white">{[40, 150, 250].flatMap((x) => [60, 150, 240, 330].map((y) => <rect key={`${x}-${y}`} x={x} y={y - 40} width="72" height="62" rx="9" />))}</g>
           <rect x="112" y="40" width="32" height="30" rx="8" className="fill-grass-100" />
@@ -134,7 +126,7 @@ export function TrackScreen() {
           <button
             type="button"
             aria-label="ย้อนกลับ"
-            onClick={() => (window.history.length > 1 ? router.back() : router.push(`/tasks/${id}`))}
+            onClick={() => goBack(router, `/tasks/${id}`)}
             className="press grid size-11 place-items-center rounded-full bg-white shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
           >
             <ArrowLeft className="size-5" aria-hidden />
@@ -144,7 +136,7 @@ export function TrackScreen() {
         </div>
         <p className="absolute left-4 right-4 top-[calc(76px+env(safe-area-inset-top))] flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 text-sm font-semibold text-ink shadow-soft">
           <Navigation className="size-4 shrink-0 text-orange-600" aria-hidden />
-          {arrived ? "ถึงจุดส่งแล้ว · ตรวจของแล้วกด “ได้รับของแล้ว”" : `อีกประมาณ ${left} ม. · ถึงในราว ${eta} นาที`}
+          {statusLine}
         </p>
       </div>
 
@@ -170,9 +162,9 @@ export function TrackScreen() {
         <div className="flex items-start justify-between gap-3 px-1 pb-3 pt-1">
           <div className="min-w-0">
             <p className="text-xs text-ink-muted">รหัสงาน</p>
-            <p className="truncate font-mono text-2xl font-bold tracking-wide">{task.id.toUpperCase()}</p>
+            <p className="truncate font-mono text-2xl font-bold tracking-wide">{shortRef(task.id)}</p>
           </div>
-          <span className="mt-1 shrink-0 rounded-full bg-ink/5 px-3 py-1 text-xs font-semibold text-ink-soft">{arrived ? "ถึงแล้ว" : STEPS[step]}</span>
+          <span className="mt-1 shrink-0 rounded-full bg-ink/5 px-3 py-1 text-xs font-semibold text-ink-soft">{STEPS[step]}</span>
         </div>
 
         <ol className="flex items-center px-1 pb-3" aria-label="ขั้นของงาน">
@@ -224,12 +216,12 @@ export function TrackScreen() {
           <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{ant.name}</span>
-            <span className="block truncate text-xs text-ink-muted">{arrived ? "ถึงจุดส่งแล้ว" : `อีก ${left} ม. · ราว ${eta} นาที`}</span>
+            <span className="block truncate text-xs text-ink-muted">{arrived ? "ถึงจุดส่งแล้ว" : task.status === "paid" ? "ยังไม่เริ่มงาน" : `กำลังซื้อของ · ราว ${eta} นาที`}</span>
           </span>
           <button
             type="button"
             aria-label={`โทรหา ${ant.name}`}
-            onClick={() => toast("โทรผ่านแอป (DEMO) — เบอร์จริงไม่เปิดเผย", "info")}
+            onClick={() => toast(`โทรหา ${ant.name} · 08x-xxx-1234 (ตัวอย่าง)`, "info")}
             className="press grid size-11 place-items-center rounded-full bg-orange-500 text-white outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
           >
             <Phone className="size-[18px]" aria-hidden />

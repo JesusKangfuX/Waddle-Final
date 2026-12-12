@@ -320,7 +320,7 @@ export function AddProductSheet({ open, onOpenChange, defaultAllergens, homemade
       optionNames: optList.split(/[,，\n]/),
     });
     if (!res.ok) return;
-    toast("เพิ่มสินค้าแล้ว", "success");
+    toast(`เพิ่ม “${name.trim()}” แล้ว`, "success");
     setName("");
     setDesc("");
     setPrice("");

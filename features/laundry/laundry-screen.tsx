@@ -98,7 +98,7 @@ export function LaundryScreen() {
       note: note.trim() || undefined,
       laundry: { loads, service, detergent, returnBy: due.toISOString() },
     });
-    if (res.ok) router.push(`/tasks/${res.value.id}`);
+    if (res.ok) router.replace(`/tasks/${res.value.id}`);
   };
 
   return (
@@ -184,12 +184,7 @@ export function LaundryScreen() {
       </FormSection>
 
       <FormSection title="ค่าหิ้ว">
-        <RunnerFeeField
-          id="ld-fee"
-          fee={runner}
-          tried={tried}
-          basis={`ไป–กลับร้าน + รอเครื่อง ${baht(LD.fee)}${fold && machines ? ` + พับผ้า ${baht(LD.fold)} × ${machines} เครื่อง` : ""}`}
-        />
+        <RunnerFeeField id="ld-fee" fee={runner} tried={tried} basis={`ไป–กลับร้าน + รอเครื่อง ${baht(LD.fee)}${fold && machines ? ` + พับผ้า ${baht(LD.fold)} × ${machines} เครื่อง` : ""}`} />
       </FormSection>
 
       <Notice tone="info" title="หลังกดโพสต์">
@@ -204,10 +199,7 @@ export function LaundryScreen() {
         เช็กกระเป๋าเสื้อผ้าแล้ว ไม่มีของมีค่า (คนรับงานไม่รับผิดชอบของในกระเป๋า) ผ้าที่ห้ามอบ/ต้องแยกซักเขียนไว้ในหมายเหตุแล้ว
       </RuleAck>
       <FeeSummary
-        rows={[
-          ...items.map((i): [string, number] => [`${i.name}${i.qty > 1 ? ` × ${i.qty}` : ""}`, i.price * i.qty]),
-          [fold ? "ค่าหิ้ว (ไป–กลับร้าน + พับผ้า)" : "ค่าหิ้ว (ไป–กลับร้าน)", runner.row],
-        ]}
+        rows={[...items.map((i): [string, number] => [`${i.name}${i.qty > 1 ? ` × ${i.qty}` : ""}`, i.price * i.qty]), [fold ? "ค่าหิ้ว (ไป–กลับร้าน + พับผ้า)" : "ค่าหิ้ว (ไป–กลับร้าน)", runner.row]]}
         total={runner.total(itemsTotal)}
       />
     </FlowPage>

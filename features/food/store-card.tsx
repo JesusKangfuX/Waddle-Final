@@ -44,7 +44,7 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
             <Thumb art={store.category} photo={store.photo} tone={store.tone} size="lg" className="size-full rounded-none border-0" />
           )}
           <span className="absolute bottom-0 left-0 rounded-tr-2xl bg-orange-500 px-3 py-1 text-xs font-semibold text-white">
-            {store.isOpen ? (isPickupShop(store) ? "รับเอง" : `ค่าหิ้ว ${baht(store.fee)}`) : "ปิดอยู่"}
+            {store.isOpen ? (isPickupShop(store) ? "รับเอง" : store.ownerId && store.delivery === "both" ? "รับเอง · ส่งได้" : `ค่าหิ้ว ${baht(store.fee)}`) : "ปิดอยู่"}
           </span>
         </span>
         <span className="flex flex-1 flex-col gap-1 p-3">
@@ -83,7 +83,11 @@ export function StoreCard({ store, variant = "row" }: { store: Store; variant?: 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate font-bold text-ink">{store.name}</p>
-            {!store.isOpen ? <Badge tone="neutral" size="sm">ปิดอยู่</Badge> : null}
+            {!store.isOpen ? (
+              <Badge tone="neutral" size="sm">
+                ปิดอยู่
+              </Badge>
+            ) : null}
           </div>
           <p className="truncate text-sm text-ink-muted">{store.tagline}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">

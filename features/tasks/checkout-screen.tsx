@@ -22,6 +22,7 @@ import { TopBar } from "@/components/ui/top-bar";
 import { Avatar } from "@/components/ui/avatar";
 import { RatingStars } from "@/components/ui/task-bits";
 import { Receipt } from "@/components/ui/task-blocks";
+import { TopUpSheet } from "@/features/home/wallet-card";
 
 /** F5 สรุปยอด + ชำระ DEMO — ใช้ร่วมทุกบริการ (งานสถานะ "รอจ่าย") */
 export function CheckoutScreen() {
@@ -33,6 +34,7 @@ export function CheckoutScreen() {
   const { data: coupons } = useQuery("my-coupons", () => data.listMyCoupons());
   const [couponId, setCouponId] = useState<string | null>(null);
   const [picked, setPicked] = useState<PayMethod | null>(null);
+  const [topUpOpen, setTopUpOpen] = useState(false);
   const antId = task?.antId;
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
 
@@ -71,8 +73,12 @@ export function CheckoutScreen() {
 
   const usable = (coupons ?? []).map((c) => ({ c, off: couponValue(c, task) })).filter((x) => x.off > 0);
   const chosen = usable.find((x) => x.c.id === couponId) ?? null;
+  // นัดรับเองกับผู้ขาย/ร้านนักศึกษา: คนที่ "รับงาน" คือผู้ขายเอง ไม่ใช่คนหิ้ว
+  const selfPickup = task.dropoff.label.startsWith("รับเองที่");
   const payable = task.total - (chosen?.off ?? 0);
   const enough = credit !== undefined && credit >= payable;
+  // ยอดที่ขาด ปัดขึ้นเป็นหลัก ฿10 (เติมขั้นต่ำตามที่ระบบรับ)
+  const shortfall = Math.max(20, Math.ceil((payable - (credit ?? 0)) / 10) * 10);
   // เงินในกระเป๋า Waddle พอ → ใช้กระเป๋าเป็นค่าเริ่มต้น (ตัดยอดจริงในกระเป๋า DEMO) · ไม่พอ → จำลองชำระเหมือนเดิม
   const pref = typeof window === "undefined" ? null : window.localStorage.getItem("waddle-pay-pref");
   const prefOk = pref === "promptpay" || pref === "card" || (pref === "credit" && enough) ? pref : null;
@@ -108,8 +114,8 @@ export function CheckoutScreen() {
         <Card className="flex items-center gap-3 p-4">
           <Avatar name={ant.name} tone={ant.tone} src={ant.avatar} verified={ant.verified} size="sm" />
           <p className="min-w-0 flex-1 text-sm text-ink-soft">
-            <span className="block font-semibold text-ink">{freelance ? `${ant.name} ตกลงรับงานนี้แล้ว` : `${ant.name} รับงานนี้แล้ว`}</span>
-            {freelance ? "เงินพักที่ระบบกลาง ฟรีแลนซ์ได้เงินเมื่อคุณตรวจงานและกดอนุมัติเท่านั้น" : "ชำระแล้วคนรับงานจะเริ่มงานทันที"}
+            <span className="block font-semibold text-ink">{freelance ? `${ant.name} ตกลงรับงานนี้แล้ว` : selfPickup ? `${ant.name} (ผู้ขาย) รับออเดอร์แล้ว` : `${ant.name} รับงานนี้แล้ว`}</span>
+            {freelance ? "เงินพักที่ระบบกลาง ฟรีแลนซ์ได้เงินเมื่อคุณตรวจงานและกดอนุมัติเท่านั้น" : selfPickup ? "ชำระแล้วผู้ขายจะทักนัดเวลารับในแชท" : "ชำระแล้วคนรับงานจะเริ่มงานทันที"}
           </p>
           <RatingStars value={ant.rating} />
         </Card>
@@ -158,7 +164,15 @@ export function CheckoutScreen() {
           วิธีชำระ
         </h2>
         <PayMethods value={method} onChange={setPicked} credit={credit} need={payable} />
-        <p className="text-sm text-ink-muted">{enough ? "เติมเงินเพิ่มได้ที่หน้าแรก" : "ยอดในกระเป๋า Waddle ไม่พอ · เติมเงินได้ที่หน้าแรก"}</p>
+        {!enough && credit !== undefined ? (
+          <div className="flex flex-col gap-2 rounded-2xl bg-orange-50 p-3">
+            <p className="text-sm text-ink-soft">ยอดในกระเป๋า Waddle ไม่พอ · เติมเงินตรงนี้ได้เลย ไม่ต้องออกจากหน้าชำระเงิน</p>
+            <Button variant="secondary" size="sm" onClick={() => setTopUpOpen(true)}>
+              {`เติมเงิน ${baht(shortfall)}`}
+            </Button>
+            <TopUpSheet key={shortfall} open={topUpOpen} onOpenChange={setTopUpOpen} suggest={shortfall} onDone={() => setPicked("credit")} />
+          </div>
+        ) : null}
       </section>
 
       <Notice tone="info" title={freelance ? "ระบบถือเงินไว้จนกว่าคุณจะอนุมัติงาน" : "ระบบถือเงินไว้จนกว่าคุณจะได้ของ"}>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRight, Pause, Play } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { smoothCenterChild } from "@/lib/smooth-scroll";
 import type { Poster } from "@/lib/market";
@@ -92,7 +92,7 @@ function jumpTo(el: HTMLElement, k: number) {
 /**
  * แถบโปสเตอร์วนไม่รู้จบไปทางขวา: เลื่อนนุ่ม ๆ เองทุก 10 วิ สุดแผ่นสุดท้ายแล้วต่อด้วยแผ่นแรกทางขวาเลย (ไม่ย้อนกลับ)
  * ทำด้วยแผ่นสำเนาที่หัว/ท้ายแถว แล้วกระโดดกลับแผ่นจริงแบบมองไม่เห็นเมื่อเลื่อนเสร็จ
- * หยุดชั่วคราวเมื่อผู้ใช้แตะ/ปัด/ชี้ · มีปุ่มหยุด/เล่น · ปิดได้ด้วย "ลดการเคลื่อนไหว" ในตั้งค่าแอป
+ * หยุดชั่วคราวเมื่อผู้ใช้แตะ/ปัด/ชี้ · ปิดได้ด้วย "ลดการเคลื่อนไหว" ในตั้งค่าแอป
  */
 export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: string }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -104,7 +104,6 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
     : posters.map((p, i) => ({ p, real: i, clone: false }));
   const offset = loop ? 1 : 0;
   const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
   const activeK = useRef(offset);
   const holdUntil = useRef(0);
   const settle = useRef(0);
@@ -141,7 +140,7 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
 
   useEffect(() => {
     const el = scroller.current;
-    if (!el || paused || reduceMotion || !loop) return;
+    if (!el || reduceMotion || !loop) return;
     let onScreen = true;
     const io = new IntersectionObserver(([e]) => (onScreen = e.isIntersecting), { threshold: 0.4 });
     io.observe(el);
@@ -153,7 +152,7 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
       window.clearInterval(id);
       io.disconnect();
     };
-  }, [paused, reduceMotion, loop]);
+  }, [reduceMotion, loop]);
 
   return (
     <section aria-roledescription="ภาพหมุน" aria-label="โปสเตอร์ตลาดนักศึกษา" className="flex flex-col gap-1">
@@ -167,9 +166,9 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
         onFocusCapture={() => hold()}
         className="no-scrollbar relative flex snap-x snap-mandatory gap-3 overflow-x-auto px-[6%] pb-1"
       >
-        {slides.map((s, k) =>
-          <PosterSlide key={s.clone ? `clone-${k}` : s.p.id} poster={s.p} index={s.real} total={n} rule={s.real === 0 ? rule : undefined} clone={s.clone} />,
-        )}
+        {slides.map((s, k) => (
+          <PosterSlide key={s.clone ? `clone-${k}` : s.p.id} poster={s.p} index={s.real} total={n} rule={s.real === 0 ? rule : undefined} clone={s.clone} />
+        ))}
       </div>
       <div className="flex items-center justify-center gap-1">
         {posters.map((p, i) => (
@@ -187,17 +186,6 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
             <span className={cn("block h-1.5 rounded-full transition-all duration-300", i === active ? "w-5 bg-orange-500" : "w-1.5 bg-ink/20")} />
           </button>
         ))}
-        {!reduceMotion ? (
-          <button
-            type="button"
-            onClick={() => setPaused((v) => !v)}
-            aria-label={paused ? "เล่นโปสเตอร์อัตโนมัติ" : "หยุดโปสเตอร์อัตโนมัติ"}
-            aria-pressed={paused}
-            className="ml-1 grid size-6 place-items-center rounded-full text-ink-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-orange-500"
-          >
-            {paused ? <Play className="size-3 fill-current" aria-hidden /> : <Pause className="size-3 fill-current" aria-hidden />}
-          </button>
-        ) : null}
       </div>
     </section>
   );

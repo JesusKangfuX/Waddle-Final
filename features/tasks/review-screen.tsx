@@ -44,10 +44,14 @@ export function ReviewScreen() {
   const freelance = task?.kind === "freelance";
   // ออเดอร์ร้านที่คนรับงานคนอื่นไปรับให้ → รีวิวร้านแยกจากคนรับงาน (ร้านส่งเองไม่ต้องแยก)
   const storeId = task?.storeId;
-  const { data: store } = useQuery(storeId ? `store:${storeId}` : null, () => data.getStore(storeId ?? ""));
-  const rateStore = Boolean(dataSourceMode() === "mock" && store && task?.antId && store.ownerId !== task.antId && !task.storeReview);
-  const [storeRating, setStoreRating] = useState(0);
-  const [storeComment, setStoreComment] = useState("");
+  const { data: allStores } = useQuery(storeId ? "stores:all" : null, () => data.listStores("all"));
+  // ออเดอร์หลายร้าน: ให้คะแนนได้ทีละร้าน (ร้านไหนรีวิวแล้วไม่ต้องรีวิวซ้ำ)
+  const reviewedStoreIds = new Set([...(task?.storeReviews ?? []).map((r) => r.toId), ...(task?.storeReview ? [task.storeReview.toId] : [])]);
+  const storeIds = [...new Set([storeId, ...(task?.items.map((i) => i.storeId) ?? [])].filter((x): x is string => Boolean(x)))];
+  const rateStores = dataSourceMode() === "mock" && task?.antId ? (allStores ?? []).filter((s) => storeIds.includes(s.id) && s.ownerId !== task.antId && !reviewedStoreIds.has(s.id)) : [];
+  const rateStore = rateStores.length > 0;
+  const [storeRatings, setStoreRatings] = useState<Record<string, number>>({});
+  const [storeComments, setStoreComments] = useState<Record<string, string>>({});
   const storeOnly = Boolean(task?.review && rateStore);
 
   if (loading && !task) return <PageSkeleton />;
@@ -75,14 +79,17 @@ export function ReviewScreen() {
   const send = async () => {
     setTried(true);
     if (storeOnly) {
-      if (!storeRating) return revealFirstError();
+      if (!rateStores.some((s) => storeRatings[s.id])) return revealFirstError();
     } else {
       if (!rating) return revealFirstError();
       const text = [tags.join(" · "), comment.trim()].filter(Boolean).join(" — ");
       if (!(await submit.mutate(task.id, rating, text)).ok) return;
     }
     // คะแนนร้านไม่บังคับ (ตอนรีวิวคนรับงานพร้อมกัน)
-    if (rateStore && storeRating && !(await submitStore.mutate(task.id, storeRating, storeComment.trim())).ok) return;
+    for (const st of rateStores) {
+      const r = storeRatings[st.id];
+      if (r && !(await submitStore.mutate(task.id, r, (storeComments[st.id] ?? "").trim(), st.id)).ok) return;
+    }
     toast("ขอบคุณสำหรับรีวิว", "success");
     router.replace(`/tasks/${task.id}`);
   };
@@ -150,33 +157,44 @@ export function ReviewScreen() {
           </Field>
         </>
       )}
-      {rateStore && store ? (
-        <section aria-labelledby="store-review" className={cn("flex flex-col items-center gap-2", !storeOnly && "mt-2 border-t border-line pt-5")}>
-          <h2 id="store-review" className="text-base font-bold text-ink">
-            {`ให้คะแนนร้าน ${store.name}`}
-          </h2>
-          <p className="text-center text-sm text-ink-muted">{storeOnly ? "คะแนนร้านแยกจากคนรับงาน — รสชาติ ความครบ และแพ็กเกจของร้าน" : "ไม่บังคับ · คะแนนร้านแยกจากคนรับงาน — รสชาติ ความครบ และแพ็กเกจของร้าน"}</p>
-          <div role="radiogroup" aria-label="คะแนนร้าน" aria-invalid={storeOnly && tried && !storeRating} className="flex gap-2">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={storeRating === n}
-                aria-label={`ร้าน ${n} ดาว`}
-                onClick={() => setStoreRating(n)}
-                className="grid size-11 place-items-center rounded-full outline-none"
-              >
-                <StarGlyph on={n <= storeRating} className="text-[28px] transition-all" />
-              </button>
-            ))}
-          </div>
-          <p className="min-h-5 text-sm font-semibold text-ink-soft">{storeRating ? LABELS[storeRating] : ""}</p>
-          <Field label="รีวิวร้าน" htmlFor="store-review-text" optional className="w-full">
-            <Textarea id="store-review-text" value={storeComment} onChange={(e) => setStoreComment(e.target.value)} maxLength={200} placeholder="เช่น อร่อย ให้เยอะ แพ็กดี" />
-          </Field>
-        </section>
-      ) : null}
+      {rateStores.map((store, idx) => {
+        const storeRating = storeRatings[store.id] ?? 0;
+        return (
+          <section key={store.id} aria-labelledby={`store-review-${store.id}`} className={cn("flex flex-col items-center gap-2", (!storeOnly || idx > 0) && "mt-2 border-t border-line pt-5")}>
+            <h2 id={`store-review-${store.id}`} className="text-base font-bold text-ink">
+              {`ให้คะแนนร้าน ${store.name}`}
+            </h2>
+            <p className="text-center text-sm text-ink-muted">
+              {storeOnly ? "คะแนนร้านแยกจากคนรับงาน — รสชาติ ความครบ และแพ็กเกจของร้าน" : "ไม่บังคับ · คะแนนร้านแยกจากคนรับงาน — รสชาติ ความครบ และแพ็กเกจของร้าน"}
+            </p>
+            <div role="radiogroup" aria-label={`คะแนนร้าน ${store.name}`} aria-invalid={storeOnly && tried && !rateStores.some((s) => storeRatings[s.id])} className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={storeRating === n}
+                  aria-label={`ร้าน ${n} ดาว`}
+                  onClick={() => setStoreRatings((p) => ({ ...p, [store.id]: n }))}
+                  className="grid size-11 place-items-center rounded-full outline-none"
+                >
+                  <StarGlyph on={n <= storeRating} className="text-[28px] transition-all" />
+                </button>
+              ))}
+            </div>
+            <p className="min-h-5 text-sm font-semibold text-ink-soft">{storeRating ? LABELS[storeRating] : ""}</p>
+            <Field label={`รีวิวร้าน ${store.name}`} htmlFor={`store-review-text-${store.id}`} optional className="w-full">
+              <Textarea
+                id={`store-review-text-${store.id}`}
+                value={storeComments[store.id] ?? ""}
+                onChange={(e) => setStoreComments((p) => ({ ...p, [store.id]: e.target.value }))}
+                maxLength={200}
+                placeholder="เช่น อร่อย ให้เยอะ แพ็กดี"
+              />
+            </Field>
+          </section>
+        );
+      })}
     </FlowPage>
   );
 }

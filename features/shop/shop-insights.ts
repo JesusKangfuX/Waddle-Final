@@ -12,11 +12,13 @@ export const isDone = (o: Task) => o.status === "released";
 /** ลูกค้ายังไม่จ่าย */
 export const isUnpaid = (o: Task) => o.status === "awaiting_payment";
 /** จ่ายแล้ว ร้านต้องเตรียมของ/นัดรับ */
-export const isToPrepare = (o: Task) => o.status === "paid" || o.status === "in_progress";
+export const isToPrepare = (o: Task) => o.status === "paid" || (o.status === "in_progress" && !o.readyAt);
+/** ร้านแจ้ง “พร้อมให้รับ” แล้ว รอลูกค้ามารับ/ส่งมอบ */
+export const isReady = (o: Task) => o.status === "in_progress" && Boolean(o.readyAt);
 /** ร้านส่งมอบแล้ว รอลูกค้ากด “ได้รับของแล้ว” */
 export const isWaitingReceipt = (o: Task) => o.status === "delivered";
 /** ลูกค้ายังไม่ได้รับของ (จ่ายแล้วแต่ยังไม่จบ) */
-export const isNotReceived = (o: Task) => isToPrepare(o) || isWaitingReceipt(o);
+export const isNotReceived = (o: Task) => isToPrepare(o) || isReady(o) || isWaitingReceipt(o);
 export const isOpenOrder = (o: Task) => isUnpaid(o) || isNotReceived(o);
 
 export type Period = 7 | 30 | 0;
@@ -134,7 +136,7 @@ export function ledger(orders: Task[], payouts: Payout[], nameOf: (id: string) =
     if (isDone(o)) rows.push({ id: o.id, at, label: `ขายให้ ${nameOf(o.requesterId)}`, detail: what, amount: o.total, dir: "in" });
     else if (o.status === "cancelled" && o.timeline.some((s) => s.status === "paid")) rows.push({ id: o.id, at, label: `คืนเงิน ${nameOf(o.requesterId)}`, detail: what, amount: o.total, dir: "out" });
   }
-  for (const p of payouts) rows.push({ id: p.id, at: p.at, label: "ถอนเข้าบัญชี Host", detail: p.bank, amount: p.amount, dir: "out" });
+  for (const p of payouts) rows.push({ id: p.id, at: p.at, label: "ถอนเข้าบัญชีเจ้าของร้าน", detail: p.bank, amount: p.amount, dir: "out" });
   return rows.sort((a, b) => b.at.localeCompare(a.at));
 }
 

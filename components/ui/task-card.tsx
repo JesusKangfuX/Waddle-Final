@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, MapPin } from "lucide-react";
 import type { Task } from "@/lib/data/types";
-import { baht, timeAgo } from "@/lib/format";
+import { baht, clock, timeAgo } from "@/lib/format";
 import { taskKindLabel } from "@/lib/services";
 import { statusMetaFor, TASK_FLOW } from "@/lib/status";
 import { Card } from "@/components/ui/card";
@@ -102,6 +102,11 @@ export function TaskCard({
             <p className="text-sm text-ink-muted">
               {taskKindLabel(task)} · {timeAgo(task.createdAt)}
             </p>
+            {task.roundId ? (
+              <span className="mt-1 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">
+                {task.roundDepartAt ? `สั่งรวมรอบ · ออก ${clock(task.roundDepartAt)}` : "สั่งรวมรอบ"}
+              </span>
+            ) : null}
             {variant === "ant" ? (
               <p className="mt-1 flex items-center gap-1 text-sm text-ink-soft">
                 <MapPin className="size-4 shrink-0" aria-hidden />

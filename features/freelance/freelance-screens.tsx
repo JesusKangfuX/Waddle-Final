@@ -222,9 +222,9 @@ function FreelanceHub() {
             <img src="/promo/freelance.webp" alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover" />
             <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/60 to-ink/10" />
             <span className="relative z-10 flex w-[82%] flex-col items-start justify-center gap-2">
-              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm">Freelance · KMUTT</span>
+              <span className="rounded-full bg-[rgb(255_255_255/0.2)] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm">Freelance · KMUTT</span>
               <span className="text-[21px] font-bold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,.45)]">{"จ้างนักศึกษา มจธ. ทำงานให้คุณ"}</span>
-              <span className="text-[13px] leading-snug text-white/85">ดีไซน์ · โค้ด · ถ่ายรูป · เรียนพิเศษ</span>
+              <span className="text-[13px] leading-snug text-[rgb(255_255_255/0.85)]">ดีไซน์ · โค้ด · ถ่ายรูป · เรียนพิเศษ</span>
               <span className="mt-1 flex flex-wrap gap-2">
                 <Link
                   href="/freelance/post"
@@ -234,7 +234,7 @@ function FreelanceHub() {
                 </Link>
                 <Link
                   href="/freelance/jobs"
-                  className="press inline-flex items-center rounded-full bg-white/20 px-3.5 py-1 text-sm font-semibold text-white backdrop-blur-sm outline-none focus-visible:ring-4 focus-visible:ring-white/40"
+                  className="press inline-flex items-center rounded-full bg-[rgb(255_255_255/0.2)] px-3.5 py-1 text-sm font-semibold text-white backdrop-blur-sm outline-none focus-visible:ring-4 focus-visible:ring-white/40"
                 >
                   บอร์ดงาน
                 </Link>
@@ -560,10 +560,10 @@ function GigGallery({ gig }: { gig: Gig }) {
           <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 inset-y-0 z-50 mx-auto flex w-full max-w-[430px] flex-col text-white outline-none">
             <Dialog.Title className="sr-only">ภาพผลงาน {gig.title}</Dialog.Title>
             <div className="flex items-center justify-between px-4 pb-2 pt-[calc(12px+env(safe-area-inset-top))]">
-              <span className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold tabular-nums">
+              <span className="rounded-full bg-[rgb(255_255_255/0.15)] px-3 py-1 text-sm font-semibold tabular-nums">
                 {lbAt + 1}/{slides.length}
               </span>
-              <Dialog.Close aria-label="ปิด" className="press grid size-10 place-items-center rounded-full bg-white/15">
+              <Dialog.Close aria-label="ปิด" className="press grid size-10 place-items-center rounded-full bg-[rgb(255_255_255/0.15)]">
                 <X className="size-5" aria-hidden />
               </Dialog.Close>
             </div>
@@ -583,9 +583,9 @@ function GigGallery({ gig }: { gig: Gig }) {
                 </li>
               ))}
             </ul>
-            <div className="px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 text-sm [&_b]:text-white [&_span]:!text-white/80">
+            <div className="px-4 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 text-sm [&_b]:text-white [&_span]:!text-[rgb(255_255_255/0.8)]">
               {slides[Math.min(lbAt, slides.length - 1)].title ? caption(slides[Math.min(lbAt, slides.length - 1)]) : <span>ปัดซ้าย–ขวาเพื่อดูภาพถัดไป</span>}
-              {slides.length > 1 ? <p className="mt-2 text-center text-xs text-white/60">ปัดซ้าย–ขวาเพื่อดูภาพอื่น · กด ✕ เพื่อปิด</p> : null}
+              {slides.length > 1 ? <p className="mt-2 text-center text-xs text-[rgb(255_255_255/0.6)]">ปัดซ้าย–ขวาเพื่อดูภาพอื่น · กด ✕ เพื่อปิด</p> : null}
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -939,7 +939,7 @@ export function GigScreen() {
             {gig.reviews.length ? (
               <span className="flex items-center gap-1">
                 <StarGlyph className="text-[13px]" />
-                <b className="text-ink">{gig.rating.toFixed(1)}</b> {` (${gig.reviews.length} รีวิว)`}
+                <b className="text-ink">{(gig.reviews.reduce((s, r) => s + r.rating, 0) / gig.reviews.length).toFixed(1)}</b> {` (${gig.reviews.length} รีวิว)`}
               </span>
             ) : gig.ordersDone ? null : (
               <Badge tone="sky" size="sm">
