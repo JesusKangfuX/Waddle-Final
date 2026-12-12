@@ -28,8 +28,9 @@ import { MAX_PINNED, MAX_VOICE_SEC, voiceLength } from "@/lib/chat";
 import { stageFor } from "@/components/goose/evolution";
 import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags, PORTFOLIO_MAX, SKILL_EMOJI, toMilestones } from "@/lib/skills";
 import { taskEmoji } from "@/lib/campus";
-import type { Account, MilestonePlan } from "@/lib/data/types";
+import type { Account, AdminChatLine, MilestonePlan } from "@/lib/data/types";
 import { isPassportValid, passwordProblem } from "@/lib/auth-rules";
+import { heldAmount } from "@/lib/money";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
 import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS } from "@/lib/market";
@@ -3865,19 +3866,53 @@ export const data: DataSource = {
         .sort((a, b) => (b.dispute?.openedAt ?? "").localeCompare(a.dispute?.openedAt ?? "")),
     ),
   listReports: () => ok(load().reports),
-  async resolveDispute(taskId, resolution) {
+  async resolveDispute(taskId, resolution, opts) {
     const t = task(taskId);
-    if (!t.dispute) return;
-    t.dispute.resolution = resolution;
-    t.dispute.resolvedAt = nowIso();
+    if (!t.dispute || t.dispute.resolution) throw new Error("งานนี้ไม่มีข้อพิพาทที่รอตัดสิน");
+    const note = opts?.note?.trim() || undefined;
+    if (note && note.length > 300) throw new Error("เหตุผลยาวเกิน 300 ตัวอักษร");
+    const why = note ? ` · เหตุผล: ${note}` : "";
+    if (resolution === "split") {
+      const hold = heldAmount(t);
+      const refund = Math.round(opts?.refund ?? 0);
+      if (hold < 2) throw new Error("งานนี้แบ่งเงินไม่ได้ · เลือกคืนเต็มหรือโอนเต็มแทน");
+      if (refund < 1 || refund >= hold) throw new Error(`ยอดคืนต้องอยู่ระหว่าง ฿1 ถึง ฿${hold - 1}`);
+      const toRunner = hold - refund;
+      Object.assign(t.dispute, { resolution, resolvedAt: nowIso(), refundAmount: refund, ...(note ? { note } : {}) });
+      const w = load().wallet.find((x) => x.taskId === t.id && x.kind === "hold");
+      if (w) w.amount = toRunner;
+      releaseFunds(t);
+      t.closedReason = `แอดมินตัดสินแบ่งเงิน: คืนคนฝาก ฿${refund} · โอนคนรับงาน ฿${toRunner} (DEMO)`;
+      if (t.requesterId === ME_ID) notify("แอดมินตัดสินแล้ว", `"${t.title}" · คืนเงินให้คุณ ฿${refund} (DEMO)`, `/tasks/${t.id}`);
+      systemMessage(t.threadId, `แอดมินตัดสิน: คืนคนฝาก ฿${refund} · โอนให้คนรับงาน ฿${toRunner} (DEMO)${why}`);
+      commit();
+      return;
+    }
+    Object.assign(t.dispute, { resolution, resolvedAt: nowIso(), ...(note ? { note } : {}) });
     if (resolution === "release_ant") releaseFunds(t);
     else {
       setStatus(t, "cancelled");
       t.closedReason = "แอดมินตัดสินคืนเงินคนฝาก (DEMO)";
       refundHolds(t);
     }
-    systemMessage(t.threadId, resolution === "release_ant" ? "แอดมินตัดสิน: โอนเงินให้คนรับงาน (DEMO)" : "แอดมินตัดสิน: คืนเงินคนฝาก (DEMO)");
+    systemMessage(t.threadId, (resolution === "release_ant" ? "แอดมินตัดสิน: โอนเงินให้คนรับงาน (DEMO)" : "แอดมินตัดสิน: คืนเงินคนฝาก (DEMO)") + why);
     commit();
+  },
+  async adminTaskMessages(taskId) {
+    const t = task(taskId);
+    if (!t.threadId) return [];
+    return load()
+      .messages.filter((m) => m.threadId === t.threadId)
+      .map(
+        (m): AdminChatLine => ({
+          id: m.id,
+          role: m.senderId === "system" ? "system" : m.senderId === t.requesterId ? "requester" : m.senderId === t.antId ? "runner" : "other",
+          ...(m.senderId === "system" ? {} : { senderName: userName(m.senderId) }),
+          text: m.text,
+          ...(m.voice ? { voice: true } : {}),
+          at: m.at,
+        }),
+      );
   },
   async setReportStatus(id, status) {
     const r = load().reports.find((x) => x.id === id);

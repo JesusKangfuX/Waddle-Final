@@ -234,8 +234,25 @@ export type Dispute = {
   detail: string;
   openedAt: string;
   openedBy: string;
-  resolution?: "refund_user" | "release_ant";
+  /** split = แอดมินแบ่งเงิน: คืนคนฝาก refundAmount ที่เหลือโอนให้คนรับงาน (D-127) */
+  resolution?: DisputeResolution;
   resolvedAt?: string;
+  /** ยอดที่คืนคนฝาก (เฉพาะ split) */
+  refundAmount?: number;
+  /** เหตุผลที่แอดมินเขียน (ส่งเข้าแชทให้ทั้งสองฝ่ายด้วย) */
+  note?: string;
+};
+
+export type DisputeResolution = "refund_user" | "release_ant" | "split";
+
+/** ข้อความในห้องแชทของงาน สำหรับแอดมินอ่านประกอบข้อพิพาท (อ่านอย่างเดียว · D-127) */
+export type AdminChatLine = {
+  id: string;
+  role: "requester" | "runner" | "system" | "other";
+  senderName?: string;
+  text: string;
+  voice?: boolean;
+  at: string;
 };
 
 /** ขนาดเครื่องซักหยอดเหรียญ (กก.) — 9 = ผ้า ~1 สัปดาห์, 14 = ~2 สัปดาห์, 18 = ผ้านวม/ผ้าห่ม */

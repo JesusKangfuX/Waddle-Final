@@ -170,25 +170,38 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
   const { data: shop, loading } = useQuery("my-shop", () => data.getMyShop());
   const { data: me } = useQuery("me", () => data.getMe());
   const { data: orders } = useQuery("shop-orders", () => data.listShopOrders());
+  // ของที่ลงขายในตลาด (คนละอย่างกับร้านค้าที่มีเมนู/รับออเดอร์) → บอกให้ชัดตอนยังไม่มีร้าน (D-127)
+  const { data: myItems } = useQuery(!loading && !shop && me?.id ? `market:seller:${me.id}` : null, () => data.listMarketItems({ sellerId: me?.id ?? "" }));
   const update = useMutation(data.updateShop);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [ofilter, setOfilter] = useState<OrderFilter>("all");
 
   if (loading && shop === undefined) return <PageSkeleton />;
-  if (!shop)
+  if (!shop) {
+    const listed = myItems?.length ?? 0;
     return (
       <>
         <TopBar title="ร้านของฉัน" backHref="/profile" />
         <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
           <Goose state="market" size={130} decorative />
-          <p className="text-lg font-semibold">ยังไม่มีร้าน</p>
-          <p className="max-w-[30ch] text-sm text-ink-muted">เปิดร้านขายคุกกี้ ขนม หรือของทำเองให้คนในมอ</p>
+          <p className="text-lg font-semibold">ยังไม่ได้เปิดร้านค้า</p>
+          <p className="max-w-[34ch] text-sm text-ink-muted">ร้านค้า = มีเมนูสินค้า รับออเดอร์ และจัดการออเดอร์ที่นี่ เหมาะกับคุกกี้ ขนม หรือของทำเองที่ขายประจำ</p>
           <Button asChild className="mt-3">
-            <Link href="/shop/new">เปิดร้าน</Link>
+            <Link href="/shop/new">เปิดร้านค้า</Link>
           </Button>
         </div>
+        {listed > 0 ? (
+          <Card className="mx-4 mb-8 flex flex-col gap-2 p-4">
+            <p className="font-semibold text-ink">คุณมีของลงขายในตลาด {listed} ชิ้น</p>
+            <p className="text-sm text-ink-muted">ของในตลาดเป็นการลงขายทีละชิ้น ไม่ต้องเปิดร้าน · ดูและแก้ไขได้ที่หน้าโปรไฟล์ แท็บสินค้า</p>
+            <Button asChild variant="secondary" size="sm" className="self-start">
+              <Link href="/profile?tab=items">ดูของที่ลงขาย</Link>
+            </Button>
+          </Card>
+        ) : null}
       </>
     );
+  }
 
   const list = orders ?? [];
   const isHost = shop.ownerId === me?.id;

@@ -138,6 +138,8 @@ type DisputeJson = {
   openedBy: string;
   resolution?: Dispute["resolution"] | null;
   resolvedAt?: string | null;
+  refundAmount?: number | null;
+  note?: string | null;
 };
 
 export function mapReview(r: ReviewJson | Row): Review {
@@ -235,6 +237,8 @@ export function mapTask(row: Row): Task {
           openedBy: String(dispute.openedBy),
           resolution: dispute.resolution ?? undefined,
           resolvedAt: iso(dispute.resolvedAt),
+          ...(typeof dispute.refundAmount === "number" ? { refundAmount: dispute.refundAmount } : {}),
+          ...(dispute.note ? { note: dispute.note } : {}),
         })
       : undefined,
   });

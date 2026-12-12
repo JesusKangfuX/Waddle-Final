@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { AlertTriangle, ClipboardList, Flag, Scale, ShoppingBag, Users } from "lucide-react";
-import { data, useMutation, useQuery, type Report } from "@/lib/data";
+import { data, useMutation, useQuery, type AdminChatLine, type DisputeResolution, type Report, type Task } from "@/lib/data";
 import { baht, dateTime, timeAgo } from "@/lib/format";
+import { heldAmount, sanitizeBaht } from "@/lib/money";
 import { taskKindLabel } from "@/lib/services";
 import { DISPUTE_REASONS } from "@/lib/status";
 import { toast } from "@/lib/toast";
@@ -15,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge, StatusTracker } from "@/components/ui/status-tracker";
@@ -164,19 +165,37 @@ export function AdminDisputesScreen() {
   );
 }
 
-/** AD3 รายละเอียดข้อพิพาท + ตัดสิน */
+/** AD3 รายละเอียดข้อพิพาท + ตัดสิน (คืนเต็ม · แบ่งเงิน · โอนเต็ม + เหตุผล · D-127) */
+const DECISION_TEXT: Record<DisputeResolution, { title: string; confirm: string; done: string }> = {
+  refund_user: { title: "ตัดสินให้คืนเงินคนฝาก?", confirm: "คืนเงินคนฝาก", done: "คืนเงินคนฝากแล้ว (DEMO)" },
+  split: { title: "ตัดสินแบ่งเงิน?", confirm: "แบ่งเงิน", done: "แบ่งเงินแล้ว (DEMO)" },
+  release_ant: { title: "ตัดสินให้โอนเงินให้คนรับงาน?", confirm: "โอนให้คนรับงาน", done: "โอนเงินให้คนรับงานแล้ว (DEMO)" },
+};
+
 export function AdminDisputeScreen() {
   const { id } = useParams<{ id: string }>();
   const { data: task, loading } = useQuery(`task:${id}`, () => data.getTask(id));
   const { data: users } = useQuery("users", () => data.listUsers());
   const resolve = useMutation(data.resolveDispute);
-  const [decision, setDecision] = useState<null | "refund_user" | "release_ant">(null);
+  const [decision, setDecision] = useState<null | DisputeResolution>(null);
+  const [refund, setRefund] = useState("");
+  const [note, setNote] = useState("");
 
   if (loading && !task) return <PageSkeleton />;
   if (!task || !task.dispute) return <EmptyState goose="error" title="ไม่พบข้อพิพาทนี้" />;
   const requester = users?.find((u) => u.id === task.requesterId);
   const ant = users?.find((u) => u.id === task.antId);
   const resolved = Boolean(task.dispute.resolution);
+  const held = heldAmount(task);
+  const refundN = Number(refund) || 0;
+  const refundError = decision === "split" && refund !== "" && (refundN < 1 || refundN >= held) ? `ใส่ยอดระหว่าง ฿1 ถึง ฿${held - 1}` : undefined;
+  const runnerWord = task.kind === "freelance" ? "ฟรีแลนซ์" : "คนรับงาน";
+  const outcome = (d: NonNullable<Task["dispute"]>) =>
+    d.resolution === "split"
+      ? `แบ่งเงิน: คืนคนฝาก ${baht(d.refundAmount ?? 0)} · โอนให้${runnerWord} ${baht(Math.max(held - (d.refundAmount ?? 0), 0))} (DEMO)`
+      : d.resolution === "refund_user"
+        ? "คืนเงินคนฝาก (DEMO)"
+        : `โอนเงินให้${runnerWord} (DEMO)`;
 
   return (
     <>
@@ -205,7 +224,7 @@ export function AdminDisputeScreen() {
           <Card className="flex flex-col gap-3 p-4">
             {[
               { role: "คนฝาก", u: requester },
-              { role: "คนรับงาน", u: ant },
+              { role: runnerWord, u: ant },
             ].map(({ role, u }) =>
               u ? (
                 <div key={role} className="flex items-center gap-3">
@@ -222,12 +241,8 @@ export function AdminDisputeScreen() {
           <Card className="flex flex-col gap-3 p-4">
             <h2 className="font-bold">หลักฐาน</h2>
             {task.handoffPhoto ? <HandoffPhoto /> : <p className="text-sm text-ink-muted">ไม่มีรูปตอนส่งของ</p>}
-            {task.threadId ? (
-              <Link href={`/chat/${task.threadId}`} className="text-sm font-semibold text-orange-700 underline underline-offset-2">
-                เปิดประวัติแชทของงาน
-              </Link>
-            ) : null}
           </Card>
+          {task.threadId ? <DisputeChatHistory taskId={task.id} /> : null}
         </div>
         <div className="flex flex-col gap-4">
           <Receipt task={task} viewer="admin" revealed />
@@ -239,31 +254,104 @@ export function AdminDisputeScreen() {
       <div className="mt-4 flex flex-col gap-3">
         {resolved ? (
           <Notice tone="info" title="ตัดสินแล้ว">
-            {task.dispute.resolution === "refund_user" ? "คืนเงินคนฝาก (DEMO)" : "โอนเงินให้คนรับงาน (DEMO)"} · {task.dispute.resolvedAt ? dateTime(task.dispute.resolvedAt) : ""}
+            {outcome(task.dispute)} · {task.dispute.resolvedAt ? dateTime(task.dispute.resolvedAt) : ""}
+            {task.dispute.note ? <span className="mt-1 block">เหตุผล: {task.dispute.note}</span> : null}
           </Notice>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" onClick={() => setDecision("refund_user")}>
-              คืนเงินคนฝาก
-            </Button>
-            <Button onClick={() => setDecision("release_ant")}>โอนเงินให้คนรับงาน</Button>
-          </div>
+          <>
+            <p className="text-sm text-ink-muted">ระบบถือเงินไว้ {baht(held)} · เลือกผลการตัดสิน ทั้งสองฝ่ายจะเห็นผลและเหตุผลในแชทของงาน</p>
+            <div className="grid grid-cols-3 gap-2">
+              <Button variant="secondary" onClick={() => setDecision("refund_user")}>
+                คืนเต็ม
+              </Button>
+              <Button variant="secondary" onClick={() => setDecision("split")} disabled={held < 2}>
+                แบ่งเงิน
+              </Button>
+              <Button onClick={() => setDecision("release_ant")}>โอนเต็ม</Button>
+            </div>
+          </>
         )}
       </div>
       <ConfirmDialog
         open={decision !== null}
-        onOpenChange={(v) => !v && setDecision(null)}
-        tone={decision === "release_ant" ? "primary" : "danger"}
-        title={decision === "release_ant" ? "ตัดสินให้โอนเงินให้คนรับงาน?" : "ตัดสินให้คืนเงินคนฝาก?"}
-        description={`ยอด ${baht(task.total)} · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`}
-        confirmLabel={decision === "release_ant" ? "โอนให้คนรับงาน" : "คืนเงินคนฝาก"}
+        onOpenChange={(v) => {
+          if (!v) setDecision(null);
+        }}
+        tone={decision === "refund_user" ? "danger" : "primary"}
+        title={decision ? DECISION_TEXT[decision].title : ""}
+        description={
+          decision === "split"
+            ? `ระบบถือเงินไว้ ${baht(held)} · ใส่ยอดที่คืนคนฝาก ที่เหลือโอนให้${runnerWord} · ตัดสินแล้วแก้ไม่ได้ (DEMO)`
+            : decision === "refund_user"
+              ? `คืน ${baht(held)} ให้คนฝาก · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`
+              : `โอน ${baht(held)} ให้${runnerWord} · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`
+        }
+        confirmLabel={decision ? DECISION_TEXT[decision].confirm : ""}
         cancelLabel="ยังไม่ตัดสิน"
         onConfirm={async () => {
           if (!decision) return;
-          if ((await resolve.mutate(task.id, decision)).ok) toast(decision === "release_ant" ? "โอนเงินให้คนรับงานแล้ว (DEMO)" : "คืนเงินคนฝากแล้ว (DEMO)", "success");
+          if (decision === "split" && (refundN < 1 || refundN >= held)) {
+            toast(`ใส่ยอดคืนระหว่าง ฿1 ถึง ฿${held - 1}`, "error");
+            return false;
+          }
+          const res = await resolve.mutate(task.id, decision, { refund: decision === "split" ? refundN : undefined, note });
+          if (!res.ok) return false;
+          toast(DECISION_TEXT[decision].done, "success");
+          setRefund("");
+          setNote("");
         }}
-      />
+      >
+        {decision === "split" ? (
+          <Field
+            label="คืนคนฝาก (บาท)"
+            htmlFor="split-refund"
+            error={refundError}
+            hint={refundN >= 1 && refundN < held ? `${runnerWord}ได้ ${baht(held - refundN)}` : `ระหว่าง ฿1 ถึง ฿${held - 1}`}
+            className="mb-3"
+          >
+            <Input id="split-refund" inputMode="numeric" value={refund} onChange={(e) => setRefund(sanitizeBaht(e.target.value, 5))} aria-invalid={Boolean(refundError)} />
+          </Field>
+        ) : null}
+        <Field label="เหตุผล" htmlFor="decision-note" optional hint="ส่งเข้าแชทของงานให้ทั้งสองฝ่ายเห็น">
+          <Textarea id="decision-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="min-h-20" />
+        </Field>
+      </ConfirmDialog>
     </>
+  );
+}
+
+const CHAT_ROLE: Record<AdminChatLine["role"], string> = { requester: "คนฝาก", runner: "คนรับงาน", system: "ระบบ", other: "" };
+
+/** ประวัติแชทของงาน สำหรับแอดมิน (อ่านอย่างเดียว · แอดมินไม่ได้อยู่ในห้องแชท) */
+function DisputeChatHistory({ taskId }: { taskId: string }) {
+  const { data: lines, loading } = useQuery(`admin:chat:${taskId}`, () => data.adminTaskMessages(taskId));
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div>
+        <h2 className="font-bold">ประวัติแชทของงาน</h2>
+        <p className="text-xs text-ink-muted">อ่านอย่างเดียว · แอดมินไม่ได้อยู่ในห้องนี้ ผลการตัดสินจะส่งเข้าแชทให้ทั้งสองฝ่าย</p>
+      </div>
+      {loading && !lines ? (
+        <ListSkeleton rows={3} />
+      ) : lines && lines.length ? (
+        <ol className="flex max-h-96 flex-col gap-2 overflow-y-auto pr-1" aria-label="ข้อความในแชทของงาน">
+          {lines.map((m) => (
+            <li key={m.id} className={m.role === "system" ? "rounded-xl bg-cream-deep px-3 py-2 text-xs text-ink-muted" : "rounded-xl border border-ink/5 bg-white px-3 py-2"}>
+              {m.role !== "system" ? (
+                <p className="text-xs font-semibold text-ink">
+                  {m.senderName ?? "ผู้ใช้"}
+                  {CHAT_ROLE[m.role] ? <span className="font-normal text-ink-muted"> · {CHAT_ROLE[m.role]}</span> : null}
+                </p>
+              ) : null}
+              <p className={m.role === "system" ? "" : "text-sm text-ink-soft"}>{m.voice ? "🎤 ข้อความเสียง" : m.text}</p>
+              <p className="mt-0.5 text-[11px] text-ink-muted">{dateTime(m.at)}</p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-ink-muted">ยังไม่มีข้อความในแชทนี้</p>
+      )}
+    </Card>
   );
 }
 

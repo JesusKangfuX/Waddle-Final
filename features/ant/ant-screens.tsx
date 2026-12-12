@@ -8,6 +8,7 @@ import { useState } from "react";
 import { ArrowUpDown, Ban, ChevronRight, EyeOff, FlaskConical, LogOut, MessageCircle, PackageCheck, ReceiptText, Star } from "lucide-react";
 import { data, useMutation, useQuery, type Task, type TaskStatus, type WithdrawReason } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
+import { heldAmount, releasedMilestones } from "@/lib/money";
 import { serviceFor, taskKindLabel, effectiveFee } from "@/lib/services";
 import { AUTO_RELEASE_HOURS, canConfirmReceived, canWithdraw, contactRevealed, WITHDRAW_REASONS } from "@/lib/status";
 import { toast } from "@/lib/toast";
@@ -659,12 +660,18 @@ export function AntJobScreen() {
         open={confirm === "cancel-freelance"}
         onOpenChange={(v) => !v && setConfirm(null)}
         title="ยกเลิกงานนี้?"
-        description="งานจะปิดและผู้จ้างได้เงินคืนเต็มจำนวน · ย้อนกลับไม่ได้ ถ้าแค่ต้องการเวลาเพิ่ม ให้ใช้ “ขอเลื่อนส่งงาน”"
+        description={
+          releasedMilestones(task) > 0
+            ? `งานจะปิด · ผู้จ้างได้คืน ${baht(heldAmount(task))} (ส่วนที่ยังไม่โอน) · งวดที่อนุมัติแล้ว ${baht(releasedMilestones(task))} ยังเป็นของคุณ · ย้อนกลับไม่ได้ ถ้าแค่ต้องการเวลาเพิ่ม ให้ใช้ “ขอเลื่อนส่งงาน”`
+            : "งานจะปิดและผู้จ้างได้เงินคืนเต็มจำนวน · ย้อนกลับไม่ได้ ถ้าแค่ต้องการเวลาเพิ่ม ให้ใช้ “ขอเลื่อนส่งงาน”"
+        }
         confirmLabel="ยกเลิกงาน"
         cancelLabel="ไม่ยกเลิก"
         onConfirm={async () => {
+          const back = heldAmount(task);
+          const partial = releasedMilestones(task) > 0;
           if (!(await runnerCancel.mutate(task.id)).ok) return false;
-          toast("ยกเลิกงานแล้ว คืนเงินผู้จ้างเต็มจำนวน", "info");
+          toast(partial ? `ยกเลิกงานแล้ว คืนผู้จ้าง ${baht(back)}` : "ยกเลิกงานแล้ว คืนเงินผู้จ้างเต็มจำนวน", "info");
           router.replace("/ant/jobs");
         }}
       />

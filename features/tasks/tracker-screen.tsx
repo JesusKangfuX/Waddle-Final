@@ -317,7 +317,21 @@ export function TrackerScreen() {
           <Card tone="red" className="p-4 text-sm text-ink-soft">
             <p className="font-bold text-ink">แจ้งปัญหาเมื่อ {clock(task.dispute.openedAt)}</p>
             <p>{task.dispute.detail}</p>
-            <p className="mt-1">แอดมินจะติดต่อกลับในแชท ระบบยังถือเงินไว้จนกว่าจะตัดสิน</p>
+            <p className="mt-1">แอดมินจะดูประวัติแชทแล้วแจ้งผลการตัดสินในแชท ระบบยังถือเงินไว้จนกว่าจะตัดสิน</p>
+          </Card>
+        ) : null}
+        {task.dispute?.resolution ? (
+          <Card className="p-4 text-sm text-ink-soft">
+            <p className="font-bold text-ink">แอดมินตัดสินข้อพิพาทแล้ว</p>
+            <p>
+              {task.dispute.resolution === "split"
+                ? `คืนคนฝาก ${baht(task.dispute.refundAmount ?? 0)} · ที่เหลือโอนให้${runnerWord}`
+                : task.dispute.resolution === "refund_user"
+                  ? "คืนเงินคนฝาก"
+                  : `โอนเงินให้${runnerWord}`}{" "}
+              (DEMO)
+            </p>
+            {task.dispute.note ? <p className="mt-1">เหตุผล: {task.dispute.note}</p> : null}
           </Card>
         ) : null}
         {task.status === "expired" || (task.status === "cancelled" && !task.requestId && task.kind !== "freelance") ? (

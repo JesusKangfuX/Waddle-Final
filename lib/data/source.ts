@@ -1,7 +1,9 @@
 import type {
   Activity,
   ActivityCategory,
+  AdminChatLine,
   AdminStats,
+  DisputeResolution,
   AppNotification,
   Cart,
   CartLine,
@@ -565,6 +567,9 @@ export interface DataSource {
   getAdminStats(): Promise<AdminStats>;
   listDisputes(): Promise<Task[]>;
   listReports(): Promise<Report[]>;
-  resolveDispute(taskId: string, resolution: "refund_user" | "release_ant"): Promise<void>;
+  /** split: คืนคนฝาก opts.refund บาท ที่เหลือโอนให้คนรับงาน · opts.note = เหตุผลที่ส่งเข้าแชท (D-127) */
+  resolveDispute(taskId: string, resolution: DisputeResolution, opts?: { refund?: number; note?: string }): Promise<void>;
+  /** ประวัติแชทของงาน (แอดมินอ่านประกอบข้อพิพาท · อ่านอย่างเดียว) */
+  adminTaskMessages(taskId: string): Promise<AdminChatLine[]>;
   setReportStatus(id: string, status: Report["status"]): Promise<void>;
 }

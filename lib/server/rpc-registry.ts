@@ -183,6 +183,7 @@ export const RPC: Record<string, RpcSpec> = {
   create_report: { where: "รายงาน" },
   set_report_status: { where: "สถานะรายงาน (แอดมิน)" },
   resolve_dispute: { where: "ตัดสินข้อพิพาท (แอดมิน)" },
+  admin_task_messages: { where: "ประวัติแชทของงาน (แอดมิน)" },
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 
   /* ---------- ยืนยันตัวตน (migration 700 · FR-26, FR-27, FR-30) — ไม่คัดกรอง ไม่มีข้อความที่คนอื่นเห็น ---------- */

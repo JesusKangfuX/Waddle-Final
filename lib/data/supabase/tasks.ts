@@ -4,7 +4,7 @@
  * ลำดับ/ตัวกรองเหมือน mock (lib/data/mock/index.ts)
  */
 import type { DataSource } from "@/lib/data/source";
-import type { AdminStats, Task } from "@/lib/data/types";
+import type { AdminChatLine, AdminStats, Task } from "@/lib/data/types";
 import { emitChange } from "@/lib/data/supabase/bus";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { mapModerationLog, mapOffer, mapReport, mapRequest, mapTask, mapWallet, type Row } from "@/lib/data/supabase/mappers";
@@ -349,7 +349,7 @@ function headQuery(table: string) {
   return sb().from(table).select("*", { count: "exact", head: true });
 }
 
-export const adminPart: Pick<DataSource, "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "setReportStatus"> = {
+export const adminPart: Pick<DataSource, "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "adminTaskMessages" | "setReportStatus"> = {
   async listModerationLog() {
     const { data } = await sb().from("moderation_log").select("*").order("at", { ascending: false }).limit(200);
     return (data ?? []).map((r) => mapModerationLog(r as Row));
@@ -378,8 +378,17 @@ export const adminPart: Pick<DataSource, "listModerationLog" | "getAdminStats" |
     return (data ?? []).map((r) => mapReport(r as Row));
   },
 
-  async resolveDispute(taskId, resolution) {
-    await rpc("resolve_dispute", { p_task: taskId, p_resolution: resolution });
+  async resolveDispute(taskId, resolution, opts) {
+    await rpc("resolve_dispute", {
+      p_task: taskId,
+      p_resolution: resolution,
+      p_refund: resolution === "split" ? (opts?.refund ?? null) : null,
+      p_note: opts?.note?.trim() ? opts.note.trim() : null,
+    });
+  },
+  // อ่านอย่างเดียว → silent (ไม่แจ้ง "ข้อมูลเปลี่ยน" ไม่งั้น useQuery โหลดวน · D-124)
+  async adminTaskMessages(taskId) {
+    return (await rpc<AdminChatLine[]>("admin_task_messages", { p_task: taskId }, { silent: true })) ?? [];
   },
   async setReportStatus(id, status) {
     await rpc("set_report_status", { p_report: id, p_status: status });

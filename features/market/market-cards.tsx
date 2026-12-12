@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 /** ขายเกินนี้แล้วไม่ขึ้นป้าย "ร้านใหม่" (ยังอยู่ในตัวกรอง "ร้านมือใหม่" ตามอายุบัญชีเหมือนเดิม) */
 const NEW_BADGE_MAX_SOLD = 30;
 
-const sellerLabel = (item: MarketItem, seller?: UserSummary) => item.shopName ?? (seller ? `ร้านของ ${seller.name}` : "นักศึกษา มจธ.");
+const sellerLabel = (item: MarketItem, seller?: UserSummary) => item.shopName ?? (seller ? `ขายโดย ${seller.name}` : "นักศึกษา มจธ.");
 
 function StatusTag({ item }: { item: MarketItem }) {
   if (item.status === "soldout") return <span className="absolute bottom-2 left-2 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white">หมดแล้ว</span>;
