@@ -54,6 +54,12 @@ select cart_add(:FAH, 'st-ploy-cookie', 'm-ck2', '[]', 2, '');
 insert into ids values ('shop2', checkout_cart(:FAH, null));
 select withdraw_job(:PLOY, (select v from ids where k = 'shop2'), 'emergency', 'ของหมด');
 select pg_temp.ok((select stock = 8 from menu_items where id = 'm-ck2'), 'shop cancel restocks once');
+-- ปุ่มจำลองถอนตัวในออเดอร์ร้าน = ร้านยกเลิก ไม่ขึ้นบอร์ด
+select cart_add(:FAH, 'st-ploy-cookie', 'm-ck2', '[]', 1, '');
+insert into ids values ('shop3', checkout_cart(:FAH, null));
+select demo_runner_withdraw(:FAH, (select v from ids where k = 'shop3'));
+select pg_temp.ok((select status = 'cancelled' and ant_id = :PLOY from tasks where id = (select v from ids where k = 'shop3')), 'demo withdraw on shop order = shop cancels');
+select pg_temp.ok((select stock = 8 from menu_items where id = 'm-ck2'), 'stock back after demo withdraw');
 
 select cart_add(:FAH, 'mh-female-dorm-05', 'mh-female-dorm-05-m1', '[]', 1, '');
 select cart_set_round(:FAH, 'r-1');

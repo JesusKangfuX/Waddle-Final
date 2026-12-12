@@ -7206,7 +7206,8 @@
     "นำเนื้อหาออก (แอดมิน)": "Remove content (admin)",
     "ระงับบัญชี (แอดมิน)": "Suspend account (admin)",
     "งานอยู่บนบอร์ด รอคนรับงานกดรับในราคาที่คุณตั้งไว้": "Your job is on the board, waiting for a runner to accept at your price",
-    "แอดมินตัดสินข้อพิพาทแล้ว · ดูผลด้านล่าง": "An admin has resolved the dispute · See the result below"
+    "แอดมินตัดสินข้อพิพาทแล้ว · ดูผลด้านล่าง": "An admin has resolved the dispute · See the result below",
+    "จ่ายแล้วยกเลิกหรือเปลี่ยนคนรับงานเองไม่ได้ · ทักแชทให้คนรับงานกดยกเลิกให้ ระบบคืนเงินเต็มจำนวน · ติดต่อไม่ได้ใช้ “แจ้งปัญหา”": "Once paid, you can’t cancel or change the runner yourself · Ask the runner in chat to cancel for a full refund · If you can’t reach them, use “Report a problem”"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",

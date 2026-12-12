@@ -78,6 +78,8 @@ export function TrackerScreen() {
   const gigId = task?.freelance?.gigId;
   const { data: gig } = useQuery(gigId ? `gig:${gigId}` : null, () => data.getGig(gigId ?? ""));
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
+  const storeId = task?.storeId;
+  const { data: store } = useQuery(storeId ? `store:${storeId}` : null, () => data.getStore(storeId ?? ""));
   const { me } = useCapabilities();
   // ?do=received จากปุ่ม "ได้รับของแล้ว" ในรอคุณทำต่อ → เปิดกล่องยืนยันทันที (ยืนยันก่อนโอนเงินเสมอ)
   const params = useSearchParams();
@@ -123,7 +125,8 @@ export function TrackerScreen() {
   const canCancel = task.status === "open" || task.status === "awaiting_payment";
   // งานฝากที่มีคนรับแล้ว: คนฝากยกเลิกเองไม่ได้ → ทักแชทให้คนรับงานกดยกเลิกให้
   const cancelViaRunner = !freelance && Boolean(task.antId) && ["paid", "in_progress"].includes(task.status);
-  const canReplace = !freelance && ["awaiting_payment", "paid"].includes(task.status) && Boolean(task.antId);
+  // เปลี่ยนคนรับงานได้เฉพาะก่อนจ่าย (D-121 · B-12) · ออเดอร์ร้านนักศึกษา/รอบสั่งรวมเปลี่ยนไม่ได้ (B-97)
+  const canReplace = !freelance && task.status === "awaiting_payment" && Boolean(task.antId) && !task.roundId && !store?.ownerId;
   const canEdit = mine && task.status === "open";
   // ตำแหน่งคนรับงาน: งานในมอ (และฟรีแลนซ์นัดเจอ) ระหว่างจ่ายแล้ว → ส่งของ · เปิดไว้เองตอนกำลังมาส่ง
   const canTrack = hasRunner && (!freelance || onsite) && ["paid", "in_progress", "delivered"].includes(task.status);
@@ -141,7 +144,8 @@ export function TrackerScreen() {
   const botRunner = demoBots(task.antId);
   const demoSim = Boolean(demoLabel[task.status]) && botRunner;
   const demoExpire = task.status === "open";
-  const demoLeave = !freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) && Boolean(task.antId) && botRunner;
+  // ออเดอร์ร้านนักศึกษา: คนรับงานคือร้าน ไม่มี "คนรับงานถอนตัว" (B-97)
+  const demoLeave = !freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) && Boolean(task.antId) && botRunner && !store?.ownerId;
 
   const doRepost = async (thenEdit: boolean) => {
     if (!(await repost.run(task))) return;
@@ -403,9 +407,9 @@ export function TrackerScreen() {
                 ยกเลิกงาน
               </Button>
             ) : null}
-            {canReplace && task.status === "paid" ? (
-              // จ่ายแล้วยกเลิกเองไม่ได้ (D-118) → บอกทางที่ได้เงินคืน: เปลี่ยนคนรับงาน = คืนเงินเต็ม แล้วงานกลับขึ้นบอร์ด
-              <p className="col-span-2 text-xs text-ink-muted">จ่ายแล้วยกเลิกเองไม่ได้ · ถ้าคนรับงานยังไม่มาหรือไม่ตอบ กด “เปลี่ยนคนรับงาน” ระบบคืนเงินเต็มจำนวนทันที แล้วงานกลับขึ้นบอร์ด (จะยกเลิกต่อจากนั้นก็ได้)</p>
+            {!freelance && task.status === "paid" ? (
+              // จ่ายแล้วยกเลิก/เปลี่ยนคนเองไม่ได้ (D-121) → บอกทางที่ได้เงินคืน
+              <p className="col-span-2 text-xs text-ink-muted">จ่ายแล้วยกเลิกหรือเปลี่ยนคนรับงานเองไม่ได้ · ทักแชทให้คนรับงานกดยกเลิกให้ ระบบคืนเงินเต็มจำนวน · ติดต่อไม่ได้ใช้ “แจ้งปัญหา”</p>
             ) : null}
           </div>
         ) : null}
