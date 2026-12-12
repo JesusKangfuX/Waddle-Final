@@ -30,7 +30,7 @@ export function ListingCard({ listing, point, className }: { listing: Listing; p
           </span>
         </div>
         <div className="flex flex-1 flex-col gap-1 p-3">
-          <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{listing.title}</p>
+          <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink" translate="no">{listing.title}</p>
           <p className="font-display text-lg font-bold text-ink">{baht(listing.price)}</p>
           <div className="mt-auto flex flex-col gap-1">
             {/* ของกิน/เครื่องดื่ม/ขนมไม่มี "สภาพสินค้า" */}

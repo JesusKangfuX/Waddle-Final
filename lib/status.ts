@@ -44,7 +44,7 @@ export const FREELANCE_STATUS_META: Partial<Record<TaskStatus, { label: string; 
 
 /** คำอธิบายขั้นงานฝั่งคนรับงาน (งานในมอ) */
 export const ANT_STATUS_DESC: Partial<Record<TaskStatus, string>> = {
-  open: "งานอยู่บนบอร์ด รอคนรับงาน (เสนอราคา หรือกดรับถ้าคุณตั้งราคาไว้)",
+  open: "งานอยู่บนบอร์ด รอคนรับงานกดรับในราคาที่คุณตั้งไว้",
   awaiting_payment: "รอคนฝากชำระเงินให้ระบบถือไว้ แล้วจึงเริ่มงาน · ยังไม่ต้องออกไปซื้อของ",
   paid: "คนฝากจ่ายแล้ว (ระบบถือเงินไว้) · กดเริ่มงานได้เลย",
   in_progress: "กำลังทำ · ส่งของแล้วกดแจ้งในหน้านี้",

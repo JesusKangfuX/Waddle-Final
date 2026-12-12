@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Ban, BriefcaseBusiness, ChevronRight, ClipboardList, LayoutDashboard, LogOut, MapPin, Palette, ShieldCheck, Smile, Users, Wallet, type LucideIcon } from "lucide-react";
 import { data, useMutation, useQuery } from "@/lib/data";
-import { setPrefs, usePrefs, type Lang, type Theme } from "@/lib/prefs";
+import { setPrefs, usePrefs, type Theme } from "@/lib/prefs";
+import { LanguageToggle } from "@/components/ui/language-toggle";
 import { keepThai } from "@/lib/thai";
 import { ModeSwitch, useCapabilities, useRunnerMode } from "@/components/ui/access";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/field";
+import { toast } from "@/lib/toast";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -79,40 +83,44 @@ export function ProfileScreen() {
 /** U2 โปรไฟล์คนอื่น → หน้าโปรไฟล์ร้าน (features/profile/storefront.tsx) */
 export { SellerProfileScreen as UserScreen };
 
-const LANGS: { key: Lang; label: string }[] = [
-  { key: "th", label: "ไทย" },
-  { key: "en", label: "English" },
-];
-
-/** ภาษา (D-110): ไทย | English — เลือกแล้วโหลดหน้าใหม่ · ชื่อภาษาเขียนด้วยภาษานั้นเอง จึงไม่แปล (translate="no") */
+/** ภาษา (D-110): ไทย | English — เลือกแล้วโหลดหน้าใหม่ */
 function LanguageRow() {
-  const { lang } = usePrefs();
-  const choose = (next: Lang) => {
-    if (next === lang) return;
-    setPrefs({ lang: next });
-    window.location.reload();
-  };
   return (
     <li className="flex min-h-16 items-center gap-3 px-4 py-3">
       <span id="set-lang-label" className="min-w-0 flex-1">
         <span className="block font-semibold">ภาษา</span>
         <span className="text-sm text-ink-muted">เมนู ปุ่ม และข้อความในแอป</span>
       </span>
-      <div role="radiogroup" aria-labelledby="set-lang-label" translate="no" className="inline-flex shrink-0 rounded-full bg-cream-deep p-1">
-        {LANGS.map((l) => (
-          <button
-            key={l.key}
-            type="button"
-            role="radio"
-            lang={l.key}
-            aria-checked={lang === l.key}
-            onClick={() => choose(l.key)}
-            className={cn("press h-9 rounded-full px-3.5 text-sm font-semibold transition-colors", lang === l.key ? "bg-white text-ink shadow-pop-sm" : "text-ink-muted hover:text-ink")}
-          >
-            {l.label}
-          </button>
-        ))}
-      </div>
+      <LanguageToggle labelledBy="set-lang-label" />
+    </li>
+  );
+}
+
+/** เบอร์มือถือ (B-68): ใส่เองได้ ยังไม่ยืนยันทาง SMS · อีกฝ่ายเห็นหลังชำระเงินเท่านั้น */
+function PhoneRow({ phone }: { phone: string }) {
+  const save = useMutation(data.setMyPhone);
+  const [value, setValue] = useState(phone);
+  const digits = value.replace(/\D/g, "");
+  const changed = digits !== phone.replace(/\D/g, "");
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3">
+      <label htmlFor="set-phone" className="min-w-0">
+        <span className="block font-semibold">เบอร์มือถือ</span>
+        <span className="text-sm text-ink-muted">อีกฝ่ายเห็นหลังชำระเงินเท่านั้น · ยังไม่ได้ยืนยันทาง SMS</span>
+      </label>
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!(await save.mutate(digits)).ok) return;
+          toast(digits ? "บันทึกเบอร์แล้ว" : "ลบเบอร์แล้ว", "success");
+        }}
+      >
+        <Input id="set-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={12} placeholder="08x-xxx-xxxx" value={value} onChange={(e) => setValue(e.target.value)} className="min-w-0 flex-1" />
+        <Button type="submit" variant="secondary" disabled={!changed || save.pending}>
+          บันทึก
+        </Button>
+      </form>
     </li>
   );
 }
@@ -220,6 +228,7 @@ export function SettingsScreen() {
           <MenuRow href="/verify" icon={ShieldCheck} label={caps.isKmutt ? "ยืนยันตัวตน" : "บัญชีที่ใช้เข้าสู่ระบบ"} hint={known ? caps.badge : undefined} />
           <MenuRow href="/safety" icon={ShieldCheck} label="ศูนย์ความปลอดภัย" hint="SOS · กฎ · รายงาน" />
           <MenuRow href="/settings/blocked" icon={Ban} label="ผู้ใช้ที่บล็อก" />
+          {me ? <PhoneRow key={me.phone} phone={/^0\d{9}$/.test(me.phone.replace(/\D/g, "")) ? me.phone : ""} /> : null}
         </MenuCard>
 
         <h2 className="-mb-3 px-1 text-sm font-semibold text-ink-muted">การแสดงผล</h2>

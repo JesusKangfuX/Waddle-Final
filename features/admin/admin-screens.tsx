@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { AlertTriangle, ClipboardList, Flag, Scale, ShoppingBag, Users } from "lucide-react";
-import { data, useMutation, useQuery, type AdminChatLine, type DisputeResolution, type Report, type Task } from "@/lib/data";
+import { data, useMutation, useQuery, type AdminChatLine, type AdminContentType, type DisputeResolution, type Report, type Task } from "@/lib/data";
 import { baht, dateTime, timeAgo } from "@/lib/format";
 import { heldAmount, sanitizeBaht } from "@/lib/money";
 import { taskKindLabel } from "@/lib/services";
@@ -22,8 +22,9 @@ import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge, StatusTracker } from "@/components/ui/status-tracker";
 import { RatingStars } from "@/components/ui/task-bits";
 import { HandoffPhoto, Receipt } from "@/components/ui/task-blocks";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ConfirmButton, ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { dataSourceMode } from "@/lib/supabase/env";
+import { cn } from "@/lib/utils";
 
 const REPORT_REASON: Record<Report["reason"], string> = {
   unsafe: "ไม่ปลอดภัย",
@@ -190,9 +191,15 @@ export function AdminDisputeScreen() {
   const refundN = Number(refund) || 0;
   const refundError = decision === "split" && refund !== "" && (refundN < 1 || refundN >= held) ? `ใส่ยอดระหว่าง ฿1 ถึง ฿${held - 1}` : undefined;
   const runnerWord = task.kind === "freelance" ? "ฟรีแลนซ์" : "คนรับงาน";
+  // ตลาด: ค่าของเป็นของผู้ขาย ค่าหิ้วเป็นของคนรับงาน → ยอดคืนหักจากค่าของก่อน (B-48)
+  const market = task.kind === "market" && Boolean(task.listingId);
+  const splitOf = (r: number) =>
+    market
+      ? `ผู้ขายได้ ${baht(Math.max(task.itemsTotal - r, 0))} · ${runnerWord}ได้ ${baht(Math.max(task.fee - Math.max(r - task.itemsTotal, 0), 0))}`
+      : `${runnerWord}ได้ ${baht(Math.max(held - r, 0))}`;
   const outcome = (d: NonNullable<Task["dispute"]>) =>
     d.resolution === "split"
-      ? `แบ่งเงิน: คืนคนฝาก ${baht(d.refundAmount ?? 0)} · โอนให้${runnerWord} ${baht(Math.max(held - (d.refundAmount ?? 0), 0))} (DEMO)`
+      ? `แบ่งเงิน: คืนคนฝาก ${baht(d.refundAmount ?? 0)} · ${splitOf(d.refundAmount ?? 0)} (DEMO)`
       : d.resolution === "refund_user"
         ? "คืนเงินคนฝาก (DEMO)"
         : `โอนเงินให้${runnerWord} (DEMO)`;
@@ -240,7 +247,22 @@ export function AdminDisputeScreen() {
           </Card>
           <Card className="flex flex-col gap-3 p-4">
             <h2 className="font-bold">หลักฐาน</h2>
-            {task.handoffPhoto ? <HandoffPhoto /> : <p className="text-sm text-ink-muted">ไม่มีรูปตอนส่งของ</p>}
+            {task.handoffPhoto ? <HandoffPhoto photo={task.handoffPhoto} /> : <p className="text-sm text-ink-muted">ไม่มีรูปตอนส่งของ</p>}
+            {task.dispute?.photos?.length ? (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-semibold text-ink">รูปที่แนบตอนแจ้งปัญหา</p>
+                <div className="flex flex-wrap gap-2">
+                  {task.dispute.photos.map((p, i) => (
+                    <a key={p} href={p} target="_blank" rel="noreferrer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p} alt={`รูปหลักฐาน ${i + 1}`} className="max-h-40 w-auto rounded-xl object-cover" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-muted">ผู้แจ้งไม่ได้แนบรูป</p>
+            )}
           </Card>
           {task.threadId ? <DisputeChatHistory taskId={task.id} /> : null}
         </div>
@@ -281,7 +303,9 @@ export function AdminDisputeScreen() {
         title={decision ? DECISION_TEXT[decision].title : ""}
         description={
           decision === "split"
-            ? `ระบบถือเงินไว้ ${baht(held)} · ใส่ยอดที่คืนคนฝาก ที่เหลือโอนให้${runnerWord} · ตัดสินแล้วแก้ไม่ได้ (DEMO)`
+            ? market
+              ? `ระบบถือเงินไว้ ${baht(held)} (ค่าของ ${baht(task.itemsTotal)} ของผู้ขาย + ค่าหิ้ว ${baht(task.fee)}) · ยอดคืนหักจากค่าของก่อน · ตัดสินแล้วแก้ไม่ได้ (DEMO)`
+              : `ระบบถือเงินไว้ ${baht(held)} · ใส่ยอดที่คืนคนฝาก ที่เหลือโอนให้${runnerWord} · ตัดสินแล้วแก้ไม่ได้ (DEMO)`
             : decision === "refund_user"
               ? `คืน ${baht(held)} ให้คนฝาก · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`
               : `โอน ${baht(held)} ให้${runnerWord} · ตัดสินแล้วแก้ไม่ได้ ทั้งสองฝ่ายจะได้รับแจ้งในแชท (DEMO)`
@@ -306,7 +330,7 @@ export function AdminDisputeScreen() {
             label="คืนคนฝาก (บาท)"
             htmlFor="split-refund"
             error={refundError}
-            hint={refundN >= 1 && refundN < held ? `${runnerWord}ได้ ${baht(held - refundN)}` : `ระหว่าง ฿1 ถึง ฿${held - 1}`}
+            hint={refundN >= 1 && refundN < held ? splitOf(refundN) : `ระหว่าง ฿1 ถึง ฿${held - 1}`}
             className="mb-3"
           >
             <Input id="split-refund" inputMode="numeric" value={refund} onChange={(e) => setRefund(sanitizeBaht(e.target.value, 5))} aria-invalid={Boolean(refundError)} />
@@ -356,10 +380,65 @@ function DisputeChatHistory({ taskId }: { taskId: string }) {
 }
 
 /** AD4 รายงาน */
+/** SOS (B-102): รายงาน "ไม่ปลอดภัย" ที่มาจากปุ่ม SOS — ป้ายด่วน ปักไว้บนสุด ลิงก์ไปหาคนกด */
+const isSos = (r: Report) => r.reason === "unsafe" && /SOS/.test(r.detail);
+
+/** ปุ่มนำเนื้อหาออก (แอดมิน · B-107) */
+function RemoveContentButton({ type, id, label }: { type: AdminContentType; id: string; label: string }) {
+  const remove = useMutation(data.adminRemoveContent);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        นำออก
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`นำ${label}นี้ออก?`}
+        description="เนื้อหาจะถูกลบออกจากแอป เจ้าของได้รับแจ้งเตือนพร้อมเหตุผล · รายงานที่เกี่ยวข้องปิดให้อัตโนมัติ"
+        confirmLabel="นำออก"
+        onConfirm={async () => {
+          if (!(await remove.mutate(type, id, reason)).ok) return false;
+          toast("นำออกแล้ว", "success");
+        }}
+      >
+        <Field label="เหตุผล (ส่งให้เจ้าของ)" htmlFor={`rm-${id}`} optional>
+          <Input id={`rm-${id}`} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+/** ปุ่มระงับ/ยกเลิกระงับบัญชี (แอดมิน · B-107) */
+function SuspendButton({ userId, suspended }: { userId: string; suspended?: boolean }) {
+  const set = useMutation(data.adminSetSuspended);
+  return (
+    <ConfirmButton
+      size="sm"
+      variant="secondary"
+      tone={suspended ? "primary" : "danger"}
+      title={suspended ? "ยกเลิกการระงับบัญชี?" : "ระงับบัญชีนี้?"}
+      description={suspended ? "ผู้ใช้กลับมาใช้งานได้ตามปกติ" : "ผู้ใช้จะทำอะไรในแอปไม่ได้ (ฝากงาน รับงาน ส่งข้อความ ฯลฯ) · งานที่ยังรอคนรับถูกปิด ประกาศที่ขายอยู่ถูกปิด"}
+      confirmLabel={suspended ? "ยกเลิกระงับ" : "ระงับบัญชี"}
+      onConfirm={async () => {
+        if (!(await set.mutate(userId, !suspended)).ok) return false;
+        toast(suspended ? "ยกเลิกการระงับแล้ว" : "ระงับบัญชีแล้ว", "success");
+      }}
+    >
+      {suspended ? "ยกเลิกระงับ" : "ระงับบัญชี"}
+    </ConfirmButton>
+  );
+}
+
 export function AdminReportsScreen() {
-  const { data: reports, loading } = useQuery("admin:reports", () => data.listReports());
+  const { data: raw, loading } = useQuery("admin:reports", () => data.listReports());
   const { data: users } = useQuery("users", () => data.listUsers());
   const setStatus = useMutation(data.setReportStatus);
+  // SOS ที่ยังไม่ปิดขึ้นก่อน
+  const reports = raw ? [...raw].sort((a, b) => Number(isSos(b) && b.status !== "closed") - Number(isSos(a) && a.status !== "closed")) : raw;
   return (
     <>
       <PageTitle sub="รายงานจากผู้ใช้และปุ่ม SOS">รายงาน</PageTitle>
@@ -368,11 +447,22 @@ export function AdminReportsScreen() {
       ) : reports && reports.length ? (
         <div className="flex flex-col gap-3">
           {reports.map((r) => (
-            <Card key={r.id} className="flex flex-col gap-2 p-4">
+            <Card key={r.id} className={cn("flex flex-col gap-2 p-4", isSos(r) && r.status !== "closed" && "border-2 border-red-500")}>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold">{REPORT_REASON[r.reason]}</span>
+                <span className="flex items-center gap-2 font-bold">
+                  {isSos(r) ? <Badge tone="red">SOS ด่วน</Badge> : null}
+                  {REPORT_REASON[r.reason]}
+                </span>
                 <Badge tone={REPORT_STATUS[r.status].tone}>{REPORT_STATUS[r.status].label}</Badge>
               </div>
+              {isSos(r) ? (
+                <p className="text-sm">
+                  <Link href={`/users/${r.reporterId}`} className="font-semibold text-orange-700 underline underline-offset-2">
+                    เปิดโปรไฟล์คนกด SOS ({users?.find((u) => u.id === r.reporterId)?.name ?? "ผู้ใช้"})
+                  </Link>{" "}
+                  · ทักแชทจากหน้าโปรไฟล์ได้
+                </p>
+              ) : null}
               <p className="text-sm text-ink-soft">{r.detail}</p>
               <p className="text-xs text-ink-muted">
                 <ReportTargetLabel target={r.target} users={users} /> · โดย {users?.find((u) => u.id === r.reporterId)?.name ?? "ผู้ใช้"} · {timeAgo(r.at)}
@@ -385,6 +475,15 @@ export function AdminReportsScreen() {
                   <option value="closed">ปิดแล้ว</option>
                 </Select>
               </label>
+              {r.target.type === "listing" || r.target.type === "lostfound" || (r.target.type === "user" && !isSos(r)) ? (
+                <div className="flex flex-wrap gap-2">
+                  {r.target.type === "user" ? (
+                    <SuspendButton userId={r.target.id} suspended={users?.find((u) => u.id === r.target.id)?.suspended} />
+                  ) : (
+                    <RemoveContentButton type={r.target.type} id={r.target.id} label={r.target.type === "listing" ? "ประกาศ" : "ประกาศของหาย"} />
+                  )}
+                </div>
+              ) : null}
             </Card>
           ))}
         </div>
@@ -428,14 +527,14 @@ export function AdminUsersScreen() {
   const { data: users, loading } = useQuery("users", () => data.listUsers());
   return (
     <>
-      <PageTitle sub="ผู้ใช้ทั้งหมด · แตะเพื่อดูโปรไฟล์">ผู้ใช้</PageTitle>
+      <PageTitle sub="ผู้ใช้ทั้งหมด · แตะเพื่อดูโปรไฟล์ · ระงับบัญชีที่ทำผิดกฎได้">ผู้ใช้</PageTitle>
       {loading && !users ? (
         <ListSkeleton rows={4} />
       ) : (
         <ul className="flex flex-col gap-2">
           {users?.map((u) => (
-            <li key={u.id}>
-              <Link href={`/users/${u.id}`} className="flex items-center gap-3 rounded-2xl border border-ink/5 bg-white p-3">
+            <li key={u.id} className="flex flex-col gap-2 rounded-2xl border border-ink/5 bg-white p-3">
+              <Link href={`/users/${u.id}`} className="flex items-center gap-3">
                 <Avatar name={u.name} tone={u.tone} src={u.avatar} size="sm" verified={u.verified} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{u.name}</span>
@@ -446,6 +545,10 @@ export function AdminUsersScreen() {
                   <span className="block">คนรับงาน {u.antJobsDone} งาน</span>
                 </span>
               </Link>
+              <div className="flex items-center justify-end gap-2">
+                {u.suspended ? <Badge tone="red">ถูกระงับ</Badge> : null}
+                <SuspendButton userId={u.id} suspended={u.suspended} />
+              </div>
             </li>
           ))}
         </ul>
@@ -462,13 +565,13 @@ export function AdminListingsScreen() {
   const { data: activities } = useQuery("activities:all", () => data.listActivities("all"));
   const { data: lf } = useQuery("lostfound", () => data.listLostFound());
   const sections = [
-    { title: "ตลาด", items: listings?.map((l) => ({ id: l.id, title: l.title, meta: `${baht(l.price)} · ${LISTING_STATUS[l.status] ?? l.status}`, href: `/market/${l.id}` })) },
-    { title: "กิจกรรม", items: activities?.map((a) => ({ id: a.id, title: a.title, meta: `${a.participantIds.length}/${a.capacity} คน`, href: `/activities/${a.id}` })) },
-    { title: "Lost & Found", items: lf?.map((p) => ({ id: p.id, title: p.title, meta: `${p.type === "lost" ? "ของหาย" : "เจอของ"} · ${p.status === "resolved" ? "ปิดแล้ว" : "เปิดอยู่"}`, href: `/lost-found/${p.id}` })) },
+    { title: "ตลาด", type: "listing" as const, label: "ประกาศ", items: listings?.map((l) => ({ id: l.id, title: l.title, meta: `${baht(l.price)} · ${LISTING_STATUS[l.status] ?? l.status}`, href: `/market/${l.id}` })) },
+    { title: "กิจกรรม", type: "activity" as const, label: "กิจกรรม", items: activities?.map((a) => ({ id: a.id, title: a.title, meta: `${a.participantIds.length}/${a.capacity} คน`, href: `/activities/${a.id}` })) },
+    { title: "Lost & Found", type: "lostfound" as const, label: "ประกาศของหาย", items: lf?.map((p) => ({ id: p.id, title: p.title, meta: `${p.type === "lost" ? "ของหาย" : "เจอของ"} · ${p.status === "resolved" ? "ปิดแล้ว" : "เปิดอยู่"}`, href: `/lost-found/${p.id}` })) },
   ];
   return (
     <>
-      <PageTitle sub="ตลาด กิจกรรม และของหายทั้งหมด · แตะเพื่อเปิดดู">ประกาศ</PageTitle>
+      <PageTitle sub="ตลาด กิจกรรม และของหายทั้งหมด · แตะเพื่อเปิดดู · นำเนื้อหาที่ผิดกฎออกได้">ประกาศ</PageTitle>
       <div className="flex flex-col gap-6">
         {sections.map((s) => (
           <section key={s.title} className="flex flex-col gap-2" aria-label={s.title}>
@@ -476,11 +579,12 @@ export function AdminListingsScreen() {
             {s.items ? (
               <ul className="divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white">
                 {s.items.map((i) => (
-                  <li key={i.id}>
-                    <Link href={i.href} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+                  <li key={i.id} className="flex items-center gap-2 pr-3">
+                    <Link href={i.href} className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2">
                       <span className="truncate font-semibold">{i.title}</span>
                       <span className="shrink-0 text-xs text-ink-muted">{i.meta}</span>
                     </Link>
+                    <RemoveContentButton type={s.type} id={i.id} label={s.label} />
                   </li>
                 ))}
               </ul>

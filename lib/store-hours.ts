@@ -1,8 +1,8 @@
 import type { Store } from "@/lib/data/types";
 
 /**
- * เวลาเปิด-ปิดร้าน: ร้านในโรงอาหาร/แบรนด์ (ไม่มีเจ้าของในแอป) เปิด-ปิดตามเวลาจริงใน openHours ("08:00–17:00 น.")
- * ร้านของนักศึกษา (มี ownerId) เจ้าของเปิด/ปิดเองด้วยสวิตช์ (isOpen) และถ้าเวลาที่ตั้งไว้อ่านออก ก็ต้องอยู่ในช่วงเวลานั้นด้วย
+ * เวลาเปิด-ปิดร้าน: ทุกร้านเปิด-ปิดตามเวลาจริงใน openHours ("08:00–17:00 น.") ตามเวลาไทย
+ * ร้านของนักศึกษา (มี ownerId) ต้องเปิดสวิตช์ด้วย และอยู่ในเวลาที่ตั้งไว้ (D-131 · ฐานข้อมูลเช็กแบบเดียวกันใน _store_open_now)
  * ใช้ทั้ง mock และ Supabase (lib/data) ตอนส่งร้านให้หน้าจอ — หน้าจอเดิมอ่าน store.isOpen อยู่แล้ว
  */
 const HOURS_RE = /(\d{1,2})[:.](\d{2})\s*[–-]\s*(\d{1,2})[:.](\d{2})/;
@@ -38,7 +38,7 @@ export function withinHours(openHours: string | undefined, now = new Date()): bo
 }
 
 /** ร้านพร้อมรับออเดอร์ตอนนี้ไหม */
-export function storeOpenNow(store: Pick<Store, "isOpen" | "openHours" | "ownerId">, now = new Date()): boolean {
+export function storeOpenNow(store: Pick<Store, "isOpen" | "openHours">, now = new Date()): boolean {
   if (!store.isOpen) return false;
   return withinHours(store.openHours, now);
 }

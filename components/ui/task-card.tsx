@@ -90,7 +90,7 @@ export function TaskCard({
           <TaskArt task={task} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className="truncate font-bold text-ink">{task.title}</p>
+              <p className="truncate font-bold text-ink" translate="no">{task.title}</p>
               {variant === "ant" ? (
                 <span className="shrink-0 font-display text-lg font-bold text-ink">
                   {task.openPrice ? "รอข้อเสนอ" : baht(task.kind === "freelance" || (task.kind === "food" && task.fee === 0) ? task.total : task.fee)}

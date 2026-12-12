@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { notificationsForMode } from "@/lib/notification-mode";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, BriefcaseBusiness, ChevronRight, Eye, Heart, LogIn, Search, ShieldCheck } from "lucide-react";
@@ -38,7 +39,7 @@ export function HomeScreen() {
   const { data: favorites } = useQuery("favorites", () => data.getFavoriteStoreIds());
   const { caps, me, guest, known } = useCapabilities();
   const { data: session } = useQuery("session", () => data.getSession());
-  const unread = notes?.filter((n) => !n.read).length ?? 0;
+  const unread = notificationsForMode(notes, "user")?.filter((n) => !n.read).length ?? 0;
   const kmutt = known && !guest && caps.isKmutt;
   // อยู่โหมดรับงาน (สลับไว้แล้ว เช่น จากบอร์ดงาน) แล้วกดย้อนมาหน้าแรก → หน้าแรกของโหมดรับงาน (D-056)
   const runner = Boolean(session?.loggedIn && session.role === "ant");

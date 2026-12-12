@@ -12,6 +12,8 @@ import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { KMUTT_EMAIL } from "@/lib/identity";
 import { PASSWORD_RULE, passwordProblem } from "@/lib/auth-rules";
+import { moderateServer } from "@/lib/server/moderation";
+import { blockMessage } from "@/lib/moderation";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -49,6 +51,9 @@ export async function POST(request: NextRequest) {
   if (!name || name.length > 40) return reply(400, { error: "ใส่ชื่อที่ใช้แสดง (ไม่เกิน 40 ตัวอักษร)", field: "name" });
   const problem = passwordProblem(password);
   if (problem) return reply(400, { error: problem, field: "password", rule: PASSWORD_RULE });
+  // ชื่อที่แสดงขึ้นในแชท/รีวิว/การ์ดงาน → คัดกรองเหมือนตอนเปลี่ยนชื่อทีหลัง (set_my_name · B-94)
+  const verdict = await moderateServer([name], { where: "ชื่อที่แสดง", what: "ใช้ชื่อนี้" });
+  if (verdict.level === "block") return reply(422, { error: blockMessage(verdict, "ใช้ชื่อนี้"), field: "name" });
 
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.createUser({

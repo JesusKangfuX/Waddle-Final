@@ -41,6 +41,7 @@ import { ProductArt } from "@/components/ui/market-art";
 import { jobPriceShort, SKILL_EMOJI } from "@/lib/skills";
 import { cn } from "@/lib/utils";
 import { goBack } from "@/lib/nav-history";
+import { demoBots } from "@/lib/demo-scope";
 
 /** C1 รายการแชท (ทุกห้องผูกกับงานหรือประกาศ) — ⋯ ปักหมุด/ตั้งชื่อเล่น */
 /** บทบาทของอีกฝ่ายในห้องนี้ + เรื่องที่คุยอยู่ (แสดงตอนดูข้อมูลคู่สนทนา) */
@@ -84,6 +85,7 @@ export function useModeThreads() {
   const { data: listings } = useQuery("listings:all:", () => data.listListings({}));
   const sideCtx = {
     myJobs,
+    myTasks,
     myGigIds: new Set((myGigs ?? []).map((g) => g.id)),
     myRequestIds: new Set((myRequests ?? []).map((r) => r.id)),
     myListingIds: new Set((listings ?? []).filter((l) => l.sellerId === me?.id).map((l) => l.id)),
@@ -244,8 +246,14 @@ type ChatGroup = "errand" | "freelance" | "market" | "other" | "done" | "shop-or
 type ChatSide = "customer" | "provider";
 
 /** แชทนี้ฉันอยู่ฝั่งไหน — ผู้ให้บริการ: รับงาน/ขาย/ลูกค้าทักบริการของฉัน/ฉันเสนอราคา · ที่เหลือ = ผู้รับบริการ */
-function chatSideOf(t: ChatThread, ctx: { myJobs?: Task[]; myGigIds: Set<string>; myRequestIds: Set<string>; myListingIds: Set<string>; posts: JobPost[]; meId?: string }): ChatSide {
-  if (t.taskId) return !t.group && ctx.myJobs?.some((x) => x.id === t.taskId) ? "provider" : "customer";
+function chatSideOf(t: ChatThread, ctx: { myJobs?: Task[]; myTasks?: Task[]; myGigIds: Set<string>; myRequestIds: Set<string>; myListingIds: Set<string>; posts: JobPost[]; meId?: string }): ChatSide {
+  if (t.taskId) {
+    if (t.group) return "customer";
+    if (ctx.myJobs?.some((x) => x.id === t.taskId)) return "provider";
+    // ถอนตัว/ถูกเปลี่ยนคนแล้ว งานไม่อยู่ในงานที่รับ แต่ก็ไม่ใช่งานที่ฉันฝาก → ยังอยู่ฝั่งรับงาน (B-42)
+    if (ctx.myTasks && !ctx.myTasks.some((x) => x.id === t.taskId)) return "provider";
+    return "customer";
+  }
   if (t.gigId) return ctx.myGigIds.has(t.gigId) ? "provider" : "customer";
   if (t.requestId) return ctx.myRequestIds.has(t.requestId) ? "customer" : "provider";
   // โหมดรับงานไม่มีการขายของ — แชทผู้ซื้อทักสินค้าของฉันอยู่ฝั่งจ้าง/ซื้อ (หมวดร้าน/ตลาด)
@@ -360,7 +368,9 @@ function ThreadRow({ thread: t, other, nickname, onMenu }: { thread: ChatThread;
             ) : null}
           </span>
           <span className={cn("flex items-center gap-1 text-sm", t.unread ? "font-semibold text-ink" : "text-ink-muted")}>
-            <span className="truncate">{t.lastMessage}</span>
+            <span className="truncate" translate="no">
+              {t.lastMessage}
+            </span>
             <span className="shrink-0 font-normal text-ink-muted">· {timeAgo(t.lastAt)}</span>
           </span>
         </span>
@@ -756,21 +766,24 @@ export function ChatThreadScreen() {
                       <Button size="sm" variant="secondary" className="flex-1" onClick={() => setEditOffer(o)}>
                         แก้ราคา
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        className="flex-1"
-                        loading={simAccept.pending}
-                        onClick={async () => {
-                          const res = await simAccept.mutate(o.id);
-                          if (res.ok) {
-                            toast("คนฝากยอมรับข้อเสนอแล้ว รอคนฝากชำระเงิน", "success");
-                            router.push(`/ant/jobs/${res.value}`);
-                          }
-                        }}
-                      >
-                        DEMO: คนฝากกดยอมรับ
-                      </Button>
+                      {/* จำลองคนฝากได้เฉพาะเมื่อคนฝากเป็นบัญชีตัวอย่าง (D-130) */}
+                      {demoBots(req?.requesterId) ? (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          className="flex-1"
+                          loading={simAccept.pending}
+                          onClick={async () => {
+                            const res = await simAccept.mutate(o.id);
+                            if (res.ok) {
+                              toast("คนฝากยอมรับข้อเสนอแล้ว รอคนฝากชำระเงิน", "success");
+                              router.push(`/ant/jobs/${res.value}`);
+                            }
+                          }}
+                        >
+                          DEMO: คนฝากกดยอมรับ
+                        </Button>
+                      ) : null}
                     </div>
                   ) : null}
                   <span className="px-1 text-xs text-ink-muted">{clock(m.at)}</span>

@@ -218,6 +218,10 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* fieldset ค่าเริ่มต้น min-width: min-content → แถวชิปเลื่อนข้างดันฟอร์มกว้างเกินจอ (B-30) */
+  fieldset {
+    min-width: 0;
+  }
   html {
     @apply font-sans;
     -webkit-tap-highlight-color: transparent;
@@ -457,4 +461,10 @@ html.dark .bg-dots {
 /* รูปสินค้า/ภาพประกอบ: หรี่ลงนิดให้ไม่จ้าตาบนพื้นมืด */
 html.dark img:not([data-no-dim]) {
   filter: brightness(0.92);
+}
+
+/* ภาษาอังกฤษ: ตัวแปลใส่ทั้งประโยคลงคำแรกของ KeepWords → ห้ามตัดบรรทัดแล้วหน้าล้นด้านข้าง (B-02)
+   อยู่นอก @layer เพื่อชนะ utility whitespace-nowrap */
+html[lang="en"] .keep-word {
+  white-space: normal;
 }

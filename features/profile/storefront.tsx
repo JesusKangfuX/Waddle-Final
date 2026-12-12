@@ -53,6 +53,7 @@ import { GigCard } from "@/features/freelance/freelance-bits";
 import { GateSheet, useCapabilities } from "@/components/ui/access";
 import { cn } from "@/lib/utils";
 import { goBack } from "@/lib/nav-history";
+import { demoBots } from "@/lib/demo-scope";
 
 /* ================================================================== */
 /* แบนเนอร์หลังรูปโปรไฟล์                                                */
@@ -263,7 +264,11 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
               ) : null}
             </p>
           ) : null}
-          {user.bio ? <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink">{user.bio}</p> : null}
+          {user.bio ? (
+            <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink" translate="no">
+              {user.bio}
+            </p>
+          ) : null}
           {hasGigs ? (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
               <span className="flex items-center gap-1 font-semibold text-ink">
@@ -389,7 +394,8 @@ export function SellerProfileScreen({ userId, own = false }: { userId?: string; 
                 </span>
               </Link>
             ) : null}
-            {!owner ? (
+            {/* จำลองร้านลงของใหม่ได้เฉพาะโปรไฟล์ของบัญชีตัวอย่าง (D-130 · B-07) */}
+            {!owner && demoBots(user.id) ? (
               <div className="rounded-2xl border-2 border-dashed border-ink/20 p-3 text-sm">
                 <p className="font-semibold text-ink-soft">เครื่องมือเดโม</p>
                 <Button
@@ -574,7 +580,9 @@ function ReviewItem({ review: r, from }: { review: ProfileReview; from?: UserSum
             </Badge>
           ) : null}
         </div>
-        <p className="mt-1 text-sm text-ink">{r.comment}</p>
+        <p className="mt-1 text-sm text-ink" translate="no">
+          {r.comment}
+        </p>
         {r.tags.length ? (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {r.tags.map((t) => (

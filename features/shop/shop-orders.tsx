@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/field";
 import { StatusBadge } from "@/components/ui/status-tracker";
 import { Thumb } from "@/components/ui/thumb-art";
 import { isDone, isNotReceived, isOpenOrder, isReady, isToPrepare, isUnpaid, isWaitingReceipt } from "./shop-insights";
+import { demoBots } from "@/lib/demo-scope";
 
 export type OrderFilter = "all" | "unpaid" | "prepare" | "receipt" | "done" | "cancelled";
 
@@ -286,12 +287,13 @@ export function ShopOrders({ orders, filter, onFilter }: { orders: Task[]; filte
       >
         DEMO: จำลองออเดอร์ใหม่
       </Button>
-      {orders.some(isWaitingReceipt) ? (
+      {/* ลูกค้าจำลองกดรับของ = ยอดขายเข้าร้าน → ทั้งร้านและลูกค้าต้องเป็นบัญชีตัวอย่าง (D-130) */}
+      {orders.some((o) => isWaitingReceipt(o) && demoBots(o.requesterId, o.antId)) ? (
         <Button
           variant="soft"
           loading={receive.pending}
           onClick={async () => {
-            const o = orders.find(isWaitingReceipt);
+            const o = orders.find((x) => isWaitingReceipt(x) && demoBots(x.requesterId, x.antId));
             if (o && (await receive.mutate(o.id)).ok) toast("ลูกค้ากดรับของแล้ว ยอดขายเข้ากระเป๋า", "success");
           }}
         >

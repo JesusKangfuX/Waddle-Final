@@ -506,14 +506,14 @@ export function ListingScreen() {
         </div>
         <div>
           <p className="font-display text-3xl font-bold">{baht(listing.price)}</p>
-          <h2 className="mt-1 text-2xl font-semibold leading-snug">{listing.title}</h2>
+          <h2 className="mt-1 text-2xl font-semibold leading-snug" translate="no">{listing.title}</h2>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {["food", "snack", "drink"].includes(listing.category) ? null : <Badge tone="grass">{CONDITION_LABEL[listing.condition]}</Badge>}
             <Badge>{cat.label}</Badge>
             <Badge>ลงเมื่อ {timeAgo(listing.createdAt)}</Badge>
           </div>
         </div>
-        {listing.description ? <p className="text-ink">{listing.description}</p> : null}
+        {listing.description ? <p className="text-ink" translate="no">{listing.description}</p> : null}
         <Card className="flex items-center gap-3 p-3">
           <MapPin className="size-5 shrink-0" aria-hidden />
           <span className="flex-1 text-sm">
@@ -649,7 +649,7 @@ function EditListingSheet({ listing, open, onOpenChange }: { listing: Listing; o
   const priceNum = Number(price);
   const errors = {
     title: tried && title.trim().length < 3 ? "ตั้งชื่อสินค้าอย่างน้อย 3 ตัวอักษร" : undefined,
-    price: tried && !(priceNum >= 1 && priceNum <= 100000) ? "ราคา ฿1–100,000" : undefined,
+    price: tried && !(priceNum >= 5 && priceNum <= 5000) ? "ราคาต้องอยู่ระหว่าง ฿5–5,000" : undefined,
   };
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -659,7 +659,7 @@ function EditListingSheet({ listing, open, onOpenChange }: { listing: Listing; o
           onSubmit={async (e) => {
             e.preventDefault();
             setTried(true);
-            if (title.trim().length < 3 || !(priceNum >= 1 && priceNum <= 100000)) return;
+            if (title.trim().length < 3 || !(priceNum >= 5 && priceNum <= 5000)) return;
             if (
               !(
                 await update.mutate(listing.id, {
@@ -714,13 +714,13 @@ export function NewListingScreen() {
   const priceNum = Number(price);
   const errors = {
     title: tried && title.trim().length < 3 ? "ตั้งชื่อสินค้าอย่างน้อย 3 ตัวอักษร" : undefined,
-    price: tried && !(priceNum > 0) ? "ใส่ราคามากกว่า 0" : undefined,
+    price: tried && !(priceNum >= 5 && priceNum <= 5000) ? "ราคาต้องอยู่ระหว่าง ฿5–5,000" : undefined,
     ack: tried && !ack ? "ยืนยันกฎก่อนลงขาย" : undefined,
   };
 
   const submit = async () => {
     setTried(true);
-    if (title.trim().length < 3 || !(priceNum > 0) || !ack) return;
+    if (title.trim().length < 3 || !(priceNum >= 5 && priceNum <= 5000) || !ack) return;
     const res = await create.mutate({
       title: title.trim(),
       price: Math.round(priceNum),

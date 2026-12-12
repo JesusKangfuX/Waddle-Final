@@ -4,8 +4,8 @@
  * ชื่อพารามิเตอร์ใน texts ต้องตรงกับ SQL (p_…) — ข้อความไม่ผ่านการคัดกรอง = ไม่เรียกฟังก์ชันเลย (D-023)
  */
 import type { RpcArgs, RpcSpec } from "@/lib/server/rpc-registry";
+import { str } from "@/lib/server/rpc-text";
 
-const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const obj = (v: unknown): RpcArgs => (v && typeof v === "object" && !Array.isArray(v) ? (v as RpcArgs) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 

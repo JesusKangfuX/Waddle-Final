@@ -83,8 +83,8 @@ select pg_temp.ok((select fee = 25 and total = 25 and not open_price from tasks 
 insert into ids values ('laundry', create_task(:R, 'laundry', 'ซักผ้า', '{"label":"หอ"}', '{"label":"หอ"}',
   '[{"name":"ซัก เครื่อง 9 กก.","qty":2,"price":40}]', 0, null, null, null, '{"loads":[{"kg":9,"qty":2}],"service":"wash"}',
   null, null, null, 30));
-select pg_temp.ok((select items_total = 80 and fee = 0 and open_price and suggested_fee = 30 from tasks where id = (select v from ids where k = 'laundry')), 'open price laundry');
-select pg_temp.fails(format('select accept_job(%L, %L)', :A, (select v from ids where k = 'laundry')), 'กด “เสนอราคา” แทน');
+-- D-131 (B-44): ไม่มีระบบเสนอค่าหิ้วแล้ว → ค่าหิ้ว 0 ใช้ค่าหิ้วที่แนะนำแทน
+select pg_temp.ok((select items_total = 80 and fee = 30 and total = 110 and not open_price and was_open_price and suggested_fee = 30 from tasks where id = (select v from ids where k = 'laundry')), 'fee 0 becomes suggested fee');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
   '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 9)$$, 'ค่าหิ้วขั้นต่ำ ฿10');
 

@@ -1,0 +1,46 @@
+// B-97/B-12 (D-131): ออเดอร์ร้านนักศึกษาไม่มีปุ่มเปลี่ยนคนรับงาน/จำลองถอนตัว · จ่ายแล้วไม่มีปุ่มเปลี่ยนคน
+import { chromium } from "@playwright/test";
+import { supabaseStart, settleWait } from "./flow-start.mjs";
+const base = process.env.BASE_URL ?? "http://localhost:3001";
+const browser = await chromium.launch({ channel: "chrome" });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "th-TH", timezoneId: "Asia/Bangkok" });
+await page.addInitScript(() => { try { localStorage.setItem("modhiw-prefs-v1", JSON.stringify({ lang: "th" })); } catch {} });
+const wait = settleWait(page);
+const checks = [];
+const check = (ok, label) => { checks.push(ok); console.log(`${ok ? "✓" : "✗"} ${label}`); };
+await supabaseStart(page, base);
+await page.goto(`${base}/`, { waitUntil: "networkidle" });
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: "networkidle" });
+await wait(600);
+// สั่งของจากร้านพลอย (ร้านนักศึกษา รับเอง)
+await page.goto(`${base}/food/st-ploy-cookie/m-ck2`, { waitUntil: "networkidle" });
+await wait(800);
+await page.getByRole("button", { name: /^ใส่ตะกร้า/ }).click();
+await wait(600);
+await page.goto(`${base}/cart`, { waitUntil: "networkidle" });
+await wait(600);
+await page.getByRole("button", { name: /สั่ง|ยืนยัน|ชำระ/ }).last().click();
+await wait(1500);
+const d = await page.evaluate(() => JSON.parse(localStorage.getItem("modhiw-demo") || "{}"));
+const t = d.tasks.filter((x) => x.storeId === "st-ploy-cookie").sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+check(Boolean(t), `สร้างออเดอร์ร้านพลอยแล้ว (${t?.id} ${t?.status})`);
+await page.goto(`${base}/tasks/${t.id}`, { waitUntil: "networkidle" });
+await wait(800);
+check((await page.getByRole("button", { name: "เปลี่ยนคนรับงาน" }).count()) === 0, "ออเดอร์ร้านไม่มีปุ่มเปลี่ยนคนรับงาน");
+check((await page.getByRole("button", { name: /จำลอง: คนรับงาน.*ถอนตัว/ }).count()) === 0, "ออเดอร์ร้านไม่มีปุ่มจำลองถอนตัว");
+await page.screenshot({ path: "/tmp/b97.png" });
+// งานจ่ายแล้ว t-3001 ไม่ใช่ของฉัน · ใช้ t-1008 (รอจ่าย) จ่ายแล้วดูปุ่ม
+await page.goto(`${base}/tasks/t-1008`, { waitUntil: "networkidle" });
+await wait(600);
+check((await page.getByRole("button", { name: "เปลี่ยนคนรับงาน" }).count()) === 1, "ก่อนจ่ายยังเปลี่ยนคนรับงานได้");
+await page.goto(`${base}/checkout?task=t-1008`, { waitUntil: "networkidle" });
+await wait(600);
+await page.getByRole("button", { name: /^ชำระเงิน \(DEMO\)/ }).click();
+await wait(1200);
+await page.goto(`${base}/tasks/t-1008`, { waitUntil: "networkidle" });
+await wait(600);
+check((await page.getByRole("button", { name: "เปลี่ยนคนรับงาน" }).count()) === 0, "จ่ายแล้วไม่มีปุ่มเปลี่ยนคนรับงาน");
+await browser.close();
+console.log(`${checks.filter(Boolean).length}/${checks.length} ผ่าน`);
+process.exit(checks.every(Boolean) ? 0 : 1);

@@ -163,6 +163,8 @@ async function loadMe(uid: string | null): Promise<Me> {
     phone: String(a?.phone ?? cachedContact.phone),
     account: mapAccount(a),
     requestsDone: Number(p.requests_done ?? 0),
+    isAdmin: Boolean(p.is_admin),
+    suspended: Boolean(p.suspended_at),
   };
 }
 

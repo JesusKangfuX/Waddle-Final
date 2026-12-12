@@ -50,8 +50,7 @@ export function ShopNewScreen() {
   const [pointId, setPointId] = useState("pp-library");
   const [homemade, setHomemade] = useState(true);
   const [allergens, setAllergens] = useState("");
-  const [preorder, setPreorder] = useState(true);
-  const [hours, setHours] = useState("สั่งล่วงหน้าได้ถึง 20:00 น.");
+  const [hours, setHours] = useState("09:00–20:00 น.");
   const [ack, setAck] = useState(false);
   const [ackError, setAckError] = useState<string>();
   const [tried, setTried] = useState(false);
@@ -75,7 +74,7 @@ export function ShopNewScreen() {
       return;
     }
     setAckError(undefined);
-    const res = await create.mutate({ name, tagline, category, delivery, pickupPointId: pointId, homemade, preorder, openHours: hours, allergens });
+    const res = await create.mutate({ name, tagline, category, delivery, pickupPointId: pointId, homemade, preorder: false, openHours: hours, allergens });
     if (!res.ok) return;
     toast("เปิดร้านแล้ว เพิ่มสินค้าชิ้นแรกได้เลย", "success");
     router.replace("/shop/manage");
@@ -136,14 +135,7 @@ export function ShopNewScreen() {
             <Textarea id="allergens" className="min-h-16" aria-invalid={(tried && allergensMissing) || undefined} value={allergens} onChange={(e) => setAllergens(e.target.value)} />
           </Field>
         ) : null}
-        <label htmlFor="sw-pre" className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-white px-4 py-3">
-          <span>
-            <span className="block font-semibold">รับพรีออเดอร์</span>
-            <span className="text-sm text-ink-muted">ลูกค้าสั่งล่วงหน้าได้</span>
-          </span>
-          <Switch id="sw-pre" checked={preorder} onCheckedChange={setPreorder} />
-        </label>
-        <Field label="เวลาเปิด / รับออเดอร์" htmlFor="hours">
+        <Field label="เวลาเปิด / รับออเดอร์" htmlFor="hours" hint="เช่น 09:00–20:00 น. · นอกเวลานี้ลูกค้าสั่งไม่ได้ (เวลาไทย)">
           <Input id="hours" value={hours} onChange={(e) => setHours(e.target.value)} />
         </Field>
         <RuleAck id="shop-ack" checked={ack} onChange={setAck} error={ackError}>

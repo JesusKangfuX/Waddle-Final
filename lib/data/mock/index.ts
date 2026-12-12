@@ -30,7 +30,7 @@ import { budgetOf, CUSTOM_TYPE_MAX, MILESTONE_FROM, MILESTONE_PRESETS, parseTags
 import { taskEmoji } from "@/lib/campus";
 import type { Account, AdminChatLine, MilestonePlan } from "@/lib/data/types";
 import { isPassportValid, passwordProblem } from "@/lib/auth-rules";
-import { heldAmount } from "@/lib/money";
+import { heldAmount, releasedMilestones } from "@/lib/money";
 import { KMUTT_FACULTIES, OUTSIDER_PREFIX, outsiderNote } from "@/lib/faculties";
 import { capabilitiesOf, isThaiIdValid, KMUTT_EMAIL, KMUTT_STUDENT_EMAIL, type Capability, CAPABILITY_TEXT } from "@/lib/identity";
 import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPoint, ProfileReview, Store, Storefront, Tone } from "@/lib/data/types";
@@ -236,11 +236,41 @@ function task(id: string): Task {
 }
 
 function setStatus(t: Task, status: TaskStatus) {
+  const prev = t.status;
   t.status = status;
+  if ((status === "cancelled" || status === "expired") && ["open", "awaiting_payment", "paid", "in_progress"].includes(prev)) onTaskClosedEarly(t, prev);
   t.timeline.push({ status, at: nowIso() });
   // ส่งของ/ส่งงานแล้ว → เริ่มนับเวลาโอนอัตโนมัติ · ออกจากสถานะนี้ (ยืนยัน ขอแก้ แจ้งปัญหา) → หยุดนับ (D-101)
   if (status === "delivered") t.autoReleaseAt = new Date(Date.now() + autoReleaseHours(t.kind) * 3_600_000).toISOString();
   else if (t.autoReleaseAt) t.autoReleaseAt = undefined;
+}
+
+/**
+ * งานจบก่อนส่งของ (ยกเลิก/หมดเวลา/ไม่จ่าย/ร้านยกเลิก) → คืนสต็อกร้านนักศึกษา (B-09)
+ * · งานฟรีแลนซ์จากโพสต์หาฟรีแลนซ์ → เปิดโพสต์กลับ คืนข้อเสนออื่น (B-125) — ฐานจริงทำใน trigger แบบเดียวกัน
+ */
+function onTaskClosedEarly(t: Task, prev: TaskStatus) {
+  const d = load();
+  const shop = shopOrderStore(t);
+  if (shop) {
+    for (const it of t.items) {
+      const m = d.menu.find((x) => x.storeId === shop.id && x.name === it.name);
+      if (m && m.stock !== undefined) m.stock += it.qty;
+    }
+  }
+  if (t.kind === "freelance") {
+    const post = d.jobPosts.find((j) => j.taskId === t.id && j.status === "hired");
+    if (post) {
+      post.status = "open";
+      post.taskId = undefined;
+      d.proposals.forEach((x) => {
+        if (x.jobId !== post.id) return;
+        if (x.status === "closed") x.status = "active";
+        else if (x.status === "accepted") x.status = prev === "awaiting_payment" ? "active" : "closed";
+      });
+      if (post.requesterId === ME_ID) notify("โพสต์หาฟรีแลนซ์เปิดรับอีกครั้ง", `“${post.title}” · เลือกข้อเสนออื่นได้เลย`, `/freelance/jobs/${post.id}`);
+    }
+  }
 }
 
 /** เลยเวลาโอนอัตโนมัติ: อีกฝ่ายไม่ยืนยัน/ขอแก้/แจ้งปัญหา → โอนให้คนรับงาน/ฟรีแลนซ์ (D-101) */
@@ -248,12 +278,17 @@ function autoRelease(t: Task) {
   const hours = autoReleaseHours(t.kind);
   const span = hours >= 24 ? `${hours / 24} วัน` : `${hours} ชม.`;
   const freelance = t.kind === "freelance";
-  systemMessage(t.threadId, `${freelance ? "ผู้จ้าง" : "คนฝาก"}ไม่ได้ตอบภายใน ${span} · ระบบโอนเงินให้อัตโนมัติ`);
+  systemMessage(t.threadId, `${freelance ? "ผู้จ้าง" : "คนฝาก"}ไม่ได้ยืนยันหรือแจ้งปัญหาภายใน ${span} · ระบบโอนเงินให้อัตโนมัติ (DEMO)`);
   t.autoReleased = true;
-  if (freelance) approveFreelance(t);
-  else releaseFunds(t);
+  if (freelance) approveFreelance(t, "auto");
+  else releaseFunds(t, "auto");
   if (t.requesterId === ME_ID) notify("ระบบโอนเงินอัตโนมัติแล้ว", `"${t.title}" — ไม่ได้ยืนยันหรือแจ้งปัญหาภายใน ${span}`, `/tasks/${t.id}`);
   if (t.antId === ME_ID) notify("ได้รับเงินแล้ว (โอนอัตโนมัติ)", `"${t.title}" — อีกฝ่ายไม่ได้ตอบภายใน ${span}`, `/ant/jobs/${t.id}`);
+}
+
+/** แชทกลุ่ม (กิจกรรม / ออเดอร์ตลาด 3 คน) */
+function isGroupThread(t: { activityId?: string; participantIds: string[] }) {
+  return Boolean(t.activityId) || t.participantIds.length > 2;
 }
 
 function notify(title: string, body: string, href: string, kind: DB["notifications"][number]["kind"] = "task") {
@@ -474,7 +509,8 @@ function sweep(): boolean {
       continue;
     }
     // รับงานแล้วแต่ผู้ฝากไม่จ่ายภายในเวลาที่กำหนด → ปล่อยงานกลับขึ้นบอร์ด (ไม่ให้คนรับงานรอไม่มีกำหนด)
-    if (t.status === "awaiting_payment" && t.antId && t.kind !== "freelance" && !t.requestId && !shopOrderStore(t) && !marketListingOf(t)) {
+    // งานตัวอย่างใน seed (t-1234) ไม่โดนกฎนี้ — ตัวอย่าง "รอจ่าย" ต้องอยู่ถึงตอนนำเสนอ (B-33)
+    if (t.status === "awaiting_payment" && t.antId && t.kind !== "freelance" && !t.requestId && !shopOrderStore(t) && !marketListingOf(t) && !/^t-\d{4}$/.test(t.id)) {
       const since = t.timeline?.filter((x) => x.status === "awaiting_payment").at(-1)?.at;
       if (since && now - new Date(since).getTime() > PAY_WINDOW_MIN * 60000) {
         const runner = t.antId;
@@ -608,8 +644,12 @@ function markPaid(t: Task) {
     notify("ชำระเงิน (DEMO) แล้ว", `${t.title} #${t.id.replace(/^t-/, "").slice(-6).toUpperCase()} — ระบบถือเงินไว้จน${t.kind === "freelance" ? "คุณอนุมัติงาน" : "คุณกด “ได้รับของแล้ว”"}`, `/tasks/${t.id}`);
 }
 
-/** คนฝากได้รับของ → โอนเงินให้คนรับงานทันที */
-function releaseFunds(t: Task) {
+/**
+ * โอนเงินให้คนรับงาน · by = ใครทำให้โอน (คนฝากกด / ระบบโอนอัตโนมัติ / แอดมินตัดสิน) — ข้อความต้องไม่บอกว่าคนฝากกดถ้าไม่ได้กด (B-41)
+ * sellerAmount = ค่าของที่โอนให้ผู้ขาย (ตลาด · แอดมินแบ่งเงินหักจากค่าของก่อน B-48)
+ */
+type ReleaseBy = "requester" | "auto" | "admin";
+function releaseFunds(t: Task, by: ReleaseBy = "requester", opts?: { sellerAmount?: number }) {
   const d = load();
   setStatus(t, "released");
   t.expiresAt = undefined;
@@ -636,7 +676,10 @@ function releaseFunds(t: Task) {
     }
     bumpCount("ant");
     // แจ้งยอดที่โอน "ครั้งนี้" จริง ๆ (งวดสุดท้ายไม่ใช่ทั้งงาน)
-    if (t.kind === "freelance")
+    if (by === "admin") notify("แอดมินตัดสินแล้ว", `"${t.title}" · ฿${now} เข้ากระเป๋า (DEMO)`, `/ant/wallet`);
+    else if (by === "auto") {
+      // autoRelease แจ้ง "ได้รับเงินแล้ว (โอนอัตโนมัติ)" เอง
+    } else if (t.kind === "freelance")
       notify(t.freelance?.milestones ? "ลูกค้าอนุมัติงวดสุดท้ายแล้ว" : "ลูกค้าอนุมัติงานแล้ว", `"${t.title}" · ฿${now} เข้ากระเป๋า (DEMO)${t.freelance?.milestones ? ` · รวมทั้งงาน ฿${t.total}` : ""}`, `/ant/wallet`);
     else if (shop) notify("ลูกค้ารับของแล้ว", `"${t.title}" · ยอดขาย ฿${now} เข้ากระเป๋า (DEMO)`, `/ant/wallet`);
     else
@@ -648,14 +691,16 @@ function releaseFunds(t: Task) {
         `/ant/wallet`,
       );
   }
+  const sellerAmount = opts?.sellerAmount ?? t.itemsTotal;
   if (market) {
     market.status = "sold";
     market.soldCount = (market.soldCount ?? 0) + 1;
-    if (market.sellerId === ME_ID) {
-      d.wallet.unshift({ id: uid("w"), taskId: t.id, label: `ขาย ${market.title}`, amount: t.itemsTotal, kind: "release", at: nowIso(), sale: true });
-      notify("ขายของแล้ว", `"${market.title}" · ฿${t.itemsTotal} เข้ากระเป๋า (DEMO)`, `/ant/wallet`, "market");
+    if (market.sellerId === ME_ID && sellerAmount > 0) {
+      d.wallet.unshift({ id: uid("w"), taskId: t.id, label: `ขาย ${market.title}`, amount: sellerAmount, kind: "release", at: nowIso(), sale: true });
+      notify("ขายของแล้ว", `"${market.title}" · ฿${sellerAmount} เข้ากระเป๋า (DEMO)`, `/ant/wallet`, "market");
     }
   }
+  if (by !== "requester") return; // autoRelease / resolveDispute ส่งข้อความในแชทเอง
   systemMessage(
     t.threadId,
     t.kind === "freelance"
@@ -672,7 +717,9 @@ function releaseFunds(t: Task) {
 
 /** งานที่คนรับงานสำรองจ่ายค่าของ → ต้องส่งใบเสร็จก่อนปิดงาน (ไม่รวมออเดอร์ร้าน/ตลาด/ฟรีแลนซ์) */
 function needsReceipt(t: Task) {
-  return !t.receipt && t.itemsTotal > 0 && ["custom", "parcel", "gift"].includes(t.kind) && !shopOrderStore(t) && !marketListingOf(t);
+  if (t.receipt || t.itemsTotal <= 0 || shopOrderStore(t) || marketListingOf(t)) return false;
+  // เมนู "อื่น ๆ (เขียนเอง)" ในร้านอาหาร จ่ายตามจริงไม่เกินงบ → ต้องส่งใบเสร็จ คืนส่วนต่าง (B-57)
+  return ["custom", "parcel", "gift"].includes(t.kind) || (t.kind === "food" && t.items.some((i) => i.name.startsWith("เมนูอื่น ๆ")));
 }
 
 /** คืนเงินที่ระบบถือไว้ (DEMO) */
@@ -681,9 +728,23 @@ function refundHolds(t: Task) {
   d.wallet.forEach((w) => {
     if (w.taskId === t.id && w.kind === "hold") w.kind = "refund";
   });
-  // คืนเฉพาะที่จ่ายจริง (ยอดหักคูปองแล้ว)
-  const back = Math.max(t.total - (t.coupon?.amount ?? 0), 0);
-  if (t.requesterId === ME_ID) notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" คืนเข้ากระเป๋าของคุณ`, `/tasks/${t.id}`);
+  // คืนเฉพาะที่จ่ายจริง (ยอดหักคูปองแล้ว) · จ่ายด้วยกระเป๋า Waddle → เงินกลับเข้ากระเป๋าจริง (B-55)
+  const back = Math.max(heldAmount(t) - (t.coupon?.amount ?? 0), 0);
+  const toWallet = d.payments?.[t.id]?.method === "credit";
+  const couponId = d.payments?.[t.id]?.couponId;
+  if (d.payments) delete d.payments[t.id];
+  // คืนคูปองเมื่อคืนเงินทั้งงาน (ฐานจริงคืนใน trigger) · จ่ายใหม่ต้องเลือกคูปองใหม่ (B-56)
+  if (t.coupon && releasedMilestones(t) === 0) {
+    const c = couponId ? rewardsState().coupons.find((x) => x.id === couponId) : undefined;
+    if (c) c.usedAt = undefined;
+    t.coupon = undefined;
+  }
+  if (t.requesterId !== ME_ID) return;
+  if (toWallet && back > 0) {
+    d.credit += back;
+    d.creditLog.unshift({ id: uid("cr"), label: `คืนเงิน “${t.title}” (DEMO)`, amount: back, at: nowIso() });
+  }
+  notify("คืนเงินแล้ว (DEMO)", `฿${back} จาก "${t.title}" ${toWallet ? "คืนเข้ากระเป๋า Waddle ของคุณ" : "คืนไปยังช่องทางที่จ่าย"}`, `/tasks/${t.id}`);
 }
 
 /**
@@ -696,6 +757,18 @@ function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "
   const wasPaid = ["paid", "in_progress"].includes(t.status);
   t.runnerHistory = [...(t.runnerHistory ?? []), { antId, at: nowIso(), by, reason, ...(note ? { note } : {}) }];
   if (wasPaid) refundHolds(t);
+  if (t.roundId) {
+    // รอบสั่งรวม: คนหิ้วรอบหลุด/ไม่จ่ายใน 15 นาที → ยกเลิกออเดอร์ (ไม่กลับขึ้นบอร์ดเป็นงานค่าหิ้ว ฿4–5 · B-54)
+    setStatus(t, "cancelled");
+    t.expiresAt = undefined;
+    t.closedReason = `${reason === "unpaid" ? `ไม่ได้ชำระเงินภายใน ${PAY_WINDOW_MIN} นาที` : "คนหิ้วรอบถอนตัว"} · ออเดอร์ในรอบสั่งรวมถูกยกเลิก${wasPaid ? " · คืนเงินแล้ว" : ""}`;
+    systemMessage(
+      t.threadId,
+      reason === "unpaid" ? `ไม่ได้ชำระเงินภายใน ${PAY_WINDOW_MIN} นาที · ออเดอร์นี้ถูกยกเลิก สั่งใหม่ได้จากหน้าร้าน` : `${userName(antId)} ถอนตัวจากรอบนี้ · ออเดอร์ถูกยกเลิก${wasPaid ? " และคืนเงินแล้ว" : ""}`,
+    );
+    if (t.requesterId === ME_ID) notify("ออเดอร์ถูกยกเลิก", `"${t.title}"${reason === "unpaid" ? " — ไม่ได้ชำระเงินภายใน 15 นาที" : " — คนหิ้วรอบถอนตัว"}${wasPaid ? " · คืนเงินแล้ว" : ""}`, `/tasks/${t.id}`);
+    return;
+  }
   systemMessage(
     t.threadId,
     reason === "unpaid"
@@ -722,14 +795,7 @@ function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "
     t.antId = undefined;
     t.threadId = undefined;
     t.roundId = undefined;
-    // ราคามาจากการเลือกข้อเสนอ → กลับไปให้เสนอราคาใหม่ (ไม่กลายเป็นราคาตายตัวที่คนฝากไม่ได้ตั้ง)
-    if (t.wasOpenPrice) {
-      t.openPrice = true;
-      t.fee = 0;
-      t.total = t.itemsTotal;
-      t.wasOpenPrice = undefined;
-      t.bids = t.bids?.map((x) => (x.status === "active" || x.status === "accepted" ? { ...x, status: "closed" as const } : x));
-    }
+    t.bids = t.bids?.map((x) => (x.status === "active" || x.status === "accepted" ? { ...x, status: "closed" as const } : x));
     setStatus(t, "open");
     t.expiresAt = undefined;
   }
@@ -1037,7 +1103,7 @@ function currentMilestone(t: Task) {
 }
 
 /** ผู้จ้างอนุมัติ: มีหลายงวดและยังไม่ใช่งวดสุดท้าย → โอนเฉพาะงวดนี้ แล้วกลับไปทำงวดถัดไป · งวดสุดท้าย/งวดเดียว → โอนที่เหลือทั้งหมด */
-function approveFreelance(t: Task) {
+function approveFreelance(t: Task, by: ReleaseBy = "requester") {
   const d = load();
   const cur = currentMilestone(t);
   if (cur && !cur.last) {
@@ -1053,7 +1119,7 @@ function approveFreelance(t: Task) {
     return;
   }
   if (cur) cur.m.status = "released";
-  releaseFunds(t);
+  releaseFunds(t, by);
 }
 
 /** ข้อความส่งงานจำลองของฟรีแลนซ์ (DEMO) */
@@ -1530,6 +1596,7 @@ export const data: DataSource = {
     const store = d.stores.find((s) => s.id === storeId);
     if (!store) throw new Error("ไม่พบร้านนี้");
     if (store.ownerId === ME_ID) throw new Error("สั่งซื้อสินค้าของตัวเองไม่ได้");
+    if (!storeOpenNow(store)) throw new Error("ร้านปิดอยู่ตอนนี้ สั่งได้เมื่อร้านเปิด");
     const cartStore = cart.lines.length ? d.stores.find((s) => s.id === cart.storeId) : undefined;
     // สั่งทีละสถานที่: ร้านในที่เดียวกัน (ศูนย์อาหารเดียวกัน) ใส่ตะกร้าเดียวกันได้ · คนละที่ = ต้องเริ่มตะกร้าใหม่ · ตะกร้าของตลาดผสมกับเมนูร้านไม่ได้
     const split = cart.lines.some((l) => l.listingId) || Boolean(cartStore && storeGroup(cartStore) !== storeGroup(store));
@@ -1635,8 +1702,12 @@ export const data: DataSource = {
       throw new Error(`สั่งรวมรอบได้เฉพาะเมนูของ ${roundStoreName} — เอาเมนูร้านอื่นออก หรือสั่งแบบปกติ`);
     }
     // ออเดอร์ปกติ = ผู้สั่งตั้งค่าหิ้วเอง (D-048) · สั่งรวมรอบ = ส่วนแบ่งที่คนรับงานตั้งไว้ · รับเองที่ร้านนักศึกษา = 0
-    // ออเดอร์ปกติไม่ตั้งค่าหิ้ว (0) = ให้คนรับงานเสนอราคา (D-057)
-    const openPrice = !shopPickup && !round && feeInput === 0;
+    // ไม่มีระบบเสนอค่าหิ้วแล้ว (B-44) → ไม่ตั้งค่าหิ้ว (0) = ใช้ค่าหิ้วแนะนำของร้าน (ไม่ต่ำกว่าขั้นต่ำ)
+    if (!shopPickup && !round && feeInput === 0) {
+      const n = cart.lines.reduce((c, l) => c + l.qty, 0);
+      feeInput = Math.max(store.fee, n >= 6 ? 20 : n >= 4 ? 15 : 10);
+    }
+    const openPrice = false;
     if (!shopPickup && !round && !openPrice) {
       const n = cart.lines.reduce((c, l) => c + l.qty, 0);
       const minFee = n >= 6 ? 20 : n >= 4 ? 15 : 10;
@@ -1728,8 +1799,25 @@ export const data: DataSource = {
   async createTask(input) {
     assertCan("request");
     assertCampus();
+    // ไม่มีระบบเสนอค่าหิ้วแล้ว (B-44) → ค่าหิ้ว 0 = ใช้ค่าหิ้วที่แนะนำ
+    if (input.fee === 0) input = { ...input, fee: Math.max(input.suggestedFee ?? 20, 10) };
     const d = load();
-    guard("ฝากงานบริการ", [input.title, input.note, ...input.items.flatMap((i) => [i.name, i.detail]), input.gift?.recipientName, input.gift?.message]);
+    guard("ฝากงานบริการ", [
+      input.title,
+      input.note,
+      ...input.items.flatMap((i) => [i.name, i.detail]),
+      input.gift?.recipientName,
+      input.gift?.message,
+      // B-21: ช่องที่คนอื่นเห็นในงาน (ชื่อร้าน/จุดรับส่ง ข้อมูลพัสดุ ขนาดงานปริ้น โซนห้องสมุด)
+      input.pickup?.label,
+      input.dropoff?.label,
+      input.parcel?.labelName,
+      input.parcel?.tracking,
+      input.parcel?.carrier,
+      input.parcel?.receiverName,
+      input.print?.size,
+      input.library?.zone,
+    ]);
     // ค่าหิ้วงานในมอ คนฝากตั้งเองทุกฟอร์ม แต่ต้องอยู่ในช่วงที่ระบบรับ (D-048)
     // fee 0 = ให้คนรับงานเสนอราคา (D-057) · ตั้งราคาเอง = ฿5–PRICE_CAP
     const openPrice = input.fee === 0;
@@ -1771,6 +1859,7 @@ export const data: DataSource = {
     const t = task(id);
     if (t.status !== "awaiting_payment" || !t.antId) throw new Error("ชำระได้หลังมีคนรับงานแล้วเท่านั้น");
     let pay = t.total;
+    t.coupon = undefined; // คูปองจากการจ่ายรอบก่อน (คืนเงินแล้ว) ไม่ติดมา (B-56)
     if (couponId) {
       const c = liveCoupons().find((x) => x.id === couponId);
       const off = c ? couponValue(c, t) : 0;
@@ -1779,12 +1868,13 @@ export const data: DataSource = {
       t.coupon = { label: c.label, amount: off };
       pay = t.total - off;
     }
+    const d = load();
     if (method === "credit") {
-      const d = load();
       if (d.credit < pay) throw new Error("เงินในกระเป๋า Waddle ไม่พอ — เติมเงินที่หน้าแรก");
       d.credit -= pay;
       d.creditLog.unshift({ id: uid("cr"), label: `จ่าย “${t.title}” #${t.id.replace(/^t-/, "").slice(-6).toUpperCase()} (DEMO)`, amount: -pay, at: nowIso() });
     }
+    (d.payments ??= {})[t.id] = { method: method ?? "demo", ...(couponId ? { couponId } : {}) };
     markPaid(t);
     commit();
   },
@@ -1793,8 +1883,8 @@ export const data: DataSource = {
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("แก้ไขได้เฉพาะงานของคุณ");
     if (t.status !== "open") throw new Error("มีคนรับงานแล้ว แก้ไขไม่ได้ — ยกเลิกแล้วฝากใหม่ หรือคุยกับคนรับงานในแชท");
-    const fee = Math.round(input.fee);
-    const openPrice = fee === 0;
+    const fee = Math.round(input.fee) || Math.max(t.suggestedFee ?? 20, 10);
+    const openPrice = false;
     if (!openPrice && !(fee >= 10 && fee <= PRICE_CAP)) throw new Error("ค่าหิ้วขั้นต่ำ ฿10");
     const note = input.note.trim();
     guard("แก้ไขงานฝาก", [note], { what: "บันทึกการแก้ไข" });
@@ -1845,11 +1935,12 @@ export const data: DataSource = {
     else releaseFunds(t);
     commit();
   },
-  async openDispute(id, reason, detail) {
+  async openDispute(id, reason, detail, photos) {
     const t = task(id);
     if (!["paid", "in_progress", "delivered"].includes(t.status)) throw new Error("แจ้งปัญหาได้หลังจ่ายเงินและก่อนโอนเงินให้คนรับงาน");
     setStatus(t, "disputed");
-    t.dispute = { reason, detail, openedAt: nowIso(), openedBy: ME_ID };
+    const kept = (photos ?? []).filter((p) => p.startsWith("data:image/")).slice(0, 4);
+    t.dispute = { reason, detail, openedAt: nowIso(), openedBy: ME_ID, ...(kept.length ? { photos: kept } : {}) };
     systemMessage(t.threadId, "แจ้งปัญหาแล้ว แอดมินจะตรวจสอบ ระบบยังถือเงินไว้");
     commit();
   },
@@ -1894,7 +1985,12 @@ export const data: DataSource = {
   async replaceRunner(id) {
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("เปลี่ยนคนรับงานได้เฉพาะงานของคุณ");
-    if (!t.antId || !["awaiting_payment", "paid"].includes(t.status)) throw new Error("เปลี่ยนคนรับงานได้ก่อนคนรับงานเริ่มงานเท่านั้น");
+    if (t.kind === "freelance") {
+      if (t.status !== "awaiting_payment") throw new Error("จ่ายเงินแล้ว — ทักแชทให้ฟรีแลนซ์กดยกเลิกงาน ระบบคืนเงินส่วนที่ยังไม่โอน");
+      return this.cancelTask(id);
+    }
+    if (t.roundId || shopOrderStore(t)) throw new Error("ออเดอร์ร้าน/รอบสั่งรวมเปลี่ยนคนรับงานไม่ได้ — ยกเลิกแล้วสั่งใหม่");
+    if (!t.antId || t.status !== "awaiting_payment") throw new Error("จ่ายเงินแล้วเปลี่ยนคนรับงานเองไม่ได้ — ทักแชทให้คนรับงานกดยกเลิกให้ ระบบคืนเงินเต็มจำนวน");
     runnerLeft(t, "requester", "replaced");
     commit();
   },
@@ -1903,11 +1999,18 @@ export const data: DataSource = {
     if (t.requesterId !== ME_ID) throw new Error("โพสต์ซ้ำได้เฉพาะงานของคุณ");
     if (t.status !== "expired" && t.status !== "cancelled") throw new Error("ฝากซ้ำได้เฉพาะงานที่หมดเวลาหรือยกเลิกแล้ว");
     if (t.kind === "freelance") throw new Error("งานฟรีแลนซ์ต้องคุยกับฟรีแลนซ์ใหม่ — กด “จ้างอีกครั้ง” จากหน้าบริการ");
+    if (t.requestId || t.roundId || shopOrderStore(t)) throw new Error("งานแบบนี้ฝากซ้ำไม่ได้ — สร้างใหม่จากหน้าบริการ/ร้านค้า");
     const at = scheduledAt(t);
     if (at && at.getTime() < Date.now() + 30 * 60_000) throw new Error("วันเวลาที่นัดไว้ผ่านไปแล้ว — ฝากใหม่แล้วเลือกเวลาใหม่");
     const listing = marketListingOf(t);
     if (listing && listing.status !== "available") throw new Error("สินค้านี้ติดจองหรือขายไปแล้ว");
+    // เริ่มใหม่หมด: ห้องแชทใหม่ ไม่มีใบเสร็จ/รูปส่งของ/คูปองเก่า (B-10)
     t.antId = undefined;
+    t.threadId = undefined;
+    t.receipt = undefined;
+    t.handoffPhoto = undefined;
+    t.handoff = undefined;
+    t.coupon = undefined;
     setStatus(t, "open");
     t.expiresAt = undefined;
     t.closedReason = undefined;
@@ -1918,6 +2021,8 @@ export const data: DataSource = {
     const t = task(id);
     if (t.requesterId !== ME_ID) throw new Error("ลบได้เฉพาะงานของคุณ");
     if (t.status !== "expired" && t.status !== "cancelled") throw new Error("ลบได้เฉพาะงานที่หมดเวลาหรือยกเลิกแล้ว");
+    // งวดที่โอนแล้ว / ข้อพิพาท = ประวัติเงิน ลบแล้วเงินของอีกฝ่ายจะหาย (D-130 · B-08)
+    if (d.wallet.some((w) => w.taskId === t.id && w.kind === "release") || releasedMilestones(t) > 0 || t.dispute) throw new Error("งานนี้มีประวัติการเงินหรือข้อพิพาท ลบไม่ได้");
     d.tasks = d.tasks.filter((x) => x.id !== id);
     commit();
   },
@@ -1940,6 +2045,16 @@ export const data: DataSource = {
   async demoRunnerWithdraw(id) {
     const t = task(id);
     if (!t.antId || !canWithdraw(t.status)) throw new Error("ยังไม่มีคนรับงานนี้ หรือส่งของไปแล้ว");
+    if (t.kind === "freelance") {
+      const ant = t.antId;
+      const wasPaid = ["paid", "in_progress"].includes(t.status);
+      setStatus(t, "cancelled");
+      t.closedReason = `ฟรีแลนซ์ถอนตัว (จำลองเหตุฉุกเฉิน)${wasPaid ? " · คืนส่วนที่ยังไม่โอน (DEMO)" : ""}`;
+      if (wasPaid) refundHolds(t);
+      systemMessage(t.threadId, `${userName(ant)} ถอนตัวจากงานนี้ · งานถูกยกเลิก${wasPaid ? " ระบบคืนส่วนที่ยังไม่โอนให้ผู้จ้างแล้ว" : ""}`);
+      commit();
+      return;
+    }
     runnerLeft(t, "ant", "emergency", "จำลองเหตุฉุกเฉิน");
     commit();
   },
@@ -2159,22 +2274,21 @@ export const data: DataSource = {
     if (t.antId !== ME_ID) throw new Error("ยกเลิกได้เฉพาะงานที่คุณรับไว้");
     if (!["awaiting_payment", "paid", "in_progress"].includes(t.status)) throw new Error("ส่งของไปแล้ว ยกเลิกไม่ได้ — ใช้ SOS หรือแชทกับคนฝาก");
     const wasPaid = ["paid", "in_progress"].includes(t.status);
+    const freelance = t.kind === "freelance";
+    // ฟรีแลนซ์ที่โอนงวดไปแล้ว คืนเฉพาะส่วนที่ยังไม่โอน (D-127 · B-49)
+    const partial = freelance && releasedMilestones(t) > 0;
+    const back = wasPaid ? Math.max(heldAmount(t) - (t.coupon?.amount ?? 0), 0) : 0;
+    const who = freelance ? "ผู้จ้าง" : "คนฝาก";
     setStatus(t, "cancelled");
-    t.closedReason = `คนรับงานยกเลิกตามที่คนฝากขอ${note ? `: ${note}` : ""}${wasPaid ? " · คืนเงินเต็มจำนวน (DEMO)" : ""}`;
+    t.closedReason = `${freelance ? "ฟรีแลนซ์" : "คนรับงาน"}ยกเลิกตามที่${who}ขอ${note ? `: ${note}` : ""}${wasPaid ? (partial ? ` · คืนส่วนที่ยังไม่โอน ฿${back} (DEMO)` : " · คืนเงินเต็มจำนวน (DEMO)") : ""}`;
     t.expiresAt = undefined;
-    if (wasPaid) {
-      refundHolds(t);
-      if (t.requesterId === ME_ID) {
-        d.credit += t.receipt ? t.receipt.amount + t.fee : t.total;
-        d.creditLog.unshift({ id: uid("cr"), label: `คืนเงินงานที่ยกเลิก “${t.title}” (DEMO)`, amount: t.receipt ? t.receipt.amount + t.fee : t.total, at: nowIso() });
-      }
-    }
+    if (wasPaid) refundHolds(t); // คืนเข้ากระเป๋าเฉพาะงานที่จ่ายด้วยกระเป๋า (B-55) · ยอด = ส่วนที่ยังไม่โอน
     releaseListing(t);
     if (t.requestId) {
       const r = d.requests.find((x) => x.id === t.requestId);
       if (r) r.status = "removed";
     }
-    systemMessage(t.threadId, `${userName(t.antId)} กดยกเลิกงานนี้ตามที่คนฝากขอ${wasPaid ? " · ระบบคืนเงินเต็มจำนวนให้คนฝาก" : ""}`);
+    systemMessage(t.threadId, `${userName(t.antId)} กดยกเลิกงานนี้ตามที่${who}ขอ${wasPaid ? (partial ? ` · ระบบคืนส่วนที่ยังไม่โอน ฿${back} ให้${who}` : ` · ระบบคืนเงินเต็มจำนวนให้${who}`) : ""}`);
     commit();
   },
   async deliverJob(id, photo, handoff = "hand") {
@@ -2204,16 +2318,15 @@ export const data: DataSource = {
     const t = task(id);
     if (t.antId !== ME_ID) throw new Error("ถอนตัวได้เฉพาะงานที่คุณรับไว้");
     if (!canWithdraw(t.status)) throw new Error("ส่งของไปแล้ว ถอนตัวไม่ได้ — ใช้ SOS หรือแชทกับคนฝาก");
+    guard("ถอนตัวจากงาน", [note ?? ""], { what: "บันทึกเหตุผล" });
+    // ฟรีแลนซ์ถอนตัว = ยกเลิกงาน คืนเงินส่วนที่ยังไม่โอน (ไม่ขึ้นบอร์ดงานในมอ · B-11)
+    if (t.kind === "freelance") return this.runnerCancelJob(id, note?.trim() || "ฟรีแลนซ์ถอนตัว");
     const shop = shopOrderStore(t);
     if (shop) {
       // ร้านยกเลิกออเดอร์ของตัวเอง: คืนเงินลูกค้า คืนสต็อก ไม่ขึ้นบอร์ดงานหิ้ว (D-050)
       const wasPaid = ["paid", "in_progress"].includes(t.status);
       if (wasPaid) refundHolds(t);
-      for (const it of t.items) {
-        const m = d.menu.find((x) => x.storeId === shop.id && x.name === it.name);
-        if (m && m.stock !== undefined) m.stock += it.qty;
-      }
-      setStatus(t, "cancelled");
+      setStatus(t, "cancelled"); // คืนสต็อกใน setStatus
       t.closedReason = `ร้านยกเลิกออเดอร์${note ? `: ${note}` : ""}${wasPaid ? " · คืนเงินลูกค้าเต็มจำนวนแล้ว" : ""}`;
       systemMessage(t.threadId, `${shop.name} ยกเลิกออเดอร์นี้${note ? ` (${note})` : ""}${wasPaid ? " · ระบบคืนเงินให้ลูกค้าเต็มจำนวนแล้ว (DEMO)" : ""}`);
       if (t.requesterId === ME_ID) notify("ร้านยกเลิกออเดอร์", `"${t.title}"${wasPaid ? " · คืนเงินเต็มจำนวนแล้ว" : ""}`, `/tasks/${t.id}`);
@@ -2331,7 +2444,7 @@ export const data: DataSource = {
     // โอนเข้ากระเป๋า Waddle = เอารายได้ไปใช้จ่ายในแอปต่อ (ไม่ผ่านธนาคาร)
     if (bank === "WADDLE_WALLET") {
       d.credit += a;
-      d.creditLog.unshift({ id: uid("cr"), label: "โอนจากรายได้เข้ากระเป๋า Waddle", amount: a, at: nowIso() });
+      d.creditLog.unshift({ id: uid("cr"), label: "โอนจากรายได้เข้ากระเป๋า Waddle", amount: a, at: nowIso(), earnings: true });
     }
     commit();
     return clone(p);
@@ -3006,6 +3119,7 @@ export const data: DataSource = {
   async createListing(input) {
     assertCan("request");
     assertCampus();
+    if (!(input.price >= 5 && input.price <= 5000)) throw new Error("ราคาต้องอยู่ระหว่าง ฿5–5,000");
     guard("ตลาด", [input.title, input.description]);
     const l = { id: uid("l"), sellerId: ME_ID, tone: "orange" as const, createdAt: nowIso(), status: "available" as const, isExample: true as const, soldCount: 0, ...input };
     load().listings.unshift(l);
@@ -3021,7 +3135,7 @@ export const data: DataSource = {
     const description = input.description.trim();
     const price = Math.round(input.price);
     if (title.length < 3) throw new Error("ตั้งชื่อสินค้าอย่างน้อย 3 ตัวอักษร");
-    if (!(price >= 1 && price <= 100000)) throw new Error("ราคา ฿1–100,000");
+    if (!(price >= 5 && price <= 5000)) throw new Error("ราคาต้องอยู่ระหว่าง ฿5–5,000");
     guard("ตลาด", [title, description], { what: "บันทึกการแก้ไข" });
     Object.assign(l, { title, description, price });
     commit();
@@ -3029,8 +3143,21 @@ export const data: DataSource = {
   async setListingStatus(id, status) {
     const l = myListing(id);
     if (status !== "sold" && openMarketTask(l.id)) throw new Error("มีคนรับงานส่งของชิ้นนี้อยู่ — รองานจบหรือให้ผู้ซื้อยกเลิกก่อน");
+    if (status === "sold" && l.status !== "sold") l.soldCount = (l.soldCount ?? 0) + 1;
     l.status = status;
-    if (status === "sold") l.soldCount = (l.soldCount ?? 0) + 1;
+    if (status === "sold") {
+      // ของชิ้นเดียว: ออเดอร์ที่ยังไม่มีคนไปรับของ ยกเลิกทั้งหมด จ่ายแล้วคืนเงิน (B-95)
+      load()
+        .tasks.filter((t) => t.kind === "market" && t.listingId === l.id && ["open", "awaiting_payment", "paid"].includes(t.status))
+        .forEach((t) => {
+          const paid = t.status === "paid";
+          if (paid) refundHolds(t);
+          t.status = "cancelled";
+          t.expiresAt = undefined;
+          t.closedReason = `ผู้ขายขายของชิ้นนี้ไปแล้ว${paid ? " · คืนเงินเต็มจำนวนแล้ว" : ""}`;
+          systemMessage(t.threadId, `ผู้ขายขายของชิ้นนี้ไปแล้ว · ออเดอร์นี้ถูกยกเลิก${paid ? " และคืนเงินแล้ว" : ""}`);
+        });
+    }
     commit();
   },
   async deleteListing(id) {
@@ -3116,6 +3243,13 @@ export const data: DataSource = {
     d.me.name = n;
     const row = d.users.find((u) => u.id === ME_ID);
     if (row) row.name = n;
+    commit();
+  },
+  async setMyPhone(phone) {
+    const d = load();
+    const v = phone.replace(/\D/g, "");
+    if (v && !/^0[689]\d{8}$/.test(v)) throw new Error("เบอร์มือถือ 10 หลัก ขึ้นต้นด้วย 06 08 หรือ 09");
+    d.me.phone = v;
     commit();
   },
   async setMyFaculty(faculty, year) {
@@ -3270,6 +3404,7 @@ export const data: DataSource = {
     assertCan("request");
     guard("กิจกรรม", [input.title, input.description, input.place, input.prize ?? "", input.subject ?? "", input.bring ?? ""]);
     if (input.link && !/^https?:\/\//i.test(input.link)) throw new Error("ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://");
+    if (!(new Date(input.startAt).getTime() > Date.now())) throw new Error("วันเวลาเริ่มผ่านไปแล้ว เลือกใหม่");
     const a = { id: uid("a"), hostId: ME_ID, participantIds: [ME_ID], isExample: true as const, ...input };
     load().activities.unshift(a);
     ensureActivityGroup(a);
@@ -3340,7 +3475,8 @@ export const data: DataSource = {
     const last = lastSenders();
     return ok(
       d.threads
-        .filter((t) => !t.participantIds.some((p) => blocked.has(p)))
+        // แชทกลุ่ม: ออกจากกลุ่มแล้วไม่เห็น (B-75) · บล็อกสมาชิกคนเดียวไม่ทำให้ทั้งกลุ่มหาย (B-76)
+        .filter((t) => (isGroupThread(t) ? t.participantIds.includes(ME_ID) : !t.participantIds.some((p) => blocked.has(p))))
         .map((t) => ({ ...t, pinned: pinned.includes(t.id), awaitingReply: Boolean(last.get(t.id) && last.get(t.id) !== ME_ID) }))
         .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.lastAt.localeCompare(a.lastAt)),
     );
@@ -3357,8 +3493,9 @@ export const data: DataSource = {
     const body = text.trim();
     if (!body) return;
     guard("แชท", [body], { allowContact: true, what: "ส่งข้อความ" });
-    d.messages.push({ id: uid("msg"), threadId, senderId: ME_ID, text: body, at: nowIso() });
     const th = d.threads.find((t) => t.id === threadId);
+    if (th && isGroupThread(th) && !th.participantIds.includes(ME_ID)) throw new Error("คุณออกจากกลุ่มนี้แล้ว — เข้าร่วมใหม่เพื่อคุยต่อ");
+    d.messages.push({ id: uid("msg"), threadId, senderId: ME_ID, text: body, at: nowIso() });
     if (th) {
       th.lastMessage = body;
       th.lastAt = nowIso();
@@ -3995,7 +4132,9 @@ export const data: DataSource = {
 
   /* ---------------- safety ---------------- */
   async createReport(target, reason, detail) {
-    load().reports.unshift({ id: uid("rp"), reporterId: ME_ID, target, reason, detail, at: nowIso(), status: "open" });
+    // SOS ที่ไม่ได้มาจากงาน ส่ง id "self" → เก็บเป็น id คนกด (ฐานจริงทำแบบเดียวกัน · B-102)
+    const t = target.type === "user" && target.id === "self" ? { ...target, id: ME_ID } : target;
+    load().reports.unshift({ id: uid("rp"), reporterId: ME_ID, target: t, reason, detail, at: nowIso(), status: "open" });
     commit();
   },
 
@@ -4044,20 +4183,32 @@ export const data: DataSource = {
       const refund = Math.round(opts?.refund ?? 0);
       if (hold < 2) throw new Error("งานนี้แบ่งเงินไม่ได้ · เลือกคืนเต็มหรือโอนเต็มแทน");
       if (refund < 1 || refund >= hold) throw new Error(`ยอดคืนต้องอยู่ระหว่าง ฿1 ถึง ฿${hold - 1}`);
-      const toRunner = hold - refund;
+      // ตลาด: หักยอดคืนจากค่าของ (ผู้ขาย) ก่อน คนรับงานยังได้ค่าหิ้ว เว้นแต่ยอดคืนเกินค่าของ (B-48)
+      const market = marketListingOf(t);
+      const sellerAmt = market ? Math.max(t.itemsTotal - refund, 0) : 0;
+      const toRunner = market ? Math.max(t.fee - Math.max(refund - t.itemsTotal, 0), 0) : hold - refund;
       Object.assign(t.dispute, { resolution, resolvedAt: nowIso(), refundAmount: refund, ...(note ? { note } : {}) });
       const w = load().wallet.find((x) => x.taskId === t.id && x.kind === "hold");
       if (w) w.amount = toRunner;
-      releaseFunds(t);
-      t.closedReason = `แอดมินตัดสินแบ่งเงิน: คืนคนฝาก ฿${refund} · โอนคนรับงาน ฿${toRunner} (DEMO)`;
-      if (t.requesterId === ME_ID) notify("แอดมินตัดสินแล้ว", `"${t.title}" · คืนเงินให้คุณ ฿${refund} (DEMO)`, `/tasks/${t.id}`);
-      systemMessage(t.threadId, `แอดมินตัดสิน: คืนคนฝาก ฿${refund} · โอนให้คนรับงาน ฿${toRunner} (DEMO)${why}`);
+      const d = load();
+      const paidWithCredit = d.payments?.[t.id]?.method === "credit";
+      const back = Math.min(refund, Math.max(hold - (t.coupon?.amount ?? 0), 0));
+      releaseFunds(t, "admin", { sellerAmount: sellerAmt });
+      if (t.requesterId === ME_ID && paidWithCredit && back > 0) {
+        d.credit += back;
+        d.creditLog.unshift({ id: uid("cr"), label: `คืนเงินบางส่วน “${t.title}” (DEMO)`, amount: back, at: nowIso() });
+      }
+      t.closedReason = `แอดมินตัดสินแบ่งเงิน: คืนคนฝาก ฿${refund}${market ? ` · ผู้ขาย ฿${sellerAmt}` : ""} · คนรับงาน ฿${toRunner} (DEMO)`;
+      if (t.requesterId === ME_ID) notify("แอดมินตัดสินแล้ว", `"${t.title}" · คืนเงินให้คุณ ฿${refund}${paidWithCredit ? " เข้ากระเป๋า Waddle" : " ไปยังช่องทางที่จ่าย"} (DEMO)`, `/tasks/${t.id}`);
+      systemMessage(t.threadId, `แอดมินตัดสิน: คืนคนฝาก ฿${refund}${market ? ` · โอนค่าของให้ผู้ขาย ฿${sellerAmt}` : ""} · โอนให้คนรับงาน ฿${toRunner} (DEMO)${why}`);
       commit();
       return;
     }
     Object.assign(t.dispute, { resolution, resolvedAt: nowIso(), ...(note ? { note } : {}) });
-    if (resolution === "release_ant") releaseFunds(t);
-    else {
+    if (resolution === "release_ant") {
+      releaseFunds(t, "admin");
+      if (t.requesterId === ME_ID) notify("แอดมินตัดสินแล้ว", `"${t.title}" · โอนเงินให้คนรับงาน (DEMO)`, `/tasks/${t.id}`);
+    } else {
       setStatus(t, "cancelled");
       t.closedReason = "แอดมินตัดสินคืนเงินคนฝาก (DEMO)";
       refundHolds(t);
@@ -4078,6 +4229,30 @@ export const data: DataSource = {
         ...(m.voice ? { voice: true } : {}),
         at: m.at,
       }));
+  },
+  async adminRemoveContent(type, id, reason) {
+    const d = load();
+    if ((reason?.trim().length ?? 0) > 300) throw new Error("เหตุผลยาวเกิน 300 ตัวอักษร");
+    if (type === "listing") {
+      if (openMarketTask(id)) throw new Error("ประกาศนี้มีออเดอร์ค้างอยู่ — ตัดสิน/ยกเลิกออเดอร์ก่อน");
+      d.listings = d.listings.filter((x) => x.id !== id);
+    } else if (type === "gig") d.gigs = d.gigs.filter((x) => x.id !== id);
+    else if (type === "job_post") {
+      if (d.jobPosts.some((x) => x.id === id && x.status === "hired")) throw new Error("โพสต์นี้จ้างแล้ว — จัดการที่งานแทน");
+      d.jobPosts = d.jobPosts.filter((x) => x.id !== id);
+    } else if (type === "lostfound") d.lostFound = d.lostFound.filter((x) => x.id !== id);
+    else d.activities = d.activities.filter((x) => x.id !== id);
+    d.reports.forEach((r) => {
+      if (r.target.id === id) r.status = "closed";
+    });
+    commit();
+  },
+  async adminSetSuspended(userId, suspended) {
+    const u = load().users.find((x) => x.id === userId);
+    if (!u) throw new Error("ไม่พบผู้ใช้นี้");
+    if (userId === ME_ID) throw new Error("ระงับบัญชีตัวเองไม่ได้");
+    u.suspended = suspended || undefined;
+    commit();
   },
   async setReportStatus(id, status) {
     const r = load().reports.find((x) => x.id === id);

@@ -34,6 +34,7 @@ import { StepTrack } from "@/components/ui/task-card";
 import { cn } from "@/lib/utils";
 import { dataSourceMode } from "@/lib/supabase/env";
 import { ReorderButton } from "@/features/food/reorder-button";
+import { demoBots } from "@/lib/demo-scope";
 
 type Confirm = null | "cancel" | "replace" | "received";
 
@@ -82,6 +83,8 @@ export function TrackerScreen() {
   const { data: foodStore } = useQuery(foodStoreId ? `store:${foodStoreId}` : null, () => data.getStore(foodStoreId ?? ""));
   usePageTitle(task?.title);
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
+  const storeId = task?.storeId;
+  const { data: store } = useQuery(storeId ? `store:${storeId}` : null, () => data.getStore(storeId ?? ""));
   const { me } = useCapabilities();
   // ?do=received จากปุ่ม "ได้รับของแล้ว" ในรอคุณทำต่อ → เปิดกล่องยืนยันทันที (ยืนยันก่อนโอนเงินเสมอ)
   const params = useSearchParams();
@@ -127,7 +130,8 @@ export function TrackerScreen() {
   const canCancel = task.status === "open" || task.status === "awaiting_payment";
   // งานฝากที่มีคนรับแล้ว: คนฝากยกเลิกเองไม่ได้ → ทักแชทให้คนรับงานกดยกเลิกให้
   const cancelViaRunner = !freelance && Boolean(task.antId) && ["paid", "in_progress"].includes(task.status);
-  const canReplace = !freelance && ["awaiting_payment", "paid"].includes(task.status) && Boolean(task.antId);
+  // เปลี่ยนคนรับงานได้เฉพาะก่อนจ่าย (D-121 · B-12) · ออเดอร์ร้านนักศึกษา/รอบสั่งรวมเปลี่ยนไม่ได้ (B-97)
+  const canReplace = !freelance && task.status === "awaiting_payment" && Boolean(task.antId) && !task.roundId && !store?.ownerId;
   const canEdit = mine && task.status === "open";
   // ตำแหน่งคนรับงาน: งานในมอ (และฟรีแลนซ์นัดเจอ) ระหว่างจ่ายแล้ว → ส่งของ · เปิดไว้เองตอนกำลังมาส่ง
   const canTrack = hasRunner && (!freelance || onsite) && ["paid", "in_progress", "delivered"].includes(task.status);
@@ -141,6 +145,12 @@ export function TrackerScreen() {
         paid: "จำลอง: คนรับงานเริ่มงาน",
         in_progress: "จำลอง: คนรับงานกดส่งของแล้ว",
       };
+  // ปุ่มจำลองทำแทนได้เฉพาะคนรับงานที่เป็นบอท (บัญชีตัวอย่าง) — คนรับงานจริงไม่ถูกจำลองแทน (D-130)
+  const botRunner = demoBots(task.antId);
+  const demoSim = Boolean(demoLabel[task.status]) && botRunner;
+  const demoExpire = task.status === "open";
+  // ออเดอร์ร้านนักศึกษา: คนรับงานคือร้าน ไม่มี "คนรับงานถอนตัว" (B-97)
+  const demoLeave = !freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) && Boolean(task.antId) && botRunner && !store?.ownerId;
 
   const doRepost = async (thenEdit: boolean) => {
     if (!(await repost.run(task))) return;
@@ -168,7 +178,9 @@ export function TrackerScreen() {
                 ? `${ant.name} ${freelance ? "พร้อมเริ่มงาน" : "รับงานแล้ว"} ชำระเงินเพื่อให้เริ่มงาน`
                 : task.status === "open" && task.openPrice
                   ? "รอคนรับงานเสนอค่าหิ้ว · เลือกข้อเสนอที่ชอบด้านล่าง ยังไม่ต้องจ่ายเงิน"
-                  : (note ?? meta.description)}
+                  : task.dispute?.resolution
+                    ? "แอดมินตัดสินข้อพิพาทแล้ว · ดูผลด้านล่าง"
+                    : (note ?? meta.description)}
             </p>
             {task.status === "open" && task.editedAt ? (
               <span className="mt-1 inline-block rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">แก้ไขแล้ว · คนรับงานเห็นข้อมูลล่าสุด</span>
@@ -282,7 +294,7 @@ export function TrackerScreen() {
         {freelance ? <DeliveryHistory task={task} hideLatest={task.status === "delivered"} /> : null}
         {!freelance && canConfirmReceived(task.status) ? (
           <Card className="flex flex-col gap-3 p-4">
-            <HandoffPhoto />
+            {task.handoffPhoto ? <HandoffPhoto photo={task.handoffPhoto} /> : null}
             <p className="text-sm text-ink-soft">{task.handoff === "drop" ? "คนรับงานวางของไว้ให้แล้ว (ดูรูปด้านบน)" : "คนรับงานกด “ส่งของแล้ว”"} · ได้ของครบแล้วกดปุ่มด้านล่างเพื่ออนุมัติ ระบบจะโอนเงินให้คนรับงานทันที</p>
             <AutoReleaseNote task={task} viewer="client" />
             <Button size="lg" onClick={() => setConfirm("received")}>
@@ -334,7 +346,7 @@ export function TrackerScreen() {
             <p className="font-bold text-ink">แอดมินตัดสินข้อพิพาทแล้ว</p>
             <p>
               {task.dispute.resolution === "split"
-                ? `คืนคนฝาก ${baht(task.dispute.refundAmount ?? 0)} · ที่เหลือโอนให้${runnerWord}`
+                ? (task.closedReason?.replace(/ \(DEMO\)$/, "") ?? `คืนคนฝาก ${baht(task.dispute.refundAmount ?? 0)} · ที่เหลือโอนให้${runnerWord}`)
                 : task.dispute.resolution === "refund_user"
                   ? "คืนเงินคนฝาก"
                   : `โอนเงินให้${runnerWord}`}{" "}
@@ -435,22 +447,22 @@ export function TrackerScreen() {
           </section>
         ) : null}
 
-        {demoLabel[task.status] || (!freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status)) ? (
+        {demoSim || demoExpire || demoLeave ? (
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียวเล่นได้ทั้งสองฝั่ง)
             </p>
-            {demoLabel[task.status] ? (
+            {demoSim ? (
               <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id)}>
                 {demoLabel[task.status]}
               </Button>
             ) : null}
-            {task.status === "open" && !(task.kind === "food" && !task.expiresAt) ? (
+            {demoExpire && !(task.kind === "food" && !task.expiresAt) ? (
               <Button variant="secondary" size="sm" loading={expire.pending} onClick={() => expire.mutate({ type: "task", id: task.id })}>
                 จำลอง: หมดเวลาทันที
               </Button>
             ) : null}
-            {!freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) ? (
+            {demoLeave ? (
               <Button variant="secondary" size="sm" loading={runnerLeaves.pending} onClick={() => runnerLeaves.mutate(task.id)}>
                 จำลอง: คนรับงานมีเหตุฉุกเฉิน ถอนตัว
               </Button>

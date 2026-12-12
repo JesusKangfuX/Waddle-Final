@@ -46,6 +46,8 @@ const RULES: Rule[] = [
     except: [
       "เหี้ยม", "สัดส่วน", "สาดน้ำ", "สาดสี", "สาดแสง", "สาดส่อง", "หีบ", "เหี่ยว", "เหียน", "แม่งาน", "แม่งู", "พ่องาน", "เชี่ยว", "แดกดัน",
       "เนื้อควาย", "ควายป่า", "นอแรด", "ตัวแรด", "หำหด", "เสือกระดาษ", "เสือกิน",
+      // B-19: คำปกติที่เคยโดนจับผิด
+      "กูเกิล", "กูเกิ้ล", "อาสา",
     ],
   },
   {
@@ -58,7 +60,7 @@ const RULES: Rule[] = [
       "อนาจาร", "ม่านรูด",
     ],
     latin: ["sex", "sexy", "!porn", "nude", "nudes", "nsfw", "horny", "!blowjob", "!handjob", "boobs", "tits"],
-    except: ["เสียวฟัน", "หวาดเสียว", "โป๊ะ", "ลวดเปลือย", "สายไฟเปลือย", "จู๋จี๋", "เซ็กชัน", "เซ็กเมนต์"],
+    except: ["เสียวฟัน", "หวาดเสียว", "โป๊ะ", "โป๊ว", "ลวดเปลือย", "สายไฟเปลือย", "จู๋จี๋", "เซ็กชัน", "เซ็กเมนต์", "ขนม"],
   },
   {
     id: "companionship",
@@ -121,18 +123,21 @@ const RULES: Rule[] = [
       "กัญชา", "ใบกระท่อม", "น้ำกระท่อม", "ยาเสพติด", "ยาบ้า", "ยาไอซ์", "โคเคน", "เฮโรอีน", "ยานอนหลับ", "ยาเสียสาว", "ยาปลุกเซ็กส์", "ยาสลบ",
     ],
     latin: ["vape", "!vapes"],
-    except: ["พอตเตอร์", "สุราษฎร์", "แอลกอฮอล์ล้างมือ", "เจลแอลกอฮอล์", "สเปรย์แอลกอฮอล์", "แอลกอฮอล์เช็ดแผล", "แอลกอฮอล์ทำความสะอาด"],
+    except: [
+      "พอตเตอร์", "สุราษฎร์", "สุรางค์", "แอลกอฮอล์ล้างมือ", "เจลแอลกอฮอล์", "สเปรย์แอลกอฮอล์", "แอลกอฮอล์เช็ดแผล", "แอลกอฮอล์ล้างแผล",
+      "แอลกอฮอล์ฆ่าเชื้อ", "แอลกอฮอล์ทำความสะอาด",
+    ],
   },
   {
     id: "weapon",
     label: "อาวุธหรือวัตถุอันตราย",
     thai: ["ปืน", "อาวุธ", "ลูกระเบิด", "ระเบิดมือ", "ทำระเบิด", "ประทัด", "พลุ", "มีดพก", "มีดสปริง", "สนับมือ", "กระบองไฟฟ้า"],
-    except: ["ปืนกาว", "ปืนยิงกาว", "ปืนฉีดน้ำ", "ปืนของเล่น", "ปืนเป่าลมร้อน"],
+    except: ["ปืนกาว", "ปืนยิงกาว", "ปืนฉีดน้ำ", "ปืนของเล่น", "ปืนเป่าลมร้อน", "พลุก"],
   },
   {
     id: "gamble",
     label: "การพนัน",
-    thai: ["พนัน", "แทงบอล", "บอลออนไลน์", "หวยใต้ดิน", "บาคาร่า", "สล็อต", "คาสิโน", "ไฮโล", "เซียนบอล"],
+    thai: ["พนัน", "แทงบอล", "บอลออนไลน์", "หวยใต้ดิน", "บาคาร่า", "สล็อตออนไลน์", "เว็บสล็อต", "เล่นสล็อต", "สล็อตแตก", "คาสิโน", "ไฮโล", "เซียนบอล"],
   },
   {
     id: "account",
@@ -144,8 +149,8 @@ const RULES: Rule[] = [
     id: "money",
     label: "ยืม/กู้/แลกเงิน หรือชวนโอนเงินนอกแอป",
     thai: [
-      "ยืมเงิน", "กู้เงิน", "ให้กู้", "ปล่อยกู้", "เงินกู้", "เงินด่วน", "ดอกเบี้ย", "แชร์ลูกโซ่", "รายได้เสริม", "โอนก่อน", "โอนเงินก่อน",
-      "มัดจำนอกแอป", "บัตรเติมเงิน", "เติมเกม", "ถอนเงิน", "คริปโต",
+      "ยืมเงิน", "กู้เงิน", "ให้กู้", "ปล่อยกู้", "เงินกู้", "เงินด่วน", "ดอกเบี้ย", "แชร์ลูกโซ่", "โอนก่อน", "โอนเงินก่อน",
+      "มัดจำนอกแอป", "เติมเกม", "ถอนเงิน", "คริปโต",
     ],
   },
 ];
@@ -192,30 +197,62 @@ export function maskWord(w: string) {
 
 type Hit = { rule: Rule; word: string };
 
+/**
+ * แบ่งข้อความเป็นช่วงสำหรับตรวจคำไทย (B-19): คำที่ยาว 3 ตัวอักษรขึ้นไปถือเป็นขอบเขตคำ — ไม่เอาไปต่อกับคำข้าง ๆ
+ * ("ของขวัญวันแม่ งบ 300" ไม่กลายเป็น "แม่งบ") · ตัวอักษรเดี่ยว/สองตัวที่เว้นวรรคหรือคั่นจุดติดกันยังรวมกัน
+ * ("ค.ว.ย", "เ ห ี้ ย", "fu ck") เพื่อจับการแทรกเลี่ยงคำเหมือนเดิม · ข้อความหลายช่องไม่ถูกต่อกันข้ามช่อง
+ */
+function segments(text: string): string[] {
+  const toks = base(text)
+    .split(/[^ก-๎a-z0-9@$!|*]+/u)
+    .filter(Boolean);
+  const out: string[] = [];
+  let run = "";
+  for (const tok of toks) {
+    const letters = Array.from(tok.replace(/[^ก-๎a-z]/g, "")).length;
+    if (letters <= 2) {
+      run += tok;
+      continue;
+    }
+    if (run) out.push(run);
+    run = "";
+    out.push(tok);
+  }
+  if (run) out.push(run);
+  return out;
+}
+
 function scan(text: string): Hit[] {
   if (!text.trim()) return [];
-  const forms = [compact(text), deleet(text)];
+  const segs = segments(text).map((seg) => [compact(seg), deleet(seg)] as const);
   const spaced = words(text);
+  const whole = compact(text);
   const hits: Hit[] = [];
   for (const rule of RULES) {
+    // คำยกเว้นที่ข้ามวรรค/ตัวเลข เช่น "แอลกอฮอล์ 70% ล้างแผล" → ไม่นับคำต้องห้ามที่อยู่ในคำยกเว้นนั้น
+    const allowed = (rule.except ?? []).map(compact).filter((e) => e && whole.includes(e));
     let found: string | undefined;
-    for (const form of forms) {
-      const norm = form === forms[0] ? compact : deleet;
-      const t = removeExceptions(form, rule.except, norm);
-      found = rule.thai?.find((w) => {
-        const nw = compact(w);
-        return nw.length > 0 && t.includes(nw);
-      });
+    for (const [c, d] of segs) {
+      for (const [form, norm] of [
+        [c, compact],
+        [d, deleet],
+      ] as const) {
+        const t = removeExceptions(form, rule.except, norm);
+        found = rule.thai?.find((w) => {
+          const nw = compact(w);
+          return nw.length > 0 && t.includes(nw) && !allowed.some((e) => e.includes(nw));
+        });
+        if (found) break;
+      }
       if (found) break;
     }
     if (!found && rule.latin) {
-      const compactLatin = forms[1];
       found = rule.latin.find((raw) => {
         const strong = raw.startsWith("!");
         const w = raw.replace(/^!/, "");
         const phrase = ` ${w} `;
         if (spaced.includes(phrase)) return true;
-        return strong && compactLatin.includes(w.replace(/\s+/g, ""));
+        return strong && segs.some(([, d]) => d.includes(w.replace(/\s+/g, "")));
       });
     }
     if (found) hits.push({ rule, word: found });
@@ -230,7 +267,7 @@ function scan(text: string): Hit[] {
 const PHONE = /0\d{1,2}[\s-]?\d{3}[\s-]?\d{4}/;
 // คำไทยไม่ต้องมี ":" · คำอังกฤษต้องเป็นคำเต็มและมี ":" (กัน "highlighters", "online" ฯลฯ) · หรือ @ชื่อ ที่ขึ้นต้นด้วยช่องว่าง
 const LINE_ID =
-  /(?:ไลน์|ไอจี|เฟส)\s*[:：]?\s*@?[a-z0-9._-]{3,}|(?:^|[^a-z0-9])(?:line(?:\s*id)?|ig|facebook)\s*[:：]\s*@?[a-z0-9._-]{3,}|(?:^|\s)@[a-z0-9._-]{4,}/i;
+  /(?:ไลน์|ไอจี|เฟส)\s*[:：]?\s*@?(?=[a-z0-9._-]*[a-z])[a-z0-9._-]{3,}|(?:^|[^a-z0-9])(?:line(?:\s*id)?|ig|facebook)\s*[:：]\s*@?[a-z0-9._-]{3,}|(?:^|\s)@[a-z0-9._-]{4,}/i;
 const BANK = /(เลขบัญชี|พร้อมเพย์|promptpay|\b\d{3}-?\d-?\d{5}-?\d\b)/i;
 
 /** ตรวจว่ามีช่องทางติดต่อ/การเงินนอกแอปหรือไม่ (ใช้ทั้งโพสต์และแชท) */

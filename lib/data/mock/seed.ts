@@ -80,6 +80,8 @@ export type DB = {
   /** กระเป๋า Waddle ของผู้ซื้อ: ยอดคงเหลือ + ประวัติ (D-114) */
   credit: number;
   creditLog: CreditEntry[];
+  /** ช่องทางที่ใช้จ่ายแต่ละงาน (คืนเงินเข้ากระเป๋าเฉพาะงานที่จ่ายด้วยกระเป๋า เหมือน wallet_refund_to_credit ในฐานจริง · B-55) */
+  payments?: Record<string, { method: string; couponId?: string }>;
   payouts: Payout[];
   favoriteStoreIds: string[];
   favoriteItemIds: string[];
@@ -593,8 +595,8 @@ export function createSeed(now: number = Date.now()): DB {
   fixMenu(menu);
 
   const rounds: OrderRound[] = [
-    { id: "r-1", storeId: "mh-female-dorm-05", antId: "u-ton", departAt: ahead(20), slotsLeft: 3, pickupPointId: "pp-lecture", feeShare: 5 },
-    { id: "r-2", storeId: "mh-female-dorm-09", antId: "u-bank", departAt: ahead(35), slotsLeft: 2, pickupPointId: "pp-library", feeShare: 4 },
+    { id: "r-1", storeId: "mh-female-dorm-05", antId: "u-ton", departAt: ahead(120), slotsLeft: 3, pickupPointId: "pp-lecture", feeShare: 5 },
+    { id: "r-2", storeId: "mh-female-dorm-09", antId: "u-bank", departAt: ahead(150), slotsLeft: 2, pickupPointId: "pp-library", feeShare: 4 },
   ];
 
   const tasks: Task[] = [

@@ -42,7 +42,19 @@ async function taskById(id: string): Promise<Task | null> {
   const t = mapTask(data as Row);
   // รูปใบเสร็จอยู่ใน bucket handoff (ส่วนตัว) → ขอ URL ชั่วคราว
   if (t.receipt?.photo) t.receipt = { ...t.receipt, photo: (await signedUrl("handoff", t.receipt.photo)) ?? t.receipt.photo };
+  // รูปตอนส่งของ (B-38) และรูปหลักฐานข้อพิพาท (B-52) ก็อยู่ใน bucket ส่วนตัว
+  if (t.handoffPhoto) t.handoffPhoto = (await signedUrl("handoff", t.handoffPhoto)) ?? t.handoffPhoto;
+  if (t.dispute?.photos?.length) {
+    const photos = await Promise.all(t.dispute.photos.map((p) => signedUrl("evidence", p)));
+    t.dispute = { ...t.dispute, photos: photos.filter((p): p is string => Boolean(p)) };
+  }
   return t;
+}
+
+let tickOff = false;
+async function offerCount(requestId: string): Promise<number> {
+  const { count } = await sb().from("offers").select("id", { count: "exact", head: true }).eq("request_id", requestId);
+  return count ?? 0;
 }
 
 async function mustTask(id: string): Promise<Task> {
@@ -154,8 +166,10 @@ export const tasksPart: Pick<
   async demoRunnerWithdraw(id) {
     await rpc("demo_runner_withdraw", { p_task: id });
   },
-  async openDispute(id, reason, detail) {
-    await rpc("open_dispute", { p_task: id, p_reason: reason, p_detail: detail });
+  async openDispute(id, reason, detail, photos) {
+    // รูปหลักฐาน → bucket evidence/<taskId>/ (ส่วนตัว: คนในงาน + แอดมิน) แล้วส่งพาธให้ฐานผูกกับข้อพิพาท (B-52)
+    const paths = await Promise.all((photos ?? []).slice(0, 4).map((p) => uploadDataUrl("evidence", `${id}/`, p)));
+    await rpc("open_dispute", { p_task: id, p_reason: reason, p_detail: detail, p_photos: paths });
   },
   // รีวิวร้านแยกจากรีวิวคนรับงาน: ฐานจริงยังไม่มีตารางรีวิวร้าน → หน้าจอซ่อนส่วนนี้ในโหมด supabase
   async submitStoreReview() {
@@ -324,11 +338,16 @@ export const requestsPart: Pick<
   },
 
   /** DEMO: หน้าประกาศเรียกถี่ ๆ เพื่อจำลองข้อเสนอจากมด — ปิด DEMO อยู่ = ไม่ทำอะไร ไม่ throw */
+  // เดิมไม่ silent → ทุก useQuery บนจอโหลดใหม่ทุก 2 วิ (B-27) · ตอนนี้แจ้งหน้าจอเฉพาะตอนมีข้อเสนอใหม่จริง
+  // ปิด DEMO (เซิร์ฟเวอร์ตอบ error) → หยุดยิงจนโหลดหน้าใหม่
   async tickRequest(id) {
+    if (tickOff) return;
     try {
-      await rpc("demo_tick_request", { p_request: id });
+      const before = await offerCount(id);
+      await rpc("demo_tick_request", { p_request: id }, { silent: true });
+      if ((await offerCount(id)) !== before) emitChange();
     } catch {
-      /* ปิด DEMO หรือไม่มีอะไรเปลี่ยน */
+      tickOff = true;
     }
   },
 
@@ -349,7 +368,16 @@ function headQuery(table: string) {
   return sb().from(table).select("*", { count: "exact", head: true });
 }
 
-export const adminPart: Pick<DataSource, "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "adminTaskMessages" | "setReportStatus"> = {
+export const adminPart: Pick<
+  DataSource,
+  "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "adminTaskMessages" | "setReportStatus" | "adminRemoveContent" | "adminSetSuspended"
+> = {
+  async adminRemoveContent(type, id, reason) {
+    await rpc("admin_remove_content", { p_type: type, p_id: id, p_reason: reason?.trim() || null });
+  },
+  async adminSetSuspended(userId, suspended, reason) {
+    await rpc("admin_set_suspended", { p_user: userId, p_suspended: suspended, p_reason: reason?.trim() || null });
+  },
   async listModerationLog() {
     const { data } = await sb().from("moderation_log").select("*").order("at", { ascending: false }).limit(200);
     return (data ?? []).map((r) => mapModerationLog(r as Row));
