@@ -7527,7 +7527,12 @@
     "คนทั่วไปก็ใช้ได้": "Anyone can use it",
     "· สมัครด้วยอีเมลหรือ Google แล้วจ้างฟรีแลนซ์ ฝากงานในมอ หรือสั่งอาหารได้ทันที ไม่ต้องส่งเอกสาร": "· Sign up with email or Google to hire freelancers, post campus errands or order food right away — no documents needed",
     "ลงขายในตลาดนักศึกษาได้เฉพาะคน มจธ.": "Only KMUTT people can sell in the student market",
-    "เข้าสู่ระบบหรือสมัครสมาชิกก่อน (อีเมล หรือ Google) แล้วจ้างฟรีแลนซ์ ฝากงานในมอ และสั่งอาหารได้ทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ": "Log in or sign up first (email or Google) to hire freelancers, post campus errands and order food right away · Meanwhile you can browse services and portfolios as usual"
+    "เข้าสู่ระบบหรือสมัครสมาชิกก่อน (อีเมล หรือ Google) แล้วจ้างฟรีแลนซ์ ฝากงานในมอ และสั่งอาหารได้ทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ": "Log in or sign up first (email or Google) to hire freelancers, post campus errands and order food right away · Meanwhile you can browse services and portfolios as usual",
+    "ลงขายของได้ในโหมดรับงาน": "Selling is available in runner mode",
+    "ขายของในตลาดนักศึกษาเป็นงานของผู้ให้บริการ · สลับเป็นโหมดรับงานแล้วลงขายต่อได้เลย": "Selling in the student market is a provider task · Switch to runner mode and continue your listing",
+    "ไม่ใช่บริการของคุณ": "This isn't your service",
+    "แก้ไขได้เฉพาะบริการที่คุณเปิดเอง · ดูบริการนี้ในหน้าฟรีแลนซ์ได้": "You can only edit services you created · View this service on the freelance page",
+    "ดูหน้าบริการ": "View service page"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",

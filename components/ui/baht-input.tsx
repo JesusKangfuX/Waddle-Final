@@ -28,7 +28,11 @@ export function BahtInput({ value, onChange, maxDigits = 4, currency = true, cla
       value={draft ?? value}
       onChange={(e) => {
         // เก็บเฉพาะตัวเลขกับจุด/จุลภาค · จำนวนเต็มไม่เกิน maxDigits หลัก
-        const raw = e.target.value.replace(/[^\d.,]/g, "").replace(new RegExp(`^(\\d{0,${maxDigits}})\\d*`), "$1");
+        // ตัวเลขหลังจุดไม่แสดง (P-06: เดิมช่องโชว์ 12.75 แต่ระบบคิด ฿12 → ดูเหมือนคิดเงินผิด) — เหลือ "12." ให้เห็นว่ารับแค่จำนวนเต็ม · "," ยังเป็นตัวคั่นหลักพัน
+        const raw = e.target.value
+          .replace(/[^\d.,]/g, "")
+          .replace(new RegExp(`^(\\d{0,${maxDigits}})\\d*`), "$1")
+          .replace(/\..*$/, ".");
         setDraft(raw);
         onChange(sanitizeBaht(raw, maxDigits));
       }}

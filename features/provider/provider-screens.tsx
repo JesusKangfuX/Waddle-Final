@@ -861,12 +861,30 @@ export function GigEditorScreen() {
   const params = useParams<{ id?: string }>();
   const id = params.id && params.id !== "new" ? params.id : undefined;
   const { data: gig, loading } = useQuery(id ? `gig:${id}` : null, () => data.getGig(id ?? ""));
-  if (id && loading && !gig) return <PageSkeleton />;
+  const { data: session } = useQuery("session", () => data.getSession());
+  if (id && ((loading && !gig) || (gig && !session))) return <PageSkeleton />;
   if (id && !gig)
     return (
       <>
         <TopBar title="บริการ" backHref="/ant/services" />
         <EmptyState goose="error" title="ไม่พบบริการนี้" />
+      </>
+    );
+  // บริการของคนอื่น → ไม่ให้เห็นฟอร์มแก้ไข (ฐานข้อมูลกันการบันทึกอยู่แล้ว · P-05) พาไปดูหน้าบริการแทน
+  if (gig && session && gig.ownerId !== session.userId)
+    return (
+      <>
+        <TopBar title="แก้ไขบริการ" backHref="/ant/services" />
+        <EmptyState
+          goose="serious"
+          title="ไม่ใช่บริการของคุณ"
+          description="แก้ไขได้เฉพาะบริการที่คุณเปิดเอง · ดูบริการนี้ในหน้าฟรีแลนซ์ได้"
+          action={
+            <Button asChild>
+              <Link href={`/freelance/${gig.id}`}>ดูหน้าบริการ</Link>
+            </Button>
+          }
+        />
       </>
     );
   return <GigEditor key={gig?.id ?? "new"} gig={gig ?? undefined} />;

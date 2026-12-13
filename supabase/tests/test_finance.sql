@@ -34,6 +34,15 @@ end $$;
 
 /* ---------- 1. ยอดเริ่มต้นจากข้อมูลเดโม ---------- */
 select pg_temp.ok(_credit_balance(:FAH) = 250, 'seed balance 250');
+-- P-07: งานตัวอย่างที่จ่ายแล้วมีรายการจ่ายในประวัติ · ยอดเติมตั้งต้น = ฿250 + ที่จ่ายไป
+select pg_temp.ok((select count(*) > 0 from credit_entries where user_id = :FAH and id like 'cr-seed-t-%' and amount < 0), 'seeded payment history');
+select pg_temp.ok((select bool_and(t.paid_with = 'credit' and c.amount = -(t.total - coalesce(t.coupon_amount, 0)))
+                   from credit_entries c join tasks t on t.id = c.task_id where c.id like 'cr-seed-t-%'), 'seeded payments match task totals');
+select pg_temp.ok((select amount = 250 - (select sum(amount) from credit_entries where id like 'cr-seed-t-%') from credit_entries where id = 'cr-seed'), 'seed top-up covers payments');
+select pg_temp.ok((select count(*) = 0 from credit_entries c join tasks t on t.id = c.task_id
+                   where c.id like 'cr-seed-t-%' and t.status in ('cancelled', 'expired', 'open', 'awaiting_payment')), 'no payment rows for unpaid tasks');
+select public.demo_reset();
+select pg_temp.ok(_credit_balance(:FAH) = 250 and (select count(*) from credit_entries where id like 'cr-seed-t-%') > 0, 'reset again keeps 250');
 
 /* ---------- 2. เติมเงิน ---------- */
 select pg_temp.fails($$select top_up('00000000-0000-4000-8000-000000000001', 10, 'K PLUS')$$, '฿20–5,000');
@@ -52,7 +61,7 @@ select pg_temp.fails($$select pay_task('00000000-0000-4000-8000-000000000001', '
 select pay_task(:FAH, 't-1008', 'credit');
 select pg_temp.ok((select status = 'paid' and paid_with = 'credit' from tasks where id = 't-1008'), 'paid with credit');
 select pg_temp.ok(_credit_balance(:FAH) = 260, 'balance 350 - 90');
-select pg_temp.ok((select amount = -90 and task_id = 't-1008' from credit_entries where user_id = :FAH and amount < 0), 'payment entry');
+select pg_temp.ok((select amount = -90 from credit_entries where user_id = :FAH and amount < 0 and task_id = 't-1008'), 'payment entry');
 select pg_temp.ok((select kind = 'hold' from wallet_entries where task_id = 't-1008'), 'escrow hold');
 
 /* ---------- 4. คนรับงานยกเลิกให้งานที่จ่ายจากกระเป๋า → คืนเข้ากระเป๋า (frontend2: คนฝากยกเลิกเองไม่ได้หลังจ่าย) ---------- */

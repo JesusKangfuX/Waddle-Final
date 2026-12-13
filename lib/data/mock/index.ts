@@ -20,6 +20,7 @@ import type {
   ServiceRequest,
   Task,
   TaskStatus,
+  UserSummary,
   WithdrawReason,
 } from "@/lib/data/types";
 import { blockMessage, moderateRequest, moderateText, PRICE_CAP, reservedNameProblem } from "@/lib/moderation";
@@ -37,6 +38,7 @@ import type { Activity, BannerTheme, MarketItem, MarketQuery, MenuItem, PickupPo
 import { categoryForArt, marketCategoryOf, NEW_SELLER_DAYS, NEW_SHOP_DAYS, resolveFulfil, sellerStoreId } from "@/lib/market";
 import { AVATAR_PRESETS } from "@/components/ui/avatar";
 import { gigSearchText, matchesQuery } from "@/lib/search";
+import { avgRating } from "@/lib/rating";
 import { storeGroup, GROUP_LABEL } from "@/lib/store-group";
 import { PRICING } from "@/lib/pricing";
 import { AD_DAILY_MAX, AD_REWARD, CHECKIN_REWARDS, COUPON_DAYS, couponValue, QUESTS, REWARD_SHOP } from "@/lib/rewards";
@@ -51,6 +53,9 @@ const DEMO_EMAIL = "fah.example@mail.kmutt.ac.th";
 
 let db: DB | null = null;
 const listeners = new Set<() => void>();
+
+/** ดาวบริการคิดจากรีวิวจริง (P-02) — ข้อมูลตัวอย่างตั้ง rating ไว้ล่วงหน้า */
+const withGigRating = (g: Gig): Gig => ({ ...g, rating: avgRating(g.reviews) });
 
 function activeAccount(): string | null {
   if (typeof window === "undefined") return null;
@@ -478,6 +483,12 @@ function profileReviewsOf(userId: string): ProfileReview[] {
     .flatMap((g) => g.reviews.map((r) => ({ id: r.id, toId: userId, fromId: r.fromId, rating: r.rating, comment: r.comment, tags: [g.title], at: r.at, source: "task" as const, verified: true })));
   const all = [...d.profileReviews.filter((r) => r.toId === userId), ...fromTasks, ...fromGigs];
   return clone(visible(all, (r) => r.fromId).sort((a, b) => b.at.localeCompare(a.at)));
+}
+
+/** ดาวผู้ใช้คิดจากรีวิวชุดเดียวกับแท็บรีวิวบนโปรไฟล์ (P-01) — ข้อมูลตัวอย่างตั้ง rating ไว้ล่วงหน้า */
+function withUserRating(u: UserSummary): UserSummary {
+  const reviews = profileReviewsOf(u.id);
+  return { ...u, rating: avgRating(reviews), reviewCount: reviews.length };
 }
 
 /** ยืนยันตัวตนผ่าน (ตรวจอัตโนมัติ · D-091) */
@@ -1451,8 +1462,11 @@ export const data: DataSource = {
   /* ---------------- session / users ---------------- */
   getSession: () => ok(load().session),
   getMe: () => ok(load().me),
-  getUser: (id) => ok(load().users.find((u) => u.id === id) ?? null),
-  listUsers: () => ok(load().users),
+  getUser: (id) => {
+    const u = load().users.find((x) => x.id === id);
+    return ok(u ? withUserRating(u) : null);
+  },
+  listUsers: () => ok(load().users.map(withUserRating)),
   listReviewsFor: (userId) =>
     ok(
       load()
@@ -3268,7 +3282,7 @@ export const data: DataSource = {
     // นับจากรีวิวชุดเดียวกับแท็บรีวิว → ตัวเลขบนหัวโปรไฟล์ตรงกับรายการเสมอ (D-075)
     const allReviews = profileReviewsOf(userId);
     const reviewCount = allReviews.length;
-    const rating = reviewCount ? allReviews.reduce((s, r) => s + r.rating, 0) / reviewCount : 0;
+    const rating = avgRating(allReviews);
     const shop = d.stores.find((st) => st.ownerId === userId);
     return ok({
       ...sf,
@@ -3724,10 +3738,14 @@ export const data: DataSource = {
       .filter((g) => !opts.category || opts.category === "all" || g.category === opts.category)
       .filter((g) => !opts.ownerId || g.ownerId === opts.ownerId)
       .filter((g) => !q || matchesQuery(gigSearchText(g), q))
+      .map(withGigRating)
       .sort((a, b) => b.ordersDone * b.rating - a.ordersDone * a.rating);
     return ok(list);
   },
-  getGig: (id) => ok(load().gigs.find((g) => g.id === id) ?? null),
+  getGig: (id) => {
+    const g = load().gigs.find((x) => x.id === id);
+    return ok(g ? withGigRating(g) : null);
+  },
   async openGigThread(gigId, opener) {
     assertCan("request");
     const d = load();

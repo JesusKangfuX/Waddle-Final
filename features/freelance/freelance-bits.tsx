@@ -111,13 +111,7 @@ export function GigCard({ gig, owner, compact = false, dense = false }: { gig: G
           <span className="flex items-center justify-between gap-2 text-xs text-ink-soft">
             <span className="flex items-center gap-1">
               <StarGlyph className="text-[12px]" />
-              {gig.ordersDone ? (
-                <>
-                  <b className="text-ink">{gig.rating.toFixed(1)}</b> · จ้างแล้ว {gig.ordersDone}
-                </>
-              ) : (
-                <b className="text-ink">บริการใหม่</b>
-              )}
+              <GigScore gig={gig} />
             </span>
             <span className="text-ink-muted">
               เริ่ม <b className="text-base text-ink">{baht(gig.minPrice)}</b>
@@ -148,13 +142,7 @@ export function GigCard({ gig, owner, compact = false, dense = false }: { gig: G
             {compact ? null : <WorkModeTag mode={gig.mode} className="w-fit" />}
             <span className="flex items-center gap-1">
               <StarGlyph className="text-[12px]" />
-              {gig.ordersDone ? (
-                <>
-                  <b className="text-ink">{gig.rating.toFixed(1)}</b> · จ้างแล้ว {gig.ordersDone}
-                </>
-              ) : (
-                <b className="text-ink">บริการใหม่</b>
-              )}
+              <GigScore gig={gig} />
             </span>
           </span>
           <span className="text-right text-xs text-ink-muted">
@@ -193,14 +181,7 @@ export function GigTile({ gig, owner, fluid = false }: { gig: Gig; owner?: UserS
         <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{gig.title}</span>
         <span className="flex items-center gap-1 text-xs text-ink-soft">
           <StarGlyph className="text-[12px]" />
-          {gig.ordersDone ? (
-            <>
-              <b className="text-ink">{gig.rating.toFixed(1)}</b>
-              <span className="truncate text-ink-muted">· จ้างแล้ว {gig.ordersDone}</span>
-            </>
-          ) : (
-            <b className="text-ink">บริการใหม่</b>
-          )}
+          <GigScore gig={gig} muted />
         </span>
         <span className="mt-auto border-t border-line pt-2 text-right text-xs text-ink-muted">
           เริ่มต้น <b className="text-base text-ink">{baht(gig.minPrice)}</b>
@@ -304,5 +285,24 @@ export function HireSteps({ className }: { className?: string }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/**
+ * ดาว + จำนวนครั้งที่จ้างบนการ์ดบริการ · ดาวคิดจากรีวิวจริง (P-02) — ยังไม่มีรีวิว = "ใหม่" ไม่ใช้ดาวตัวอย่าง
+ * ไม่มีรีวิว + ยังไม่เคยถูกจ้าง = "บริการใหม่"
+ */
+function GigScore({ gig, muted }: { gig: Gig; muted?: boolean }) {
+  const hired = gig.ordersDone ? <span className={cn("truncate", muted && "text-ink-muted")}>· จ้างแล้ว {gig.ordersDone}</span> : null;
+  if (gig.reviews.length)
+    return (
+      <>
+        <b className="text-ink">{gig.rating.toFixed(1)}</b> {hired}
+      </>
+    );
+  return (
+    <>
+      <b className="text-ink">{gig.ordersDone ? "ใหม่" : "บริการใหม่"}</b> {hired}
+    </>
   );
 }

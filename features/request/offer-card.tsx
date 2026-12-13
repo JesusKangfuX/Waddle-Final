@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { StarGlyph } from "@/components/ui/task-art";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ratingLabel } from "@/lib/rating";
 
 const STATUS_TEXT: Record<Offer["status"], { label: string; tone: "grass" | "neutral" | "red" } | null> = {
   active: null,
@@ -73,7 +74,7 @@ export function OfferCard({
           </p>
           <p className="flex items-center gap-1 text-xs text-ink-muted">
             <StarGlyph className="text-[12px]" />
-            {ant ? `${ant.rating.toFixed(1)} · งานสำเร็จ ${ant.antJobsDone}\u00a0งาน` : "—"}
+            {ant ? `${ratingLabel(ant.rating)} · งานสำเร็จ ${ant.antJobsDone}\u00a0งาน` : "—"}
           </p>
           {goose ? (
             <p className="mt-0.5 truncate text-[11px] font-medium text-orange-700">

@@ -1,6 +1,7 @@
 import { EyeOff, Phone } from "lucide-react";
 import { StarGlyph } from "@/components/ui/task-art";
 import { cn } from "@/lib/utils";
+import { ratingLabel } from "@/lib/rating";
 
 /** เบอร์/เลขห้อง — ซ่อนจนกว่าคนรับงาน */
 export function MaskedContact({ revealed, phone, detail, className }: { revealed: boolean; phone?: string; detail?: string; className?: string }) {
@@ -29,8 +30,8 @@ export function RatingStars({ value, className, size = "sm" }: { value: number; 
   return (
     <span className={cn("inline-flex items-center gap-1 font-semibold text-ink", className)}>
       <StarGlyph className={size === "sm" ? "text-[14px]" : "text-[18px]"} />
-      <span>{value.toFixed(1)}</span>
-      <span className="sr-only">ดาว จาก 5</span>
+      <span>{ratingLabel(value)}</span>
+      {value > 0 ? <span className="sr-only">ดาว จาก 5</span> : <span className="sr-only">ยังไม่มีรีวิว</span>}
     </span>
   );
 }

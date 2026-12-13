@@ -10,7 +10,7 @@ import { data, useMutation, useQuery, type Listing, type ListingCategory, type L
 import { baht, whenAgo } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { Avatar } from "@/components/ui/avatar";
-import { GateSheet, useCapabilities, RunnerModeNotice, useRunnerMode } from "@/components/ui/access";
+import { GateSheet, ModeMismatch, useCapabilities, useRunnerMode } from "@/components/ui/access";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -745,12 +745,12 @@ export function NewListingScreen() {
   // ขายของ = งานของผู้ให้บริการ → ต้องอยู่โหมดรับงาน (D-058)
   if (known && !guest && caps.isKmutt && !sellerMode)
     return (
-      <>
-        <TopBar title="ลงขายของ" backHref="/market" />
-        <div className="px-4 pt-2">
-          <RunnerModeNotice what="ลงขายของในตลาดนักศึกษา" />
-        </div>
-      </>
+      <ModeMismatch
+        title="ลงขายของ"
+        backHref="/market"
+        heading="ลงขายของได้ในโหมดรับงาน"
+        body="ขายของในตลาดนักศึกษาเป็นงานของผู้ให้บริการ · สลับเป็นโหมดรับงานแล้วลงขายต่อได้เลย"
+      />
     );
 
   if (known && !guest && !caps.isKmutt)

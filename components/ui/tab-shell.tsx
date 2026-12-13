@@ -18,7 +18,10 @@ function useNavState() {
   // ป้ายแชทนับเฉพาะห้องของโหมดที่ใช้อยู่ (ตรงกับรายการที่เห็นในหน้าแชท)
   const { unread: chatUnread } = useModeThreads();
   const { data: notes } = useQuery("notifications", () => data.listNotifications());
-  const role = pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : pathname === "/" ? "user" : (session?.role ?? "user");
+  // เมนูตามโหมดที่ใช้อยู่จริง (P-04): หน้า /ant · /shop ใช้เมนูของโหมดนั้นเฉพาะเมื่ออยู่โหมดนั้นแล้ว
+  // อยู่โหมดอื่น (หน้านั้นขึ้น "สลับเป็นโหมดรับงาน") → เมนูยังเป็นของโหมดเดิม · ยังโหลด session ไม่เสร็จ = เดาจากหน้า
+  const pathRole = pathname.startsWith("/ant") ? "ant" : pathname.startsWith("/shop") ? "shop" : null;
+  const role = pathname === "/" ? "user" : !session ? (pathRole ?? "user") : pathRole && session.role === pathRole ? pathRole : (session.role ?? "user");
   const { data: jobs } = useQuery(role === "ant" || role === "shop" ? "my-jobs" : null, () => data.listMyJobs());
   const { data: shop } = useQuery(role === "ant" || role === "shop" ? "my-shop" : null, () => data.getMyShop());
   return {

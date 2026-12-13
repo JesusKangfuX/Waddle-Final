@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { StarGlyph } from "@/components/ui/task-art";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ratingLabel } from "@/lib/rating";
 
 /**
  * ข้อเสนอค่าหิ้วจากคนรับงาน (ฝั่งคนฝาก · งานในมอที่ยังไม่มีคนรับ · D-054)
@@ -50,7 +51,7 @@ export function TaskBids({ task }: { task: Task }) {
                     <p className="truncate font-semibold text-ink">{u?.name ?? "คนรับงาน"}</p>
                     <p className="flex items-center gap-1 truncate text-xs text-ink-muted">
                       <StarGlyph className="text-[12px]" />
-                      {u ? `${u.rating.toFixed(1)} · รับงานแล้ว ${u.antJobsDone} ครั้ง` : ""}
+                      {u ? `${ratingLabel(u.rating)} · รับงานแล้ว ${u.antJobsDone} ครั้ง` : ""}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

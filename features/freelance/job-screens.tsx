@@ -41,6 +41,7 @@ import { PageSkeleton } from "@/components/ui/skeleton";
 import { TopBar } from "@/components/ui/top-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MilestonePlanLine, nowLocalInput, SkillIcon, SkillTag, WorkModeTag } from "@/features/freelance/freelance-bits";
+import { ratingLabel } from "@/lib/rating";
 
 const DUE_CHOICES = [3, 7, 14, 30];
 
@@ -529,7 +530,7 @@ export function JobPostScreen() {
                             <p className="font-semibold text-ink">{f?.name}</p>
                             <p className="flex items-center gap-1 truncate text-xs text-ink-muted">
                               <StarGlyph className="text-[12px]" />
-                              {f?.rating.toFixed(1)} · {f?.faculty}
+                              {f ? ratingLabel(f.rating) : ""} · {f?.faculty}
                             </p>
                             {post.fixedPrice ? (
                               <Badge tone={p.quick ? "grass" : "sky"} size="sm" className="mt-1">

@@ -11,6 +11,7 @@
  * ขั้นที่ 8 (migration 20261210001600): ปุ่ม DEMO — demoCustomerInquiry, demoSellerQuote, demoBuyerAcceptQuote, demoClientAcceptProposal
  * ขั้นที่ 7 (migration 20261210001500): โพสต์หาฟรีแลนซ์ + ข้อเสนอ — createJobPost … acceptProposal · freelanceOutgoing() ให้ listMyOutgoing
  */
+import { avgRating } from "@/lib/rating";
 import type { DataSource } from "@/lib/data/source";
 import type { BudgetRange, Gig, GigReview, JobPost, MilestonePlan, PortfolioItem, Proposal, Quote, QuoteRequest, QuoteStatus, SkillCategory, Tone, WorkMode } from "@/lib/data/types";
 import type { OutgoingOffer } from "@/lib/data/source";
@@ -69,7 +70,8 @@ export function mapGig(r: GigRow): Gig {
     includes: r.includes ?? [],
     portfolio: r.portfolio ?? [],
     reviews: r.reviews ?? [],
-    rating: Number(r.rating),
+    // ดาวคิดจากรีวิวจริงเสมอ (P-02) — คอลัมน์ gigs.rating ของบริการตัวอย่างตั้งไว้ล่วงหน้า ไม่ตรงกับรีวิว
+    rating: avgRating(r.reviews ?? []),
     ordersDone: r.orders_done,
     responseHours: r.response_hours,
     createdAt: r.created_at,

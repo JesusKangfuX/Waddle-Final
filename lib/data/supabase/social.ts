@@ -91,11 +91,10 @@ export const socialPart: Pick<
   /* ---------------- หน้าร้าน ---------------- */
   async getStorefront(userId): Promise<StorefrontView | null> {
     const uid = await currentUserId();
-    const [profileRes, sfRes, followsRes, prRes, shopRes, src, followingRes] = await Promise.all([
+    const [profileRes, sfRes, followsRes, shopRes, src, followingRes] = await Promise.all([
       sb().from("profiles").select("id, tone, rating, review_count").eq("id", userId).maybeSingle(),
       sb().from("storefronts").select("*").eq("user_id", userId).maybeSingle(),
       sb().from("follows").select("follower_id, at").eq("followee_id", userId).order("at", { ascending: true }),
-      sb().from("profile_reviews").select("rating").eq("to_id", userId),
       sb().from("stores").select("id, name").eq("owner_id", userId).maybeSingle(),
       loadMarketSource(userId),
       sb().from("follows").select("followee_id", { count: "exact", head: true }).eq("follower_id", userId),
@@ -105,10 +104,10 @@ export const socialPart: Pick<
     const followerIds = ((followsRes.data ?? []) as { follower_id: string }[]).map((f) => f.follower_id);
     const sf = sfRes.data ? mapStorefront(sfRes.data as StorefrontRow, followerIds, bannerUrl) : defaultStorefront(userId, profile.tone, followerIds);
     const items = buildMarketItems(src, { sellerId: userId });
-    const prRatings = ((prRes.data ?? []) as { rating: number }[]).map((r) => r.rating);
-    const base = profile.review_count;
-    const reviewCount = base + prRatings.length;
-    const rating = reviewCount ? (Number(profile.rating) * base + prRatings.reduce((s, r) => s + r, 0)) / reviewCount : 0;
+    // profiles.rating/review_count รวมรีวิวหลังจบงาน + รีวิวบนโปรไฟล์แล้ว (P-01 · migration 20261213003000)
+    // เดิมเอารีวิวโปรไฟล์มาบวกซ้ำ → ตัวเลขบนหัวโปรไฟล์ไม่ตรงกับหน้างาน
+    const reviewCount = Number(profile.review_count) || 0;
+    const rating = reviewCount ? Number(profile.rating) : 0;
     const shop = shopRes.data as { id: string; name: string } | null;
     const view: StorefrontView = {
       ...sf,

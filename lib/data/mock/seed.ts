@@ -89,7 +89,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 77;
+export const DB_VERSION = 78;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -1413,6 +1413,22 @@ export function createSeed(now: number = Date.now()): DB {
 
   const online = createFreelanceSeed(now);
 
+  // P-07: งานตัวอย่างของฉันที่จ่ายแล้ว → มีรายการจ่ายจากกระเป๋าในหน้าการเงิน (เดิม "ค่าใช้จ่ายทั้งหมด ฿0")
+  // ยอดเติมตั้งต้นเพิ่มตามที่จ่ายไป กระเป๋าจึงยังเหลือ ฿250 · ตรงกับ _demo_seed_credit_history() ในฐานจริง
+  const PAID_STATUSES: TaskStatus[] = ["paid", "in_progress", "delivered", "released", "disputed"];
+  const seededPaid = tasks.filter((t) => t.requesterId === ME_ID && /^t-\d{4}$/.test(t.id) && PAID_STATUSES.includes(t.status) && t.total - (t.coupon?.amount ?? 0) > 0);
+  const seededPayments: CreditEntry[] = seededPaid.map((t) => ({
+    id: `cr-seed-${t.id}`,
+    label: `จ่าย “${t.title}” (DEMO)`,
+    amount: -(t.total - (t.coupon?.amount ?? 0)),
+    at: new Date(Math.min(Date.parse(t.createdAt) + 2 * 60_000, now)).toISOString(),
+  }));
+  const seededSpent = -seededPayments.reduce((n, e) => n + e.amount, 0);
+  const creditLog: CreditEntry[] = [
+    ...seededPayments,
+    { id: "cr-seed", label: "เติมเงินครั้งแรก (ตัวอย่าง)", amount: 250 + seededSpent, at: ago(60 * 48), bank: "K PLUS" },
+  ].sort((a, b) => b.at.localeCompare(a.at));
+
   return {
     version: DB_VERSION,
     session: { userId: ME_ID, loggedIn: true, role: "user", antOnline: true, blockedUserIds: [], pinnedThreadIds: ["th-1"], nicknames: {} },
@@ -1432,7 +1448,8 @@ export function createSeed(now: number = Date.now()): DB {
     rounds,
     cart: { storeId: null, lines: [], pickupPointId: "pp-lecture", roundId: null, fulfil: "runner" },
     credit: 250,
-    creditLog: [{ id: "cr-seed", label: "เติมเงินครั้งแรก (ตัวอย่าง)", amount: 250, at: ago(60 * 48), bank: "K PLUS" }],
+    creditLog,
+    payments: Object.fromEntries(seededPaid.map((t) => [t.id, { method: "credit" }])),
     favoriteStoreIds: [],
     favoriteItemIds: [],
     rewards: { coins: 420, log: [{ id: "co-seed", label: "โบนัสต้อนรับ (ตัวอย่าง)", amount: 420, at: ago(60 * 24) }], coupons: [], streak: 0, lastCheckin: null, day: "", ads: 0, claimed: [] },

@@ -9,7 +9,6 @@ import { data, useMutation, useQuery } from "@/lib/data";
 import { capabilitiesOf, capabilityTitle, CAPABILITY_TEXT, GUEST_CAPS, type Capability } from "@/lib/identity";
 import { Goose } from "@/components/goose/goose";
 import { Button } from "@/components/ui/button";
-import { ArtTile } from "@/components/ui/task-art";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { TopBar } from "@/components/ui/top-bar";
 import { toast } from "@/lib/toast";
@@ -147,25 +146,6 @@ export function useRunnerMode() {
 }
 
 /**
- * อยู่โหมดจ้าง/ฝากงาน → บอกว่าทำสิ่งนี้ได้ในโหมดรับงาน (ไม่มีปุ่มสลับ: เปลี่ยนโหมดได้ที่ ตั้งค่า ที่เดียว · D-059)
- * ใช้เฉพาะหน้าที่ทั้งหน้าเป็นงานของผู้ให้บริการ (เช่น ลงขายของ) — บอร์ดงาน/หน้าโพสต์ไม่แสดง
- */
-export function RunnerModeNotice({ what = "รับงานหรือเสนอราคา", className }: { what?: string; className?: string }) {
-  return (
-    <div className={cn("flex items-center gap-3 rounded-2xl bg-cream-deep p-3", className)}>
-      <ArtTile emoji="🛵" className="size-10 rounded-xl bg-white" artClassName="size-7" />
-      <p className="min-w-0 flex-1 text-sm text-ink-soft">
-        <b className="block text-ink">{what}ได้ในโหมดรับงาน</b>
-        เปลี่ยนโหมดได้ที่{" "}
-        <Link href="/settings" className="font-semibold text-orange-700 underline underline-offset-2">
-          ฉัน › ตั้งค่า
-        </Link>
-      </p>
-    </div>
-  );
-}
-
-/**
  * สลับโหมด "จ้าง/ฝากงาน | รับงาน" — อยู่ที่หน้า ตั้งค่า ที่เดียว (เฉพาะคน มจธ. · D-059)
  * กดแล้วสลับทันที (เดิมถามยืนยันทุกครั้ง · D-126) · โหมดดูจากหน้าที่อยู่ (/ant = รับงาน, / = ฝากงาน) หน้าอื่นดูจาก session.role
  * กดรับงานโดยไม่มีสิทธิ์ → อธิบายเหตุผล (ไม่ต้องยืนยัน เพราะสลับไม่ได้อยู่แล้ว)
@@ -288,17 +268,26 @@ function runnerPageBlocked(pathname: string, role: Role) {
   return role === "user" || !pathname.startsWith("/ant/jobs");
 }
 
-function ModeMismatch() {
+/**
+ * หน้าเต็มของงานโหมดรับงาน ตอนอยู่โหมดอื่น: บอกเหตุผล + ปุ่มสลับเป็นโหมดรับงาน (B-42 · P-03 ใช้กับหน้าลงขายของด้วย)
+ * title = หัวหน้า · heading/body = ข้อความกลางหน้า · backHref = ปุ่มย้อนกลับบนหัว
+ */
+export function ModeMismatch({
+  title = "หน้านี้อยู่ในโหมดรับงาน",
+  heading = "หน้านี้อยู่ในโหมดรับงาน",
+  body = "ตอนนี้คุณอยู่โหมดอื่น · สลับเป็นโหมดรับงานก่อนจึงเปิดหน้านี้ได้",
+  backHref = "/",
+}: { title?: string; heading?: string; body?: string; backHref?: string } = {}) {
   const router = useRouter();
   const { caps } = useCapabilities();
   const setRole = useMutation(data.setRole);
   return (
     <>
-      <TopBar title="หน้านี้อยู่ในโหมดรับงาน" backHref="/" />
+      <TopBar title={title} backHref={backHref} />
       <div className="flex flex-col items-center gap-2 px-6 pb-10 pt-6 text-center">
         <Goose state="idle" size={130} decorative />
-        <h2 className="text-lg font-semibold">หน้านี้อยู่ในโหมดรับงาน</h2>
-        <p className="max-w-[32ch] text-sm text-ink-muted">ตอนนี้คุณอยู่โหมดอื่น · สลับเป็นโหมดรับงานก่อนจึงเปิดหน้านี้ได้</p>
+        <h2 className="text-lg font-semibold">{heading}</h2>
+        <p className="max-w-[32ch] text-sm text-ink-muted">{body}</p>
         <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
           {caps.canRun ? (
             <Button
