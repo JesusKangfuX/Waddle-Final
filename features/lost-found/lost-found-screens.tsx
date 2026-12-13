@@ -24,7 +24,6 @@ import { PageSkeleton, ListSkeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RatingStars } from "@/components/ui/task-bits";
 import { Thumb } from "@/components/ui/thumb-art";
-import { useCapabilities } from "@/components/ui/access";
 import { TopBar } from "@/components/ui/top-bar";
 import { LF_CATEGORIES, lfCategory } from "@/features/lost-found/lf-meta";
 
@@ -67,8 +66,6 @@ function PostCard({ post }: { post: LostFoundPost }) {
 /** LF1 บอร์ด Lost & Found */
 export function LostFoundBoardScreen() {
   const { data: posts, loading } = useQuery("lostfound", () => data.listLostFound());
-  const { caps: accCaps, known: accKnown, guest: accGuest } = useCapabilities();
-  const outsider = accKnown && !accGuest && !accCaps.isKmutt; // B-35: ลงประกาศได้เฉพาะคน มจธ. (D-123)
   const list = (type: "lost" | "found") => {
     const items = posts?.filter((p) => p.type === type) ?? [];
     if (loading && !posts) return <ListSkeleton rows={3} />;
@@ -93,15 +90,13 @@ export function LostFoundBoardScreen() {
         </>
       }
       action={
-        outsider ? undefined : (
-          <StickyAction>
-            <Button asChild size="lg" className="w-full">
-              <Link href="/lost-found/new">
-                <Plus aria-hidden /> ลงประกาศ
-              </Link>
-            </Button>
-          </StickyAction>
-        )
+        <StickyAction>
+          <Button asChild size="lg" className="w-full">
+            <Link href="/lost-found/new">
+              <Plus aria-hidden /> ลงประกาศ
+            </Link>
+          </Button>
+        </StickyAction>
       }
     >
       <Tabs defaultValue="lost">
@@ -234,8 +229,6 @@ export function LostFoundDetailScreen() {
   const openThread = useMutation(data.openThread);
   const resolve = useMutation(data.resolveLostFound);
   const remove = useMutation(data.deleteLostFound);
-  const { caps, known, guest } = useCapabilities();
-  const outsider = known && !guest && !caps.isKmutt;
 
   if (loading && !post) return <PageSkeleton />;
   if (!post)
@@ -349,8 +342,7 @@ export function LostFoundDetailScreen() {
             </ConfirmButton>
           ) : (
             <>
-              {/* B-63: ส่งพัสดุในมอ = เฉพาะคน มจธ. → คนนอกไม่เห็นปุ่มที่กดแล้วเจอกำแพง */}
-              {!post.valuable && !outsider ? (
+              {!post.valuable ? (
                 <Button asChild variant="secondary" size="lg" className="flex-1">
                   <Link href={`/parcel?item=${encodeURIComponent(post.title)}`}>
                     <Truck aria-hidden /> ให้คนรับงานส่ง

@@ -7516,7 +7516,18 @@
     "ชวนได้เฉพาะคน มจธ.": "Only KMUTT members can be invited",
     "คำชวนผู้ช่วยร้านถูกปฏิเสธ": "Shop helper invite declined",
     " (หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)": " (minus the coupon discount Waddle covered · coupon returned for reuse)",
-    "(หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)": "(minus the coupon discount Waddle covered · coupon returned for reuse)"
+    "(หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)": "(minus the coupon discount Waddle covered · coupon returned for reuse)",
+    "จ้างฟรีแลนซ์ ฝากงานในมอ สั่งอาหาร ซื้อของในตลาด": "Hire freelancers, post campus errands, order food, buy from the market",
+    "บุคคลทั่วไปไม่ต้องส่งเอกสาร จ้างฟรีแลนซ์ ฝากงานในมอ และสั่งอาหารได้เลย · รับงานและเปิดร้านได้เฉพาะคน มจธ.": "General users don't need to send documents — hire freelancers, post campus errands and order food right away · Only KMUTT people can take jobs or open a shop",
+    "ใช้ได้ทันที: จ้างฟรีแลนซ์ ฝากงานในมอ สั่งอาหาร ไม่ต้องส่งเอกสาร (รับงานไม่ได้ — สำหรับนักศึกษา มจธ. เท่านั้น)": "Ready right away: hire freelancers, post campus errands, order food — no documents needed (taking jobs is for KMUTT students only)",
+    "ลงขายในตลาดได้เฉพาะคน มจธ.": "Only KMUTT people can sell in the market",
+    "บุคคลทั่วไปซื้อของในตลาดได้ แต่ลงขายไม่ได้ · ลงขายได้เฉพาะนักศึกษา/บุคลากร มจธ. ที่ยืนยันตัวตนแล้ว": "General users can buy from the market but can't sell · Selling is for verified KMUTT students/staff only",
+    "ลงขายของและเปิดร้านได้เฉพาะนักศึกษา/บุคลากร มจธ. · บุคคลทั่วไปซื้อของในตลาด สั่งอาหาร ฝากงานในมอ และจ้างฟรีแลนซ์ได้": "Only KMUTT students/staff can sell or open a shop · General users can buy from the market, order food, post campus errands and hire freelancers",
+    "ไปซื้อของในตลาด": "Shop the market",
+    "คนทั่วไปก็ใช้ได้": "Anyone can use it",
+    "· สมัครด้วยอีเมลหรือ Google แล้วจ้างฟรีแลนซ์ ฝากงานในมอ หรือสั่งอาหารได้ทันที ไม่ต้องส่งเอกสาร": "· Sign up with email or Google to hire freelancers, post campus errands or order food right away — no documents needed",
+    "ลงขายในตลาดนักศึกษาได้เฉพาะคน มจธ.": "Only KMUTT people can sell in the student market",
+    "เข้าสู่ระบบหรือสมัครสมาชิกก่อน (อีเมล หรือ Google) แล้วจ้างฟรีแลนซ์ ฝากงานในมอ และสั่งอาหารได้ทันที · ระหว่างนี้ดูบริการและผลงานได้ตามปกติ": "Log in or sign up first (email or Google) to hire freelancers, post campus errands and order food right away · Meanwhile you can browse services and portfolios as usual"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",

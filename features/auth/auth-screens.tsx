@@ -118,7 +118,7 @@ const REQUIREMENTS: Record<Who, { need: string; unlocks: string; later?: boolean
   external: [
     {
       need: "สมัครด้วยอีเมล + รหัสผ่าน หรือบัญชี Google",
-      unlocks: "ใช้ได้ทันที: ทักแชทและจ้างฟรีแลนซ์ ไม่ต้องส่งเอกสาร (รับงานไม่ได้ — สำหรับนักศึกษา มจธ. เท่านั้น)",
+      unlocks: "ใช้ได้ทันที: จ้างฟรีแลนซ์ ฝากงานในมอ สั่งอาหาร ไม่ต้องส่งเอกสาร (รับงานไม่ได้ — สำหรับนักศึกษา มจธ. เท่านั้น)",
     },
   ],
 };
@@ -648,7 +648,7 @@ export function OnboardingScreen() {
       ];
   const can = [
     { ok: true, label: "ดูบริการฟรีแลนซ์ ผลงาน รีวิว และตลาด" },
-    { ok: caps.canRequest, label: kmutt ? "จ้างฟรีแลนซ์ และฝากงานในมอ" : "ทักแชทและจ้างฟรีแลนซ์" },
+    { ok: caps.canRequest, label: "จ้างฟรีแลนซ์ และฝากงานในมอ" },
     { ok: caps.canRun, label: "รับงาน เปิดบริการฟรีแลนซ์ เปิดร้าน", hint: kmutt ? undefined : "เฉพาะนักศึกษา มจธ." },
   ];
   const left = steps.find((s) => s.state === "todo");

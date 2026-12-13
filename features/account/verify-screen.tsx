@@ -48,7 +48,7 @@ export function VerifyScreen() {
           <p className="text-sm font-semibold">ตอนนี้บัญชีนี้ทำอะไรได้บ้าง</p>
           <ul className="mt-2 flex flex-col gap-1.5 text-sm">
             <Can ok label="ดูบริการฟรีแลนซ์ ผลงาน รีวิว และตลาด" />
-            <Can ok={caps.canRequest} label={caps.isKmutt ? "จ้างฟรีแลนซ์ ฝากงานในมอ สั่งอาหาร" : "ทักแชทและจ้างฟรีแลนซ์"} />
+            <Can ok={caps.canRequest} label="จ้างฟรีแลนซ์ ฝากงานในมอ สั่งอาหาร ซื้อของในตลาด" />
             <Can ok={caps.canRun} label="รับงาน เปิดบริการฟรีแลนซ์ และเปิดร้าน" hint={caps.isKmutt ? undefined : "เฉพาะคน มจธ."} />
           </ul>
         </Card>
@@ -271,7 +271,7 @@ function ExternalSteps({ account }: { account: Account }) {
           </span>
           <Check className="size-4 shrink-0 text-grass-700" aria-hidden />
         </p>
-        <p className="text-sm text-ink-soft">บุคคลทั่วไปไม่ต้องส่งเอกสาร ทักแชทและจ้างฟรีแลนซ์ได้เลย · รับงานและเปิดร้านได้เฉพาะคน มจธ.</p>
+        <p className="text-sm text-ink-soft">บุคคลทั่วไปไม่ต้องส่งเอกสาร จ้างฟรีแลนซ์ ฝากงานในมอ และสั่งอาหารได้เลย · รับงานและเปิดร้านได้เฉพาะคน มจธ.</p>
       </Step>
     </div>
   );

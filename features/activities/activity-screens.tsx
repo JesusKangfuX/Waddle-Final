@@ -27,7 +27,6 @@ import { ListSkeleton, PageSkeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Thumb } from "@/components/ui/thumb-art";
 import { matchesQuery } from "@/lib/search";
-import { useCapabilities } from "@/components/ui/access";
 import { TopBar } from "@/components/ui/top-bar";
 import { ACTIVITY_CATEGORIES, activityCategory } from "@/features/activities/activity-meta";
 import { cn } from "@/lib/utils";
@@ -228,8 +227,6 @@ function ActivityCard({
 
 /** A1 บอร์ดหาเพื่อนทำกิจกรรม (ไม่เกี่ยวกับเงิน) */
 export function ActivitiesScreen() {
-  const { caps: accCaps, known: accKnown, guest: accGuest } = useCapabilities();
-  const outsider = accKnown && !accGuest && !accCaps.isKmutt; // B-35: สร้างกิจกรรมได้เฉพาะคน มจธ. (D-123)
   const [cat, setCat] = useState<ActivityCategory | "all">("all");
   const [mineOnly, setMineOnly] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
@@ -263,15 +260,13 @@ export function ActivitiesScreen() {
       title="หาเพื่อนทำกิจกรรม"
       subtitle={<ExampleTag label="กิจกรรมตัวอย่าง" className="mt-0.5" />}
       action={
-        outsider ? undefined : (
-          <StickyAction>
-            <Button asChild size="lg" className="w-full">
-              <Link href="/activities/new">
-                <Plus aria-hidden /> สร้างกิจกรรม
-              </Link>
-            </Button>
-          </StickyAction>
-        )
+        <StickyAction>
+          <Button asChild size="lg" className="w-full">
+            <Link href="/activities/new">
+              <Plus aria-hidden /> สร้างกิจกรรม
+            </Link>
+          </Button>
+        </StickyAction>
       }
     >
       {myNext ? (

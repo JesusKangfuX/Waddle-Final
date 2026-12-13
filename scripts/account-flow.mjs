@@ -104,7 +104,7 @@ await googleLogin();
 await shot("outsider-relogin");
 await go("/parcel");
 await shot("outsider-campus-gate");
-check(await visible("เฉพาะคน มจธ."), "บุคคลทั่วไป: เปิดฟอร์มงานในมอ → บอกว่าใช้ได้เฉพาะคน มจธ.");
+check(!(await visible("เฉพาะคน มจธ.")), "บุคคลทั่วไป: เปิดฟอร์มงานในมอได้ (D-133)");
 await go("/tasks");
 check((await taskLinks()) === 0, "บุคคลทั่วไป: ไม่เห็นงานของบัญชี มจธ.");
 

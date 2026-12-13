@@ -28,7 +28,8 @@ export function RewardsScreen() {
   const [now] = useState(() => Date.now());
   const shopRef = useRef<HTMLElement>(null);
   const { caps, known, guest } = useCapabilities();
-  const outsider = known && !guest && !caps.isKmutt;
+  // ลงขายได้เฉพาะคน มจธ. ที่ยืนยันบัตรแล้ว → คนที่ลงขายไม่ได้ไม่ต้องเห็นภารกิจลงขาย (ฝากงาน/สั่งของ และรีวิว ทำได้ทุกคน · D-133)
+  const cannotSell = known && !guest && !caps.canSell;
   if (!r) return <PageSkeleton />;
 
   const doCheckIn = async () => {
@@ -109,9 +110,8 @@ export function RewardsScreen() {
             </li>
 
             {/* ภารกิจ */}
-            {/* B-63: คนนอกฝากงาน/สั่งอาหาร/ลงขายไม่ได้ → ไม่โชว์ภารกิจที่ทำไม่ได้ */}
             {r.quests
-              .filter((q) => !outsider || q.id === "review")
+              .filter((q) => !cannotSell || q.id !== "listing")
               .map((q) => (
                 <QuestRow
                   key={q.id}

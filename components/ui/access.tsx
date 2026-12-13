@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bike, BriefcaseBusiness, Lock, LogIn, ShieldCheck, Store } from "lucide-react";
+import { Bike, BriefcaseBusiness, Lock, LogIn, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import type { Role } from "@/lib/data/types";
 import { data, useMutation, useQuery } from "@/lib/data";
 import { capabilitiesOf, capabilityTitle, CAPABILITY_TEXT, GUEST_CAPS, type Capability } from "@/lib/identity";
@@ -247,11 +247,11 @@ const ROUTE_RULES: { prefix: string; need: Capability }[] = [
   { prefix: "/shop", need: "sell" },
 ];
 
-/** งานในมอ/ตลาดนักศึกษา = เฉพาะบัญชี มจธ. (บุคคลทั่วไปจ้างฟรีแลนซ์ได้อย่างเดียว) · /request/new หน้าเลือกเปิดได้ ฟอร์มกันในหน้าเอง */
-const CAMPUS_ONLY = ["/parcel", "/gift", "/laundry", "/library", "/cart", "/campus", "/market/new"];
+/** ลงขายในตลาดนักศึกษา = เฉพาะคน มจธ. · บุคคลทั่วไปฝากงานในมอ สั่งอาหาร ซื้อของในตลาด และจ้างฟรีแลนซ์ได้ (D-133) */
+const CAMPUS_ONLY = ["/market/new"];
 const matches = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(prefix + "/");
 
-/** หน้าแจ้ง "งานในมอใช้ได้เฉพาะคน มจธ." สำหรับบุคคลทั่วไป พร้อมทางไปจ้างฟรีแลนซ์ */
+/** หน้าแจ้ง "ลงขายในตลาดได้เฉพาะคน มจธ." สำหรับบุคคลทั่วไป พร้อมทางไปซื้อของในตลาด */
 export function CampusOnly() {
   const router = useRouter();
   return (
@@ -259,13 +259,13 @@ export function CampusOnly() {
       <TopBar title="เฉพาะคน มจธ." backHref="/" />
       <div className="flex flex-col items-center gap-2 px-6 pb-10 pt-6 text-center">
         <Goose state="serious" size={130} decorative />
-        <h2 className="text-lg font-semibold">งานในมอใช้ได้เฉพาะคน มจธ.</h2>
-        <p className="max-w-[32ch] text-sm text-ink-muted">ฝากงานในมอ สั่งอาหาร และซื้อขายในตลาดนักศึกษา ใช้ได้เฉพาะนักศึกษา/บุคลากร มจธ. · บุคคลทั่วไปจ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด</p>
+        <h2 className="text-lg font-semibold">ลงขายในตลาดได้เฉพาะคน มจธ.</h2>
+        <p className="max-w-[32ch] text-sm text-ink-muted">ลงขายของและเปิดร้านได้เฉพาะนักศึกษา/บุคลากร มจธ. · บุคคลทั่วไปซื้อของในตลาด สั่งอาหาร ฝากงานในมอ และจ้างฟรีแลนซ์ได้</p>
         <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
           <Button asChild size="lg">
-            <Link href="/freelance">
-              <BriefcaseBusiness aria-hidden />
-              จ้างฟรีแลนซ์แทน
+            <Link href="/market">
+              <ShoppingBag aria-hidden />
+              ไปซื้อของในตลาด
             </Link>
           </Button>
           <Button variant="secondary" onClick={() => goBack(router, "/")}>

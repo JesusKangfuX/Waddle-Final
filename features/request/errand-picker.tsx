@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Lock, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { campusEmoji, campusOf } from "@/lib/campus";
 import { ArtIcon } from "@/components/ui/art-icon";
 import { ArtGlyph } from "@/components/ui/task-art";
@@ -9,7 +9,6 @@ import { data, useQuery, type RequestCategory } from "@/lib/data";
 import { serviceFor } from "@/lib/services";
 import { ALL_SKILLS, SKILL_CATEGORIES } from "@/lib/skills";
 import { toast } from "@/lib/toast";
-import { useCapabilities } from "@/components/ui/access";
 import { PickupPointPicker } from "@/components/ui/pickup-point-picker";
 import { TopBar } from "@/components/ui/top-bar";
 import { PostJobHint, SkillIcon } from "@/features/freelance/freelance-bits";
@@ -64,27 +63,6 @@ const MORE: { href: string; label: string; emoji: string }[] = [
 export function ErrandPicker({ onPick }: { onPick: (c: RequestCategory) => void }) {
   const { data: cart } = useQuery("cart", () => data.getCart());
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
-  const { caps, known, guest } = useCapabilities();
-  // บุคคลทั่วไป: งานในมอ/ตลาด = เฉพาะคน มจธ. → แสดงแบบล็อกพร้อมเหตุผล แทนตารางที่กดแล้วไปไม่ถึง
-  const outsider = known && !guest && !caps.isKmutt;
-
-  const campusLocked = (
-    <section aria-labelledby="pick-campus" className="flex flex-col gap-3">
-      <h2 id="pick-campus" className="text-lg font-semibold text-ink">
-        ฝากงานในมอ
-      </h2>
-      <div className="flex items-start gap-3 rounded-[24px] bg-white p-4 shadow-soft">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-cream-deep text-ink-soft">
-          <Lock className="size-5" aria-hidden />
-        </span>
-        <span className="min-w-0 text-sm">
-          <span className="block font-semibold text-ink">งานในมอใช้ได้เฉพาะคน มจธ.</span>
-          <span className="block text-ink-muted">ฝากซื้อ ส่งของ ปริ้นงาน สั่งอาหาร และตลาดนักศึกษา สำหรับนักศึกษา/บุคลากร มจธ. · คุณจ้างฟรีแลนซ์ได้ทุกหมวดด้านบน</span>
-        </span>
-      </div>
-    </section>
-  );
-
   const campus = (
     <section aria-labelledby="pick-campus" className="flex flex-col gap-3">
       <div>
@@ -138,14 +116,13 @@ export function ErrandPicker({ onPick }: { onPick: (c: RequestCategory) => void 
 
   return (
     <>
-      <TopBar title={outsider ? "อยากจ้างทำอะไรดี?" : "จ้างหรือฝากอะไรดี?"} backHref="/" />
+      <TopBar title="จ้างหรือฝากอะไรดี?" backHref="/" />
       <div className="flex flex-col gap-7 px-4 pb-10 pt-1">
         {/* จ้างฟรีแลนซ์ก่อน แล้วจึงฝากงานในมอ (D-081 ย้อน D-069) */}
         {freelance}
-        {outsider ? campusLocked : campus}
+        {campus}
 
-        {outsider ? null : (
-          <section aria-labelledby="pick-more" className="flex flex-col gap-2">
+        <section aria-labelledby="pick-more" className="flex flex-col gap-2">
             <h2 id="pick-more" className="text-sm font-semibold text-ink-muted">
               อื่น ๆ ในมอ
             </h2>
@@ -160,7 +137,6 @@ export function ErrandPicker({ onPick }: { onPick: (c: RequestCategory) => void 
               ))}
             </ul>
           </section>
-        )}
 
         <p className="flex items-start gap-2 text-xs text-ink-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-grass-700" aria-hidden />

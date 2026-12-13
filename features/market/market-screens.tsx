@@ -418,7 +418,7 @@ export function ListingScreen() {
   const add = useMutation(data.addToCart);
   const setStatus = useMutation(data.setListingStatus);
   const remove = useMutation(data.deleteListing);
-  const { caps, me, guest, known } = useCapabilities();
+  const { caps, me } = useCapabilities();
   const [gate, setGate] = useState(false);
   const { data: cart } = useQuery("cart", () => data.getCart());
   const [confirmReplace, setConfirmReplace] = useState(false);
@@ -438,8 +438,6 @@ export function ListingScreen() {
   const point = points?.find((p) => p.id === listing.pickupPointId);
   const mine = Boolean(me && listing.sellerId === me.id);
   const available = listing.status === "available";
-  // บัญชีบุคคลทั่วไป: ตลาดนักศึกษาซื้อขายได้เฉพาะคน มจธ.
-  const outsider = known && !guest && !caps.isKmutt;
 
   const chat = async () => {
     if (!caps.canRequest) return setGate(true);
@@ -572,11 +570,7 @@ export function ListingScreen() {
           </Card>
         ) : null}
         <DemoBanner />
-        {mine ? null : outsider ? (
-          <Notice tone="info" title="ตลาดนักศึกษาซื้อขายได้เฉพาะคน มจธ.">
-            บุคคลทั่วไปดูสินค้าได้ แต่ซื้อหรือนัดรับไม่ได้ · จ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด
-          </Notice>
-        ) : (
+        {mine ? null : (
           <Notice tone="info" title="สั่งจองล่วงหน้า · นัดรับเองหรือให้คนหิ้วส่ง">
             ใส่ตะกร้าแล้วเลือกวิธีรับในตะกร้า: นัดรับเองกับผู้ขาย (ไม่มีค่าหิ้ว) หรือให้คนรับงานหิ้วมาส่ง (ค่าหิ้วตั้งเอง) · ซื้อผ่านแอปเท่านั้น ระบบถือเงินไว้จนคุณได้ของ · แชทไว้ถามรายละเอียดสินค้า
           </Notice>
@@ -603,7 +597,7 @@ export function ListingScreen() {
             </Button>
           )}
         </StickyAction>
-      ) : !outsider && available ? (
+      ) : available ? (
         <StickyAction className="flex gap-3">
           <Button variant="secondary" size="lg" className="min-w-0 flex-1" onClick={chat} loading={openThread.pending}>
             <MessageCircle aria-hidden /> แชทผู้ขาย
@@ -764,8 +758,8 @@ export function NewListingScreen() {
       <>
         <TopBar title="ลงขายของ" backHref="/market" />
         <div className="px-4 pt-2">
-          <Notice tone="info" title="ตลาดนักศึกษาซื้อขายได้เฉพาะคน มจธ.">
-            บุคคลทั่วไปลงขายหรือซื้อในตลาดไม่ได้ · จ้างฟรีแลนซ์นักศึกษา มจธ. ได้ทุกหมวด
+          <Notice tone="info" title="ลงขายในตลาดได้เฉพาะคน มจธ.">
+            บุคคลทั่วไปซื้อของในตลาดได้ แต่ลงขายไม่ได้ · ลงขายได้เฉพาะนักศึกษา/บุคลากร มจธ. ที่ยืนยันตัวตนแล้ว
           </Notice>
         </div>
       </>

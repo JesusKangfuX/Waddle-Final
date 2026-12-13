@@ -9,7 +9,6 @@ import { baht } from "@/lib/format";
 import { serviceFor } from "@/lib/services";
 import { isActive } from "@/lib/status";
 import { toast } from "@/lib/toast";
-import { useCapabilities } from "@/components/ui/access";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -98,18 +97,16 @@ export function useRepost() {
   return { run, pending: repost.pending };
 }
 
-/** ชื่อแท็บที่งานยกเลิก/หมดเวลาไปอยู่ (บุคคลทั่วไปมีแต่งานฟรีแลนซ์ ซึ่งไม่มีการรอคนรับ) */
-const unclaimedTab = (outsider: boolean) => (outsider ? "ยกเลิกแล้ว" : "หมดเวลา/ยกเลิก");
+/** ชื่อแท็บที่งานยกเลิก/หมดเวลาไปอยู่ */
+const UNCLAIMED_TAB = "หมดเวลา/ยกเลิก";
 
 /**
  * T0 งานของฉัน — งานที่ฝากและงานที่จ้างฟรีแลนซ์ทั้งหมด (การเริ่มฝากใหม่อยู่ที่ปุ่ม "+ ฝาก" / หน้า /request/new)
  * การ์ดงานแต่ละใบมีปุ่ม แก้ไขข้อมูล (ก่อนมีคนรับ) และ ยกเลิกการฝาก (ก่อนคนรับงานเริ่มงาน)
- * บุคคลทั่วไป: จ้างฟรีแลนซ์อย่างเดียว → ปุ่ม "จ้างฟรีแลนซ์" และไม่มีส่วนประกาศขอยืม
+ * บุคคลทั่วไปฝากงานในมอและขอยืมของได้เหมือนคน มจธ. (D-133)
  */
 export function TasksScreen() {
   const { data: tasks } = useQuery("my-tasks", () => data.listMyTasks());
-  const { caps, known, guest } = useCapabilities();
-  const outsider = known && !guest && !caps.isKmutt;
   const viewParam = useSearchParams().get("view");
   const [view, setView] = useState<"active" | "history" | "unclaimed">(viewParam === "unclaimed" || viewParam === "history" ? viewParam : "active");
   // กำลังดำเนินการ แยกย่อย (ไม่มี "ทั้งหมด"): กำลังเดิน · หาคนรับ · ฟรีแลนซ์ · ขอยืม (D-072 → D-080)
@@ -134,22 +131,22 @@ export function TasksScreen() {
   const running = active.filter((t) => t.status !== "open");
   const waiting = active.filter((t) => t.status === "open");
   const parts = [
-    ...(outsider ? [] : [{ key: "all" as const, label: "ทั้งหมด", n: active.length }]),
-    { key: "running" as const, label: outsider ? "กำลังทำ" : "รับแล้ว", n: running.length },
-    ...(outsider ? [] : [{ key: "waiting" as const, label: "รอคนรับ", n: waiting.length }]),
+    { key: "all" as const, label: "ทั้งหมด", n: active.length },
+    { key: "running" as const, label: "รับแล้ว", n: running.length },
+    { key: "waiting" as const, label: "รอคนรับ", n: waiting.length },
     { key: "posts" as const, label: "โพสต์", n: openPosts },
-    ...(outsider ? [] : [{ key: "borrow" as const, label: "ขอยืม", n: openReqs }]),
+    { key: "borrow" as const, label: "ขอยืม", n: openReqs },
   ];
   // ค่าเริ่มต้น: กำลังเดิน ถ้าว่างเลือกหมวดแรกที่มีของ
-  const part = picked ?? parts.find((x) => x.n > 0)?.key ?? (outsider ? "running" : "all");
+  const part = picked ?? parts.find((x) => x.n > 0)?.key ?? "all";
   // ประวัติ แยกหมวด: งานในมอ · ฟรีแลนซ์ · ขอยืม (D-085)
   const histCampus = history.filter((t) => !isFreelance(t));
   const histFreelance = history.filter(isFreelance);
   const allReqs = myReqs?.filter((r) => r.status !== "removed" && r.status !== "open").length ?? 0;
   const histParts = [
-    ...(outsider ? [] : [{ key: "campus" as const, label: "งานในมอ", n: histCampus.length }]),
+    { key: "campus" as const, label: "งานในมอ", n: histCampus.length },
     { key: "freelance" as const, label: "ฟรีแลนซ์", n: histFreelance.length },
-    ...(outsider ? [] : [{ key: "borrow" as const, label: "ขอยืม", n: allReqs }]),
+    { key: "borrow" as const, label: "ขอยืม", n: allReqs },
   ];
   const [histPicked, setHistPicked] = useState<(typeof histParts)[number]["key"] | null>(null);
   const histPart = histPicked ?? histParts.find((x) => x.n > 0)?.key ?? histParts[0].key;
@@ -158,14 +155,14 @@ export function TasksScreen() {
     const todo = todoOf(t);
     return todo ? [{ task: t, ...todo }] : [];
   });
-  const doneText = outsider ? "อนุมัติและโอนเงินแล้ว" : "ได้ของหรืออนุมัติงาน และโอนเงินแล้ว";
+  const doneText = "ได้ของหรืออนุมัติงาน และโอนเงินแล้ว";
 
   return (
     <div className="flex flex-col gap-5 px-4 pb-4">
       <header className="flex items-end gap-3 pt-5">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold leading-tight text-ink">งานของฉัน</h1>
-          <p className="mt-0.5 text-sm text-ink-muted">{outsider ? "ติดตามงานที่จ้างฟรีแลนซ์ ชำระเงิน และอนุมัติงาน" : "ติดตาม แก้ไข หรือยกเลิกงานที่ฝากไว้"}</p>
+          <p className="mt-0.5 text-sm text-ink-muted">ติดตาม แก้ไข หรือยกเลิกงานที่ฝากไว้</p>
         </div>
       </header>
 
@@ -216,7 +213,7 @@ export function TasksScreen() {
           ประวัติ{history.length ? ` (${history.length})` : ""}
         </Chip>
         <Chip role="radio" className="h-10 shrink-0 whitespace-nowrap px-3.5 text-[13px]" selected={view === "unclaimed"} onClick={() => setView("unclaimed")}>
-          {unclaimedTab(outsider)}
+          {UNCLAIMED_TAB}
           {unclaimed.length ? ` (${unclaimed.length})` : ""}
         </Chip>
       </div>
@@ -226,7 +223,7 @@ export function TasksScreen() {
 
       {view === "active" && part === "posts" ? <MyJobPostsList empty /> : null}
 
-      {view === "active" && !outsider && part === "borrow" ? (
+      {view === "active" && part === "borrow" ? (
         <section className="flex flex-col gap-2" aria-labelledby="mine-requests">
           <h2 id="mine-requests" className="text-sm font-semibold text-ink-muted">
             ประกาศขอยืมที่รอข้อเสนอ
@@ -247,12 +244,8 @@ export function TasksScreen() {
               : view === "history"
                 ? histPart === "freelance"
                   ? "งานฟรีแลนซ์ที่อนุมัติและโอนเงินแล้ว"
-                  : outsider
-                    ? `งานที่สำเร็จแล้ว (${doneText})`
-                    : "งานในมอที่ได้ของและโอนเงินแล้ว"
-                : outsider
-                  ? "งานที่ยกเลิกแล้ว — ลบออกได้ หรือกลับไปจ้างใหม่"
-                  : "งานที่ไม่มีคนรับ หมดเวลา หรือยกเลิก — ฝากซ้ำหรือลบได้"}
+                  : "งานในมอที่ได้ของและโอนเงินแล้ว"
+                : "งานที่ไม่มีคนรับ หมดเวลา หรือยกเลิก — ฝากซ้ำหรือลบได้"}
           </h2>
           {!tasks ? (
             <ListSkeleton rows={3} />
@@ -274,16 +267,12 @@ export function TasksScreen() {
                 view === "active"
                   ? part === "running" && waiting.length
                     ? `มี ${waiting.length} งานกำลังรอคนรับ · ดูที่ “รอคนรับ”`
-                    : outsider
-                      ? "เลือกฟรีแลนซ์จากผลงาน คุยรายละเอียดในแชท แล้วตกลงจ้างได้เลย"
-                      : "กดปุ่มด้านล่าง หรือปุ่ม + ตรงกลางเมนู เพื่อเริ่มฝากงาน"
+                    : "กดปุ่มด้านล่าง หรือปุ่ม + ตรงกลางเมนู เพื่อเริ่มฝากงาน"
                   : view === "history"
                     ? `งานที่${doneText}จะอยู่ที่นี่`
-                    : outsider
-                      ? "งานที่ยกเลิกจะมาอยู่ที่นี่"
-                      : "งานที่หมดเวลาหรือยกเลิกจะมาอยู่ที่นี่ ให้ฝากซ้ำหรือลบได้"
+                    : "งานที่หมดเวลาหรือยกเลิกจะมาอยู่ที่นี่ ให้ฝากซ้ำหรือลบได้"
               }
-              action={view === "active" ? <Button asChild>{outsider ? <Link href="/freelance">หาฟรีแลนซ์</Link> : <Link href="/request/new">ฝากอะไรสักอย่าง</Link>}</Button> : undefined}
+              action={view === "active" ? <Button asChild><Link href="/request/new">ฝากอะไรสักอย่าง</Link></Button> : undefined}
             />
           ) : (
             <div className="flex flex-col gap-3">
@@ -342,7 +331,7 @@ export function TasksScreen() {
         </section>
       )}
 
-      {view === "history" && !outsider && histPart === "borrow" ? (
+      {view === "history" && histPart === "borrow" ? (
         <section className="flex flex-col gap-2" aria-labelledby="mine-all-requests">
           <h2 id="mine-all-requests" className="text-sm font-semibold text-ink-muted">
             ประกาศขอยืมทั้งหมด
@@ -359,7 +348,7 @@ export function TasksScreen() {
           cancelling
             ? `${cancelling.title} — ${"ยังไม่มีการเก็บเงิน"} · ยกเลิกแล้วงาน${
                 isFreelance(cancelling) ? "" : "จะหายจากบอร์ดและ"
-              }ไปอยู่ในแท็บ “${unclaimedTab(outsider)}”${isFreelance(cancelling) ? " ลบออกได้" : " ฝากซ้ำหรือลบได้"}`
+              }ไปอยู่ในแท็บ “${UNCLAIMED_TAB}”${isFreelance(cancelling) ? " ลบออกได้" : " ฝากซ้ำหรือลบได้"}`
             : ""
         }
         confirmLabel={cancelling && isFreelance(cancelling) ? "ยกเลิกการจ้าง" : "ยกเลิกการฝาก"}

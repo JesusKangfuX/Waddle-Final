@@ -40,7 +40,8 @@ export function HomeScreen() {
   const { caps, me, guest, known } = useCapabilities();
   const { data: session } = useQuery("session", () => data.getSession());
   const unread = notificationsForMode(notes, "user")?.filter((n) => !n.read).length ?? 0;
-  const kmutt = known && !guest && caps.isKmutt;
+  // หน้าแรกเต็ม (ส่งที่ · รอบสั่งรวม · บริการในมอ · แบรนด์) = คน มจธ. และบุคคลทั่วไปที่เข้าสู่ระบบแล้ว (D-133)
+  const kmutt = known && !guest && (caps.isKmutt || caps.canRequest);
   // อยู่โหมดรับงาน (สลับไว้แล้ว เช่น จากบอร์ดงาน) แล้วกดย้อนมาหน้าแรก → หน้าแรกของโหมดรับงาน (D-056)
   const runner = Boolean(session?.loggedIn && session.role === "ant");
   const shopMode = Boolean(session?.loggedIn && session.role === "shop");
@@ -179,7 +180,8 @@ export function HomeScreen() {
           </section>
           <FeaturedFood />
           <FeaturedFreelance />
-          <EarnCard />
+          {/* รับงานได้เฉพาะคน มจธ. → บุคคลทั่วไปไม่ต้องเห็นการ์ดหารายได้ */}
+          {caps.isKmutt ? <EarnCard /> : null}
         </>
       ) : (
         <>

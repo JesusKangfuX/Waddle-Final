@@ -118,8 +118,7 @@ export function ItemScreen() {
   const { data: item, loading } = useQuery(`item:${itemId}`, () => data.getMenuItem(itemId));
   const { data: store } = useQuery(`store:${storeId}`, () => data.getStore(storeId));
   const { data: cart } = useQuery("cart", () => data.getCart());
-  const { me, caps, known, guest } = useCapabilities();
-  const outsider = known && !guest && !caps.isKmutt;
+  const { me } = useCapabilities();
   const { data: cartStore } = useQuery(cart?.storeId && cart.storeId !== storeId ? `store:${cart.storeId}` : null, () => data.getStore(cart?.storeId ?? ""));
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
@@ -190,11 +189,6 @@ export function ItemScreen() {
   };
 
   const addToCart = async (replace = false) => {
-    // B-63: คนนอกใส่ตะกร้าได้แต่สั่งไม่ได้ (ตะกร้าเฉพาะคน มจธ.) → บอกตั้งแต่ตอนกด
-    if (outsider) {
-      toast("สั่งอาหารในมอได้เฉพาะคน มจธ. · บุคคลทั่วไปจ้างฟรีแลนซ์และทักแชทได้", "error");
-      return;
-    }
     const res = await add.mutate(storeId, { itemId: item.id, name: item.name, art: item.art, photo: item.photo, basePrice: item.price, options: allOptions, qty, note: note.trim() }, { replace });
     if (!res.ok) return;
     if (res.value.split) {

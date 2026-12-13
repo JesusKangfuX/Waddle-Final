@@ -42,15 +42,11 @@ $$;
 create temp table ids (k text primary key, v text);
 grant all on ids to authenticated;
 
-/* ---------- D-050 งานในมอ/ตลาด = เฉพาะคน มจธ. ---------- */
-update accounts set id_card = 'approved' where user_id = :X9;
-update profiles set verified = true where id = :X9;
-select pg_temp.ok(can_request(:X9), 'x9 ยืนยันตัวตนแล้ว ฝากงานได้ (ฟรีแลนซ์)');
-select pg_temp.fails(format('select create_task(%L, %L, %L, %L, %L, %L, 20)', :X9, 'custom', 'ฝากซื้อน้ำ', '{"label":"หอ"}', '{"label":"หอ"}', '[]'),
-  'ใช้ได้เฉพาะคน มจธ.');
+/* ---------- D-050 → D-133 บุคคลทั่วไปฝากงานในมอและสั่งอาหารได้ (ละเอียดใน test_outsider_campus.sql) ---------- */
+select pg_temp.ok(can_request(:X9), 'x9 ฝากงานได้');
+select create_task(:X9, 'custom', 'ฝากซื้อน้ำ', '{"label":"หอ"}', '{"label":"หอ"}', '[]', 20);
 select cart_add(:X9, 'mh-female-dorm-01', pg_temp.plain_item('mh-female-dorm-01'), '[]', 1, '');
-select pg_temp.fails(format('select checkout_cart(%L, null, 20)', :X9), 'ใช้ได้เฉพาะคน มจธ.');
-select cart_clear(:X9);
+select checkout_cart(:X9, null, 20);
 
 /* ---------- D-057 ไม่ตั้งราคา → คนรับงานเสนอ ---------- */
 insert into ids values ('t1', create_task(:FAH, 'custom', 'ฝากซื้อกาแฟ', '{"label":"ร้านกาแฟ"}', '{"label":"ตึกเรียนรวม"}',

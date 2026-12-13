@@ -16,7 +16,6 @@ import { useKickOutOnExpire } from "@/lib/use-kick-out";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Goose } from "@/components/goose/goose";
 import { MyGooseWalker } from "@/components/goose/my-goose";
-import { CampusOnly, useCapabilities } from "@/components/ui/access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -121,7 +120,6 @@ export function NewRequestScreen() {
   const preset = params.get("category");
   // ?title= มาจากหน้าค้นหา ("ฝากซื้อ “คำค้น”") ใส่เป็นหัวข้อให้ก่อน
   const presetTitle = (params.get("title") ?? "").slice(0, 80);
-  const { caps, known, guest } = useCapabilities();
   const { data: points } = useQuery("pickup-points", () => data.listPickupPoints());
   const { data: cart } = useQuery("cart", () => data.getCart());
   const [category, setCategory] = useState<RequestCategory | null>(isCategory(preset) ? preset : null);
@@ -201,8 +199,6 @@ export function NewRequestScreen() {
   };
 
   if (!category || !form) return <ErrandPicker onPick={pickCategory} />;
-  // งานในมอ = เฉพาะคน มจธ. (บุคคลทั่วไปเปิดลิงก์ฟอร์มมาตรง ๆ → บอกให้ชัดแทนการให้กรอกจนจบแล้วโพสต์ไม่ได้)
-  if (known && !guest && !caps.isKmutt) return <CampusOnly />;
 
   const cat = categoryOf(category);
   const isBorrow = category === "borrow";

@@ -1187,9 +1187,9 @@ function scheduledWait(t: Pick<Task, "gift" | "library" | "kind">): number | und
   return minutes > (WAIT_MINUTES[t.kind] ?? 30) ? minutes : undefined;
 }
 
-/** งานในมอ / ตลาดนักศึกษา = เฉพาะบัญชี มจธ. (บุคคลทั่วไปจ้างฟรีแลนซ์ได้อย่างเดียว) — D-050 */
+/** ลงขายในตลาดนักศึกษา = เฉพาะบัญชี มจธ. (บุคคลทั่วไปฝากงาน สั่งอาหาร ซื้อของ และจ้างฟรีแลนซ์ได้ · D-133) */
 function assertCampus() {
-  if (load().me.account.type !== "kmutt") throw new Error("งานในมอและตลาดนักศึกษาใช้ได้เฉพาะคน มจธ. — บุคคลทั่วไปจ้างฟรีแลนซ์ได้");
+  if (load().me.account.type !== "kmutt") throw new Error("ลงขายในตลาดนักศึกษาได้เฉพาะคน มจธ.");
 }
 
 /** DEMO: วันนัดตัวอย่าง = อีก 3 วัน 09:00 น. */
@@ -1676,7 +1676,6 @@ export const data: DataSource = {
   },
   async checkoutCart(note, feeInput, mode) {
     assertCan("request");
-    assertCampus();
     const d = load();
     const cart = d.cart;
     if (cart.lines.some((l) => l.listingId)) return checkoutListingCart(note, feeInput);
@@ -1825,7 +1824,6 @@ export const data: DataSource = {
   },
   async createTask(input) {
     assertCan("request");
-    assertCampus();
     // ไม่มีระบบเสนอค่าหิ้วแล้ว (B-44) → ค่าหิ้ว 0 = ใช้ค่าหิ้วที่แนะนำ
     if (input.fee === 0) input = { ...input, fee: Math.max(input.suggestedFee ?? 20, 10) };
     const d = load();
@@ -2596,7 +2594,6 @@ export const data: DataSource = {
   getOffer: (id) => ok(load().offers.find((o) => o.id === id) ?? null),
   async createRequest(input) {
     assertCan("request");
-    assertCampus();
     // เสนอราคาใช้กับ "ขอยืมของ" เท่านั้น งานอื่นคนฝากตั้งค่าจ้างเอง ใครว่างก็กดรับ (createTask kind custom)
     if (input.category !== "borrow") throw new Error("ประกาศแบบเสนอราคาใช้กับการขอยืมของเท่านั้น งานอื่นตั้งค่าจ้างแล้วโพสต์ให้ใครก็รับได้");
     const d = load();
@@ -3506,7 +3503,6 @@ export const data: DataSource = {
   getActivity: (id) => ok(load().activities.find((a) => a.id === id) ?? null),
   async createActivity(input) {
     assertCan("request");
-    assertCampus(); // B-35: บุคคลทั่วไป = จ้างฟรีแลนซ์/ทักแชทเท่านั้น (D-123)
     guard("กิจกรรม", [input.title, input.description, input.place, input.prize ?? "", input.subject ?? "", input.bring ?? ""]);
     if (input.link && !/^https?:\/\//i.test(input.link)) throw new Error("ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://");
     if (!(new Date(input.startAt).getTime() > Date.now())) throw new Error("วันเวลาเริ่มผ่านไปแล้ว เลือกใหม่");
@@ -3591,7 +3587,6 @@ export const data: DataSource = {
   getLostFound: (id) => ok(visible(load().lostFound, (p) => p.posterId).find((p) => p.id === id) ?? null),
   async createLostFound(input) {
     assertCan("request");
-    assertCampus(); // B-35 (D-123)
     guard("Lost & Found", [input.title, input.description, input.place]);
     const p = { id: uid("lf"), at: nowIso(), posterId: ME_ID, status: "open" as const, isExample: true as const, ...input };
     load().lostFound.unshift(p);

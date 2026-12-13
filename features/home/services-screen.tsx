@@ -9,13 +9,13 @@ import { ArtIcon } from "@/components/ui/art-icon";
 import { Input } from "@/components/ui/field";
 import { TopBar } from "@/components/ui/top-bar";
 
-/** kmutt = ใช้ได้เฉพาะคน มจธ. (คนนอกเห็นไอคอนล็อก แทนที่จะกดแล้วเจอกำแพง · B-63) */
+/** kmutt = ใช้ได้เฉพาะคน มจธ. (เปิดร้าน/รับงาน · คนนอกเห็นไอคอนล็อก แทนที่จะกดแล้วเจอกำแพง · B-63) · ฝากงาน/สั่งอาหาร/ตลาด/กิจกรรม ใช้ได้ทุกคน (D-133) */
 type Entry = { href: string; title: string; hint: string; emoji: string; kmutt?: boolean };
 type Group = { id: string; title: string; items: Entry[] };
 
 /** บริการฝากงานด่วนที่ "ไม่ซ้ำ" กัน — docs/books ใช้ฟอร์มเดียวกับส่งของ/ซื้อของ จึงไม่แยกซ้ำในหน้ารวม และ food อยู่กลุ่มอาหารแล้ว */
 const ERRAND_KEYS = ["parcel", "buy", "print", "deliver", "carry", "queue", "borrow", "laundry", "gift", "library", "other"];
-const errands: Entry[] = ERRAND_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k)).map((s) => ({ href: s.href, title: s.short, hint: s.hint, emoji: s.emoji, kmutt: true }));
+const errands: Entry[] = ERRAND_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k)).map((s) => ({ href: s.href, title: s.short, hint: s.hint, emoji: s.emoji }));
 
 /** “อื่น ๆ” = ที่รวมบริการทั้งหมดของ Waddle แบ่งตามกลุ่ม (ไม่มีรายการซ้ำ — ทุกช่องพาไปคนละที่) */
 const GROUPS: Group[] = [
@@ -23,8 +23,8 @@ const GROUPS: Group[] = [
     id: "food-market",
     title: "อาหารและตลาด",
     items: [
-      { href: "/food", title: "สั่งอาหารในมอ", hint: "หอหญิง หอชาย KFC ร้านแบรนด์", emoji: "🍜", kmutt: true },
-      { href: "/market", title: "ตลาดนักศึกษา", hint: "ขนม ของทำมือ ของมือสอง", emoji: "🛍", kmutt: true },
+      { href: "/food", title: "สั่งอาหารในมอ", hint: "หอหญิง หอชาย KFC ร้านแบรนด์", emoji: "🍜" },
+      { href: "/market", title: "ตลาดนักศึกษา", hint: "ขนม ของทำมือ ของมือสอง", emoji: "🛍" },
       { href: "/shop/new", title: "เปิดร้านขายของ", hint: "ขายของในตลาดนักศึกษา", emoji: "🛒", kmutt: true },
       { href: "/shop/manage", title: "ร้านของฉัน", hint: "เปิดร้าน จัดเมนู รับออเดอร์", emoji: "🏪", kmutt: true },
       { href: "/favorites", title: "รายการโปรด", hint: "ร้านและเมนูที่กดใจไว้", emoji: "⭐" },
@@ -38,7 +38,7 @@ const GROUPS: Group[] = [
       { href: "/freelance", title: "จ้างฟรีแลนซ์", hint: "ดีไซน์ โค้ด ถ่ายรูป", emoji: "💼" },
       { href: "/freelance/post", title: "โพสต์หางาน", hint: "บอกงานที่อยากจ้าง รอคนเสนอ", emoji: "📣" },
       { href: "/activities", title: "หาเพื่อนทำกิจกรรม", hint: "ค่าย แข่งขัน กีฬา อ่านหนังสือ", emoji: "🎉" },
-      { href: "/activities/new", title: "สร้างกิจกรรม", hint: "ชวนเพื่อน เปิดแชทกลุ่มให้อัตโนมัติ", emoji: "🤝", kmutt: true },
+      { href: "/activities/new", title: "สร้างกิจกรรม", hint: "ชวนเพื่อน เปิดแชทกลุ่มให้อัตโนมัติ", emoji: "🤝" },
     ],
   },
   {

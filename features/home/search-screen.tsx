@@ -58,9 +58,8 @@ export function SearchScreen() {
   const [query, setQuery] = useState(initial);
   const q = useDeferredValue(query.trim());
   const { caps, known, guest } = useCapabilities();
-  // งานในมอ = เฉพาะคน มจธ. · ผู้เยี่ยมชมยังเห็นได้ (อาจเป็นคน มจธ. ที่ยังไม่เข้าสู่ระบบ)
-  const outsider = known && !guest && !caps.isKmutt;
-  const kmutt = known && !guest && caps.isKmutt;
+  // ฝากงานในมอได้ทุกบัญชีที่เข้าสู่ระบบแล้ว (บุคคลทั่วไปด้วย · D-133)
+  const canErrand = known && !guest && caps.canRequest;
   const { data: gigs } = useQuery(q ? `gigs:all:${q}` : null, () => data.listGigs({ category: "all", query: q }));
   // โหลดร้าน/เมนูไว้ตั้งแต่เปิดหน้า (ระหว่างที่ยังพิมพ์) → กดค้นแล้วเจอร้านทันที
   const { data: catalog } = useQuery("search:catalog", loadCatalog);
@@ -78,7 +77,7 @@ export function SearchScreen() {
     window.history.replaceState(window.history.state, "", url);
   }, [q]);
   const { data: users } = useQuery("users", () => data.listUsers());
-  const campus = q && !outsider ? CAMPUS_SERVICES.filter((s) => matchesQuery([s.label, s.short, s.hint], q)) : [];
+  const campus = q ? CAMPUS_SERVICES.filter((s) => matchesQuery([s.label, s.short, s.hint], q)) : [];
   const stores = q ? (catalog?.stores ?? []).filter((s) => matchesQuery([s.name, s.tagline, s.location], q)) : [];
   const menuItems = q ? (catalog?.menu ?? []).filter((m) => matchesQuery([m.name, m.description, m.section], q)) : [];
   const acts = q ? (activities ?? []).filter((a) => matchesQuery([a.title, a.description, a.place], q)) : [];
@@ -96,7 +95,7 @@ export function SearchScreen() {
         {foodOnly ? null : (
           <FallbackLink href={`/freelance/post?q=${enc}`} emoji="📣" title={gigs?.length ? "ไม่เจอคนที่ใช่? โพสต์งาน" : `โพสต์หาฟรีแลนซ์ “${q}”`} body="บอกว่าอยากได้อะไร ให้ฟรีแลนซ์เสนอราคาเข้ามาให้เลือก" />
         )}
-        {kmutt ? <FallbackLink href={`/request/new?category=buy&title=${enc}`} emoji="🛒" title={`ฝากซื้อ “${q}”`} body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน" /> : null}
+        {canErrand ? <FallbackLink href={`/request/new?category=buy&title=${enc}`} emoji="🛒" title={`ฝากซื้อ “${q}”`} body="ให้เพื่อนในมอที่ว่างซื้อมาส่ง · ตั้งค่าหิ้วเอง คนแรกที่กดรับได้งาน" /> : null}
       </div>
     ) : null;
 
@@ -112,7 +111,7 @@ export function SearchScreen() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={outsider ? "ค้นหาฟรีแลนซ์ ตลาด กิจกรรม" : "ค้นหางาน ฟรีแลนซ์ ร้านค้า"}
+            placeholder="ค้นหางาน ฟรีแลนซ์ ร้านค้า"
             className="rounded-full pl-12"
           />
         </label>
