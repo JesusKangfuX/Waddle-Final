@@ -90,8 +90,9 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ fn: st
   const { args } = body;
 
   if (spec.resetKey) {
-    const expected = process.env.DEMO_RESET_KEY;
-    const given = typeof args.p_reset_key === "string" ? args.p_reset_key : "";
+    // ตัดช่องว่าง/ขึ้นบรรทัดหน้า-หลังทั้งสองฝั่ง — ช่อง Value ใน Vercel พิมพ์ได้หลายบรรทัด กด Enter แล้วติด "\n" มาโดยไม่เห็น
+    const expected = process.env.DEMO_RESET_KEY?.trim();
+    const given = typeof args.p_reset_key === "string" ? args.p_reset_key.trim() : "";
     delete args.p_reset_key; // ฟังก์ชันในฐานไม่มีพารามิเตอร์นี้
     if (!expected) return reply(403, { error: "ปิดปุ่มรีเซ็ตบนเว็บนี้อยู่ — ทีมรีเซ็ตได้จาก Supabase (select demo_reset();)" });
     if (!sameSecret(given, expected)) return reply(403, { error: "รหัสรีเซ็ตไม่ถูกต้อง" });

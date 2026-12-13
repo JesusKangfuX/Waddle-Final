@@ -58,7 +58,8 @@ export async function POST(request: NextRequest) {
   }
   if (!isPersona(persona)) return reply(400, { error: "เลือกบัญชีตัวอย่างไม่ถูกต้อง" });
   if (persona === "admin") {
-    const expected = process.env.DEMO_RESET_KEY;
+    // ตัดช่องว่าง/ขึ้นบรรทัดหน้า-หลัง (ค่าใน Vercel อาจติด "\n" จากการกด Enter ในช่อง Value)
+    const expected = process.env.DEMO_RESET_KEY?.trim();
     if (!expected) return reply(403, { error: "ปิดการเข้าบัญชีแอดมินตัวอย่างบนเว็บนี้อยู่" });
     if (!sameSecret(key, expected)) return reply(403, { error: "รหัสของทีมไม่ถูกต้อง" });
   }
