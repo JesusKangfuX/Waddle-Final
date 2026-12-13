@@ -71,12 +71,13 @@ export function PickupPointsScreen() {
             const c = PICKUP_COORDS[p.id];
             const d = distOf(p);
             return (
-              <li key={p.id}>
+              // P-14: ลิงก์ "นำทาง" อยู่ในการ์ดเดียวกับจุดนัดรับ (เดิมลอยอยู่ใต้การ์ด) และสูงพอให้นิ้วกดง่าย
+              <li key={p.id} className={cn("overflow-hidden rounded-xl border", on ? "border-orange-500 bg-orange-50 shadow-pop-sm" : "border-line bg-white")}>
                 <button
                   type="button"
                   aria-pressed={on}
                   onClick={() => void pick(p)}
-                  className={cn("flex min-h-16 w-full items-center gap-3 rounded-xl border px-4 py-2 text-left", on ? "border-orange-500 bg-orange-50 shadow-pop-sm" : "border-line bg-white")}
+                  className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left"
                 >
                   <span className={cn("grid size-9 shrink-0 place-items-center rounded-full border border-line font-bold", on ? "bg-orange-500 text-white" : "bg-white")}>{i + 1}</span>
                   <span className="min-w-0 flex-1">
@@ -97,7 +98,7 @@ export function PickupPointsScreen() {
                     href={`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}&travelmode=walking`}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-12 mt-1 inline-flex items-center gap-1 text-sm font-semibold text-orange-700"
+                    className="-mt-1 mb-1.5 ml-16 inline-flex min-h-10 items-center gap-1 rounded-full pr-2 text-sm font-semibold text-orange-700 outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50"
                   >
                     <Navigation className="size-3.5" aria-hidden /> นำทาง{c.approx ? " (ตำแหน่งโดยประมาณ)" : ""}
                   </a>

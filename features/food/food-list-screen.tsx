@@ -53,6 +53,8 @@ export function FoodListScreen() {
 
   return (
     <>
+      {/* P-17: หัวข้อหลักของหน้า (หัวหน้าเป็นที่อยู่จัดส่ง ไม่มีชื่อหน้า) */}
+      <h1 className="sr-only">สั่งอาหารในมอ</h1>
       <header className="sticky top-0 z-30 flex items-center gap-1 bg-cream/95 px-2 py-2 backdrop-blur">
         <button
           type="button"

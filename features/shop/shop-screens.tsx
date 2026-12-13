@@ -169,13 +169,15 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
   const update = useMutation(data.updateShop);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [ofilter, setOfilter] = useState<OrderFilter>("all");
+  // P-09: หน้า /shop/orders (เมนูล่าง "ออเดอร์") ใช้หัวข้อของตัวเอง ไม่ซ้ำกับ "ร้านของฉัน"
+  const pageTitle = initialTab === "orders" ? "ออเดอร์ร้าน" : "ร้านของฉัน";
 
   if (loading && shop === undefined) return <PageSkeleton />;
   if (!shop) {
     const listed = myItems?.length ?? 0;
     return (
       <>
-        <TopBar title="ร้านของฉัน" backHref="/profile" />
+        <TopBar title={pageTitle} backHref="/profile" />
         <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
           <Goose state="market" size={130} decorative />
           <p className="text-lg font-semibold">ยังไม่ได้เปิดร้านค้า</p>
@@ -207,7 +209,7 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
 
   return (
     <>
-      <TopBar title="ร้านของฉัน" backHref="/profile" />
+      <TopBar title={pageTitle} backHref="/profile" />
       <div className="flex flex-col gap-4 px-4 pb-10 pt-1">
         <Card className="flex flex-col gap-3 p-4">
           <div className="flex items-center gap-3">

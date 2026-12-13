@@ -607,6 +607,8 @@ export function ChatThreadScreen() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {/* P-17: หัวข้อหลักของหน้าแชทรายห้อง */}
+      <h1 className="sr-only">{`แชทกับ ${name}`}</h1>
       <header className="sticky top-0 z-30 flex min-h-16 items-center gap-0.5 border-b border-line bg-cream/95 px-1.5 py-2 backdrop-blur supports-[backdrop-filter]:bg-cream/85">
         <IconButton aria-label="ย้อนกลับ" icon={<ChevronLeft className="size-6" strokeWidth={2.2} />} onClick={() => goBack(router, "/chat")} />
         <HeaderTarget group={Boolean(thread.group)} href={other ? `/users/${other.id}` : "/chat"} label={thread.group ? `ดูสมาชิกในห้อง ${name}` : `ดูโปรไฟล์ ${name}`} onGroup={() => setMembersOpen(true)}>

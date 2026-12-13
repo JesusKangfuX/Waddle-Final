@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useId } from "react";
 import { Store, User } from "lucide-react";
 import type { MarketItem, UserSummary } from "@/lib/data/types";
 import { baht } from "@/lib/format";
@@ -31,7 +32,7 @@ function SellerLink({ item, seller, className, children }: { item: MarketItem; s
         e.stopPropagation();
         router.push(`/users/${item.sellerId}`);
       }}
-      className={cn("relative z-[1] min-w-0 max-w-full self-start rounded-md text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-orange-500/50", className)}
+      className={cn("relative z-[1] min-w-0 max-w-full self-start rounded-md text-left outline-none after:absolute after:-inset-y-2 after:-inset-x-1 after:content-[''] hover:underline focus-visible:ring-2 focus-visible:ring-orange-500/50", className)}
     >
       {children}
     </button>
@@ -49,20 +50,24 @@ function StatusTag({ item }: { item: MarketItem }) {
  */
 /** ไอคอนไฟไล่สี (ขายแล้ว) */
 function FireIcon() {
+  // P-17: id ของ gradient ไม่ซ้ำกันต่อไอคอน (เดิมทุกใบใช้ "fire-out" / "fire-in" ซ้ำทั้งหน้า)
+  const uid = useId().replace(/:/g, "");
+  const out = `fire-out-${uid}`;
+  const inner = `fire-in-${uid}`;
   return (
     <svg viewBox="0 0 24 24" className="size-4 drop-shadow-[0_1px_2px_rgb(234_88_12/0.35)]" aria-hidden>
       <defs>
-        <linearGradient id="fire-out" x1="12" y1="2" x2="12" y2="23" gradientUnits="userSpaceOnUse">
+        <linearGradient id={out} x1="12" y1="2" x2="12" y2="23" gradientUnits="userSpaceOnUse">
           <stop stopColor="#FF9A1F" />
           <stop offset="1" stopColor="#E5322D" />
         </linearGradient>
-        <linearGradient id="fire-in" x1="12" y1="11" x2="12" y2="22" gradientUnits="userSpaceOnUse">
+        <linearGradient id={inner} x1="12" y1="11" x2="12" y2="22" gradientUnits="userSpaceOnUse">
           <stop stopColor="#FFE066" />
           <stop offset="1" stopColor="#FFA928" />
         </linearGradient>
       </defs>
-      <path d="M12.6 2.2c.5 3-1 4.7-2.6 6.4C8.3 10.4 6 12.4 6 15.8 6 19.5 8.7 22 12 22s6-2.5 6-6.2c0-2.3-1-4-2.2-5.4-.2 1.2-.8 2-1.7 2.4.6-3.4-.1-7.9-1.5-10.6Z" fill="url(#fire-out)" />
-      <path d="M12 22c-2 0-3.5-1.5-3.5-3.5 0-2 1.5-3 2.6-4.4.4-.5.7-1.1.8-1.8 1.7 1.3 3.6 3.3 3.6 6.2 0 2-1.5 3.5-3.5 3.5Z" fill="url(#fire-in)" />
+      <path d="M12.6 2.2c.5 3-1 4.7-2.6 6.4C8.3 10.4 6 12.4 6 15.8 6 19.5 8.7 22 12 22s6-2.5 6-6.2c0-2.3-1-4-2.2-5.4-.2 1.2-.8 2-1.7 2.4.6-3.4-.1-7.9-1.5-10.6Z" fill={`url(#${out})`} />
+      <path d="M12 22c-2 0-3.5-1.5-3.5-3.5 0-2 1.5-3 2.6-4.4.4-.5.7-1.1.8-1.8 1.7 1.3 3.6 3.3 3.6 6.2 0 2-1.5 3.5-3.5 3.5Z" fill={`url(#${inner})`} />
     </svg>
   );
 }

@@ -31,6 +31,8 @@ import { FavoriteButton } from "@/features/food/favorite-button";
 
 function OptionGroup({ group, selected, onToggle, error }: { group: MenuOptionGroup; selected: string[]; onToggle: (optionId: string) => void; error?: boolean }) {
   const single = group.max === 1;
+  // P-11: ทุกตัวเลือกราคาเท่ากัน (เช่น ระดับความเผ็ด) → ไม่ต้องเขียน "ราคาปกติ" ซ้ำทุกแถว
+  const anyPriced = group.options.some((o) => o.price);
   return (
     <fieldset className="flex flex-col gap-2" aria-describedby={error ? `${group.id}-err` : undefined}>
       <legend className="mb-2 flex w-full items-center justify-between gap-2">
@@ -54,7 +56,7 @@ function OptionGroup({ group, selected, onToggle, error }: { group: MenuOptionGr
               {on ? single ? <span className="size-2.5 rounded-full bg-ink" /> : <Check className="size-4" strokeWidth={3.5} /> : null}
             </span>
             <span className="flex-1 font-medium text-ink">{o.name}</span>
-            <span className="text-sm text-ink-muted">{o.price ? `+${baht(o.price)}` : group.required ? "ราคาปกติ" : "ไม่คิดเพิ่ม"}</span>
+            {anyPriced ? <span className="text-sm text-ink-muted">{o.price ? `+${baht(o.price)}` : group.required ? "ราคาปกติ" : "ไม่คิดเพิ่ม"}</span> : null}
           </button>
         );
       })}

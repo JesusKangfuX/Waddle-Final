@@ -41,6 +41,7 @@ select pg_temp.ok((select bool_and(t.paid_with = 'credit' and c.amount = -(t.tot
 select pg_temp.ok((select amount = 250 - (select sum(amount) from credit_entries where id like 'cr-seed-t-%') from credit_entries where id = 'cr-seed'), 'seed top-up covers payments');
 select pg_temp.ok((select count(*) = 0 from credit_entries c join tasks t on t.id = c.task_id
                    where c.id like 'cr-seed-t-%' and t.status in ('cancelled', 'expired', 'open', 'awaiting_payment')), 'no payment rows for unpaid tasks');
+select pg_temp.ok((select at < (select min(at) from credit_entries where id like 'cr-seed-t-%') from credit_entries where id = 'cr-seed'), 'top-up before payments');
 select public.demo_reset();
 select pg_temp.ok(_credit_balance(:FAH) = 250 and (select count(*) from credit_entries where id like 'cr-seed-t-%') > 0, 'reset again keeps 250');
 

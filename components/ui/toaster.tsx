@@ -15,7 +15,7 @@ const TONE = {
 export function Toaster() {
   const toasts = useToasts();
   return (
-    <div aria-live="polite" role="status" className="frame-fixed pointer-events-none fixed top-3 z-[60] flex flex-col items-center gap-2 px-4">
+    <div aria-live="polite" role="status" className="frame-fixed pointer-events-none fixed top-[calc(env(safe-area-inset-top)+4rem)] z-[60] flex flex-col items-center gap-2 px-4">
       {toasts.map((t) => {
         const Icon = ICON[t.tone];
         return (

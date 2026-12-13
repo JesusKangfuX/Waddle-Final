@@ -12,7 +12,7 @@ type Slide = { id: string; kicker: string; title: string; body: string; href: st
 const SLIDES: Slide[] = [
   {
     id: "food",
-    kicker: "Food Service",
+    kicker: "ส่งถึงจุดนัดรับ", // P-12: เดิม "Food Service" (อังกฤษปนในโหมดไทย)
     title: "สั่งอาหารในมอ\nบริการส่งอาหาร",
     body: "หอหญิง · หอชาย · KFC · อื่น ๆ",
     href: "/food",

@@ -89,7 +89,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 78;
+export const DB_VERSION = 79;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -1426,7 +1426,8 @@ export function createSeed(now: number = Date.now()): DB {
   const seededSpent = -seededPayments.reduce((n, e) => n + e.amount, 0);
   const creditLog: CreditEntry[] = [
     ...seededPayments,
-    { id: "cr-seed", label: "เติมเงินครั้งแรก (ตัวอย่าง)", amount: 250 + seededSpent, at: ago(60 * 48), bank: "K PLUS" },
+    // เติมเงินต้องมาก่อนรายการจ่ายทุกอัน (ไม่ให้ดูเหมือนจ่ายตอนกระเป๋าว่าง)
+    { id: "cr-seed", label: "เติมเงินครั้งแรก (ตัวอย่าง)", amount: 250 + seededSpent, at: new Date(Math.min(Date.parse(ago(60 * 48)), ...seededPayments.map((e) => Date.parse(e.at) - 60 * 60_000))).toISOString(), bank: "K PLUS" },
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   return {

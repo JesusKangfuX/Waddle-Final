@@ -53,6 +53,8 @@ export function HomeScreen() {
 
   return (
     <div className="flex flex-col gap-5 pb-6">
+      {/* P-17: หัวข้อหลักของหน้าสำหรับโปรแกรมอ่านหน้าจอ (หน้าแรกไม่มีแถบชื่อหน้า) */}
+      <h1 className="sr-only">Waddle หน้าแรก</h1>
       <header className="-mb-1.5 flex items-center gap-2.5 px-4 pt-4">
         <Link href="/" aria-label="Waddle หน้าแรก" className="shrink-0 rounded-full lg:hidden outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
           <WaddleMark className="size-11" />

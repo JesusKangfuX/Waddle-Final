@@ -224,8 +224,9 @@ function FreelanceHub() {
             <img src="/promo/freelance.webp" alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-cover" />
             <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/60 to-ink/10" />
             <span className="relative z-10 flex w-[82%] flex-col items-start justify-center gap-2">
-              <span className="rounded-full bg-[rgb(255_255_255/0.2)] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm">Freelance · KMUTT</span>
-              <span className="text-[21px] font-bold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,.45)]">{"จ้างนักศึกษา มจธ. ทำงานให้คุณ"}</span>
+              <span className="rounded-full bg-[rgb(255_255_255/0.2)] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white backdrop-blur-sm">ฟรีแลนซ์ · มจธ.</span>
+              {/* P-12: text-balance กันคำว่า "คุณ" ตกบรรทัดเดียวโดด ๆ */}
+              <span className="text-balance text-[21px] font-bold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,.45)]">{"จ้างนักศึกษา มจธ. ทำงานให้คุณ"}</span>
               <span className="text-[13px] leading-snug text-[rgb(255_255_255/0.85)]">ดีไซน์ · โค้ด · ถ่ายรูป · เรียนพิเศษ</span>
               <span className="mt-1 flex flex-wrap gap-2">
                 <Link
@@ -541,7 +542,7 @@ function GigGallery({ gig }: { gig: Gig }) {
               aria-selected={i === at}
               aria-label={`ดูภาพ ${i + 1}`}
               onClick={() => scroller.current && glideTo(scroller.current, (i + off) * scroller.current.clientWidth)}
-              className="grid h-5 place-items-center px-0.5"
+              className="relative grid h-5 min-w-5 place-items-center px-0.5 after:absolute after:-inset-y-3 after:inset-x-0 after:content-['']"
             >
               <span className={cn("block h-1.5 rounded-full transition-all", i === at ? "w-5 bg-orange-500" : "w-1.5 bg-ink/20")} />
             </button>
@@ -941,7 +942,7 @@ export function GigScreen() {
               </Badge>
             ) : null}
           </div>
-          <h1 className="text-2xl font-semibold leading-snug text-ink">{gig.title}</h1>
+          <h2 className="text-2xl font-semibold leading-snug text-ink">{gig.title}</h2>
           <p className="text-ink-soft">{gig.summary}</p>
           <GigTags tags={gig.tags} />
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">

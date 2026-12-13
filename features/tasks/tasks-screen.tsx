@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ChevronDown, PencilLine, RotateCcw, Trash2, X } from "lucide-react";
 import { data, useMutation, useQuery, type Task } from "@/lib/data";
 import { baht } from "@/lib/format";
@@ -29,25 +29,30 @@ import { releasedMilestones } from "@/lib/money";
 
 const isFreelance = (t: Task) => t.kind === "freelance";
 
-/** แถบแยกหมวดย่อย (กำลังดำเนินการ / ประวัติ) — แบบปุ่มกลุ่มในพื้นครีม พร้อมจำนวน */
-export function PartTabs<K extends string>({ label, parts, value, onChange }: { label: string; parts: { key: K; label: string; n: number }[]; value: K; onChange: (k: K) => void }) {
+/**
+ * แถบแยกหมวดย่อย (กำลังดำเนินการ / ประวัติ) — แบบปุ่มกลุ่มในพื้นครีม พร้อมจำนวน
+ * groupStart = เริ่มกลุ่มใหม่ (มีเส้นคั่นข้างหน้า) — P-15: แยก "งาน" กับ "ประกาศ" (โพสต์/ขอยืม ไม่นับใน "งานทั้งหมด")
+ */
+export function PartTabs<K extends string>({ label, parts, value, onChange }: { label: string; parts: { key: K; label: string; n: number; groupStart?: boolean }[]; value: K; onChange: (k: K) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="-mt-2 grid gap-1 rounded-full bg-cream-deep p-1" style={{ gridTemplateColumns: `repeat(${parts.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={label} className="-mt-2 flex gap-1 rounded-full bg-cream-deep p-1">
       {parts.map((x) => (
-        <button
-          key={x.key}
-          type="button"
-          role="radio"
-          aria-checked={value === x.key}
-          onClick={() => onChange(x.key)}
-          className={cn(
-            "press flex h-9 items-center justify-center gap-1 rounded-full px-1 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
-            value === x.key ? "bg-white text-ink shadow-pop-sm" : "text-ink-muted",
-          )}
-        >
-          <span className="truncate">{x.label}</span>
-          {x.n ? <span className="shrink-0 text-ink-muted">{x.n}</span> : null}
-        </button>
+        <Fragment key={x.key}>
+          {x.groupStart ? <span aria-hidden className="my-2 w-px shrink-0 bg-ink/15" /> : null}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={value === x.key}
+            onClick={() => onChange(x.key)}
+            className={cn(
+              "press flex h-9 min-w-0 flex-auto items-center justify-center gap-1 rounded-full px-1.5 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+              value === x.key ? "bg-white text-ink shadow-pop-sm" : "text-ink-muted",
+            )}
+          >
+            <span className="truncate">{x.label}</span>
+            {x.n ? <span className="shrink-0 text-ink-muted">{x.n}</span> : null}
+          </button>
+        </Fragment>
       ))}
     </div>
   );
@@ -131,10 +136,11 @@ export function TasksScreen() {
   const running = active.filter((t) => t.status !== "open");
   const waiting = active.filter((t) => t.status === "open");
   const parts = [
-    { key: "all" as const, label: "ทั้งหมด", n: active.length },
-    { key: "running" as const, label: "รับแล้ว", n: running.length },
+    { key: "all" as const, label: "งานทั้งหมด", n: active.length },
+    { key: "running" as const, label: "มีคนรับ", n: running.length },
     { key: "waiting" as const, label: "รอคนรับ", n: waiting.length },
-    { key: "posts" as const, label: "โพสต์", n: openPosts },
+    // ประกาศที่ยังไม่เป็นงาน — กลุ่มแยก ไม่นับใน "งานทั้งหมด" (P-15)
+    { key: "posts" as const, label: "โพสต์", n: openPosts, groupStart: true },
     { key: "borrow" as const, label: "ขอยืม", n: openReqs },
   ];
   // ค่าเริ่มต้น: กำลังเดิน ถ้าว่างเลือกหมวดแรกที่มีของ

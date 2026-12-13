@@ -18,7 +18,7 @@ const THEMES: Record<Poster["theme"], { bg: string; blob: string; accent: string
 };
 
 /** โปสเตอร์ภาพนิ่งแบบมินิมอล: พื้นไล่สีอ่อน ข้อความซ้าย ภาพขวา (ใส่รูปจริงแทนได้ด้วย poster.image) */
-function PosterSlide({ poster, index, total, rule, clone = false }: { poster: Poster; index: number; total: number; rule?: string; clone?: boolean }) {
+function PosterSlide({ poster, index, total, rule, clone = false, dim = false }: { poster: Poster; index: number; total: number; rule?: string; clone?: boolean; dim?: boolean }) {
   const t = THEMES[poster.theme];
   return (
     <article
@@ -26,7 +26,7 @@ function PosterSlide({ poster, index, total, rule, clone = false }: { poster: Po
       inert={clone || undefined}
       aria-roledescription="สไลด์"
       aria-label={`โปสเตอร์ ${index + 1} จาก ${total}: ${poster.title.replace("\n", " ")}`}
-      className={cn("relative h-[188px] w-[88%] shrink-0 snap-center overflow-hidden rounded-[26px]", t.bg)}
+      className={cn("relative h-[188px] w-[88%] shrink-0 snap-center overflow-hidden rounded-[26px] transition-opacity duration-300", t.bg, dim && "opacity-50")}
     >
       {poster.image ? (
         // eslint-disable-next-line @next/next/no-img-element -- รูปโปสเตอร์ที่ทีมใส่เอง (public/posters)
@@ -38,7 +38,8 @@ function PosterSlide({ poster, index, total, rule, clone = false }: { poster: Po
           <CategoryArt kind={poster.art[1]} className="absolute right-[116px] top-4 size-9 -rotate-12 opacity-90" />
         </>
       )}
-      <div className={cn("relative flex h-full w-[62%] flex-col items-start justify-center gap-1 pl-5", poster.image && "justify-end pb-4")}>
+      {/* P-13: แผ่นข้าง ๆ ที่โผล่ตรงขอบ ซ่อนตัวหนังสือ (เดิมเห็นตัวหนังสือถูกตัดครึ่ง) */}
+      <div className={cn("relative flex h-full w-[62%] flex-col items-start justify-center gap-1 pl-5 transition-opacity duration-300", poster.image && "justify-end pb-4", dim && "opacity-0")}>
         <div className={cn("flex flex-col items-start gap-1", poster.image && "sr-only")}>
           <span className={cn("text-xs font-semibold", t.accent)}>{poster.kicker}</span>
           <h3 className="whitespace-pre-line text-xl font-semibold leading-snug text-ink">{poster.title}</h3>
@@ -171,7 +172,7 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
         className="no-scrollbar relative flex snap-x snap-mandatory gap-3 overflow-x-auto px-[6%] pb-1"
       >
         {slides.map((s, k) => (
-          <PosterSlide key={s.clone ? `clone-${k}` : s.p.id} poster={s.p} index={s.real} total={n} rule={s.real === 0 ? rule : undefined} clone={s.clone} />
+          <PosterSlide key={s.clone ? `clone-${k}` : s.p.id} poster={s.p} index={s.real} total={n} rule={s.real === 0 ? rule : undefined} clone={s.clone} dim={loop && s.real !== active} />
         ))}
       </div>
       <div className="flex items-center justify-center gap-1">
@@ -185,7 +186,7 @@ export function PosterCarousel({ posters, rule }: { posters: Poster[]; rule?: st
             }}
             aria-label={`ไปโปสเตอร์ที่ ${i + 1}`}
             aria-current={i === active ? "true" : undefined}
-            className="grid h-6 min-w-5 place-items-center outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            className="relative grid h-6 min-w-6 place-items-center outline-none after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-orange-500"
           >
             <span className={cn("block h-1.5 rounded-full transition-all duration-300", i === active ? "w-5 bg-orange-500" : "w-1.5 bg-ink/20")} />
           </button>

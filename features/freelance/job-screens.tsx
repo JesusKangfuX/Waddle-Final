@@ -431,7 +431,7 @@ export function JobPostScreen() {
               {`${whenAgo("ผู้จ้างแก้ไขโพสต์เมื่อ", post.editedAt)} · อ่านรายละเอียดล่าสุดก่อนรับงาน ข้อเสนอที่ส่งก่อนแก้ถูกปิดแล้ว`}
             </p>
           ) : null}
-          <h1 className="text-2xl font-semibold leading-snug text-ink">{post.title}</h1>
+          <h2 className="text-2xl font-semibold leading-snug text-ink">{post.title}</h2>
           {post.answers?.length ? (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-white px-1 text-sm">
               {post.answers.map((x) => (

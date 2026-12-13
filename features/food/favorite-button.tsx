@@ -37,7 +37,8 @@ export function FavoriteButton({
         toast(now ? "เก็บไว้ในที่ชื่นชอบแล้ว" : "เอาออกจากที่ชื่นชอบแล้ว", "success");
       }}
       className={cn(
-        "press grid size-8 shrink-0 place-items-center rounded-full bg-white/95 text-ink shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30",
+        // P-14: พื้นที่กดใหญ่กว่าวงกลมที่เห็น (ปุ่มเล็ก 28–32px บนการ์ด) — after: ขยายออกรอบละ 8px
+        "press relative grid size-8 shrink-0 place-items-center rounded-full bg-white/95 text-ink shadow-soft outline-none after:absolute after:-inset-2 after:rounded-full after:content-[''] focus-visible:ring-4 focus-visible:ring-orange-500/30",
         className,
       )}
     >

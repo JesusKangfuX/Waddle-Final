@@ -274,7 +274,7 @@ export function StoreScreen() {
                         </span>
                       )}
                       <span className={cn("absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-[11px] font-bold shadow-soft", i === 0 ? "bg-red-600 text-white" : "bg-sun-300 text-ink")}>
-                        {i === 0 ? "อันดับ 1" : `#${i + 1}`}
+                        {`อันดับ ${i + 1}`}
                       </span>
                     </span>
                     <span className="mt-2 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-ink">{m.name}</span>

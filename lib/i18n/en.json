@@ -7532,7 +7532,14 @@
     "ขายของในตลาดนักศึกษาเป็นงานของผู้ให้บริการ · สลับเป็นโหมดรับงานแล้วลงขายต่อได้เลย": "Selling in the student market is a provider task · Switch to runner mode and continue your listing",
     "ไม่ใช่บริการของคุณ": "This isn't your service",
     "แก้ไขได้เฉพาะบริการที่คุณเปิดเอง · ดูบริการนี้ในหน้าฟรีแลนซ์ได้": "You can only edit services you created · View this service on the freelance page",
-    "ดูหน้าบริการ": "View service page"
+    "ดูหน้าบริการ": "View service page",
+    "ไม่พบหน้านี้": "Page not found",
+    "ฟรีแลนซ์ · มจธ.": "Freelance · KMUTT",
+    "ส่งถึงจุดนัดรับ": "Delivered to your pickup point",
+    "รปภ. มจธ. (บางมด)": "KMUTT Security (Bang Mod)",
+    "หน่วยบริการสุขภาพ มจธ.": "KMUTT Health Care Unit",
+    "งานทั้งหมด": "All jobs",
+    "มีคนรับ": "Accepted"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8680,6 +8687,7 @@
     "ยกเลิกคำชวน {0}": "Cancel invite for {0}",
     "{0} ตอบรับคำชวนเป็นผู้ช่วยร้าน {1}": "{0} accepted the invite to help at {1}",
     "ชวนคุณเป็นผู้ช่วยร้าน {0}": "Invited you to help at {0}",
-    " · ระบบคืนส่วนที่ยังไม่โอน ฿{0}{1} ให้{2}": " · the unreleased ฿{0}{1} was refunded to the {2}"
+    " · ระบบคืนส่วนที่ยังไม่โอน ฿{0}{1} ให้{2}": " · the unreleased ฿{0}{1} was refunded to the {2}",
+    "อันดับ {0}": "No. {0}"
   }
 }

@@ -182,7 +182,9 @@ function ActivityCard({
             <span translate="no">{a.title}</span>
           </Link>
           <p className="flex items-center gap-1 text-xs text-ink-muted">
-            <Clock className="size-3.5 shrink-0" aria-hidden /> {clock(a.startAt)}
+            <Clock className="size-3.5 shrink-0" aria-hidden />
+            {/* P-08: เวลาไม่ตัดบรรทัด ("09:00" / "น." แยกบรรทัดเมื่อชื่อสถานที่ยาว) */}
+            <span className="shrink-0 whitespace-nowrap">{clock(a.startAt)}</span>
             <span aria-hidden>·</span>
             <MapPin className="size-3.5 shrink-0" aria-hidden />{" "}
             <span className="truncate" translate="no">
