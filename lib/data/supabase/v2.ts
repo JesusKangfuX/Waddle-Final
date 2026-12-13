@@ -8,7 +8,7 @@ import type { MenuItem, PickupPoint } from "@/lib/data/types";
 import { rpc } from "@/lib/data/supabase/rpc";
 import { emitChange } from "@/lib/data/supabase/bus";
 import { currentUserId, requireUserId, resetUserCache, sb } from "@/lib/data/supabase/session";
-import { mapMenuItem, mapPickupPoint, type MenuItemRow, type PickupPointRow } from "@/lib/data/supabase/market-mappers";
+import { mapMenuItem, mapPickupPoint, mapStore, type MenuItemRow, type PickupPointRow, type StoreRow } from "@/lib/data/supabase/market-mappers";
 import { KMUTT_STUDENT_EMAIL } from "@/lib/identity";
 
 type V2Keys =
@@ -26,6 +26,8 @@ type V2Keys =
   | "addShopStaff"
   | "removeShopStaff"
   | "leaveShopStaff"
+  | "listMyShopInvites"
+  | "respondShopInvite"
   | "seedShopDemo"
   | "remindShopCustomer"
   | "getFavoriteStoreIds"
@@ -106,6 +108,15 @@ export const v2Part = {
   },
   async leaveShopStaff() {
     await rpc("leave_shop_staff", {});
+  },
+  async listMyShopInvites() {
+    const uid = await currentUserId();
+    if (!uid) return [];
+    const { data } = await sb().from("stores").select("*").contains("invited_ids", [uid]);
+    return ((data ?? []) as StoreRow[]).map(mapStore);
+  },
+  async respondShopInvite(storeId, accept) {
+    await rpc("respond_shop_invite", { p_store: storeId, p_accept: accept });
   },
   async seedShopDemo() {
     return (await rpc<number>("seed_shop_demo")) ?? 0;

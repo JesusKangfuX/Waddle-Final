@@ -3,7 +3,7 @@
 // ใช้: node scripts/access-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-access)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart, isNoise, slow, settleWait } from "./flow-start.mjs";
+import { freshStart, isNoise, skipIntro, slow, settleWait } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-access";
@@ -52,6 +52,7 @@ await page.getByRole("button", { name: "กรอกและเข้าสู�
 await page.waitForURL(/\/onboarding/, { timeout: 10000 });
 await wait(600);
 await shot("onboarding");
+await skipIntro(page);
 await page.getByRole("button", { name: /เริ่มใช้งาน|ไว้ทีหลัง/ }).click();
 await page.waitForURL(`${base}/`, { timeout: 10000 });
 await wait(700);

@@ -219,6 +219,8 @@ select pg_temp.patch('public.checkout_cart(uuid,text,integer,text)',
 select pg_temp.patch('public.submit_profile_review(uuid,uuid,integer,text,text[])',
   $o$  if p_rating is null or p_rating not between 1 and 5 then raise exception 'เลือกดาว 1–5 ดวง'; end if;$o$,
   $n$  if not exists (select 1 from tasks t where (t.requester_id = p_actor and t.ant_id = p_user) or (t.requester_id = p_user and t.ant_id = p_actor))
+     -- B-64: ซื้อของตลาดแล้วคนอื่นไปรับให้ → ยังรีวิวผู้ขายได้
+     and not exists (select 1 from tasks t join listings l on l.id = t.listing_id where t.requester_id = p_actor and l.seller_id = p_user)
      and not exists (select 1 from chat_threads th
                      join thread_members a on a.thread_id = th.id and a.user_id = p_actor
                      join thread_members b on b.thread_id = th.id and b.user_id = p_user
@@ -653,3 +655,91 @@ order by m.thread_id, m.at desc, m.id desc;
 revoke all on public.thread_last_sender_view from anon, authenticated;
 grant select on public.thread_last_sender_view to authenticated;
 grant all on public.thread_last_sender_view to service_role;
+
+/* ================================================================== */
+/* B-99 (ต่อ) · ชวนผู้ช่วยร้าน = ส่งคำชวน (invited_ids) → อีกฝ่ายกดตอบรับ/ปฏิเสธเอง                       */
+/* (เดิมใส่ชื่อเข้า staff_ids ทันทีโดยไม่ถาม) · เป็นผู้ช่วยได้ทีละร้าน · มีร้านของตัวเองแล้วรับไม่ได้        */
+/* สร้าง set_shop_staff ใหม่ทั้งตัว (แทน patch B-99 ข้างบน)                                              */
+/* ================================================================== */
+alter table public.stores add column if not exists invited_ids uuid[] not null default '{}';
+
+create or replace function public.set_shop_staff(p_actor uuid, p_user uuid, p_add boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare s stores;
+begin
+  perform _require(p_actor);
+  select * into s from stores where owner_id = p_actor for update;
+  if not found then raise exception 'เฉพาะเจ้าของร้าน (Host) เท่านั้น'; end if;
+  if p_add then
+    if p_user = p_actor then raise exception 'คุณเป็นเจ้าของร้านอยู่แล้ว'; end if;
+    if not exists (select 1 from accounts where user_id = p_user and type = 'kmutt') then raise exception 'ชวนได้เฉพาะคน มจธ.'; end if;
+    if p_user = any(s.staff_ids) then raise exception 'คนนี้เป็นผู้ช่วยร้านอยู่แล้ว'; end if;
+    if p_user = any(s.invited_ids) then raise exception 'ส่งคำชวนไปแล้ว รออีกฝ่ายตอบรับ'; end if;
+    if cardinality(s.staff_ids) + cardinality(s.invited_ids) >= 5 then raise exception 'มีผู้ช่วยได้สูงสุด 5 คน (รวมคำชวนที่รอตอบรับ)'; end if;
+    if is_blocked_between(p_actor, p_user) then raise exception 'ชวนไม่ได้ — คุณหรืออีกฝ่ายบล็อกกันอยู่'; end if;
+    update stores set invited_ids = array_append(invited_ids, p_user) where id = s.id;
+    perform _notify(p_user, 'ชวนคุณเป็นผู้ช่วยร้าน ' || s.name,
+      _user_name(p_actor) || ' ชวนให้ช่วยดูออเดอร์ เตือนลูกค้า และตอบแชทของร้าน · ตอบรับหรือปฏิเสธได้ที่หน้ารายได้ (โหมดร้านค้า)', '/finance', 'system');
+  else
+    update stores set staff_ids = array_remove(staff_ids, p_user), invited_ids = array_remove(invited_ids, p_user) where id = s.id;
+  end if;
+end $$;
+
+create or replace function public.respond_shop_invite(p_actor uuid, p_store text, p_accept boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare s stores;
+begin
+  perform _require(p_actor);
+  select * into s from stores where id = p_store for update;
+  if not found or not (p_actor = any(s.invited_ids)) then raise exception 'ไม่พบคำชวนนี้ (อาจถูกยกเลิกแล้ว)'; end if;
+  update stores set invited_ids = array_remove(invited_ids, p_actor) where id = s.id;
+  if not coalesce(p_accept, false) then
+    perform _notify(s.owner_id, 'คำชวนผู้ช่วยร้านถูกปฏิเสธ', _user_name(p_actor) || ' ปฏิเสธคำชวนเป็นผู้ช่วยร้าน ' || s.name, '/finance', 'system');
+    return;
+  end if;
+  if exists (select 1 from stores where owner_id = p_actor) then raise exception 'คุณมีร้านของตัวเองอยู่แล้ว — เป็นผู้ช่วยร้านอื่นไม่ได้'; end if;
+  if exists (select 1 from stores where id <> s.id and p_actor = any(staff_ids)) then raise exception 'คุณเป็นผู้ช่วยร้านอื่นอยู่ — ออกจากร้านเดิมก่อน'; end if;
+  update stores set staff_ids = array_append(array_remove(staff_ids, p_actor), p_actor) where id = s.id;
+  perform _notify(s.owner_id, 'ผู้ช่วยร้านตอบรับแล้ว', _user_name(p_actor) || ' เป็นผู้ช่วยร้าน ' || s.name || ' แล้ว', '/finance', 'system');
+end $$;
+revoke all on function public.respond_shop_invite(uuid, text, boolean) from public, anon, authenticated;
+grant execute on function public.respond_shop_invite(uuid, text, boolean) to service_role;
+
+/* ================================================================== */
+/* B-64 · รูปปกบริการ "ออกแบบโลโก้ + นามบัตร" เป็นแจกันดอกไม้ (ผลงาน pf-10 ใช้รูปผิด) → เอารูปออก ใช้อีโมจิแทน */
+/* ================================================================== */
+update public.gigs set portfolio = (
+  select jsonb_agg(case when x->>'id' = 'pf-10' then x - 'photo' else x end order by n)
+  from jsonb_array_elements(portfolio) with ordinality as t(x, n))
+where id = 'g-logo' and portfolio::text like '%card-florist%';
+select pg_temp.patch('public.demo_reset()',
+  $o$, 'photo', to_jsonb('/freelance/card-florist.jpg'::text)$o$,
+  $n$ /* B-64: ไม่มีรูปนามบัตรจริง */$n$);
+
+/* ================================================================== */
+/* B-29 · ถอน "รายได้ร้าน" กับ "รายได้ไรเดอร์" ฐานจริงหักจากก้อนเดียวกัน → แยกยอดตามกฎเดียวกับหน้าการเงิน       */
+/* (features/provider/earnings.ts looksLikeShopOrder: งาน food ที่ค่าหิ้ว 0 ไม่ใช่ให้เสนอราคา และมี store_id = ยอดขายร้าน) */
+/* ================================================================== */
+select pg_temp.patch('public.withdraw_earnings(uuid,text,integer,text)',
+  $o$  select coalesce((select sum(amount) from wallet_entries where user_id = p_actor and kind = 'release'), 0)
+       - coalesce((select sum(amount) from payouts where user_id = p_actor), 0)
+    into v_avail;$o$,
+  $n$  select coalesce((select sum(w.amount) from wallet_entries w left join tasks t on t.id = w.task_id
+                    where w.user_id = p_actor and w.kind = 'release'
+                      and (coalesce(t.kind = 'food' and t.fee = 0 and not t.open_price and t.store_id is not null, false)) = (p_scope = 'shop')), 0)
+       - coalesce((select sum(amount) from payouts where user_id = p_actor and scope = p_scope), 0)
+    into v_avail;$n$);
+
+/* ================================================================== */
+/* B-100 · ฟรีแลนซ์แบ่งงวด + คูปอง ถูกยกเลิกหลังโอนงวดแรก:                                                */
+/*   ข้อความ "คืนเงินส่วนที่ยังไม่โอน" ใช้ยอดพักก่อนหักคูปอง (ขัดกับเงินที่คืนจริง) · คูปองไม่คืนทั้งที่ส่วนลดถูกหักกลับแล้ว */
+/* ================================================================== */
+select pg_temp.patch('public.runner_cancel_job(uuid,text,text)',
+  $o$then 'คืนเงินส่วนที่ยังไม่โอน ฿' || v_held || ' ให้คนฝาก$o$,
+  $n$then 'คืนเงินส่วนที่ยังไม่โอน ฿' || greatest(v_held - coalesce(t.coupon_amount, 0), 0)
+        || case when t.coupon_id is not null then ' (หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)' else '' end || ' ให้คนฝาก$n$);
+
+select pg_temp.patch('public._credit_refund_trg()',
+  $o$    if t.coupon_id is not null and new.amount >= t.total then$o$,
+  $n$    -- B-100: คืนบางส่วนก็หักส่วนลดกลับไปแล้ว (v_back) → คืนคูปองด้วย ไม่ให้คนฝากเสียคูปองฟรี ๆ
+    if t.coupon_id is not null then$n$);

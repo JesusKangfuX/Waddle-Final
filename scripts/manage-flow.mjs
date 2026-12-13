@@ -45,7 +45,7 @@ await wait(700);
 /* ---------- 1) งานของฉัน แยกย่อย ---------- */
 await go("/tasks");
 const parts = page.getByRole("radiogroup", { name: "ประเภทงานที่กำลังดำเนินการ" });
-check((await parts.getByRole("radio").count()) === 4, "งานของฉัน › กำลังดำเนินการ แยกย่อย: ทั้งหมด · กำลังเดิน · ฟรีแลนซ์ · ขอยืม");
+check((await parts.getByRole("radio").count()) === 5, "งานของฉัน › กำลังดำเนินการ แยกย่อย: ทั้งหมด · รับแล้ว · รอคนรับ · โพสต์ · ขอยืม");
 await parts.getByRole("radio", { name: /โพสต์/ }).click();
 await wait(300);
 check((await visible("ทำเว็บพอร์ตโฟลิโอ")) && !(await visible("ข้าวแกงป้าแดง")), "เลือก โพสต์ฟรีแลนซ์ → เห็นเฉพาะโพสต์หาฟรีแลนซ์");
@@ -96,21 +96,23 @@ check(!(await visible("ทำเว็บพอร์ตโฟลิโอ")) &&
 
 /* ---------- 3) หน้าติดตามงาน: ผู้รับงาน + ตำแหน่ง ---------- */
 await go("/tasks/t-1001");
-const runner = page.getByRole("region", { name: "ผู้รับงานนี้" });
+const runner = page.getByRole("region", { name: "คนรับงานนี้" });
 check(
   (await runner.getByText("ต้น", { exact: true }).count()) > 0 && (await runner.getByRole("button", { name: /แชทกับต้น/ }).count()) === 1 && (await runner.getByRole("list", { name: "ขั้นของงาน" }).count()) === 1,
   "มีคนรับงาน: การ์ดบอกว่าใคร อยู่ขั้นไหน แชทได้",
 );
-check(await page.getByRole("region", { name: /ตำแหน่งของ ต้น/ }).isVisible(), "กำลังมาส่ง: เห็นตำแหน่งคนรับงานทันที");
+// ตำแหน่งคนรับงานย้ายไปหน้า /tasks/:id/track (ปุ่ม "ดูตำแหน่งคนรับงาน")
+check((await runner.getByRole("button", { name: "ดูตำแหน่งคนรับงาน" }).count()) === 1, "กำลังมาส่ง: มีปุ่มดูตำแหน่งคนรับงาน");
 await shot("tracker-runner");
-await runner.getByRole("button", { name: "ซ่อนตำแหน่ง" }).click();
-await wait(300);
-check((await page.getByRole("region", { name: /ตำแหน่งของ ต้น/ }).count()) === 0, "กดซ่อนตำแหน่งได้");
+await runner.getByRole("button", { name: "ดูตำแหน่งคนรับงาน" }).click();
+await page.waitForURL(/\/tasks\/t-1001\/track/, { timeout: 8000 });
+check(true, "กดดูตำแหน่ง → หน้าติดตามตำแหน่ง");
+await go("/tasks/t-1001");
 await runner.getByRole("link", { name: /ต้น/ }).first().click();
 await page.waitForURL(new RegExp(`/users/${uid("u-ton")}`), { timeout: 8000 });
 check(true, "แตะการ์ดผู้รับงาน → ไปหน้าโปรไฟล์");
 await go("/tasks/t-1001");
-await page.getByRole("region", { name: "ผู้รับงานนี้" }).getByRole("button", { name: /แชทกับต้น/ }).click();
+await page.getByRole("region", { name: "คนรับงานนี้" }).getByRole("button", { name: /แชทกับต้น/ }).click();
 await page.waitForURL(/\/chat\//, { timeout: 8000 });
 check(true, "ปุ่มแชทพาไปห้องแชทกับคนรับงาน");
 

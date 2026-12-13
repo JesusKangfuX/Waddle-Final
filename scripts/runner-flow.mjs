@@ -48,16 +48,8 @@ check(await page.locator("#home-deliver-to").getByText("หน้าหอสม
 // 2) โพสต์งานส่งพัสดุ → รอคนรับ (ยังไม่ต้องจ่าย) + นับถอยหลัง
 await page.goto(`${base}/parcel?mode=send`, { waitUntil: "networkidle" });
 await page.locator("#pc-what").fill("ชีทเลกเชอร์ 2 ชุด");
-// ค่าหิ้ว (D-057): ค่าเริ่มต้น = ให้คนรับงานเสนอราคา ไม่ต้องกรอก · เลือกตั้งราคาเองได้ (งานรีบ)
-check(
-  (await page.getByRole("radio", { name: /ให้คนรับงานเสนอราคา/ }).getAttribute("aria-checked")) === "true" &&
-    (await page.locator("#pc-fee").count()) === 0 &&
-    (await page.getByRole("button", { name: /โพสต์งาน · รอคนเสนอราคา/ }).isVisible()),
-  "พัสดุ: ค่าเริ่มต้นให้คนรับงานเสนอราคา ไม่ต้องกรอกค่าหิ้ว",
-);
-await page.getByRole("radio", { name: /ตั้งราคาเอง/ }).click();
-await wait(250);
-check((await page.locator("#pc-fee").inputValue()) === "15", "เลือกตั้งราคาเอง → เติมราคาแนะนำให้ก่อน (ขนาด S ฿15)");
+// ค่าหิ้ว: ระบบ "ให้คนรับงานเสนอราคา" ถอดออกแล้ว (B-44 · D-131) → ช่องค่าหิ้วขึ้นเลย เติมราคาแนะนำให้ก่อน
+check((await page.locator("#pc-fee").inputValue()) === "15", "ช่องค่าหิ้วเติมราคาแนะนำให้ก่อน (ขนาด S ฿15)");
 await page.locator("#pc-fee").fill("3");
 await wait(250);
 check(await page.getByText("ใส่ค่าหิ้ว ฿5–500").isVisible(), "ค่าหิ้วต่ำกว่า ฿5 → เตือนทันที");
@@ -168,25 +160,7 @@ await page.waitForURL(/\/ant\/jobs\//, { timeout: 8000 });
 await wait(600);
 check(await visible("รอคนฝากชำระเงินก่อน"), "กดรับงานจากการ์ดได้ทันที แล้วไปหน้างาน");
 
-// 7c) ตลาด: ให้คนรับงานส่ง → เลือกจุดส่ง + ตั้งค่าหิ้วเอง (จุดเดียวกับผู้ขาย = ไม่ต้องจ้าง)
-await page.goto(`${base}/market/l-1`, { waitUntil: "networkidle" });
-await wait(700);
-await page.getByRole("button", { name: /ไรเดอร์ส่งให้|ให้คนรับงานส่ง/ }).click();
-await wait(600);
-await shot("market-deliver-sheet", true);
-check(await page.getByRole("dialog").getByRole("radio", { name: /ให้คนรับงานเสนอราคา/ }).isVisible(), "ตลาด: ให้คนรับงานส่ง → เลือกค่าหิ้ว (รอข้อเสนอ/ตั้งเอง) และจุดส่งก่อนโพสต์");
-check(await page.getByText(/จุดเดียวกับที่ผู้ขายนัดรับ/).isVisible(), "ตลาด: จุดส่งเดียวกับจุดนัดของผู้ขาย → บอกให้นัดรับเองแทน");
-await page.locator("#mk-deliver-to").click();
-await wait(500);
-await page.getByRole("button", { name: /ใต้อาคารเรียนรวม/ }).last().click();
-await wait(500);
-await page.getByRole("dialog").getByRole("radio", { name: /ตั้งราคาเอง/ }).click();
-await wait(250);
-await page.locator("#mk-fee").fill("25");
-await page.locator("#mk-deliver-post").click();
-await page.waitForURL(/\/tasks\/t-/, { timeout: 8000 });
-await wait(800);
-check(await visible("฿25"), "ตลาด: งานส่งของใช้ค่าหิ้วที่ผู้ซื้อตั้ง (฿25)");
+// 7c) (ตลาดเปลี่ยนเป็นตะกร้าแล้ว D-130 — ทดสอบใน market-room-flow / shop-flow แทน)
 
 // 8) คัดกรองอัตโนมัติในฟอร์มและแชท
 await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });

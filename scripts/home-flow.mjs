@@ -104,7 +104,7 @@ await wait(700);
 await shot("errand-picker", true);
 check(await visible("จ้างหรือฝากอะไรดี?"), "ปุ่ม + พาไปหน้าเริ่มงานทันที");
 check((await page.locator("#home-deliver-to").count()) > 0, "หน้าฝากมีจุด ส่งที่");
-check((await page.getByRole("link", { name: "ฝากซื้ออาหาร" }).count()) > 0 && (await page.getByRole("button", { name: /ขอยืมของ/ }).count()) > 0, "หน้าฝากรวมบริการสำเร็จรูปและฝากงานอื่น ๆ ไว้ตารางเดียว");
+check((await page.getByRole("link", { name: "สั่งอาหาร" }).count()) > 0 && (await page.getByRole("button", { name: /ขอยืมของ/ }).count()) > 0, "หน้าฝากรวมบริการสำเร็จรูปและฝากงานอื่น ๆ ไว้ตารางเดียว");
 check((await page.getByRole("link", { name: "สอนพิเศษ" }).count()) > 0, "หน้าเริ่มงานมีหมวดจ้างฟรีแลนซ์ด้วย");
 
 // 7b) แท็บ งานของฉัน = งานที่ฉันฝาก/จ้างล้วน ๆ + ปุ่มแก้ไข/ยกเลิกบนการ์ด
@@ -114,9 +114,9 @@ await page.getByRole("link", { name: /งานของฉัน/ }).click();
 await page.waitForURL(/\/tasks/, { timeout: 8000 });
 await wait(900);
 await shot("tasks-mine", true);
-check((await visible("งานของฉัน")) && (await visible("งานที่กำลังเดิน")) && (await page.getByRole("tab").count()) === 0, "แท็บงานของฉันแสดงงานของฉันล้วน ๆ");
+check((await visible("งานของฉัน")) && (await page.getByRole("radiogroup", { name: "แสดงงาน" }).count()) === 1 && (await page.getByRole("tab").count()) === 0, "แท็บงานของฉันแสดงงานของฉันล้วน ๆ");
 // งานที่ยังไม่มีคนรับอยู่ในหมวด "หาคนรับ" (D-080)
-await page.getByRole("radiogroup", { name: "ประเภทงานที่กำลังดำเนินการ" }).getByRole("radio", { name: /หาคนรับ/ }).click();
+await page.getByRole("radiogroup", { name: "ประเภทงานที่กำลังดำเนินการ" }).getByRole("radio", { name: /รอคนรับ/ }).click();
 await wait(300);
 await page.getByRole("button", { name: /^แก้ไขข้อมูล: หาคนช่วยถ่ายรูป/ }).click();
 await wait(400);

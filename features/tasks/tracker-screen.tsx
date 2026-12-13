@@ -84,6 +84,10 @@ export function TrackerScreen() {
   const { data: ant } = useQuery(antId ? `user:${antId}` : null, () => data.getUser(antId ?? ""));
   const storeId = task?.storeId;
   const { data: store } = useQuery(storeId ? `store:${storeId}` : null, () => data.getStore(storeId ?? ""));
+  // B-64: ของจากตลาด → ผู้ขาย (รีวิวผู้ขายแยกจากคนรับงาน เมื่อคนอื่นไปรับให้)
+  const listingId = task?.listingId;
+  const { data: listing } = useQuery(listingId ? `listing:${listingId}` : null, () => data.getListing(listingId ?? ""));
+  const marketSellerId = listing?.sellerId ?? [task?.storeId, ...(task?.items.map((i) => i.storeId) ?? [])].find((x) => x?.startsWith("seller:"))?.slice(7);
   const { me } = useCapabilities();
   // ?do=received จากปุ่ม "ได้รับของแล้ว" ในรอคุณทำต่อ → เปิดกล่องยืนยันทันที (ยืนยันก่อนโอนเงินเสมอ)
   const params = useSearchParams();
@@ -341,6 +345,13 @@ export function TrackerScreen() {
               </Link>
             </Button>
           ) : null
+        ) : null}
+        {reviewable(task) && mine && marketSellerId && marketSellerId !== task.antId ? (
+          <Button asChild variant="secondary">
+            <Link href={`/users/${marketSellerId}?review=1`}>
+              <StarGlyph className="text-[16px]" /> รีวิวผู้ขาย
+            </Link>
+          </Button>
         ) : null}
         {mine ? <ReorderButton task={task} /> : null}
         {/* B-64: จบงานแล้วจ้างฟรีแลนซ์คนเดิมอีกครั้งได้ */}

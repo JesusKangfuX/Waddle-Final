@@ -70,8 +70,10 @@ check((await visible("งานของฉัน")) && (await visible("ศู�
 
 /* ---------- B. คน มจธ.: ทักถาม → ใบเสนอราคา → ยอมรับ → ชำระ ---------- */
 await go("/freelance/g-photo");
+await page.getByRole("tab", { name: "รายละเอียด" }).click();
+await wait(300);
 check(await visible("นัดเจอ") && (await visible("รับนัดเจอ")), "บริการถ่ายรูป = นัดเจอ แสดงพื้นที่รับงาน");
-await page.getByRole("button", { name: "ทักถามก่อน" }).click();
+await page.getByRole("button", { name: /ทักแชทก่อน|ทักถามก่อน/ }).click();
 await page.waitForURL(/\/chat\//);
 await wait(900);
 check(await visible("สอบถามบริการ"), "ทักถามก่อน → ห้องแชท (ยังไม่เก็บเงิน)");

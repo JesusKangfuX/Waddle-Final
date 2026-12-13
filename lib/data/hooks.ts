@@ -13,6 +13,13 @@ import { sameTurn } from "@/lib/data/dedupe";
  */
 const cache = new Map<string, unknown>();
 
+/**
+ * B-29: query ที่อ่านแต่ข้อมูลแค็ตตาล็อก (ร้าน เมนู ประกาศ ผู้ใช้ จุดรับ ผลค้นหา) ไม่ได้อยู่ในตาราง Realtime
+ * → เหตุการณ์ Realtime จากคนอื่นไม่ต้องทำให้โหลดใหม่ (เดิมหน้าค้นหาโหลดเมนู ~1,000 รายการซ้ำทุกเหตุการณ์ในมอ)
+ * การเขียนของเราเองยังโหลดใหม่ทุก query เหมือนเดิม
+ */
+const CATALOG_KEY = /^(search|menu|stores|store:|store-reviews|pickup-points|listings|listing:|users|user:|lostfound|activities|activity:|favorite)/;
+
 type QueryState<T> = { key: string; data: T | undefined; error: Error | null; loading: boolean };
 
 export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
@@ -40,7 +47,10 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
         });
     };
     load();
-    const unsubscribe = data.subscribe(load);
+    const unsubscribe = data.subscribe(((remote?: boolean) => {
+      if (remote && CATALOG_KEY.test(key)) return;
+      load();
+    }) as () => void);
     // โหมดภาษาอังกฤษ: พจนานุกรมโหลดเสร็จ → ดึงใหม่ (ผลค้นหาด้วยคำอังกฤษ) · D-110
     const offI18n = onI18nReady(load);
     return () => {

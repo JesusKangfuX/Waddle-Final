@@ -256,6 +256,7 @@ export const RPC: Record<string, RpcSpec> = {
   toggle_favorite: { where: "รายการโปรด" },
   set_shop_staff: { where: "ผู้ช่วยร้าน" },
   leave_shop_staff: { where: "ผู้ช่วยร้าน" },
+  respond_shop_invite: { where: "ผู้ช่วยร้าน" },
   remind_shop_customer: { where: "ทวงลูกค้า" },
   seed_shop_demo: { where: "DEMO: เติมข้อมูลตัวอย่างร้าน", demo: true },
   // บัญชี · กิจกรรม

@@ -165,7 +165,9 @@ export function NewRequestScreen() {
   const [budgetRaw, setBudget] = useState<string | null>(null);
   const [itemsCost, setItemsCost] = useState("");
   const [ack, setAck] = useState(false);
-  const [errors, setErrors] = useState<FormErrors>({});
+  // B-64: เก็บแค่ว่ากดโพสต์แล้วหรือยัง แล้วคำนวณ error ใหม่ทุกครั้งที่แก้ช่อง (เดิม error ค้างจนกดส่งอีกรอบ)
+  const [tried, setTried] = useState(false);
+  const [clockError, setClockError] = useState<{ key: string; msg: string }>();
   const [checking, setChecking] = useState(false);
   const create = useMutation(data.createRequest);
   const createJob = useMutation(data.createTask);
@@ -229,8 +231,7 @@ export function NewRequestScreen() {
   const durationLabel = durationText(minutes);
   const titlePlaceholder = category === "other" ? OTHER_TITLE_PLACEHOLDER : form.titlePlaceholder;
 
-  const submit = async () => {
-    if (posted) return;
+  const validate = (): FormErrors => {
     const next: FormErrors = {};
     if (title.trim().length < 4) next.title = "เขียนหัวข้อให้ชัดขึ้นอีกนิด (อย่างน้อย 4 ตัวอักษร)";
     if (form.place?.required && place.trim().length < 2) next.place = form.place.required;
@@ -244,13 +245,24 @@ export function NewRequestScreen() {
     if (needsItems && itemsNum === undefined) next.items = "ใส่งบค่าของ — คนรับงานต้องสำรองจ่ายก่อน";
     else if (needsItems && itemsNum !== undefined && (!Number.isFinite(itemsNum) || itemsNum < 1 || itemsNum > 2000)) next.items = "ค่าของโดยประมาณ ฿1–2,000";
     if (timed && startSet && !time) next.place ??= "เลือกเวลาเริ่มงาน หรือเปลี่ยนเป็น “ทันทีที่มีคนรับ”";
+    if (clockError && clockError.key === `${startSet}|${startDay}|${time}`) next.place ??= clockError.msg;
+    if (!ack) next.ack = "ติ๊กยืนยันกฎก่อนโพสต์";
+    return next;
+  };
+  const errors: FormErrors = tried ? validate() : {};
+
+  const submit = async () => {
+    if (posted) return;
+    setTried(true);
+    let clock: string | undefined;
     if (timed && startSet && time && startDay === "today") {
       const [hh, mm] = time.split(":").map(Number);
       const now = new Date();
-      if (hh * 60 + mm <= now.getHours() * 60 + now.getMinutes()) next.place ??= "เวลาเริ่มผ่านไปแล้ว เลือกเวลาใหม่ หรือเปลี่ยนเป็น “พรุ่งนี้”";
+      if (hh * 60 + mm <= now.getHours() * 60 + now.getMinutes()) clock = "เวลาเริ่มผ่านไปแล้ว เลือกเวลาใหม่ หรือเปลี่ยนเป็น “พรุ่งนี้”";
     }
-    if (!ack) next.ack = "ติ๊กยืนยันกฎก่อนโพสต์";
-    setErrors(next);
+    setClockError(clock ? { key: `${startSet}|${startDay}|${time}`, msg: clock } : undefined);
+    const next = validate();
+    if (clock) next.place ??= clock;
     // บอกครบทุกช่องที่ขาดในครั้งเดียว (ช่องติ๊กยืนยันอยู่ท้ายฟอร์ม มักมองไม่เห็นตอนเลื่อนไปช่องแรก)
     const missing = (Object.keys(next) as (keyof FormErrors)[]).map((k) => MISSING_LABEL[k]);
     if (missing.length) return revealFirstError(`ยังขาด ${missing.length} อย่าง: ${missing.join(" · ")}`);

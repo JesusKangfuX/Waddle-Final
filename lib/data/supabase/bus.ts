@@ -4,10 +4,12 @@
  * - subscribe() ของ DataSource (lib/data/supabase/chat.ts) ฟังผ่าน onChange()
  * - เปลี่ยนสถานะล็อกอิน / Realtime ก็เรียก emitChange() ได้
  */
-type Listener = () => void;
+/** remote = เหตุการณ์ Realtime จากคนอื่น (B-29: ให้ useQuery ข้าม query ที่ไม่ได้อ่านตาราง Realtime) */
+type Listener = (remote?: boolean) => void;
 
 const listeners = new Set<Listener>();
 let scheduled = false;
+let batchRemote = true;
 
 /** ลงทะเบียนฟัง — คืนฟังก์ชันเลิกฟัง */
 export function onChange(listener: Listener): () => void {
@@ -18,14 +20,17 @@ export function onChange(listener: Listener): () => void {
 }
 
 /** แจ้งทุกคนที่ฟังอยู่ (รวบหลายครั้งในรอบเดียวกันเป็นครั้งเดียว) */
-export function emitChange(): void {
+export function emitChange(remote = false): void {
+  if (!remote) batchRemote = false;
   if (scheduled) return;
   scheduled = true;
   queueMicrotask(() => {
     scheduled = false;
+    const r = batchRemote;
+    batchRemote = true;
     for (const l of [...listeners]) {
       try {
-        l();
+        l(r);
       } catch {
         /* ผู้ฟังพังไม่กระทบคนอื่น */
       }

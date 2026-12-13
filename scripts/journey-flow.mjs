@@ -74,9 +74,11 @@ check((await page.getByRole("link", { name: /เข้าสู่ระบบ/ 
 check((await page.locator("#home-campus").count()) === 0 && (await page.locator("#home-freelance").count()) === 1, "ผู้เยี่ยมชม: เห็นฟรีแลนซ์เป็นหลัก (ไม่มีงานในมอ)");
 await page.goto(`${base}/freelance`, { waitUntil: "networkidle" });
 await page.waitForTimeout(800);
-await page.getByRole("tab", { name: "ถ่ายภาพและวิดีโอ" }).click();
-await wait(300);
-await page.getByRole("tabpanel").getByRole("link", { name: /ถ่ายรูปสินค้า/ }).click();
+// หน้าฟรีแลนซ์ปัจจุบัน: กริดหมวด (ลิงก์) → หน้าหมวด → ชิปหมวดย่อย
+await page.getByRole("list", { name: "หมวดฟรีแลนซ์" }).getByRole("link", { name: /ถ่ายรูป\/วิดีโอ/ }).click();
+await page.waitForURL(/\/freelance\/category\/photo/, { timeout: 8000 });
+await wait(500);
+await page.getByRole("radio", { name: /ถ่ายรูปสินค้า/ }).click();
 await page.waitForURL(/\/freelance\/category\/photo\?sub=product/, { timeout: 8000 });
 await wait(600);
 await link(/ถ่ายรูปสินค้าพื้นขาว/);

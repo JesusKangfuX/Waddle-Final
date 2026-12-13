@@ -190,12 +190,32 @@ let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** รวบเหตุการณ์ที่มาเป็นชุด (เช่น งานเปลี่ยนสถานะ + ข้อความระบบ + แจ้งเตือน) ให้ดึงข้อมูลใหม่ครั้งเดียว */
-function emitDebounced() {
+let debounceLocal = false;
+function emitDebounced(remote = false) {
+  if (!remote) debounceLocal = true;
   if (debounceTimer) return;
-  debounceTimer = setTimeout(() => {
-    debounceTimer = null;
-    emitChange();
-  }, DEBOUNCE_MS);
+  debounceTimer = setTimeout(
+    () => {
+      debounceTimer = null;
+      const isRemote = !debounceLocal;
+      debounceLocal = false;
+      // B-29: แท็บที่ซ่อนอยู่ไม่ต้องโหลดใหม่ทุกเหตุการณ์ของคนทั้งมอ → เก็บไว้โหลดครั้งเดียวตอนกลับมาดู
+      if (isRemote && typeof document !== "undefined" && document.hidden) {
+        hiddenPending = true;
+        return;
+      }
+      emitChange(isRemote);
+    },
+    remote ? REMOTE_DEBOUNCE_MS : DEBOUNCE_MS,
+  );
+}
+let hiddenPending = false;
+const REMOTE_DEBOUNCE_MS = 600;
+function onVisible() {
+  if (!document.hidden && hiddenPending) {
+    hiddenPending = false;
+    emitChange(true);
+  }
 }
 
 /** ให้ส่วนอื่นแจ้งว่าข้อมูลเปลี่ยน (rpc() เรียก emitChange ของ bus อยู่แล้ว — ฟังก์ชันนี้เผื่อการเขียนที่ไม่ผ่าน rpc เช่นอัปโหลดไฟล์) */
@@ -208,9 +228,10 @@ function openChannel() {
   const client = sb();
   let ch = client.channel("waddle-data");
   for (const table of REALTIME_TABLES) {
-    ch = ch.on("postgres_changes", { event: "*", schema: "public", table }, () => emitDebounced());
+    ch = ch.on("postgres_changes", { event: "*", schema: "public", table }, () => emitDebounced(true));
   }
   channel = ch.subscribe();
+  document.addEventListener("visibilitychange", onVisible);
   authSub = client.auth.onAuthStateChange((event) => {
     // INITIAL_SESSION/TOKEN_REFRESHED ไม่ทำให้ข้อมูลที่เห็นเปลี่ยน · supabase-js ส่ง token ใหม่ให้ Realtime เอง
     if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") emitDebounced();
@@ -218,6 +239,7 @@ function openChannel() {
 }
 
 function closeChannel() {
+  if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
   if (channel) {
     void sb().removeChannel(channel);
     channel = null;

@@ -89,7 +89,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 76;
+export const DB_VERSION = 77;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {

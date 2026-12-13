@@ -64,6 +64,14 @@ check(
 );
 
 /* ---------- 3) นักศึกษา มจธ. กดขอรับงานจากบอร์ด ---------- */
+// ข้อมูลเดโมปัจจุบันมีข้อเสนอของฉัน (฿1,400) ใน jp-2 อยู่แล้ว → ถอนก่อน แล้วค่อยขอรับงานตามราคาที่ตั้ง
+await go("/freelance/jobs/jp-2");
+if (await page.getByRole("button", { name: "ถอนข้อเสนอ" }).isVisible().catch(() => false)) {
+  await page.getByRole("button", { name: "ถอนข้อเสนอ" }).click();
+  await wait(400);
+  await dialog().getByRole("button", { name: "ถอนข้อเสนอ" }).click();
+  await wait(800);
+}
 await go("/freelance/jobs");
 await fixedCard.getByRole("link", { name: "ขอรับงาน" }).click();
 await page.waitForURL(/\/freelance\/jobs\/jp-2\?take=1/, { timeout: 8000 });

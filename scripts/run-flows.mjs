@@ -9,8 +9,9 @@ import { ROUTES } from "./routes.mjs";
 import { dataSource, resetDemoData } from "./supabase-demo.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
-/** ชุดใน npm run test:flows (16) + ชุดเสริม finance/shop/market-room */
-const ALL = ["home", "profile", "runner", "chat", "request", "ant", "access", "freelance", "journey", "account", "bid", "manage", "fixed-price", "quote", "handoff", "lang", "finance", "shop", "market-room"];
+/** ชุดใน npm run test:flows (15) + ชุดเสริม finance/shop/market-room
+ *  bid-flow ถอดออก (B-13): ระบบ "ให้คนรับงานเสนอค่าหิ้ว" ถอดจากหน้าจอแล้ว (B-44 · D-131) */
+const ALL = ["home", "profile", "runner", "chat", "request", "ant", "access", "freelance", "journey", "account", "manage", "fixed-price", "quote", "handoff", "lang", "finance", "shop", "market-room"];
 /** โฟลเดอร์ภาพของแต่ละชุด (ค่า OUT เริ่มต้นในสคริปต์) */
 const OUT_DIR = Object.fromEntries(ALL.map((n) => [n, n === "request" ? "flow" : `flow-${n}`]));
 /**

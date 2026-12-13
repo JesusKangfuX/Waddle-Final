@@ -7495,7 +7495,28 @@
     "ประกาศนี้ปิดแล้ว แก้ไขไม่ได้": "This post is closed and can't be edited",
     "คุณไม่ได้เป็นผู้ช่วยร้านไหน": "You're not an assistant of any shop",
     "ผู้ช่วยออกจากร้านแล้ว": "An assistant left the shop",
-    "แก้ไขประกาศของหาย": "Edit lost & found post"
+    "แก้ไขประกาศของหาย": "Edit lost & found post",
+    "คำชวนเป็นผู้ช่วยร้าน": "Shop helper invites",
+    "ผู้ช่วยดูออเดอร์ เตือนลูกค้า กดสถานะออเดอร์ และตอบแชทของร้านได้ · ถอนเงินร้านไม่ได้ · ออกจากร้านเองได้ทุกเมื่อ": "Helpers can see orders, nudge customers, update order status and reply to shop chats · they can't withdraw shop money · they can leave anytime",
+    "ตอบรับ": "Accept",
+    "ตอบรับแล้ว · คุณเป็นผู้ช่วยร้านแล้ว": "Accepted · you're now a shop helper",
+    "ปฏิเสธคำชวนแล้ว": "Invite declined",
+    "รอตอบรับ": "Pending",
+    "ชวนได้เฉพาะคนที่ติดตามกันหรือเคยคุยแชทกัน และยืนยันตัวตนแล้ว": "You can only invite verified people you follow, who follow you, or you've chatted with",
+    "ส่งคำชวนแล้ว": "Invite sent",
+    "รีวิวผู้ขาย": "Review seller",
+    "คนนี้เป็นผู้ช่วยร้านอยู่แล้ว": "This person is already a shop helper",
+    "มีผู้ช่วยได้สูงสุด 5 คน (รวมคำชวนที่รอตอบรับ)": "Up to 5 helpers (including pending invites)",
+    "ไม่พบคำชวนนี้ (อาจถูกยกเลิกแล้ว)": "Invite not found (it may have been cancelled)",
+    "คุณมีร้านของตัวเองอยู่แล้ว — เป็นผู้ช่วยร้านอื่นไม่ได้": "You already have your own shop — you can't help another shop",
+    "คุณเป็นผู้ช่วยร้านอื่นอยู่ — ออกจากร้านเดิมก่อน": "You're already helping another shop — leave it first",
+    "ผู้ช่วยร้านตอบรับแล้ว (จำลอง)": "Shop helper accepted (simulated)",
+    "ผู้ช่วยร้านตอบรับแล้ว": "Shop helper accepted",
+    "ส่งคำชวนไปแล้ว รออีกฝ่ายตอบรับ": "Invite already sent — waiting for them to accept",
+    "ชวนได้เฉพาะคน มจธ.": "Only KMUTT members can be invited",
+    "คำชวนผู้ช่วยร้านถูกปฏิเสธ": "Shop helper invite declined",
+    " (หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)": " (minus the coupon discount Waddle covered · coupon returned for reuse)",
+    "(หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)": "(minus the coupon discount Waddle covered · coupon returned for reuse)"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8638,6 +8659,11 @@
     "สนใจ “{0}” ราคา ฿{1} ยังอยู่ไหม": "Hi, is “{0}” (฿{1}) still available?",
     "ออเดอร์นี้ค่าหิ้วขั้นต่ำ ฿{0} (ตามจำนวนชิ้น)": "This order's minimum delivery fee is ฿{0} (based on item count)",
     "มีคนเข้าร่วมแล้ว {0} คน ตั้งจำนวนคนต่ำกว่านี้ไม่ได้": "{0} people have already joined — capacity can't go lower",
-    "คนจัดเปลี่ยนวันเวลาหรือสถานที่ของ “{0}” · ตรวจรายละเอียดอีกครั้ง": "The host changed the time or place of “{0}” · please check the details again"
+    "คนจัดเปลี่ยนวันเวลาหรือสถานที่ของ “{0}” · ตรวจรายละเอียดอีกครั้ง": "The host changed the time or place of “{0}” · please check the details again",
+    "ร้าน {0} ชวนคุณเป็นผู้ช่วยร้าน": "{0} invited you to be a shop helper",
+    "ยกเลิกคำชวน {0}": "Cancel invite for {0}",
+    "{0} ตอบรับคำชวนเป็นผู้ช่วยร้าน {1}": "{0} accepted the invite to help at {1}",
+    "ชวนคุณเป็นผู้ช่วยร้าน {0}": "Invited you to help at {0}",
+    " · ระบบคืนส่วนที่ยังไม่โอน ฿{0}{1} ให้{2}": " · the unreleased ฿{0}{1} was refunded to the {2}"
   }
 }

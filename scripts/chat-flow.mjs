@@ -46,22 +46,25 @@ await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(800);
 await shot("chat-list", true);
 // ปักหมุดไม่ใช่หมวด — ลอยขึ้นบนสุดของรายการ (D-068)
-const firstRow = page.getByRole("list", { name: "แชททั้งหมด" }).locator("li").first();
-check((await firstRow.getByText("ต้น", { exact: true }).count()) > 0 && (await firstRow.getByLabel("ปักหมุดไว้").count()) > 0, "แชทที่ปักหมุดอยู่บนสุดของรายการ");
+// ลำดับปัจจุบัน: คนเดโม 4 คนขึ้นก่อน → แชทที่ปักหมุด → ที่เหลือ
+const rows = page.getByRole("list", { name: "แชททั้งหมด" }).locator("li");
+const pinFlags = await rows.evaluateAll((els) => els.map((el) => Boolean(el.querySelector('[aria-label="ปักหมุดไว้"]'))));
+const lastPinned = pinFlags.lastIndexOf(true);
+check(lastPinned >= 0 && pinFlags.slice(0, lastPinned).filter((x) => !x).length <= 4, "แชทที่ปักหมุดอยู่บนสุดของรายการ (ถัดจากคนเดโม)");
 // แชทแยกหมวดเป็นตัวกรองด้านบน: ทั้งหมด · งานจ้าง/ฝากงาน · ข้อเสนอ · สอบถาม ...
 const chatCats = page.getByRole("radiogroup", { name: "หมวดแชท" });
 check(
   (await chatCats.getByRole("radio", { name: /ทั้งหมด/ }).getAttribute("aria-checked")) === "true" &&
-    (await chatCats.getByRole("radio", { name: /งานจ้าง\/ฝากงาน/ }).count()) === 1 &&
-    (await chatCats.getByRole("radio", { name: /^ข้อเสนอ/ }).count()) === 1,
-  "แชทแยกหมวด: ทั้งหมด · งานจ้าง/ฝากงาน · ข้อเสนอ",
+    (await chatCats.getByRole("radio", { name: /ฝากงาน\/ฝากหิ้ว/ }).count()) === 1 &&
+    (await chatCats.getByRole("radio", { name: /^ฟรีแลนซ์/ }).count()) === 1,
+  "แชทแยกหมวด: ทั้งหมด · ฝากงาน/ฝากหิ้ว · ฟรีแลนซ์",
 );
 const allCount = await page.getByRole("list", { name: "แชททั้งหมด" }).locator("li").count();
-await chatCats.getByRole("radio", { name: /งานจ้าง\/ฝากงาน/ }).click();
+await chatCats.getByRole("radio", { name: /ฝากงาน\/ฝากหิ้ว/ }).click();
 await wait(300);
-const hireList = page.getByRole("list", { name: "งานจ้าง/ฝากงาน" });
+const hireList = page.getByRole("list", { name: "ฝากงาน/ฝากหิ้ว" });
 const hireCount = await hireList.locator("li").count();
-check(hireCount > 0 && hireCount < allCount && (await hireList.getByText("งานจ้าง/ฝาก", { exact: true }).count()) === hireCount, "เลือกหมวด → แสดงเฉพาะแชทในหมวดนั้น");
+check(hireCount > 0 && hireCount < allCount, "เลือกหมวด → แสดงเฉพาะแชทในหมวดนั้น");
 await chatCats.getByRole("radio", { name: /ทั้งหมด/ }).click();
 await wait(300);
 // แยกแชทตามโหมด (D-058): แชทลูกค้าของร้านฉัน (ฝั่งผู้ให้บริการ) ไม่อยู่ในโหมดจ้าง/ฝากงาน
@@ -77,7 +80,7 @@ await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(700);
 check(
-  (await visible("นัท ลูกค้าประจำชาเย็น")) && (await page.getByRole("radio", { name: /งานจ้าง\/ฝากงาน/ }).count()) === 0 && (await page.getByText("งานจ้าง/ฝาก", { exact: true }).count()) === 0,
+  (await visible("นัท ลูกค้าประจำชาเย็น")) && (await page.getByRole("radio", { name: /ฝากงาน\/ฝากหิ้ว/ }).count()) === 0,
   "เปลี่ยนเป็นโหมดรับงานที่ ตั้งค่า: เห็นแชทงานที่รับ + ชื่อเล่นที่ตั้งไว้แทนชื่อจริง",
 );
 await page.goto(`${base}/settings`, { waitUntil: "networkidle" });

@@ -461,6 +461,8 @@ function workedTogether(a: string, b: string) {
   const d = load();
   return (
     d.tasks.some((t) => (t.requesterId === a && t.antId === b) || (t.requesterId === b && t.antId === a)) ||
+    // B-64: ซื้อของตลาดแล้วคนอื่นไปรับให้ → ยังนับว่าซื้อขายกัน (รีวิวผู้ขายได้)
+    d.tasks.some((t) => t.requesterId === a && (t.storeId === `seller:${b}` || t.items.some((i) => i.storeId === `seller:${b}`) || (t.listingId ? d.listings.find((l) => l.id === t.listingId)?.sellerId === b : false))) ||
     d.threads.some((th) => Boolean(th.listingId) && th.participantIds.includes(a) && th.participantIds.includes(b))
   );
 }
@@ -752,8 +754,8 @@ function refundHolds(t: Task) {
   const toWallet = d.payments?.[t.id]?.method === "credit";
   const couponId = d.payments?.[t.id]?.couponId;
   if (d.payments) delete d.payments[t.id];
-  // คืนคูปองเมื่อคืนเงินทั้งงาน (ฐานจริงคืนใน trigger) · จ่ายใหม่ต้องเลือกคูปองใหม่ (B-56)
-  if (t.coupon && releasedMilestones(t) === 0) {
+  // คืนคูปองทุกครั้งที่หักส่วนลดกลับไปแล้ว (ฐานจริงคืนใน trigger) · คืนบางส่วนก็คืนคูปอง (B-100) · จ่ายใหม่ต้องเลือกคูปองใหม่ (B-56)
+  if (t.coupon) {
     const c = couponId ? rewardsState().coupons.find((x) => x.id === couponId) : undefined;
     if (c) c.usedAt = undefined;
     t.coupon = undefined;
@@ -2329,6 +2331,7 @@ export const data: DataSource = {
     // ฟรีแลนซ์ที่โอนงวดไปแล้ว คืนเฉพาะส่วนที่ยังไม่โอน (D-127 · B-49)
     const partial = freelance && releasedMilestones(t) > 0;
     const back = wasPaid ? Math.max(heldAmount(t) - (t.coupon?.amount ?? 0), 0) : 0;
+    const couponNote = t.coupon ? " (หักส่วนลดคูปองที่ Waddle ออกให้ · คืนคูปองให้ใช้ใหม่)" : "";
     const who = freelance ? "ผู้จ้าง" : "คนฝาก";
     setStatus(t, "cancelled");
     t.closedReason = `${freelance ? "ฟรีแลนซ์" : "คนรับงาน"}ยกเลิกตามที่${who}ขอ${note ? `: ${note}` : ""}${wasPaid ? (partial ? ` · คืนส่วนที่ยังไม่โอน ฿${back} (DEMO)` : " · คืนเงินเต็มจำนวน (DEMO)") : ""}`;
@@ -2339,7 +2342,7 @@ export const data: DataSource = {
       const r = d.requests.find((x) => x.id === t.requestId);
       if (r) r.status = "removed";
     }
-    systemMessage(t.threadId, `${userName(t.antId)} กดยกเลิกงานนี้ตามที่${who}ขอ${wasPaid ? (partial ? ` · ระบบคืนส่วนที่ยังไม่โอน ฿${back} ให้${who}` : ` · ระบบคืนเงินเต็มจำนวนให้${who}`) : ""}`);
+    systemMessage(t.threadId, `${userName(t.antId)} กดยกเลิกงานนี้ตามที่${who}ขอ${wasPaid ? (partial ? ` · ระบบคืนส่วนที่ยังไม่โอน ฿${back}${couponNote} ให้${who}` : ` · ระบบคืนเงินเต็มจำนวนให้${who}`) : ""}`);
     commit();
   },
   async deliverJob(id, photo, handoff = "hand") {
@@ -2507,7 +2510,24 @@ export const data: DataSource = {
     if (userId === ME_ID) throw new Error("คุณเป็น Host อยู่แล้ว");
     if (!d.users.some((u) => u.id === userId)) throw new Error("ไม่พบผู้ใช้นี้");
     if (d.session.blockedUserIds.includes(userId)) throw new Error("ชวนไม่ได้ — คุณหรืออีกฝ่ายบล็อกกันอยู่"); // B-99
+    if (st.staffIds?.includes(userId)) throw new Error("คนนี้เป็นผู้ช่วยร้านอยู่แล้ว");
+    if ((st.staffIds?.length ?? 0) + (st.invitedIds?.length ?? 0) >= 5) throw new Error("มีผู้ช่วยได้สูงสุด 5 คน (รวมคำชวนที่รอตอบรับ)");
+    // B-99: ฐานจริง = ส่งคำชวน รออีกฝ่ายกดตอบรับ · mock มีผู้ใช้คนเดียว → จำลองให้เพื่อนตัวอย่างตอบรับทันทีพร้อมแจ้งเตือน
     st.staffIds = Array.from(new Set([...(st.staffIds ?? []), userId]));
+    notify("ผู้ช่วยร้านตอบรับแล้ว (จำลอง)", `${userName(userId)} ตอบรับคำชวนเป็นผู้ช่วยร้าน ${st.name}`, "/finance", "system");
+    commit();
+  },
+  listMyShopInvites: () => ok(load().stores.filter((s) => s.invitedIds?.includes(ME_ID))),
+  async respondShopInvite(storeId, accept) {
+    const d = load();
+    const st = d.stores.find((s) => s.id === storeId);
+    if (!st || !st.invitedIds?.includes(ME_ID)) throw new Error("ไม่พบคำชวนนี้ (อาจถูกยกเลิกแล้ว)");
+    st.invitedIds = st.invitedIds.filter((id) => id !== ME_ID);
+    if (accept) {
+      if (d.stores.some((s) => s.ownerId === ME_ID)) throw new Error("คุณมีร้านของตัวเองอยู่แล้ว — เป็นผู้ช่วยร้านอื่นไม่ได้");
+      if (d.stores.some((s) => s.id !== st.id && s.staffIds?.includes(ME_ID))) throw new Error("คุณเป็นผู้ช่วยร้านอื่นอยู่ — ออกจากร้านเดิมก่อน");
+      st.staffIds = [...(st.staffIds ?? []), ME_ID];
+    }
     commit();
   },
   async leaveShopStaff() {
@@ -2521,6 +2541,7 @@ export const data: DataSource = {
     const st = load().stores.find((x) => x.ownerId === ME_ID);
     if (!st) throw new Error("เฉพาะ Host เท่านั้น");
     st.staffIds = (st.staffIds ?? []).filter((id) => id !== userId);
+    st.invitedIds = (st.invitedIds ?? []).filter((id) => id !== userId);
     commit();
   },
   getFavoriteStoreIds: () => ok(load().favoriteStoreIds),

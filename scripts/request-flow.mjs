@@ -55,7 +55,7 @@ await shot("three-offers", true);
 await page.getByRole("button", { name: /^ยอมรับ/ }).first().click();
 await wait(600);
 await shot("confirm-accept");
-await page.getByRole("button", { name: /ยืนยัน ไปชำระเงิน/ }).click();
+await page.getByRole("button", { name: /ยืนยัน · ไปหน้าชำระเงิน/ }).click();
 await page.waitForURL(/\/checkout/, { timeout: 10000 });
 await wait(800);
 await shot("checkout");

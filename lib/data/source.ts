@@ -367,6 +367,9 @@ export interface DataSource {
   removeShopStaff(userId: string): Promise<void>;
   /** ผู้ช่วยออกจากร้านเอง (B-99) */
   leaveShopStaff(): Promise<void>;
+  /** ร้านที่ชวนฉันเป็นผู้ช่วยและยังรอฉันตอบ (B-99) */
+  listMyShopInvites(): Promise<Store[]>;
+  respondShopInvite(storeId: string, accept: boolean): Promise<void>;
   getFavoriteStoreIds(): Promise<string[]>;
   /** เมนูอาหารที่กดหัวใจไว้ (ทุกเมนูกดได้) */
   getFavoriteItemIds(): Promise<string[]>;

@@ -133,6 +133,7 @@ export async function freshStart(page, base, { persona = "kmutt", path = "/" } =
     await page.evaluate(() => localStorage.clear());
     if (path === "/") await page.reload({ waitUntil: "networkidle" });
     else await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
+    await passModeGate(page);
     return;
   }
   await resetDemoData();
@@ -141,4 +142,27 @@ export async function freshStart(page, base, { persona = "kmutt", path = "/" } =
   await page.evaluate(() => localStorage.clear());
   if (persona) await loginAs(page, base, persona);
   if (path !== "/" || !persona) await page.goto(`${base}${path}`, { waitUntil: "networkidle" });
+  await passModeGate(page);
+}
+
+/**
+ * B-13: หน้าฝั่งรับงาน/ร้านค้าเปิดได้เฉพาะโหมดนั้น (หน้า "หน้านี้อยู่ในโหมด…" + ปุ่มสลับ)
+ * flow เปิดหน้าเหล่านี้ตรง ๆ → กดสลับโหมดให้ก่อน (ใช้ซ้ำได้หลัง page.goto ใน flow)
+ */
+export async function passModeGate(page) {
+  const sw = page.getByRole("button", { name: /^สลับเป็นโหมด/ });
+  if (await sw.first().isVisible().catch(() => false)) {
+    await sw.first().click();
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(400);
+  }
+}
+
+/** B-13: หน้าแนะนำแอปตอนเข้าครั้งแรก (สไลด์ "สั่ง · ฝาก · จ้าง" + ปุ่ม "ข้าม") → กดข้ามถ้ามี */
+export async function skipIntro(page) {
+  const skip = page.getByRole("button", { name: "ข้าม", exact: true });
+  if (await skip.first().isVisible().catch(() => false)) {
+    await skip.first().click();
+    await page.waitForTimeout(400);
+  }
 }

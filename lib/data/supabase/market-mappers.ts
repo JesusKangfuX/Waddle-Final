@@ -73,6 +73,7 @@ export type StoreRow = {
   canteen?: Store["canteen"] | null;
   counter_emoji?: string | null;
   staff_ids?: string[] | null;
+  invited_ids?: string[] | null;
   host_id?: string | null;
   logo?: string | null;
   banner?: string | null;
@@ -112,6 +113,7 @@ export function mapStore(r: StoreRow): Store {
   if (r.canteen) s.canteen = r.canteen;
   if (r.counter_emoji) s.counterEmoji = r.counter_emoji;
   if (r.staff_ids?.length) s.staffIds = r.staff_ids;
+  if (r.invited_ids?.length) s.invitedIds = r.invited_ids;
   if (r.host_id) s.hostId = r.host_id;
   if (r.logo) s.logo = r.logo;
   if (r.banner) s.banner = r.banner;

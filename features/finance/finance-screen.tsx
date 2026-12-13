@@ -152,6 +152,44 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/* B-99: คำชวนเป็นผู้ช่วยร้านที่รอฉันตอบ — ตอบรับ/ปฏิเสธเอง (เดิมถูกใส่ชื่อเข้าร้านทันที) */
+function ShopInvites() {
+  const { data: invites } = useQuery("shop-invites", () => data.listMyShopInvites());
+  const respond = useMutation(data.respondShopInvite);
+  if (!invites?.length) return null;
+  return (
+    <section aria-label="คำชวนเป็นผู้ช่วยร้าน" className="flex flex-col gap-2">
+      {invites.map((s) => (
+        <Card key={s.id} tone="sun" className="flex flex-col gap-3 p-4">
+          <p className="font-semibold">{`ร้าน ${s.name} ชวนคุณเป็นผู้ช่วยร้าน`}</p>
+          <p className="text-sm text-ink-soft">ผู้ช่วยดูออเดอร์ เตือนลูกค้า กดสถานะออเดอร์ และตอบแชทของร้านได้ · ถอนเงินร้านไม่ได้ · ออกจากร้านเองได้ทุกเมื่อ</p>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              loading={respond.pending}
+              onClick={async () => {
+                if ((await respond.mutate(s.id, true)).ok) toast("ตอบรับแล้ว · คุณเป็นผู้ช่วยร้านแล้ว", "success");
+              }}
+            >
+              ตอบรับ
+            </Button>
+            <Button
+              variant="secondary"
+              className="flex-1"
+              disabled={respond.pending}
+              onClick={async () => {
+                if ((await respond.mutate(s.id, false)).ok) toast("ปฏิเสธคำชวนแล้ว", "info");
+              }}
+            >
+              ปฏิเสธ
+            </Button>
+          </div>
+        </Card>
+      ))}
+    </section>
+  );
+}
+
 /* ---------------- ร้านค้า: Host 1 คน + ผู้ช่วย ---------------- */
 function ShopPanel() {
   const { data: shop, loading } = useQuery("my-shop", () => data.getMyShop());
@@ -164,20 +202,26 @@ function ShopPanel() {
   const add = useMutation(data.addShopStaff);
   const remove = useMutation(data.removeShopStaff);
   const leave = useMutation(data.leaveShopStaff);
+  const { data: following } = useQuery("following", () => data.listFollowing());
+  const { data: followers } = useQuery("my-followers", () => data.listMyFollowers());
+  const { data: threads } = useQuery("threads", () => data.listThreads());
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
 
   if (loading && shop === undefined) return null;
   if (!shop)
     return (
-      <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-6 text-center shadow-soft">
-        <StoreIcon className="size-8 text-orange-600" aria-hidden />
-        <p className="font-semibold">ยังไม่มีร้านค้า</p>
-        <p className="text-sm text-ink-muted">เปิดร้านแล้วคุณจะเป็นเจ้าของร้าน และชวนเพื่อนมาช่วยดูแลได้</p>
-        <Button asChild>
-          <Link href="/shop/new">เปิดร้าน</Link>
-        </Button>
-      </div>
+      <>
+        <ShopInvites />
+        <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-6 text-center shadow-soft">
+          <StoreIcon className="size-8 text-orange-600" aria-hidden />
+          <p className="font-semibold">ยังไม่มีร้านค้า</p>
+          <p className="text-sm text-ink-muted">เปิดร้านแล้วคุณจะเป็นเจ้าของร้าน และชวนเพื่อนมาช่วยดูแลได้</p>
+          <Button asChild>
+            <Link href="/shop/new">เปิดร้าน</Link>
+          </Button>
+        </div>
+      </>
     );
 
   const isHost = shop.ownerId === me?.id;
@@ -188,11 +232,16 @@ function ShopPanel() {
   const hostId = shop.ownerId ?? shop.hostId;
   const host = users?.find((u) => u.id === hostId);
   const staff = (shop.staffIds ?? []).map((id) => users?.find((u) => u.id === id)).filter((u): u is NonNullable<typeof u> => Boolean(u));
-  // ชวนได้เฉพาะคนที่ยืนยันตัวตนแล้ว (ไม่รวมแอดมิน)
-  const invitable = (users ?? []).filter((u) => u.id !== hostId && u.verified && u.id !== "u-admin" && !/admin|แอดมิน/i.test(u.name) && !(shop.staffIds ?? []).includes(u.id));
+  const invited = (shop.invitedIds ?? []).map((id) => users?.find((u) => u.id === id)).filter((u): u is NonNullable<typeof u> => Boolean(u));
+  // ชวนได้เฉพาะคนที่ยืนยันตัวตนแล้ว (ไม่รวมแอดมิน) และรู้จักกัน: ติดตามกัน หรือเคยคุยแชทกัน (B-99 · เดิมเป็นผู้ใช้ทุกคนในระบบ)
+  const known = new Set<string>([...(following ?? []).map((u) => u.id), ...(followers ?? []).map((u) => u.id), ...(threads ?? []).flatMap((t) => (t.group ? [] : t.participantIds))]);
+  const invitable = (users ?? []).filter(
+    (u) => known.has(u.id) && u.id !== hostId && u.verified && u.id !== "u-admin" && !/admin|แอดมิน/i.test(u.name) && !(shop.staffIds ?? []).includes(u.id) && !(shop.invitedIds ?? []).includes(u.id),
+  );
 
   return (
     <>
+      <ShopInvites />
       <Card className="flex items-center gap-3 p-3">
         <span className="grid size-10 place-items-center rounded-xl bg-orange-50 text-orange-600">
           <StoreIcon className="size-5" aria-hidden />
@@ -255,7 +304,20 @@ function ShopPanel() {
               ) : null}
             </li>
           ))}
+          {isHost
+            ? invited.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 p-3">
+                  <UserPlus className="size-5 text-ink-muted" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-ink-soft">{u.name}</span>
+                  <span className="text-xs text-ink-muted">รอตอบรับ</span>
+                  <Button size="icon-sm" variant="ghost" aria-label={`ยกเลิกคำชวน ${u.name}`} onClick={() => remove.mutate(u.id)}>
+                    <X aria-hidden />
+                  </Button>
+                </li>
+              ))
+            : null}
         </ul>
+        {isHost && invitable.length === 0 ? <p className="text-sm text-ink-muted">ชวนได้เฉพาะคนที่ติดตามกันหรือเคยคุยแชทกัน และยืนยันตัวตนแล้ว</p> : null}
         {isHost ? (
           <div className="flex gap-2">
             <select aria-label="เลือกเพื่อนที่จะชวน" value={pick} onChange={(e) => setPick(e.target.value)} className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-sm">
@@ -271,7 +333,7 @@ function ShopPanel() {
               onClick={async () => {
                 const res = await add.mutate(pick);
                 if (res.ok) {
-                  toast("ชวนเพื่อนเป็นผู้ช่วยแล้ว", "success");
+                  toast("ส่งคำชวนแล้ว", "success");
                   setPick("");
                 }
               }}

@@ -215,7 +215,8 @@ export function createFreelanceSeed(now: number) {
       portfolio: [
         { id: "pf-8", title: "โลโก้ร้านข้าวมันไก่", caption: "มินิมอล สีส้ม", emoji: "🐔", tone: "orange", photo: "/freelance/logo-sketch.jpg" },
         { id: "pf-9", title: "โลโก้ชมรมดนตรี", caption: "ลายเส้นมือ", emoji: "🎸", tone: "ink", photo: "/freelance/logo-music.jpg" },
-        { id: "pf-10", title: "นามบัตรร้านดอกไม้", caption: "พาสเทล", emoji: "💐", tone: "red", photo: "/freelance/card-florist.jpg" },
+        // B-64: รูปเดิมเป็นแจกันดอกไม้ ไม่ใช่นามบัตร → ใช้อีโมจิแทนจนกว่าจะมีรูปจริง
+        { id: "pf-10", title: "นามบัตรร้านดอกไม้", caption: "พาสเทล", emoji: "💐", tone: "red" },
       ],
       reviews: [{ id: "gr-4", fromId: "u-jane", rating: 5, comment: "ได้โลโก้ที่ใช่ในรอบเดียว ไฟล์ครบมาก", at: ago(60 * 24 * 30) }],
       rating: 4.9,
