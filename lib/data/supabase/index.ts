@@ -163,8 +163,9 @@ export const data: DataSource = {
   },
 
   // รีเซ็ตเดโม: ฐานจริงทั้งก้อน + ส่วนฟรีแลนซ์/การเงินใน mock ของเบราว์เซอร์นี้
-  async resetDemo(mode) {
-    await real.resetDemo(mode);
+  // ต้องส่งรหัสรีเซ็ตต่อด้วย — เดิมส่งแค่ mode รหัสจึงไปถึงเซิร์ฟเวอร์เป็นค่าว่าง ขึ้น "รหัสรีเซ็ตไม่ถูกต้อง" ทุกครั้ง (D-136c)
+  async resetDemo(mode, resetKey) {
+    await real.resetDemo(mode, resetKey);
     await (viaMock("resetDemo") as Promise<void>).catch(() => undefined);
   },
 
