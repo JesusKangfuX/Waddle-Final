@@ -2613,9 +2613,11 @@ export const data: DataSource = {
     const d = load();
     const title = input.title.trim();
     if (title.length < 4) throw new Error("เขียนหัวข้อให้ชัดขึ้นอีกนิด (อย่างน้อย 4 ตัวอักษร)");
-    const verdict = moderateRequest(input);
+    const placeLabel = input.place.label.trim();
+    if (placeLabel.length > 80) throw new Error("ชื่อสถานที่ยาวเกิน 80 ตัวอักษร");
+    const verdict = moderateRequest({ title: input.title, detail: input.detail, category: input.category, budget: input.budget, place: placeLabel });
     if (verdict.level === "block") {
-      logBlocked("โพสต์คำขอ", [input.title, input.detail], verdict);
+      logBlocked("โพสต์คำขอ", [input.title, input.detail, placeLabel], verdict);
       throw new Error(blockMessage(verdict));
     }
     const r: ServiceRequest = {
@@ -2658,7 +2660,7 @@ export const data: DataSource = {
     if (title.length < 4) throw new Error("เขียนหัวข้อให้ชัดขึ้นอีกนิด (อย่างน้อย 4 ตัวอักษร)");
     const budget = input.budget ? Math.round(input.budget) : undefined;
     if (budget !== undefined && !(budget >= 1 && budget <= PRICE_CAP)) throw new Error(`งบต้องอยู่ระหว่าง ฿1–${PRICE_CAP}`);
-    const verdict = moderateRequest({ ...r, title, detail: input.detail.trim(), budget });
+    const verdict = moderateRequest({ title, detail: input.detail.trim(), category: r.category, budget, place: r.place.label });
     if (verdict.level === "block") {
       logBlocked("แก้ไขคำขอ", [title, input.detail], verdict);
       throw new Error(blockMessage(verdict));

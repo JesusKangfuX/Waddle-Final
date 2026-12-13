@@ -124,6 +124,11 @@ select pg_temp.ok((select avatar is null from profiles where id = :S1), 'avatar 
 /* ---------- รีวิวโปรไฟล์ ---------- */
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :S1, :S1, 'ดีมากเลย'), 'รีวิวตัวเองไม่ได้');
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :U, :S1, 'ดีมากเลย'), 'ยืนยันตัวตนก่อนฝากงาน');
+-- B-127: รีวิวได้เฉพาะคนที่เคยซื้อขาย/ทำงานด้วยกัน → ก่อนคุยเรื่องสินค้ากันต้องถูกปฏิเสธ
+select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :S2, :S1, 'ดีมากเลย'), 'เคยซื้อขายหรือทำงานด้วยกัน');
+-- S2 ทักแชทถามสินค้าของ S1 (ห้องแชทสินค้า) → รีวิวได้
+insert into chat_threads (id, listing_id, title) values ('th-s1s2', (select id from listings where seller_id = :S1 order by id limit 1), 'คุยเรื่องสินค้า');
+insert into thread_members (thread_id, user_id, last_read_at) values ('th-s1s2', :S1, now()), ('th-s1s2', :S2, now());
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 6, %L)', :S2, :S1, 'ดีมากเลย'), 'เลือกดาว');
 select pg_temp.fails(format('select submit_profile_review(%L, %L, 5, %L)', :S2, :S1, 'ดี'), 'อย่างน้อย 4');
 select submit_profile_review(:S2, :S1, 4, 'อร่อยดีครับ', '{ของดีตรงปก,อร่อย}');
@@ -151,13 +156,17 @@ select pg_temp.ok((select status = 'resolved' from lost_found where id = (select
 select pg_temp.fails(format('select create_lost_found(%L, %L, %L, %L, %L)', :U, 'lost', 'บัตร', '', ''), 'ยืนยันตัวตนก่อนฝากงาน');
 
 /* ---------- ห่าน ---------- */
-select bump_goose(:S1, 'user', 3);
-select pg_temp.ok((select evolution = '{"track":"user","fromLevel":1,"toLevel":2}'::jsonb from user_prefs where user_id = :S1), 'evolution set on level up');
-select clear_evolution(:S1);
-select bump_goose(:S1, 'user', 1);
-select pg_temp.ok((select evolution is null and p.requests_done = 4 from user_prefs u join profiles p on p.id = u.user_id where user_id = :S1), 'no evolution without level up');
-select bump_goose(:S1, 'ant', -5);
-select pg_temp.ok((select ant_jobs_done = 0 from profiles where id = :S1), 'goose count floors at 0');
+-- ปุ่มเร่งห่านใช้ได้เฉพาะบัญชีตัวอย่าง (บัญชีจริงโตตามงานจริง) → ทดสอบกับบัญชีตัวอย่าง "ฟ้า" ที่ตั้งนับใหม่จาก 0
+select pg_temp.fails(format('select bump_goose(%L, %L, 3)', :S1, 'user'), 'เฉพาะบัญชีตัวอย่าง');
+update profiles set requests_done = 0, ant_jobs_done = 0 where id = '00000000-0000-4000-8000-000000000001';
+insert into user_prefs (user_id) values ('00000000-0000-4000-8000-000000000001') on conflict (user_id) do update set evolution = null;
+select bump_goose('00000000-0000-4000-8000-000000000001', 'user', 3);
+select pg_temp.ok((select evolution = '{"track":"user","fromLevel":1,"toLevel":2}'::jsonb from user_prefs where user_id = '00000000-0000-4000-8000-000000000001'), 'evolution set on level up');
+select clear_evolution('00000000-0000-4000-8000-000000000001');
+select bump_goose('00000000-0000-4000-8000-000000000001', 'user', 1);
+select pg_temp.ok((select evolution is null and p.requests_done = 4 from user_prefs u join profiles p on p.id = u.user_id where user_id = '00000000-0000-4000-8000-000000000001'), 'no evolution without level up');
+select bump_goose('00000000-0000-4000-8000-000000000001', 'ant', -5);
+select pg_temp.ok((select ant_jobs_done = 0 from profiles where id = '00000000-0000-4000-8000-000000000001'), 'goose count floors at 0');
 
 /* ---------- เดโม: เลื่อนสถานะแทนอีกฝ่าย (ฉัน = ผู้ฝาก) ---------- */
 insert into ids values ('t1', create_task(:S3, 'custom', 'ฝากซื้อน้ำ', '{"label":"สหกรณ์"}', '{"label":"หอสมุด"}', '[]', 20));

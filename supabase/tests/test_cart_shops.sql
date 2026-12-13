@@ -147,8 +147,8 @@ select release_task(:R, (select v from ids where k = 'shop'));
 select pg_temp.ok((select sold_count = 144 from menu_items where id = 'm-ck1'), 'sold_count bumped on release');
 
 /* ---------- เปิดร้าน ---------- */
-select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :X, 'ร้านคนนอก', '', 'snack', 'pickup', 'pp-gym', ''), 'เปิดร้านได้เฉพาะคน มจธ.');
-select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :K, 'ร้านยังไม่ยืนยัน', '', 'snack', 'pickup', 'pp-gym', ''), 'เปิดร้านได้เฉพาะคน มจธ.');
+select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :X, 'ร้านคนนอก', '', 'snack', 'pickup', 'pp-gym', ''), 'เปิดร้านได้เมื่อยืนยันบัตร');
+select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :K, 'ร้านยังไม่ยืนยัน', '', 'snack', 'pickup', 'pp-gym', ''), 'เปิดร้านได้เมื่อยืนยันบัตร');
 select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, true, false, %L, %L)', :O, 'คุกกี้ทดสอบ', '', 'dessert', 'pickup', 'pp-gym', '', ' '), 'ต้องระบุส่วนผสมที่อาจแพ้');
 select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :O, 'ab', '', 'dessert', 'pickup', 'pp-gym', ''), 'อย่างน้อย 3 ตัวอักษร');
 select pg_temp.fails(format('select create_shop(%L, %L, %L, %L, %L, %L, false, false, %L, null)', :O, 'ร้านทดสอบ', '', 'dessert', 'drone', 'pp-gym', ''), 'เลือกวิธีส่งของ');
@@ -164,7 +164,7 @@ insert into follows (follower_id, followee_id) values (:R, :O);
 select pg_temp.fails(format('select add_product(%L, %L, %L, 1000, 5, null)', :O, 'คุกกี้', ''), 'ราคาต้องอยู่ระหว่าง ฿5–500');
 select pg_temp.fails(format('select add_product(%L, %L, %L, 50, 5, null)', :O, 'x', ''), 'ใส่ชื่อสินค้า');
 select pg_temp.fails(format('select add_product(%L, %L, %L, 50, 5000, null)', :O, 'คุกกี้', ''), 'จำนวนต้องอยู่ระหว่าง 0–999');
-select pg_temp.fails(format('select add_product(%L, %L, %L, 50, 5, null)', :R, 'คุกกี้', ''), 'เปิดร้านได้เฉพาะคน มจธ.');
+select pg_temp.fails(format('select add_product(%L, %L, %L, 50, 5, null)', :R, 'คุกกี้', ''), 'เปิดร้านได้เมื่อยืนยันบัตร');
 insert into ids values ('p', add_product(:O, 'คุกกี้ช็อก', 'กรอบนอกนุ่มใน', 50, null, null));
 select pg_temp.ok((select stock is null and allergens = 'นม ไข่' and section = 'สินค้า' and art = 'dessert' and price = 50
   from menu_items where id = (select v from ids where k = 'p')), 'product inherits shop allergens');
@@ -185,8 +185,8 @@ select remove_product(:O, (select v from ids where k = 'p'));
 select pg_temp.ok(not exists (select 1 from menu_items where id = (select v from ids where k = 'p')), 'product removed');
 
 /* ---------- ลงขายในตลาด ---------- */
-select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :X, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เฉพาะคน มจธ.');
-select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :R, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เฉพาะคน มจธ.');
+select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :X, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เมื่อยืนยันบัตร');
+select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :R, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'เปิดร้านได้เมื่อยืนยันบัตร');
 select pg_temp.fails(format('select create_listing(%L, %L, 3, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'good', 'book', '', 'pp-library'), 'ราคาต้องอยู่ระหว่าง ฿5–5,000');
 select pg_temp.fails(format('select create_listing(%L, %L, 100, %L, %L, %L, %L)', :O, 'หนังสือมือสอง', 'broken', 'book', '', 'pp-library'), 'เลือกสภาพสินค้า');
 insert into ids values ('l', create_listing(:O, 'หนังสือแคลคูลัส 2', 150, 'good', 'book', 'มีโน้ตนิดหน่อย', 'pp-library'));

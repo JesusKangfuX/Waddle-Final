@@ -63,7 +63,7 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000099', 'custom', 'ซื้อปากกา',
   '{"label":"หน้าหอสมุด","pointId":null}', '{"label":"หน้าหอสมุด"}', '[]', 30)$$, 'ยืนยันตัวตนก่อนฝากงาน');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
-  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าหิ้วขั้นต่ำ ฿10');
+  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 1000)$$, 'ค่าหิ้วต้องอยู่ระหว่าง ฿10–500');
 
 -- งานทั่วไป: ค่าของ 2×15 + ค่าจ้าง 30 = 60
 create temp table ids (k text primary key, v text);
@@ -86,7 +86,7 @@ insert into ids values ('laundry', create_task(:R, 'laundry', 'ซักผ้�
 -- D-131 (B-44): ไม่มีระบบเสนอค่าหิ้วแล้ว → ค่าหิ้ว 0 ใช้ค่าหิ้วที่แนะนำแทน
 select pg_temp.ok((select items_total = 80 and fee = 30 and total = 110 and not open_price and was_open_price and suggested_fee = 30 from tasks where id = (select v from ids where k = 'laundry')), 'fee 0 becomes suggested fee');
 select pg_temp.fails($$select create_task('11111111-0000-4000-8000-000000000001', 'custom', 'ซื้อปากกา',
-  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 9)$$, 'ค่าหิ้วขั้นต่ำ ฿10');
+  '{"label":"หน้าหอสมุด"}', '{"label":"หน้าหอสมุด"}', '[]', 9)$$, 'ค่าหิ้วต้องอยู่ระหว่าง ฿10–500');
 
 -- รับงาน
 select pg_temp.fails(format('select accept_job(%L, %L)', :R, (select v from ids where k = 't1')), 'รับงานได้เฉพาะคน มจธ.');

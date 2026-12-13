@@ -55,7 +55,7 @@ insert into ids values ('t1', create_task(:FAH, 'custom', 'ฝากซื้อ
 select pg_temp.ok((select not open_price and was_open_price and fee = 25 and suggested_fee = 25 and request_category = 'buy' and items_total = 55
   from tasks where id = (select v from ids where k = 't1')), 'fee 0 becomes suggested fee');
 select pg_temp.ok(not exists (select 1 from notifications where user_id = :FAH and title = 'โพสต์งานแล้ว รอคนเสนอราคา'), 'no self notification on post');
-select pg_temp.fails(format('select bid_job(%L, %L, 3)', :TON, (select v from ids where k = 't1')), 'ค่าหิ้ว ฿5–500');
+select pg_temp.fails(format('select bid_job(%L, %L, 3)', :TON, (select v from ids where k = 't1')), 'ค่าหิ้ว ฿10–500');
 select pg_temp.fails(format('select bid_job(%L, %L, 30)', :FAH, (select v from ids where k = 't1')), 'ของตัวเองไม่ได้');
 select bid_job(:TON, (select v from ids where k = 't1'), 30, 'ไปได้เลย');
 select bid_job(:TON, (select v from ids where k = 't1'), 28, 'ลดให้');
@@ -76,7 +76,7 @@ reset role;
 select update_task(:FAH, (select v from ids where k = 't1'), 'ขอแบบหวานน้อย', 0, null);
 select pg_temp.ok((select count(*) = 0 from task_bids where task_id = (select v from ids where k = 't1') and status = 'active'), 'edit closes bids');
 select pg_temp.ok((select edited_at is not null and note = 'ขอแบบหวานน้อย' from tasks where id = (select v from ids where k = 't1')), 'edited');
-select pg_temp.fails(format('select update_task(%L, %L, %L, 3)', :FAH, (select v from ids where k = 't1'), ''), 'ค่าหิ้วขั้นต่ำ ฿10');
+select pg_temp.fails(format('select update_task(%L, %L, %L, 3)', :FAH, (select v from ids where k = 't1'), ''), 'ค่าหิ้วต้องอยู่ระหว่าง ฿10–500');
 select pg_temp.fails(format('select update_task(%L, %L, %L, 20)', :TON, (select v from ids where k = 't1'), ''), 'เฉพาะงานของคุณ');
 
 -- เลือกข้อเสนอ → มีคนรับงาน ค่าหิ้วตามข้อเสนอ
@@ -163,9 +163,10 @@ select pg_temp.ok(toggle_favorite(:FAH, 'store', 'st-cha'), 'fav on');
 select pg_temp.ok(not toggle_favorite(:FAH, 'store', 'st-cha'), 'fav off');
 select pg_temp.ok(toggle_favorite(:FAH, 'item', pg_temp.plain_item('mh-male-dorm-03')), 'item fav on');
 select pg_temp.fails(format('select toggle_favorite(%L, %L, %L)', :FAH, 'store', 'nope'), 'ไม่พบร้าน');
-select set_my_username(:FAH, '@Fah.Waddle');
-select pg_temp.ok((select username = 'fah.waddle' from profiles where id = :FAH), 'username normalized');
-select pg_temp.fails(format('select set_my_username(%L, %L)', :TON, 'fah.waddle'), 'มีคนใช้แล้ว');
+-- ชื่อที่มีคำว่า waddle ถูกสงวน (กันแอบอ้างทีมงาน) → ใช้ชื่ออื่นทดสอบ
+select set_my_username(:FAH, '@Fah.Kmutt');
+select pg_temp.ok((select username = 'fah.kmutt' from profiles where id = :FAH), 'username normalized');
+select pg_temp.fails(format('select set_my_username(%L, %L)', :TON, 'fah.kmutt'), 'มีคนใช้แล้ว');
 select pg_temp.fails(format('select set_my_username(%L, %L)', :TON, 'ต้น'), 'ใช้ a-z ตัวเลข');
 select set_my_name(:FAH, '  ฟ้า   ใส ');
 select pg_temp.ok((select name = 'ฟ้า ใส' from profiles where id = :FAH), 'name squished');
@@ -182,6 +183,9 @@ select pg_temp.ok(not exists (select 1 from listings where id = (select v from i
 /* ---------- ผู้ช่วยร้าน (D-115) ---------- */
 select pg_temp.fails(format('select set_shop_staff(%L, %L, true)', :FAH, :TON), 'เฉพาะเจ้าของร้าน');
 select set_shop_staff(s.owner_id, :MAY, true) from stores s where s.id = 'st-ploy-cookie';
+-- D-132: ผู้ช่วยต้องตอบรับคำชวนก่อน
+select pg_temp.ok((select not (:MAY = any(staff_ids)) from stores where id = 'st-ploy-cookie'), 'invite only, not staff yet');
+select respond_shop_invite(:MAY, 'st-ploy-cookie', true);
 select pg_temp.ok((select :MAY = any(staff_ids) from stores where id = 'st-ploy-cookie'), 'staff added');
 select pg_temp.fails(format('select set_shop_staff(owner_id, %L, true) from stores where id = %L', :X9, 'st-ploy-cookie'), 'เฉพาะคน มจธ.');
 select update_product(:MAY, (select id from menu_items where store_id = 'st-ploy-cookie' order by seed_order limit 1), '{"soldOut":true}');

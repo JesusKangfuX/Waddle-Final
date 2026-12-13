@@ -46,7 +46,8 @@ select watch_ad(:FAH); select watch_ad(:FAH); select watch_ad(:FAH); select watc
 select pg_temp.fails($$select watch_ad('00000000-0000-4000-8000-000000000001')$$, 'ดูโฆษณาครบแล้ว');
 select pg_temp.fails($$select claim_quest('00000000-0000-4000-8000-000000000001', 'nope')$$, 'ไม่พบภารกิจ');
 select pg_temp.fails($$select claim_quest('00000000-0000-4000-8000-000000000001', 'listing')$$, 'ยังทำภารกิจไม่ครบ');
-update listings set created_at = now() where id = (select id from listings where seller_id = :FAH limit 1);
+-- B-64: ภารกิจไม่นับของตัวอย่าง → ใช้ของชิ้นหนึ่งของฟ้าเป็นของจริงที่เพิ่งลง
+update listings set created_at = now(), is_example = false where id = (select id from listings where seller_id = :FAH limit 1);
 select pg_temp.ok(claim_quest(:FAH, 'listing') = 10, 'listing quest');
 select pg_temp.fails($$select claim_quest('00000000-0000-4000-8000-000000000001', 'listing')$$, 'รับเหรียญภารกิจนี้ไปแล้ว');
 select pg_temp.ok(_coins(:FAH) = 420 + 30 + 60 + 75 + 10, 'coins add up');

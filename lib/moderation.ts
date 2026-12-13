@@ -668,8 +668,9 @@ export function reservedNameProblem(name: string, kind: "display" | "username" =
 export const PRICE_CAP = 500;
 
 /** ตรวจโพสต์คำขอ "ฝากอื่น ๆ" (ข้อความ + งบ) */
-export function moderateRequest(input: { title: string; detail: string; category: RequestCategory; budget?: number }): ModerationVerdict {
-  const v = moderateText([input.title, input.detail]);
+export function moderateRequest(input: { title: string; detail: string; category: RequestCategory; budget?: number; place?: string }): ModerationVerdict {
+  // B-135: ชื่อสถานที่ก็ขึ้นบอร์ด → กรองด้วย
+  const v = moderateText([input.title, input.detail, input.place ?? ""]);
   if ((input.budget ?? 0) > PRICE_CAP) {
     return {
       level: "block",

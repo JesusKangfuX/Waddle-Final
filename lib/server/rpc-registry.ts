@@ -178,7 +178,8 @@ export const RPC: Record<string, RpcSpec> = {
   /* ---------- ประกาศขอยืม + ข้อเสนอ (D-025) ---------- */
   create_request: {
     where: "โพสต์คำขอ",
-    texts: (a) => [str(a.p_title), str(a.p_detail)],
+    // B-135: ช่องสถานที่ขึ้นบอร์ดให้ทุกคนเห็น → กรองคำด้วย (เดิมกรองแค่หัวข้อกับรายละเอียด)
+    texts: (a) => [str(a.p_title), str(a.p_detail), str((a.p_place as { label?: unknown } | null | undefined)?.label)],
     budget: (a) => num(a.p_budget),
   },
   cancel_request: { where: "ลบคำขอ" },

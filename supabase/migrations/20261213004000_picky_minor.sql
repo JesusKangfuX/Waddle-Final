@@ -1,5 +1,5 @@
 -- D-137 · บัคเล็กน้อยจากการทดสอบแบบผู้ใช้จุกจิก (P-08 ถึง P-19 แก้ฝั่งหน้าเว็บ)
--- ไฟล์นี้: รายการ "เติมเงินครั้งแรก (ตัวอย่าง)" ของฟ้าขึ้นก่อนรายการจ่ายทุกอัน · มีผลหลังกด "เริ่มข้อมูลเดโมใหม่" · รันซ้ำได้
+-- ไฟล์นี้: (1) "เติมเงินครั้งแรก (ตัวอย่าง)" ของฟ้าขึ้นก่อนรายการจ่ายทุกอัน (มีผลหลังกด "เริ่มข้อมูลเดโมใหม่") · (2) B-135 ชื่อสถานที่ประกาศขอยืมยาวไม่เกิน 80 ตัวอักษร · รันซ้ำได้
 
 create or replace function public._demo_seed_credit_history()
 returns void language plpgsql security definer set search_path = public as $$
@@ -27,3 +27,22 @@ begin
   where id = 'cr-seed' and user_id = v_me;
 end $$;
 revoke all on function public._demo_seed_credit_history() from public, anon, authenticated;
+
+/* ================================================================== */
+/* B-135 · ช่องสถานที่ของประกาศขอยืมไม่จำกัดความยาว (ฝั่งเว็บกรองคำแล้วใน rpc-registry)            */
+/* ================================================================== */
+create function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
+declare
+  d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
+  o text := replace(p_old, E'\r', '');
+  n text := replace(p_new, E'\r', '');
+begin
+  if position(n in d) > 0 then return; end if;
+  if position(o in d) = 0 then raise exception 'patch %: ไม่พบจุดที่จะแก้', p_fn; end if;
+  execute replace(d, o, n);
+end $$;
+
+select pg_temp.patch('public.create_request(uuid,text,text,text,jsonb,text,integer)',
+  $o$  if coalesce(trim(p_place->>'label'), '') = '' then raise exception 'ระบุสถานที่'; end if;$o$,
+  $n$  if coalesce(trim(p_place->>'label'), '') = '' then raise exception 'ระบุสถานที่'; end if;
+  if char_length(trim(p_place->>'label')) > 80 then raise exception 'ชื่อสถานที่ยาวเกิน 80 ตัวอักษร'; end if; -- B-135$n$);

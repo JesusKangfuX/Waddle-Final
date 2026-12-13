@@ -98,7 +98,6 @@ export function TrackerScreen() {
   const replace = useMutation(data.replaceRunner);
   const repost = useRepost();
   const simulate = useMutation(data.simulateNext);
-  const expire = useMutation(data.demoExpire);
   const runnerLeaves = useMutation(data.demoRunnerWithdraw);
   const block = useMutation(data.blockUser);
   const { data: users } = useQuery("users", () => data.listUsers());
@@ -151,7 +150,6 @@ export function TrackerScreen() {
   // ปุ่มจำลองทำแทนได้เฉพาะคนรับงานที่เป็นบอท (บัญชีตัวอย่าง) — คนรับงานจริงไม่ถูกจำลองแทน (D-130)
   const botRunner = demoBots(task.antId);
   const demoSim = Boolean(demoLabel[task.status]) && botRunner;
-  const demoExpire = task.status === "open";
   // ออเดอร์ร้านนักศึกษา: คนรับงานคือร้าน ไม่มี "คนรับงานถอนตัว" (B-97)
   const demoLeave = !freelance && ["awaiting_payment", "paid", "in_progress"].includes(task.status) && Boolean(task.antId) && botRunner && !store?.ownerId;
 
@@ -475,7 +473,8 @@ export function TrackerScreen() {
           </section>
         ) : null}
 
-        {demoSim || demoExpire || demoLeave ? (
+        {/* B-137: ไม่มีปุ่ม "จำลอง: หมดเวลาทันที" แล้ว — งานรอคนรับไม่หมดอายุเอง (D-121) */}
+        {demoSim || demoLeave ? (
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-line-strong p-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียวเล่นได้ทั้งสองฝั่ง)
@@ -483,11 +482,6 @@ export function TrackerScreen() {
             {demoSim ? (
               <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id)}>
                 {demoLabel[task.status]}
-              </Button>
-            ) : null}
-            {demoExpire && !(task.kind === "food" && !task.expiresAt) ? (
-              <Button variant="secondary" size="sm" loading={expire.pending} onClick={() => expire.mutate({ type: "task", id: task.id })}>
-                จำลอง: หมดเวลาทันที
               </Button>
             ) : null}
             {demoLeave ? (

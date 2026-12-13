@@ -57,6 +57,9 @@ select pg_temp.fails($$select create_request('22222222-0000-4000-8000-0000000000
   '{"label":"หน้าหอสมุด"}', '30m', 30)$$, 'อย่างน้อย 4 ตัวอักษร');
 select pg_temp.fails($$select create_request('22222222-0000-4000-8000-000000000001', 'borrow', 'ขอยืมร่ม', '',
   '{"label":"หน้าหอสมุด"}', '30m', 600)$$, '฿5–500');
+-- B-135: ชื่อสถานที่ยาวเกิน 80 ตัวอักษร
+select pg_temp.fails(format($$select create_request('22222222-0000-4000-8000-000000000001', 'borrow', 'ขอยืมร่ม', '',
+  %L, '30m', 30)$$, jsonb_build_object('label', repeat('ก', 81))), 'ยาวเกิน 80');
 -- D-123: คนนอกจ้างได้ทันที → ทดสอบด่านด้วยคน มจธ. ที่ยังไม่ยืนยันอีเมล
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('22222222-0000-4000-8000-000000000099', 'unverified.22222222@mail.kmutt.ac.th', null, '{"name":"ยังไม่ยืนยัน"}');
 select pg_temp.fails($$select create_request('22222222-0000-4000-8000-000000000099', 'borrow', 'ขอยืมร่มหน่อย', '',
