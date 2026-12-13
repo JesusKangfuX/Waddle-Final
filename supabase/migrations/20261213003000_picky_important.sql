@@ -2,7 +2,7 @@
 -- (P-02 ถึง P-06 แก้ฝั่งหน้าเว็บอย่างเดียว)
 -- รันซ้ำได้ · ถ้า patch หาจุดแก้ไม่เจอ ไฟล์นี้จะหยุดทั้งไฟล์ (ไม่แก้ครึ่ง ๆ กลาง ๆ)
 
-create function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
 declare
   d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
   o text := replace(p_old, E'\r', '');
@@ -120,3 +120,6 @@ select pg_temp.patch('public.demo_reset()',
 -- D-136: ประวัติจ่ายเงินของงานตัวอย่าง (P-07) · ดาวโปรไฟล์คิดจากรีวิวจริง (P-01)
 perform public._demo_seed_credit_history();
 perform public._refresh_all_profile_ratings();$n$);
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(text, text, text);

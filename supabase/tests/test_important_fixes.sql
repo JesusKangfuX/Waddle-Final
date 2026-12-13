@@ -3,6 +3,8 @@
 
 begin;
 select public.demo_reset();
+-- R-02: ทดสอบไม่ขึ้นกับเวลา — ร้านตัวอย่างเปิดตามเวลาจริง (09:00–20:00) แล้ว
+update stores set open_hours = '00:00–00:00 น.' where id = 'st-ploy-cookie';
 -- เปิดทุกร้านไว้ตลอด ผลทดสอบไม่ขึ้นกับเวลาที่รัน (ส่วนเช็กเวลาร้านทดสอบแยกด้านล่าง)
 update stores set open_hours = '00:00–00:00', is_open = true;
 
@@ -160,10 +162,15 @@ select pg_temp.fails(format('select create_listing(%L, %L, 6000, %L, %L, %L, %L)
 insert into ids values ('o1', create_task(:FAH, 'market', 'ของ', '{"label":"หอสมุด"}', '{"label":"ตึก"}', '[]', 15, null, null, 'l-4'));
 insert into ids values ('o2', create_task('00000000-0000-4000-8000-000000000004', 'market', 'ของ', '{"label":"หอสมุด"}', '{"label":"ตึก"}', '[]', 15, null, null, 'l-4'));
 select accept_job(:TON, (select v from ids where k = 'o2'));
-select pay_task('00000000-0000-4000-8000-000000000004', (select v from ids where k = 'o2'), 'demo', null);
+-- R-03: ยังไม่จ่าย = ยกเลิกเมื่อกดขายแล้ว · จ่ายแล้ว = กดขายแล้วไม่ได้ (ต้องส่งของให้ผู้ซื้อก่อน)
 select set_listing_status(:PLOY, 'l-4', 'sold');
-select pg_temp.ok((select bool_and(status = 'cancelled') from tasks where id in ((select v from ids where k = 'o1'), (select v from ids where k = 'o2'))), 'pending orders cancelled when sold');
-select pg_temp.ok((select kind = 'refund' from wallet_entries where task_id = (select v from ids where k = 'o2')), 'paid order refunded');
+select pg_temp.ok((select bool_and(status = 'cancelled') from tasks where id in ((select v from ids where k = 'o1'), (select v from ids where k = 'o2'))), 'unpaid orders cancelled when sold');
+select set_listing_status(:PLOY, 'l-4', 'available');
+insert into ids values ('o3', create_task('00000000-0000-4000-8000-000000000004', 'market', 'ของ', '{"label":"หอสมุด"}', '{"label":"ตึก"}', '[]', 15, null, null, 'l-4'));
+select accept_job(:TON, (select v from ids where k = 'o3'));
+select pay_task('00000000-0000-4000-8000-000000000004', (select v from ids where k = 'o3'), 'demo', null);
+select pg_temp.fails(format('select set_listing_status(%L, %L, %L)', :PLOY, 'l-4', 'sold'), 'มีผู้ซื้อจ่ายเงินแล้ว');
+select pg_temp.ok((select status = 'paid' from tasks where id = (select v from ids where k = 'o3')), 'paid order kept');
 
 /* ---------- B-44 ค่าหิ้ว 0 = ค่าหิ้วที่แนะนำ ---------- */
 insert into ids values ('op', create_task(:FAH, 'custom', 'ฝากซื้อกาแฟ', '{"label":"ร้านกาแฟ"}', '{"label":"ตึก"}', '[]', 0, null, null, null, null, null, null, null, 25));

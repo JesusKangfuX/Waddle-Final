@@ -31,7 +31,7 @@ revoke all on function public._demo_seed_credit_history() from public, anon, aut
 /* ================================================================== */
 /* B-135 · ช่องสถานที่ของประกาศขอยืมไม่จำกัดความยาว (ฝั่งเว็บกรองคำแล้วใน rpc-registry)            */
 /* ================================================================== */
-create function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
 declare
   d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
   o text := replace(p_old, E'\r', '');
@@ -46,3 +46,6 @@ select pg_temp.patch('public.create_request(uuid,text,text,text,jsonb,text,integ
   $o$  if coalesce(trim(p_place->>'label'), '') = '' then raise exception 'ระบุสถานที่'; end if;$o$,
   $n$  if coalesce(trim(p_place->>'label'), '') = '' then raise exception 'ระบุสถานที่'; end if;
   if char_length(trim(p_place->>'label')) > 80 then raise exception 'ชื่อสถานที่ยาวเกิน 80 ตัวอักษร'; end if; -- B-135$n$);
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(text, text, text);

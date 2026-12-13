@@ -411,15 +411,23 @@ function RemoveContentButton({ type, id, label }: { type: AdminContentType; id: 
   );
 }
 
+/** บัญชีที่ถูกระงับ (R-12: เว็บจริงอ่านจากฟังก์ชันแอดมิน เพราะรายชื่อผู้ใช้ทั่วไปไม่มีสถานะนี้) */
+function useSuspendedIds() {
+  const { data: ids } = useQuery("admin:suspended", () => data.adminListSuspended());
+  return (id: string) => Boolean(ids?.includes(id));
+}
+
 /** ปุ่มระงับ/ยกเลิกระงับบัญชี (แอดมิน · B-107) */
-function SuspendButton({ userId, suspended }: { userId: string; suspended?: boolean }) {
+function SuspendButton({ userId, suspended, name }: { userId: string; suspended?: boolean; name?: string }) {
   const set = useMutation(data.adminSetSuspended);
+  // R-13: กล่องยืนยันบอกชื่อคนที่จะโดนระงับ
+  const who = name ? ` “${name}”` : "";
   return (
     <ConfirmButton
       size="sm"
       variant="secondary"
       tone={suspended ? "primary" : "danger"}
-      title={suspended ? "ยกเลิกการระงับบัญชี?" : "ระงับบัญชีนี้?"}
+      title={suspended ? (who ? `ยกเลิกการระงับบัญชี${who}?` : "ยกเลิกการระงับบัญชี?") : who ? `ระงับบัญชี${who}?` : "ระงับบัญชีนี้?"}
       description={suspended ? "ผู้ใช้กลับมาใช้งานได้ตามปกติ" : "ผู้ใช้จะทำอะไรในแอปไม่ได้ (ฝากงาน รับงาน ส่งข้อความ ฯลฯ) · งานที่ยังรอคนรับถูกปิด ประกาศที่ขายอยู่ถูกปิด"}
       confirmLabel={suspended ? "ยกเลิกระงับ" : "ระงับบัญชี"}
       onConfirm={async () => {
@@ -433,6 +441,7 @@ function SuspendButton({ userId, suspended }: { userId: string; suspended?: bool
 }
 
 export function AdminReportsScreen() {
+  const isSuspended = useSuspendedIds();
   const { data: raw, loading } = useQuery("admin:reports", () => data.listReports());
   const { data: users } = useQuery("users", () => data.listUsers());
   const setStatus = useMutation(data.setReportStatus);
@@ -474,10 +483,11 @@ export function AdminReportsScreen() {
                   <option value="closed">ปิดแล้ว</option>
                 </Select>
               </label>
-              {r.target.type === "listing" || r.target.type === "lostfound" || (r.target.type === "user" && !isSos(r)) ? (
+              {/* R-13: รายงานเรื่องทั่วไปเก็บตัวคนรายงานเป็นเป้าหมาย → ไม่มีปุ่มระงับ (จะไประงับคนที่มารายงานเอง) */}
+              {r.target.type === "listing" || r.target.type === "lostfound" || (r.target.type === "user" && !isSos(r) && r.target.id !== r.reporterId) ? (
                 <div className="flex flex-wrap gap-2">
                   {r.target.type === "user" ? (
-                    <SuspendButton userId={r.target.id} suspended={users?.find((u) => u.id === r.target.id)?.suspended} />
+                    <SuspendButton userId={r.target.id} suspended={isSuspended(r.target.id)} name={users?.find((u) => u.id === r.target.id)?.name} />
                   ) : (
                     <RemoveContentButton type={r.target.type} id={r.target.id} label={r.target.type === "listing" ? "ประกาศ" : "ประกาศของหาย"} />
                   )}
@@ -523,6 +533,7 @@ function ReportTargetLabel({ target, users }: { target: Report["target"]; users?
 
 /** AD5 ผู้ใช้ */
 export function AdminUsersScreen() {
+  const isSuspended = useSuspendedIds();
   const { data: users, loading } = useQuery("users", () => data.listUsers());
   return (
     <>
@@ -545,8 +556,8 @@ export function AdminUsersScreen() {
                 </span>
               </Link>
               <div className="flex items-center justify-end gap-2">
-                {u.suspended ? <Badge tone="red">ถูกระงับ</Badge> : null}
-                <SuspendButton userId={u.id} suspended={u.suspended} />
+                {isSuspended(u.id) ? <Badge tone="red">ถูกระงับ</Badge> : null}
+                <SuspendButton userId={u.id} suspended={isSuspended(u.id)} name={u.name} />
               </div>
             </li>
           ))}

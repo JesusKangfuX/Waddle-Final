@@ -7539,7 +7539,29 @@
     "รปภ. มจธ. (บางมด)": "KMUTT Security (Bang Mod)",
     "หน่วยบริการสุขภาพ มจธ.": "KMUTT Health Care Unit",
     "งานทั้งหมด": "All jobs",
-    "มีคนรับ": "Accepted"
+    "มีคนรับ": "Accepted",
+    "ผู้ซื้อทักแชทถามได้ และกด “ใส่ตะกร้า” สั่งจองไว้ล่วงหน้า (นัดรับกับคุณเอง หรือให้คนหิ้วมารับ) · จ่ายผ่านแอปเท่านั้น · ขายผ่านแอป ประกาศปิดเองเมื่อผู้ซื้อได้ของ · ของหมดด้วยเหตุอื่นกด “ขายแล้ว”": "Buyers can chat with you and tap “Add to cart” to reserve (meet you to pick up, or have a runner collect it) · Pay in the app only · Sold in the app? The listing closes itself once the buyer gets the item · Gone for another reason? Tap “Sold”",
+    "ปิดประกาศ · ขายแล้ว?": "Close listing as sold?",
+    "ออเดอร์ที่ยังไม่ได้จ่ายเงินจะถูกยกเลิก · ถ้ามีผู้ซื้อจ่ายเงินผ่านแอปแล้ว ปิดไม่ได้ — ส่งของให้ผู้ซื้อในแอปก่อน แล้วประกาศจะปิดเอง": "Unpaid orders will be cancelled · If a buyer has already paid in the app you can't close it — hand the item over in the app first and the listing closes itself",
+    "เช่น 09:00–20:00 น. · ปิดหลังเที่ยงคืนได้ เช่น 18:00–02:00 · นอกเวลานี้ลูกค้าสั่งไม่ได้ (เวลาไทย) · แก้ทีหลังได้ในหน้าร้านของฉัน": "e.g. 09:00–20:00 · Can close after midnight, e.g. 18:00–02:00 · Customers can't order outside these hours (Thai time) · You can change this later in My shop",
+    "นอกเวลาเปิด · ลูกค้าสั่งไม่ได้ตอนนี้": "Outside opening hours · Customers can't order right now",
+    "ร้านรับออเดอร์ช่วง": "Taking orders",
+    "(แก้ได้ที่ “แก้ไข” ด้านล่าง)": "(change it with “Edit” below)",
+    "บันทึกการตั้งค่าร้านแล้ว": "Shop settings saved",
+    "ยังไม่ได้ตั้ง": "Not set",
+    "ตั้งค่าร้าน": "Shop settings",
+    "เวลาเปิด จุดนัดพบ และวิธีที่ลูกค้ารับของ · ออเดอร์ที่สั่งไปแล้วไม่เปลี่ยน": "Opening hours, meeting point and how customers get their order · Existing orders don't change",
+    "เช่น 09:00–20:00 · ปิดหลังเที่ยงคืนได้ เช่น 18:00–02:00 · นอกเวลานี้ลูกค้าสั่งไม่ได้ (เวลาไทย)": "e.g. 09:00–20:00 · Can close after midnight, e.g. 18:00–02:00 · Customers can't order outside these hours (Thai time)",
+    "· ระบบคืนเงินให้ผู้ซื้อเต็มจำนวนแล้ว": "· The buyer has been fully refunded",
+    "ผู้ขายยกเลิกออเดอร์": "Seller cancelled the order",
+    "ชื่อสถานที่ยาวเกิน 80 ตัวอักษร": "Place name is longer than 80 characters",
+    "มีผู้ซื้อจ่ายเงินแล้ว — ส่งของให้ผู้ซื้อในแอปก่อน ผู้ซื้อได้ของแล้วประกาศจะปิดเอง": "A buyer has already paid — hand the item over in the app first. The listing closes itself once the buyer gets it",
+    "ผู้ขายขายของชิ้นนี้ไปแล้ว": "The seller has sold this item",
+    "ผู้ขายขายของชิ้นนี้ไปแล้ว · ออเดอร์นี้ถูกยกเลิก": "The seller has sold this item · This order was cancelled",
+    "บัญชีที่ถูกระงับ (แอดมิน)": "Suspended accounts (admin)",
+    "ใส่เวลาแบบ 09:00–20:00 (เวลาเปิด–เวลาปิด)": "Enter hours like 09:00–20:00 (opens–closes)",
+    "เวลาไม่ถูกต้อง · ชั่วโมง 00–24 นาที 00–59": "Invalid time · hours 00–24, minutes 00–59",
+    "ไม่ได้ชำระเงินภายใน 15 นาที ออเดอร์ยกเลิกอัตโนมัติ": "Not paid within 15 minutes · Order cancelled automatically"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",
@@ -8688,6 +8710,16 @@
     "{0} ตอบรับคำชวนเป็นผู้ช่วยร้าน {1}": "{0} accepted the invite to help at {1}",
     "ชวนคุณเป็นผู้ช่วยร้าน {0}": "Invited you to help at {0}",
     " · ระบบคืนส่วนที่ยังไม่โอน ฿{0}{1} ให้{2}": " · the unreleased ฿{0}{1} was refunded to the {2}",
-    "อันดับ {0}": "No. {0}"
+    "อันดับ {0}": "No. {0}",
+    "ยกเลิกการระงับบัญชี{0}?": "Unsuspend account{0}?",
+    "ระงับบัญชี{0}?": "Suspend account{0}?",
+    "ร้านรับออเดอร์ช่วง {0} (แก้ได้ที่ “แก้ไข” ด้านล่าง)": "Taking orders {0} (change it with “Edit” below)",
+    "เวลาเปิด: {0}": "Hours: {0}",
+    "ทักแชทให้{0}กดยกเลิก · ติดต่อไม่ได้หรือหายเงียบ กด “แจ้งปัญหา” ทีมงานตรวจแล้วคืนเงินให้ (ระบบถือเงินไว้)": "Chat and ask the {0} to cancel · Can't reach them or they've gone quiet? Tap “Report a problem” and our team will check and refund you (the money is held safely)",
+    "ไม่ได้ชำระเงินภายใน {0} นาที ออเดอร์ยกเลิกอัตโนมัติ": "Not paid within {0} minutes · Order cancelled automatically",
+    "\"{0}\" — {1} · สั่งใหม่ได้เลย": "\"{0}\" — {1} · You can order again",
+    "ผู้ขายยกเลิกออเดอร์{0}": "Seller cancelled the order{0}",
+    "{0} ยกเลิกออเดอร์นี้{1}": "{0} cancelled this order{1}",
+    "\"{0}\" — ไม่ได้ชำระเงินภายใน 15 นาที ออเดอร์ยกเลิกอัตโนมัติ · สั่งใหม่ได้เลย": "\"{0}\" — Not paid within 15 minutes, order cancelled automatically · You can order again"
   }
 }

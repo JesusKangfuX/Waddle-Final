@@ -3,7 +3,7 @@
 
 -- ตัวช่วยแก้ฟังก์ชันเดิมแบบแทนข้อความ (ใช้เฉพาะในไฟล์นี้) — ไม่เจอจุดที่จะแก้ = หยุดทั้งไฟล์
 -- ตัด \r ทั้งโค้ดฟังก์ชันเดิมและข้อความที่จะแทน (คัดลอกไฟล์ผ่าน Windows อาจกลายเป็น CRLF)
-create function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
 declare
   d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
   o text := replace(p_old, E'\r', '');
@@ -794,3 +794,6 @@ alter policy task_visible on public.tasks using (
   or exists (select 1 from public.stores s where s.id = tasks.store_id
              and (s.owner_id = (select auth.uid()) or (select auth.uid()) = any (coalesce(s.staff_ids, '{}'))))
 );
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(text, text, text);

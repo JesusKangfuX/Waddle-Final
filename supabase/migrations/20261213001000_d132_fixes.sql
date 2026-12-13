@@ -1,7 +1,7 @@
 -- D-132 · แก้บัคที่เหลือจากรายงานตรวจ 12 ธ.ค. (ระดับเล็กน้อย)
 -- ยังไม่ได้รันกับฐานข้อมูลจริง — ถ้า patch หาจุดแก้ไม่เจอ ไฟล์นี้จะหยุดทั้งไฟล์ (ไม่แก้ครึ่ง ๆ กลาง ๆ)
 
-create function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn text, p_old text, p_new text) returns void language plpgsql as $$
 declare
   d text := replace(pg_get_functiondef(p_fn::regprocedure), E'\r', '');
   o text := replace(p_old, E'\r', '');
@@ -743,3 +743,6 @@ select pg_temp.patch('public._credit_refund_trg()',
   $o$    if t.coupon_id is not null and new.amount >= t.total then$o$,
   $n$    -- B-100: คืนบางส่วนก็หักส่วนลดกลับไปแล้ว (v_back) → คืนคูปองด้วย ไม่ให้คนฝากเสียคูปองฟรี ๆ
     if t.coupon_id is not null then$n$);
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(text, text, text);

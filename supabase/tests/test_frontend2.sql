@@ -3,6 +3,8 @@
 
 begin;
 select public.demo_reset();
+-- R-02: ทดสอบไม่ขึ้นกับเวลา — ร้านตัวอย่างเปิดตามเวลาจริง (09:00–20:00) แล้ว
+update stores set open_hours = '00:00–00:00 น.' where id = 'st-ploy-cookie';
 -- D-131: ฐานบังคับเวลาเปิดร้าน → เปิดทุกร้านไว้ตลอด ผลทดสอบไม่ขึ้นกับเวลาที่รัน
 update stores set open_hours = '00:00–00:00', is_open = true;
 

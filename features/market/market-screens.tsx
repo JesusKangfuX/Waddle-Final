@@ -424,6 +424,7 @@ export function ListingScreen() {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [soldOpen, setSoldOpen] = useState(false);
 
   if (loading && !listing) return <PageSkeleton />;
   if (!listing)
@@ -537,7 +538,7 @@ export function ListingScreen() {
             <p className="text-sm text-ink-soft">
               <b className="block text-ink">ประกาศของคุณ · {listing.status === "available" ? "เปิดขายอยู่" : listing.status === "reserved" ? "ติดจอง" : "ขายแล้ว"}</b>
               {listing.status === "available"
-                ? "ผู้ซื้อทักแชทถามได้ และกด “ใส่ตะกร้า” สั่งจองไว้ล่วงหน้า (นัดรับกับคุณเอง หรือให้คนหิ้วมารับ) · จ่ายผ่านแอปเท่านั้น ขายแล้วกด “ขายแล้ว” ให้ประกาศปิด"
+                ? "ผู้ซื้อทักแชทถามได้ และกด “ใส่ตะกร้า” สั่งจองไว้ล่วงหน้า (นัดรับกับคุณเอง หรือให้คนหิ้วมารับ) · จ่ายผ่านแอปเท่านั้น · ขายผ่านแอป ประกาศปิดเองเมื่อผู้ซื้อได้ของ · ของหมดด้วยเหตุอื่นกด “ขายแล้ว”"
                 : listing.status === "reserved"
                   ? "มีคนจองไว้ · ถ้าตกลงกันไม่ได้ กด “ยกเลิกจอง” ให้คนอื่นซื้อได้"
                   : "ประกาศปิดแล้ว ผู้ซื้อเห็นว่าขายแล้ว · มีของอีกชิ้นกด “เปิดขายอีกครั้ง”"}
@@ -579,7 +580,7 @@ export function ListingScreen() {
       {mine ? (
         <StickyAction className="flex gap-3">
           {listing.status === "available" ? (
-            <Button size="lg" variant="secondary" className="flex-1" loading={setStatus.pending} onClick={() => changeStatus("sold", "ปิดประกาศแล้ว · ขายแล้ว")}>
+            <Button size="lg" variant="secondary" className="flex-1" loading={setStatus.pending} onClick={() => setSoldOpen(true)}>
               <Check aria-hidden /> ขายแล้ว
             </Button>
           ) : listing.status === "reserved" ? (
@@ -587,7 +588,7 @@ export function ListingScreen() {
               <Button size="lg" variant="secondary" className="flex-1" loading={setStatus.pending} onClick={() => changeStatus("available", "ยกเลิกจองแล้ว ประกาศเปิดขายอีกครั้ง")}>
                 ยกเลิกจอง
               </Button>
-              <Button size="lg" className="flex-1" loading={setStatus.pending} onClick={() => changeStatus("sold", "ปิดประกาศแล้ว · ขายแล้ว")}>
+              <Button size="lg" className="flex-1" loading={setStatus.pending} onClick={() => setSoldOpen(true)}>
                 <Check aria-hidden /> ขายแล้ว
               </Button>
             </>
@@ -596,6 +597,16 @@ export function ListingScreen() {
               เปิดขายอีกครั้ง
             </Button>
           )}
+          {/* R-03: ถามก่อนปิด · มีผู้ซื้อจ่ายเงินแล้ว ระบบไม่ให้ปิด (ต้องส่งของให้ผู้ซื้อก่อน) */}
+          <ConfirmDialog
+            open={soldOpen}
+            onOpenChange={setSoldOpen}
+            title="ปิดประกาศ · ขายแล้ว?"
+            description="ออเดอร์ที่ยังไม่ได้จ่ายเงินจะถูกยกเลิก · ถ้ามีผู้ซื้อจ่ายเงินผ่านแอปแล้ว ปิดไม่ได้ — ส่งของให้ผู้ซื้อในแอปก่อน แล้วประกาศจะปิดเอง"
+            confirmLabel="ขายแล้ว"
+            cancelLabel="ยังไม่ปิด"
+            onConfirm={() => changeStatus("sold", "ปิดประกาศแล้ว · ขายแล้ว")}
+          />
         </StickyAction>
       ) : available ? (
         <StickyAction className="flex gap-3">

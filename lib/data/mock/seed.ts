@@ -89,7 +89,7 @@ export type DB = {
   rewards: { coins: number; log: CoinEntry[]; coupons: Coupon[]; streak: number; lastCheckin: string | null; day: string; ads: number; claimed: string[] };
 };
 
-export const DB_VERSION = 79;
+export const DB_VERSION = 80;
 export const ME_ID = "u-me";
 
 export function createSeed(now: number = Date.now()): DB {
@@ -361,7 +361,7 @@ export function createSeed(now: number = Date.now()): DB {
       fee: 0,
       distanceM: 320,
       isOpen: true,
-      openHours: "สั่งล่วงหน้าได้ถึง 20:00 น.",
+      openHours: "09:00–20:00 น.",
       tone: "sun",
       isExample: true,
       ownerId: "u-ploy",

@@ -599,4 +599,6 @@ export interface DataSource {
   adminRemoveContent(type: AdminContentType, id: string, reason?: string): Promise<void>;
   /** แอดมินระงับ/ยกเลิกระงับบัญชี (B-107) */
   adminSetSuspended(userId: string, suspended: boolean, reason?: string): Promise<void>;
+  /** รายชื่อบัญชีที่ถูกระงับ (แอดมินเท่านั้น · R-12: รายชื่อผู้ใช้ทั่วไปไม่มีสถานะระงับ) */
+  adminListSuspended(): Promise<string[]>;
 }

@@ -17,3 +17,6 @@ end $$;
 select pg_temp.patch('public.demo_reset()',
   $o$('mh-female-dorm-04', 'ลุงชิคกี้', 'noodle', 'สปาเก็ตตี้ไวท์ซอส · ข้าวไข่ และอีกหลายเมนู', 'โรงอาหารหอหญิง', 0, 0, 12, 10, 200, true, '00:00–02:00 น.',$o$,
   $n$('mh-female-dorm-04', 'ลุงชิคกี้', 'noodle', 'สปาเก็ตตี้ไวท์ซอส · ข้าวไข่ และอีกหลายเมนู', 'โรงอาหารหอหญิง', 0, 0, 12, 10, 200, true, '07:00–20:30 น.',$n$);
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(regprocedure, text, text);

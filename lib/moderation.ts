@@ -565,15 +565,35 @@ function segments(text: string): string[] {
   return out;
 }
 
+/**
+ * R-23: ช่วงที่เอาคำติดกัน 2–3 คำมาต่อกัน ("ควา ย", "แม่ ง", "กัญ ชา", "แทง บอล") — นับเฉพาะเมื่อ
+ * ต่อแล้ว "เท่ากับ" คำต้องห้ามพอดี หรือคำต้องห้ามจบตรงท้ายช่วงและคร่อมรอยต่อ ("ขายกัญ ชา") จึงไม่จับผิดแบบ "วันแม่ งบ 300" (B-19)
+ */
+function joinedWindows(segs: string[]): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < segs.length; i++) {
+    for (const n of [2, 3]) if (i + n <= segs.length) out.push(segs.slice(i, i + n));
+  }
+  return out;
+}
+
 function scan(text: string): Hit[] {
   if (!text.trim()) return [];
-  const segs = segments(text).map((seg) => [compact(seg), deleet(seg)] as const);
+  const rawSegs = segments(text);
+  const segs = rawSegs.map((seg) => [compact(seg), deleet(seg)] as const);
+  const windows = joinedWindows(rawSegs);
+  const joined = windows.map((w) => [compact(w.join("")), deleet(w.join(""))] as const);
+  const joinedLast = windows.map((w) => w[w.length - 1]);
   const spaced = words(text);
   const whole = compact(text);
+  const wholeD = deleet(text);
   const hits: Hit[] = [];
   for (const rule of RULES) {
-    // คำยกเว้นที่ข้ามวรรค/ตัวเลข เช่น "แอลกอฮอล์ 70% ล้างแผล" → ไม่นับคำต้องห้ามที่อยู่ในคำยกเว้นนั้น
-    const allowed = (rule.except ?? []).map(compact).filter((e) => e && whole.includes(e));
+    // คำยกเว้นที่ข้ามวรรค/ตัวเลข เช่น "แอลกอฮอล์ 70% ล้างแผล" → ไม่นับคำต้องห้ามตรงตำแหน่งของคำยกเว้นนั้น
+    // R-21: ตัดเฉพาะตำแหน่งของคำยกเว้นออก — คำต้องห้ามตัวเดียวกันที่อยู่ที่อื่นในข้อความยังโดนจับ
+    const wholeMasked = [removeExceptions(whole, rule.except, compact), removeExceptions(wholeD, rule.except, deleet)] as const;
+    // ยังเหลือคำต้องห้ามหลังตัดคำยกเว้นออก (ทั้งแบบตัดตัวเลข/สัญลักษณ์ และแบบแปลง leet) — ถ้าหายไปในแบบใดแบบหนึ่ง = อยู่ในคำยกเว้น
+    const stillThere = (w: string) => wholeMasked[0].includes(compact(w)) && wholeMasked[1].includes(deleet(w));
     let found: string | undefined;
     for (const [c, d] of segs) {
       for (const [form, norm] of [
@@ -582,12 +602,26 @@ function scan(text: string): Hit[] {
       ] as const) {
         const t = removeExceptions(form, rule.except, norm);
         found = rule.thai?.find((w) => {
-          const nw = compact(w);
-          return nw.length > 0 && t.includes(nw) && !allowed.some((e) => e.includes(nw));
+          const nw = norm(w);
+          return nw.length > 0 && t.includes(nw) && stillThere(w);
         });
         if (found) break;
       }
       if (found) break;
+    }
+    if (!found && rule.thai) {
+      // ต่อแล้วเท่ากับคำต้องห้ามพอดี หรือคำต้องห้ามอยู่ท้ายช่วงพอดีและคร่อมรอยต่อสุดท้าย ("ขายกัญ ชา")
+      for (const [i, [c, d]] of joined.entries()) {
+        const lastLen = [compact(joinedLast[i]), deleet(joinedLast[i])] as const;
+        found = rule.thai.find((w) => {
+          const forms = [
+            [c, compact(w), lastLen[0]],
+            [d, deleet(w), lastLen[1]],
+          ] as const;
+          return forms.some(([win, nw, last]) => nw.length > 0 && (win === nw || (win.endsWith(nw) && nw.length > last.length))) && stillThere(w);
+        });
+        if (found) break;
+      }
     }
     if (!found && rule.latin) {
       found = rule.latin.find((raw) => {
@@ -595,7 +629,8 @@ function scan(text: string): Hit[] {
         const w = raw.replace(/^!/, "");
         const phrase = ` ${w} `;
         if (spaced.includes(phrase)) return true;
-        return strong && segs.some(([, d]) => d.includes(w.replace(/\s+/g, "")));
+        const ww = w.replace(/\s+/g, "");
+        return strong && (segs.some(([, d]) => d.includes(ww)) || joined.some(([, d]) => d === ww)); // R-23: "fuc k"
       });
     }
     if (found) hits.push({ rule, word: found });
@@ -607,7 +642,8 @@ function scan(text: string): Hit[] {
 /* ช่องทางติดต่อนอกแอป                                                  */
 /* ------------------------------------------------------------------ */
 
-const PHONE = /0\d{1,2}[\s-]?\d{3}[\s-]?\d{4}/;
+// R-18: ต้องไม่ติดกับตัวเลขอื่น (รหัสนักศึกษา 11 หลัก/เลขพัสดุยาว ๆ ไม่ใช่เบอร์โทร)
+const PHONE = /(?<!\d)0\d{1,2}[\s-]?\d{3}[\s-]?\d{4}(?!\d)/;
 // คำไทยไม่ต้องมี ":" · คำอังกฤษต้องเป็นคำเต็มและมี ":" (กัน "highlighters", "online" ฯลฯ) · หรือ @ชื่อ ที่ขึ้นต้นด้วยช่องว่าง
 const LINE_ID = /(?:ไลน์|ไอจี|เฟส)\s*[:：]?\s*@?(?=[a-z0-9._-]*[a-z])[a-z0-9._-]{3,}|(?:^|[^a-z0-9])(?:line(?:\s*id)?|ig|facebook)\s*[:：]\s*@?[a-z0-9._-]{3,}|(?:^|\s)@[a-z0-9._-]{4,}/i;
 const BANK = /(เลขบัญชี|พร้อมเพย์|promptpay|\b\d{3}-?\d-?\d{5}-?\d\b)/i;

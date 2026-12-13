@@ -376,13 +376,18 @@ function headQuery(table: string) {
 
 export const adminPart: Pick<
   DataSource,
-  "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "adminTaskMessages" | "setReportStatus" | "adminRemoveContent" | "adminSetSuspended"
+  "listModerationLog" | "getAdminStats" | "listDisputes" | "listReports" | "resolveDispute" | "adminTaskMessages" | "setReportStatus" | "adminRemoveContent" | "adminSetSuspended" | "adminListSuspended"
 > = {
   async adminRemoveContent(type, id, reason) {
     await rpc("admin_remove_content", { p_type: type, p_id: id, p_reason: reason?.trim() || null });
   },
   async adminSetSuspended(userId, suspended, reason) {
     await rpc("admin_set_suspended", { p_user: userId, p_suspended: suspended, p_reason: reason?.trim() || null });
+  },
+  async adminListSuspended() {
+    // R-12: user_summary_view ไม่มี suspended_at → ถามฐานผ่านฟังก์ชันของแอดมิน
+    const rows = (await rpc("admin_list_suspended", {})) as { user_id: string }[] | null;
+    return (rows ?? []).map((r) => r.user_id);
   },
   async listModerationLog() {
     const { data } = await sb().from("moderation_log").select("*").order("at", { ascending: false }).limit(200);

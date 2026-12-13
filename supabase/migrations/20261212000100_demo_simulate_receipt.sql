@@ -80,3 +80,6 @@ select pg_temp.patch('public.start_job(uuid,text)',
          when exists (select 1 from stores st where st.id = t.store_id and st.owner_id = t.ant_id) then 'ร้านเริ่มเตรียมของแล้ว'
          else 'คนรับงานเริ่มงานแล้ว' end,
     t.title, '/tasks/' || t.id);$n$);
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(regprocedure, text, text);

@@ -139,7 +139,8 @@ export const RPC: Record<string, RpcSpec> = {
         str(obj(a.p_pickup).label),
         str(obj(a.p_dropoff).label),
         str(parcel.labelName),
-        str(parcel.tracking),
+        // R-18: เลขพัสดุ (Flash/Kerry/J&T ฯลฯ) มีตัวเลขยาวคล้ายเบอร์โทร → ตรวจเฉพาะตัวอักษร ไม่ตรวจตัวเลข
+        (str(parcel.tracking) ?? "").replace(/\d/g, " "),
         str(parcel.carrier),
         str(parcel.receiverName),
         str(obj(a.p_print).size),
@@ -210,6 +211,7 @@ export const RPC: Record<string, RpcSpec> = {
   resolve_dispute: { where: "ตัดสินข้อพิพาท (แอดมิน)" },
   admin_remove_content: { where: "นำเนื้อหาออก (แอดมิน)" },
   admin_set_suspended: { where: "ระงับบัญชี (แอดมิน)" },
+  admin_list_suspended: { where: "บัญชีที่ถูกระงับ (แอดมิน)" },
   admin_task_messages: { where: "ประวัติแชทของงาน (แอดมิน)" },
   mark_all_notifications_read: { where: "อ่านแจ้งเตือนทั้งหมด" },
 

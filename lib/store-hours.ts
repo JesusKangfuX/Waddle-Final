@@ -57,3 +57,16 @@ export function nextOpenLabel(openHours: string | undefined, now = new Date()): 
   if (h.closeOnly) return "ปิดรับวันนี้แล้ว · เปิดรับอีกครั้งพรุ่งนี้";
   return t < h.open ? `เปิดวันนี้ ${h.openLabel}` : `เปิดพรุ่งนี้ ${h.openLabel}`;
 }
+
+/**
+ * R-02: ตรวจรูปแบบเวลาเปิดร้าน "09:00–20:00" (ใช้ทั้งฟอร์มและ data layer · ฐานจริงเช็กแบบเดียวกันใน _valid_open_hours)
+ * อ่านเวลาไม่ออก = ระบบไม่รู้ว่าเปิดหรือปิด → ไม่รับ
+ */
+export function openHoursProblem(openHours: string | undefined): string | null {
+  const m = /^\s*(\d{1,2})[:.](\d{2})\s*[–-]\s*(\d{1,2})[:.](\d{2})(\s*น\.?)?\s*$/.exec(openHours ?? "");
+  if (!m) return "ใส่เวลาแบบ 09:00–20:00 (เวลาเปิด–เวลาปิด)";
+  const [h1, m1, h2, m2] = [m[1], m[2], m[3], m[4]].map(Number);
+  if (h1 > 24 || h2 > 24 || m1 > 59 || m2 > 59) return "เวลาไม่ถูกต้อง · ชั่วโมง 00–24 นาที 00–59";
+  return null;
+}
+

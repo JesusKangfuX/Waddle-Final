@@ -29,6 +29,7 @@ import { ShopOverview } from "./shop-overview";
 import { ShopSettingsCard, SHOP_DELIVERY_OPTIONS, type ShopDelivery } from "./shop-settings";
 import { ShopProducts } from "./shop-products";
 import { isOpenOrder } from "./shop-insights";
+import { openHoursProblem, withinHours } from "@/lib/store-hours";
 
 const SHOP_CATEGORIES: { key: StoreCategory; label: string }[] = [
   { key: "dessert", label: "ของหวาน" },
@@ -62,8 +63,14 @@ export function ShopNewScreen() {
   if (loading && shop === undefined) return <PageSkeleton />;
 
   const allergensMissing = homemade && !allergens.trim();
+  const hoursError = openHoursProblem(hours); // R-02: เวลาที่ระบบอ่านไม่ออก = ร้านเปิด/ปิดไม่ตรงที่ตั้งใจ
   const submit = async () => {
     setTried(true);
+    if (hoursError) {
+      document.getElementById("hours")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      document.getElementById("hours")?.focus();
+      return;
+    }
     if (allergensMissing) {
       document.getElementById("allergens")?.scrollIntoView({ block: "center", behavior: "smooth" });
       document.getElementById("allergens")?.focus();
@@ -135,8 +142,8 @@ export function ShopNewScreen() {
             <Textarea id="allergens" className="min-h-16" aria-invalid={(tried && allergensMissing) || undefined} value={allergens} onChange={(e) => setAllergens(e.target.value)} />
           </Field>
         ) : null}
-        <Field label="เวลาเปิด / รับออเดอร์" htmlFor="hours" hint="เช่น 09:00–20:00 น. · นอกเวลานี้ลูกค้าสั่งไม่ได้ (เวลาไทย)">
-          <Input id="hours" value={hours} onChange={(e) => setHours(e.target.value)} />
+        <Field label="เวลาเปิด / รับออเดอร์" htmlFor="hours" hint="เช่น 09:00–20:00 น. · ปิดหลังเที่ยงคืนได้ เช่น 18:00–02:00 · นอกเวลานี้ลูกค้าสั่งไม่ได้ (เวลาไทย) · แก้ทีหลังได้ในหน้าร้านของฉัน" error={tried && hoursError ? hoursError : undefined}>
+          <Input id="hours" value={hours} aria-invalid={(tried && Boolean(hoursError)) || undefined} onChange={(e) => setHours(e.target.value)} />
         </Field>
         <RuleAck id="shop-ack" checked={ack} onChange={setAck} error={ackError}>
           ยืนยันว่าไม่ขายสินค้าต้องห้าม (แอลกอฮอล์ บุหรี่ ยา ฯลฯ) และเป็นไปตามกฎการขายของในมหาวิทยาลัย
@@ -250,7 +257,19 @@ export function ShopManageScreen({ initialTab = "overview" }: { initialTab?: Tab
             </div>
           </div>
           <label htmlFor="shop-open" className="flex items-center justify-between rounded-xl bg-cream px-3 py-2.5">
-            <span className="font-medium">{shop.isOpen ? "ร้านเปิดอยู่ รับออเดอร์" : "ร้านปิดชั่วคราว"}</span>
+            {/* R-02: สวิตช์เปิดอยู่แต่นอกเวลาที่ตั้ง = ลูกค้าสั่งไม่ได้ → บอกเจ้าของให้ตรง */}
+            <span className="font-medium">
+              {!shop.isOpen ? (
+                "ร้านปิดชั่วคราว"
+              ) : withinHours(shop.openHours) ? (
+                "ร้านเปิดอยู่ รับออเดอร์"
+              ) : (
+                <>
+                  นอกเวลาเปิด · ลูกค้าสั่งไม่ได้ตอนนี้
+                  <span className="block text-xs font-normal text-ink-muted">ร้านรับออเดอร์ช่วง {shop.openHours} (แก้ได้ที่ “แก้ไข” ด้านล่าง)</span>
+                </>
+              )}
+            </span>
             <Switch id="shop-open" checked={shop.isOpen} onCheckedChange={(v) => update.mutate({ isOpen: v })} />
           </label>
           {isHost ? <ShopSettingsCard shop={shop} /> : null}

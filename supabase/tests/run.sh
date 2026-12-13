@@ -9,10 +9,15 @@ PSQL="psql -X -q -v ON_ERROR_STOP=1"
 dropdb --if-exists "$DB" >/dev/null 2>&1 || true
 createdb "$DB"
 $PSQL -d "$DB" -f supabase/tests/_supabase_stub.sql >/dev/null
+# R-35: ลง migration ทุกไฟล์ในการเชื่อมต่อเดียว แต่ละไฟล์เป็น transaction เดียว เหมือน supabase db push
+# (ของใน pg_temp จากไฟล์ก่อนหน้ายังอยู่ → จับได้ถ้าไฟล์ไหนสร้างของชั่วคราวซ้ำชื่อ)
+all=$(mktemp)
 for f in supabase/migrations/*.sql; do
   echo "migrate  $(basename "$f")"
-  $PSQL -d "$DB" -f "$f" >/dev/null
+  { echo "begin;"; echo "\\echo $(basename "$f")"; cat "$f"; echo; echo "commit;"; echo "reset all;"; } >> "$all"
 done
+$PSQL -d "$DB" -f "$all" >/dev/null
+rm -f "$all"
 if [[ "${1:-}" != "--no-seed" && -f supabase/seed.sql ]]; then
   echo "seed     seed.sql"
   $PSQL -d "$DB" -f supabase/seed.sql >/dev/null

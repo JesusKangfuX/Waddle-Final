@@ -743,3 +743,6 @@ grant execute on function
   public.extend_freelance_deadline(uuid, text, integer, text), public.add_product(uuid, text, text, integer, integer, text, text, text, text, text[]),
   public.create_activity(uuid, text, text, timestamptz, text, integer, text, jsonb), public.checkout_cart(uuid, text, integer, text)
   to service_role;
+
+-- R-35: ลบฟังก์ชันชั่วคราวทิ้ง (supabase db push ลงทุกไฟล์ในการเชื่อมต่อเดียว)
+drop function if exists pg_temp.patch(regprocedure, text, text);

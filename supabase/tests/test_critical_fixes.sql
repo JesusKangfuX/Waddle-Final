@@ -3,6 +3,8 @@
 
 begin;
 select public.demo_reset();
+-- R-02: ทดสอบไม่ขึ้นกับเวลา — ร้านตัวอย่างเปิดตามเวลาจริง (09:00–20:00) แล้ว
+update stores set open_hours = '00:00–00:00 น.' where id = 'st-ploy-cookie';
 
 create function pg_temp.ok(cond boolean, msg text) returns void language plpgsql as $$
 begin

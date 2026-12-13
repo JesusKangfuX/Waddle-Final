@@ -2,7 +2,7 @@
  * Mock data source (เฟส 0–5): เก็บสถานะในหน่วยความจำ + localStorage ของเครื่อง
  * ไม่มีเงินจริง ไม่มีเซิร์ฟเวอร์ — เฟส 6 สลับเป็น lib/data/supabase ผ่าน lib/data/index.ts
  */
-import { storeOpenNow, withLiveHours } from "@/lib/store-hours";
+import { openHoursProblem, storeOpenNow, withLiveHours } from "@/lib/store-hours";
 import { walletSummary } from "@/features/provider/earnings";
 import type { DataSource, NewJobPostInput } from "@/lib/data/source";
 import type {
@@ -549,6 +549,18 @@ function sweep(): boolean {
         continue;
       }
     }
+    // R-11: ออเดอร์ร้านนักศึกษาที่กดสั่งแล้วไม่จ่ายใน 15 นาที → ยกเลิกอัตโนมัติ + คืนสต็อก (ไม่ให้กันของไว้ฟรี)
+    if (t.status === "awaiting_payment" && shopOrderStore(t) && !/^t-\d{4}$/.test(t.id)) {
+      const since = t.timeline?.filter((x) => x.status === "awaiting_payment").at(-1)?.at;
+      if (since && now - new Date(since).getTime() > PAY_WINDOW_MIN * 60000) {
+        setStatus(t, "cancelled");
+        t.closedReason = `ไม่ได้ชำระเงินภายใน ${PAY_WINDOW_MIN} นาที ออเดอร์ยกเลิกอัตโนมัติ`;
+        systemMessage(t.threadId, t.closedReason);
+        if (t.requesterId === ME_ID) notify("ออเดอร์ถูกยกเลิก", `"${t.title}" — ${t.closedReason} · สั่งใหม่ได้เลย`, `/tasks/${t.id}`);
+        changed = true;
+        continue;
+      }
+    }
     // ไม่มีงานปิดเองตามเวลาแล้ว (ค้างไว้จนมีคนรับหรือผู้ฝากยกเลิก)
     if (t.status === "open" && t.expiresAt && AUTO_EXPIRE && new Date(t.expiresAt).getTime() <= now) {
       setStatus(t, "expired");
@@ -783,12 +795,37 @@ function refundHolds(t: Task) {
  * คนรับงานถอนตัว/มีเหตุฉุกเฉิน หรือคนฝากขอเปลี่ยนคน → ออกจากกระบวนการของคนรับงานคนนั้น
  * แล้วงานกลับขึ้นบอร์ดให้คนอื่นรับต่อ (ถ้าจ่ายแล้วคืนเงินก่อน จ่ายใหม่เมื่อมีคนรับ)
  */
+/**
+ * งานกลับไปให้คนใหม่รับ: ล้างใบเสร็จ/รูปส่งของของคนเก่า และคืนงบค่าของเดิม (R-30 · แบบเดียวกับฝากซ้ำ B-10)
+ * — ส่งใบเสร็จแล้วงบถูกลดเหลือยอดใบเสร็จ ถ้าไม่คืน คนใหม่จะได้งบน้อยลงและส่งใบเสร็จของตัวเองไม่ได้
+ */
+function clearRunnerWork(t: Task) {
+  if (t.receipt) {
+    t.itemsTotal = t.receipt.budget;
+    t.total = t.itemsTotal + t.fee;
+  }
+  t.receipt = undefined;
+  t.handoffPhoto = undefined;
+  t.handoff = undefined;
+}
+
 function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "replaced" | "unpaid", note?: string) {
   const d = load();
   const antId = t.antId ?? "";
   const wasPaid = ["paid", "in_progress"].includes(t.status);
   t.runnerHistory = [...(t.runnerHistory ?? []), { antId, at: nowIso(), by, reason, ...(note ? { note } : {}) }];
   if (wasPaid) refundHolds(t);
+  // R-34: ออเดอร์ตลาดแบบนัดรับเอง ผู้ขายเป็นคนส่งเอง → ผู้ขายถอนตัว = ยกเลิกออเดอร์ (ไม่กลับขึ้นบอร์ดเป็นงานหิ้วค่าหิ้ว ฿0) · ประกาศกลับมาเปิดขาย
+  const listing = marketListingOf(t);
+  if (listing && antId && listing.sellerId === antId) {
+    setStatus(t, "cancelled");
+    t.expiresAt = undefined;
+    t.closedReason = `ผู้ขายยกเลิกออเดอร์${wasPaid ? " · คืนเงินเต็มจำนวนแล้ว" : ""}`;
+    releaseListing(t);
+    systemMessage(t.threadId, `${userName(antId)} ยกเลิกออเดอร์นี้${wasPaid ? " · ระบบคืนเงินให้ผู้ซื้อเต็มจำนวนแล้ว" : ""}`);
+    if (t.requesterId === ME_ID) notify("ผู้ขายยกเลิกออเดอร์", `"${t.title}"${wasPaid ? " · คืนเงินเต็มจำนวนแล้ว" : ""}`, `/tasks/${t.id}`);
+    return;
+  }
   if (t.roundId) {
     // รอบสั่งรวม: คนหิ้วรอบหลุด/ไม่จ่ายใน 15 นาที → ยกเลิกออเดอร์ (ไม่กลับขึ้นบอร์ดเป็นงานค่าหิ้ว ฿4–5 · B-54)
     const round = d.rounds.find((r) => r.id === t.roundId);
@@ -830,6 +867,7 @@ function runnerLeft(t: Task, by: "ant" | "requester", reason: WithdrawReason | "
     t.threadId = undefined;
     t.roundId = undefined;
     t.bids = t.bids?.map((x) => (x.status === "active" || x.status === "accepted" ? { ...x, status: "closed" as const } : x));
+    clearRunnerWork(t);
     setStatus(t, "open");
     t.expiresAt = undefined;
   }
@@ -1522,7 +1560,7 @@ export const data: DataSource = {
         fee: 0,
         distanceM: 320,
         isOpen: true,
-        openHours: "สั่งล่วงหน้าได้ถึง 20:00 น.",
+        openHours: "09:00–20:00 น.",
         tone: "grass",
         photo: "/products/cookie.jpg",
         ownerId: ME_ID,
@@ -1851,7 +1889,7 @@ export const data: DataSource = {
       input.pickup?.label,
       input.dropoff?.label,
       input.parcel?.labelName,
-      input.parcel?.tracking,
+      input.parcel?.tracking?.replace(/\d/g, " "), // R-18: เลขพัสดุมีตัวเลขยาวคล้ายเบอร์โทร → ตรวจเฉพาะตัวอักษร
       input.parcel?.carrier,
       input.parcel?.receiverName,
       input.print?.size,
@@ -2060,9 +2098,7 @@ export const data: DataSource = {
     // เริ่มใหม่หมด: ห้องแชทใหม่ ไม่มีใบเสร็จ/รูปส่งของ/คูปองเก่า (B-10)
     t.antId = undefined;
     t.threadId = undefined;
-    t.receipt = undefined;
-    t.handoffPhoto = undefined;
-    t.handoff = undefined;
+    clearRunnerWork(t); // คืนงบค่าของเดิมด้วย (ฐานจริงทำแล้วใน repost_task)
     t.coupon = undefined;
     setStatus(t, "open");
     t.expiresAt = undefined;
@@ -2919,6 +2955,8 @@ export const data: DataSource = {
     if (name.length < 3) throw new Error("ตั้งชื่อร้านอย่างน้อย 3 ตัวอักษร");
     guard("เปิดร้าน", [name, input.tagline, input.allergens], { what: "เปิดร้าน" });
     if (input.homemade && !(input.allergens ?? "").trim()) throw new Error("ของกินทำเองต้องระบุส่วนผสมที่อาจแพ้");
+    const hoursErr = input.openHours.trim() ? openHoursProblem(input.openHours) : null; // R-02 (เว้นว่าง = เปิดตลอด เหมือนฐานจริง)
+    if (hoursErr) throw new Error(hoursErr);
     const point = d.pickupPoints.find((pp) => pp.id === input.pickupPointId);
     const st: Store = {
       id: uid("shop"),
@@ -2951,6 +2989,11 @@ export const data: DataSource = {
     const st = myShop();
     if (!st) throw new Error("ยังไม่มีร้าน");
     if (patch.delivery !== undefined && !["pickup", "runner", "both"].includes(patch.delivery)) throw new Error("เลือกวิธีส่งของ");
+    if (patch.openHours !== undefined) {
+      const hoursErr = patch.openHours.trim() ? openHoursProblem(patch.openHours) : null; // R-02
+      if (hoursErr) throw new Error(hoursErr);
+      patch = { ...patch, openHours: patch.openHours.trim() };
+    }
     if (patch.pickupPointId !== undefined) {
       const point = load().pickupPoints.find((pp) => pp.id === patch.pickupPointId);
       if (!point) throw new Error("ไม่พบจุดนัดรับที่เลือก");
@@ -3249,19 +3292,20 @@ export const data: DataSource = {
   async setListingStatus(id, status) {
     const l = myListing(id);
     if (status !== "sold" && openMarketTask(l.id)) throw new Error("มีคนรับงานส่งของชิ้นนี้อยู่ — รองานจบหรือให้ผู้ซื้อยกเลิกก่อน");
+    // R-03: มีผู้ซื้อจ่ายเงินผ่านแอปแล้ว = การขายที่กำลังเกิด → ปิดประกาศไม่ได้ ต้องส่งของให้ผู้ซื้อก่อน
+    if (status === "sold" && load().tasks.some((t) => t.kind === "market" && t.listingId === l.id && ["paid", "in_progress", "delivered", "disputed"].includes(t.status)))
+      throw new Error("มีผู้ซื้อจ่ายเงินแล้ว — ส่งของให้ผู้ซื้อในแอปก่อน ผู้ซื้อได้ของแล้วประกาศจะปิดเอง");
     if (status === "sold" && l.status !== "sold") l.soldCount = (l.soldCount ?? 0) + 1;
     l.status = status;
     if (status === "sold") {
-      // ของชิ้นเดียว: ออเดอร์ที่ยังไม่มีคนไปรับของ ยกเลิกทั้งหมด จ่ายแล้วคืนเงิน (B-95)
+      // ของชิ้นเดียว: ออเดอร์ที่ยังไม่จ่ายเงิน ยกเลิกทั้งหมด (B-95)
       load()
-        .tasks.filter((t) => t.kind === "market" && t.listingId === l.id && ["open", "awaiting_payment", "paid"].includes(t.status))
+        .tasks.filter((t) => t.kind === "market" && t.listingId === l.id && ["open", "awaiting_payment"].includes(t.status))
         .forEach((t) => {
-          const paid = t.status === "paid";
-          if (paid) refundHolds(t);
-          t.status = "cancelled";
+          setStatus(t, "cancelled");
           t.expiresAt = undefined;
-          t.closedReason = `ผู้ขายขายของชิ้นนี้ไปแล้ว${paid ? " · คืนเงินเต็มจำนวนแล้ว" : ""}`;
-          systemMessage(t.threadId, `ผู้ขายขายของชิ้นนี้ไปแล้ว · ออเดอร์นี้ถูกยกเลิก${paid ? " และคืนเงินแล้ว" : ""}`);
+          t.closedReason = "ผู้ขายขายของชิ้นนี้ไปแล้ว";
+          systemMessage(t.threadId, "ผู้ขายขายของชิ้นนี้ไปแล้ว · ออเดอร์นี้ถูกยกเลิก");
         });
     }
     commit();
@@ -4423,6 +4467,9 @@ export const data: DataSource = {
     if (userId === ME_ID) throw new Error("ระงับบัญชีตัวเองไม่ได้");
     u.suspended = suspended || undefined;
     commit();
+  },
+  async adminListSuspended() {
+    return load().users.filter((u) => u.suspended).map((u) => u.id);
   },
   async setReportStatus(id, status) {
     const r = load().reports.find((x) => x.id === id);

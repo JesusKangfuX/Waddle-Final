@@ -416,17 +416,23 @@ export function TrackerScreen() {
             <Ban className="size-6 shrink-0 text-sun-700" aria-hidden />
             <p className="flex-1 text-sm text-ink-soft">
               <b className="block text-ink">จ่ายเงินแล้ว ยกเลิกเองไม่ได้</b>
+              {/* R-24: จ่ายแล้วเปลี่ยนคนเองไม่ได้ (B-12) → ทางออกคือแจ้งปัญหาให้แอดมินตัดสินคืนเงิน */}
               {task.status === "awaiting_payment"
                 ? `ทักแชทบอก${runnerWord}ให้กดยกเลิกงานให้`
-                : freelance
-                  ? "ทักแชทให้ฟรีแลนซ์กดยกเลิก · ถ้าไม่ตอบ กด “เปลี่ยนคนรับงาน” ได้เงินคืนเต็มทันที"
-                  : "ทักแชทให้คนรับงานกดยกเลิก · ถ้าไม่ตอบ กด “เปลี่ยนคนรับงาน” ได้เงินคืนเต็มทันที"}
+                : `ทักแชทให้${runnerWord}กดยกเลิก · ติดต่อไม่ได้หรือหายเงียบ กด “แจ้งปัญหา” ทีมงานตรวจแล้วคืนเงินให้ (ระบบถือเงินไว้)`}
             </p>
-            {task.threadId ? (
-              <Button size="sm" variant="secondary" onClick={() => router.push(`/chat/${task.threadId}`)}>
-                ทักแชท
-              </Button>
-            ) : null}
+            <div className="flex shrink-0 flex-col gap-2">
+              {task.threadId ? (
+                <Button size="sm" variant="secondary" onClick={() => router.push(`/chat/${task.threadId}`)}>
+                  ทักแชท
+                </Button>
+              ) : null}
+              {mine && task.status !== "awaiting_payment" ? (
+                <Button size="sm" variant="secondary" onClick={() => router.push(`/tasks/${task.id}/dispute`)}>
+                  <Scale aria-hidden /> แจ้งปัญหา
+                </Button>
+              ) : null}
+            </div>
           </Card>
         ) : null}
 
