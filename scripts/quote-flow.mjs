@@ -87,10 +87,10 @@ check((await visible("เหตุผลที่ปฏิเสธ: แพง�
 await shot("declined");
 await page.getByRole("button", { name: /DEMO: ฟรีแลนซ์ส่งใบเสนอราคา/ }).click();
 await wait(900);
-check((await page.getByRole("button", { name: "ยอมรับ ไปชำระเงิน" }).count()) === 1, "ฟรีแลนซ์ส่งใบใหม่ได้หลังโดนปฏิเสธ (ยังไม่ต่ำกว่าราคาเริ่มต้น)");
-await page.getByRole("button", { name: "ยอมรับ ไปชำระเงิน" }).click();
+check((await page.getByRole("button", { name: "ยอมรับ · ไปชำระเงิน" }).count()) === 1, "ฟรีแลนซ์ส่งใบใหม่ได้หลังโดนปฏิเสธ (ยังไม่ต่ำกว่าราคาเริ่มต้น)");
+await page.getByRole("button", { name: "ยอมรับ · ไปชำระเงิน" }).click();
 await wait(600);
-await dialog().getByRole("button", { name: "ยืนยัน ไปชำระเงิน" }).click();
+await dialog().getByRole("button", { name: /ยืนยัน · ไปหน้าชำระเงิน/ }).click();
 await page.waitForURL(/\/checkout/, { timeout: 8000 }).catch(() => {});
 check(/\/checkout/.test(page.url()), "กดรับใบเสนอราคา → ไปชำระเงิน");
 

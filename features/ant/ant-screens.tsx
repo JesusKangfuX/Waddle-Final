@@ -4,7 +4,7 @@ import { TaskId } from "@/components/ui/task-id";
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowUpDown, Ban, ChevronRight, EyeOff, FlaskConical, LogOut, MessageCircle, PackageCheck, ReceiptText, Star } from "lucide-react";
 import { data, useMutation, useQuery, type Task, type TaskStatus, type WithdrawReason } from "@/lib/data";
 import { baht, timeAgo } from "@/lib/format";
@@ -276,7 +276,8 @@ export function AntJobScreen() {
   const [extendOpen, setExtendOpen] = useState(false);
   const [extendDays, setExtendDays] = useState("2");
   const [extendWhy, setExtendWhy] = useState("");
-  const simulate = useMutation(data.simulateNext);
+  // ใส่สถานะงานลงใน key ด้วย — ปุ่มจำลองขั้นถัดไปเป็นปุ่มเดิม (task.id เดิม) ถ้าไม่ใส่ ตัวกันกดซ้ำ 1.5 วิ (B-74) จะกลืนการกดขั้นถัดไปเงียบ ๆ
+  const simulate = useMutation(useCallback((id: string, _step: string) => data.simulateNext(id), []));
   const block = useMutation(data.blockUser);
 
   if (loading && !task) return <PageSkeleton />;
@@ -542,7 +543,7 @@ export function AntJobScreen() {
             <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียว)
             </p>
-            <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id)}>
+            <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id, task.status)}>
               {task.status === "awaiting_payment"
                 ? `จำลอง: ${client}ชำระเงิน`
                 : freelance

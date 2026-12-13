@@ -2,7 +2,7 @@
 // ใช้: node scripts/chat-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-chat)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart, isNoise, slow, settleWait } from "./flow-start.mjs";
+import { freshStart, isNoise, passModeGate, slow, settleWait } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-chat";
@@ -67,9 +67,12 @@ const hireCount = await hireList.locator("li").count();
 check(hireCount > 0 && hireCount < allCount, "เลือกหมวด → แสดงเฉพาะแชทในหมวดนั้น");
 await chatCats.getByRole("radio", { name: /ทั้งหมด/ }).click();
 await wait(300);
-// แยกแชทตามโหมด (D-058): แชทลูกค้าของร้านฉัน (ฝั่งผู้ให้บริการ) ไม่อยู่ในโหมดจ้าง/ฝากงาน
-check(!(await visible("นัท ลูกค้าประจำชาเย็น")) && (await visible("ในโหมดรับงาน")), "โหมดจ้าง/ฝากงาน: ไม่เห็นแชทฝั่งรับงาน แต่บอกว่ามีข้อความใหม่ในโหมดรับงาน");
-// หน้าแชทแค่บอก ไม่มีปุ่มเปลี่ยนโหมด (D-102) — เปลี่ยนที่ ตั้งค่า ที่เดียว + ถามยืนยัน (D-059)
+// แยกแชทตามโหมด (D-058): แชทงานที่ฉันรับ (ฝั่งผู้ให้บริการ) ไม่อยู่ในโหมดจ้าง/ฝากงาน
+// B-138: ไม่ผูกกับชื่อในข้อมูลตัวอย่าง (mock/ฐานจริงชื่อไม่เหมือนกัน) → เทียบชุดห้องแชทของสองโหมดแทน
+const threadHrefs = async () => (await page.locator('main a[href^="/chat/th"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")))).filter(Boolean);
+const hireThreads = await threadHrefs();
+check(await visible("ในโหมดอื่น"), "โหมดจ้าง/ฝากงาน: บอกว่ามีข้อความใหม่ในโหมดอื่น");
+// หน้าแชทแค่บอก ไม่มีปุ่มเปลี่ยนโหมด (D-102) — เปลี่ยนที่ ตั้งค่า ที่เดียว
 check((await page.getByRole("link", { name: "เปลี่ยนโหมด" }).count()) === 0, "หน้าแชทไม่มีปุ่มเปลี่ยนโหมด");
 await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await wait(500);
@@ -79,37 +82,44 @@ await wait(400);
 await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(700);
+const antThreads = await threadHrefs();
 check(
-  (await visible("นัท ลูกค้าประจำชาเย็น")) && (await page.getByRole("radio", { name: /ฝากงาน\/ฝากหิ้ว/ }).count()) === 0,
-  "เปลี่ยนเป็นโหมดรับงานที่ ตั้งค่า: เห็นแชทงานที่รับ + ชื่อเล่นที่ตั้งไว้แทนชื่อจริง",
+  antThreads.some((h) => !hireThreads.includes(h)) && (await page.getByRole("radio", { name: /ฝากงาน\/ฝากหิ้ว/ }).count()) === 0,
+  "เปลี่ยนเป็นโหมดรับงานที่ ตั้งค่า: เห็นแชทงานที่รับ (ไม่อยู่ในโหมดจ้าง/ฝากงาน)",
 );
 await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await wait(500);
 await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).click();
 await wait(400);
-// D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(`${base}/`, { timeout: 8000 });
 await page.goto(`${base}/chat`, { waitUntil: "networkidle" });
 await wait(700);
 
-// 2) กดค้าง/คลิกขวาที่แถวแชท → ปักหมุด (ไม่มีปุ่ม ⋯ บนแถวแล้ว · D-062)
+// 2) กดค้าง/คลิกขวาที่แถวแชท → ปักหมุด (ไม่มีปุ่ม ⋯ บนแถวแล้ว · D-062) — ใช้แถวแรกที่ยังไม่ปักหมุด
+const allRows = page.getByRole("list", { name: "แชททั้งหมด" }).locator("li");
+const target = allRows.filter({ hasNot: page.getByLabel("ปักหมุดไว้") }).first();
+const optBtn = target.getByRole("button", { name: /^ตัวเลือกแชทกับ / });
+const optName = (await optBtn.getAttribute("aria-label")) ?? "";
+const topic = optName.replace(/^ตัวเลือกแชทกับ .*? เรื่อง /, "");
 check(
-  await page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }).evaluate((e) => {
+  await optBtn.evaluate((e) => {
     const st = getComputedStyle(e);
     return st.position === "absolute" && (st.clipPath !== "none" || st.clip.startsWith("rect(0"));
   }),
   "แถวแชทไม่มีปุ่ม ⋯ ให้เห็น (ซ่อนไว้สำหรับคีย์บอร์ด)",
 );
-await page.locator("li").filter({ has: page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }) }).getByRole("link").dispatchEvent("contextmenu");
+const pinnedBefore = await allRows.filter({ has: page.getByLabel("ปักหมุดไว้") }).count();
+await target.getByRole("link").dispatchEvent("contextmenu");
 await wait(400);
 await shot("chat-options");
 await page.getByRole("button", { name: /ปักหมุดแชทนี้/ }).click();
 await wait(600);
-const pinnedRows = page.getByRole("list", { name: "แชททั้งหมด" }).locator("li").filter({ has: page.getByLabel("ปักหมุดไว้") });
-check((await pinnedRows.filter({ hasText: "แบงก์" }).count()) > 0 && (await pinnedRows.count()) === 2, "กด ⋯ → ปักหมุด แล้วแชทขึ้นไปอยู่กลุ่มบนสุด");
+const byTopic = (t) => page.getByRole("button", { name: new RegExp(`^ตัวเลือกแชทกับ .* เรื่อง ${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) });
+const pinnedRows = allRows.filter({ has: page.getByLabel("ปักหมุดไว้") });
+check((await pinnedRows.count()) === pinnedBefore + 1 && (await pinnedRows.filter({ has: byTopic(topic) }).count()) === 1, `คลิกขวา → ปักหมุด แล้ว "${topic}" ขึ้นไปอยู่กลุ่มบนสุด`);
 
 // 3) ตัวเลือก (ผ่านคีย์บอร์ด) → ตั้งชื่อเล่น (คำหยาบถูกบล็อก, ชื่อปกติบันทึกได้)
-await page.getByRole("button", { name: /ตัวเลือกแชทกับ แบงก์ เรื่อง ฝากเค้ก/ }).focus();
+await byTopic(topic).first().focus();
 await page.keyboard.press("Enter");
 await wait(400);
 await page.getByRole("button", { name: /ตั้งชื่อเล่น/ }).click();
@@ -117,28 +127,30 @@ await page.locator("#chat-nickname").fill("ไอ้ควาย");
 await page.getByRole("button", { name: "บันทึก" }).click();
 await wait(600);
 check(!(await page.getByRole("button", { name: /ตัวเลือกแชทกับ ไอ้ควาย/ }).count()), "ชื่อเล่นที่เป็นคำหยาบถูกบล็อก");
-await page.locator("#chat-nickname").fill("พี่แบงก์ เค้กวันเกิด");
+await page.locator("#chat-nickname").fill("เพื่อนร่วมงานประจำ");
 await shot("chat-nickname");
 await page.getByRole("button", { name: "บันทึก" }).click();
 await wait(700);
-check((await page.getByRole("button", { name: /ตัวเลือกแชทกับ พี่แบงก์ เค้กวันเกิด/ }).count()) > 0, "ตั้งชื่อเล่นแล้วรายการแชทแสดงชื่อเล่น");
+check((await page.getByRole("button", { name: /ตัวเลือกแชทกับ เพื่อนร่วมงานประจำ/ }).count()) > 0, "ตั้งชื่อเล่นแล้วรายการแชทแสดงชื่อเล่น");
 await shot("chat-list-after", true);
 
-// 4) ห้องแชท: หัวโปรไฟล์ + รวบข้อความต่อเนื่อง
+// 4) ห้องแชท: หัวโปรไฟล์ + รวบข้อความต่อเนื่อง (ชื่ออีกฝ่ายอ่านจากหัวแชท)
 await page.goto(`${base}/chat/th-1`, { waitUntil: "networkidle" });
 await wait(900);
 await shot("thread-grouped", true);
+const other = ((await page.getByRole("link", { name: /^ดูโปรไฟล์ / }).first().getAttribute("aria-label")) ?? "").replace(/^ดูโปรไฟล์ /, "");
 const log = page.getByRole("log");
-const nameLabels = await log.locator("p", { hasText: /^ต้น$/ }).count();
-const tonBubbles = await log.getByText(/ไข่ดาวไม่สุก|ถึงร้านแล้ว|เปลี่ยนเป็นไข่เจียว|ต่อคิวอยู่/).count();
-check(tonBubbles === 4 && nameLabels === 2, `ข้อความต่อเนื่องรวบกลุ่ม: ต้นส่ง ${tonBubbles} ข้อความ แสดงชื่อ ${nameLabels} ครั้ง (ครั้งละกลุ่ม)`);
-check((await page.getByRole("link", { name: /ดูโปรไฟล์ ต้น/ }).count()) > 0, "หัวแชทมีรูปโปรไฟล์และชื่อ กดดูโปรไฟล์ได้");
+const esc = other.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const nameLabels = await log.locator("p", { hasText: new RegExp(`^${esc}$`) }).count();
+const otherBubbles = await log.getByText(/ไข่ดาวไม่สุก|ถึงร้านแล้ว|เปลี่ยนเป็นไข่เจียว|ต่อคิวอยู่/).count();
+check(other !== "" && otherBubbles === 4 && nameLabels === 2, `ข้อความต่อเนื่องรวบกลุ่ม: ${other} ส่ง ${otherBubbles} ข้อความ แสดงชื่อ ${nameLabels} ครั้ง (ครั้งละกลุ่ม)`);
+check(other !== "", "หัวแชทมีรูปโปรไฟล์และชื่อ กดดูโปรไฟล์ได้");
 
 // 5) โทร: งานที่ชำระแล้วโทรได้ (DEMO)
-await page.getByRole("button", { name: /โทรหา ต้น/ }).click();
+await page.getByRole("button", { name: /^โทรหา / }).first().click();
 await wait(400);
 await shot("call-sheet");
-check(await visible("08x-xxx-1123"), "งานที่จ่ายแล้วแสดงเบอร์ (ตัวอย่าง) และปุ่มโทร");
+check(await visible("08x-xxx-"), "งานที่จ่ายแล้วแสดงเบอร์ (ตัวอย่าง) และปุ่มโทร");
 await page.getByRole("button", { name: /โทรออก \(DEMO\)/ }).click();
 await wait(400);
 
@@ -160,25 +172,26 @@ await shot("voice-sent", true);
 // 7) ห้องตลาด (ไม่ผูกงาน) โทรไม่ได้
 await page.goto(`${base}/chat/th-2`, { waitUntil: "networkidle" });
 await wait(700);
-await page.getByRole("button", { name: /โทรหา เมย์/ }).click();
+await page.getByRole("button", { name: /^โทรหา / }).first().click();
 await wait(400);
 await shot("call-blocked");
 check(await visible("ยังโทรในห้องนี้ไม่ได้"), "ห้องตลาด/ประกาศโทรไม่ได้ (คุยในแชทแทน)");
 
-// 8) ฝากงานทั่วไป: ค่าเริ่มต้นให้คนรับงานเสนอราคา ไม่ต้องตั้งราคา (D-057) → ขึ้นบอร์ดรอข้อเสนอ
+// 8) ฝากงานทั่วไป (ช่วยยกของ): คนฝากตั้งค่าหิ้วเอง ใครว่างก็กดรับ (ระบบเสนอราคาถอดแล้ว · D-131) → ขึ้นบอร์ดรอคนรับ
 await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });
 await wait(700);
 await shot("request-categories", true);
-check((await visible("คนรับงานเสนอราคามาให้เลือก")) && (await visible("ให้คนเสนอราคา")), "หน้าฝากบอกว่าคนรับงานเสนอราคามาให้เลือก (ขอยืมของก็ให้คนเสนอค่ายืม)");
 await page.getByRole("button", { name: /ช่วยยกของ/ }).click();
-await page.locator("#rq-title").fill("ช่วยยกตู้เย็นเล็กขึ้นหอชั้น 2");
-await page.locator("label[for=rq-ack]").click();
+await wait(500);
+const title = page.locator("#rq-title");
+if (await title.count()) await title.fill("ช่วยยกตู้เย็นเล็กขึ้นหอชั้น 2");
+await page.locator("label[for=rq-ack]").click().catch(() => undefined);
 await shot("request-anyone-form", true);
 await page.getByRole("button", { name: /โพสต์งาน/ }).click();
 await page.waitForURL(/\/tasks\/t-/, { timeout: 15000 });
 await wait(900);
 await shot("anyone-job-open", true);
-check(await visible("รอคนรับงานเสนอค่าหิ้ว"), "งานทั่วไปโพสต์แล้ว รอคนรับงานเสนอค่าหิ้ว (ไม่ต้องตั้งราคา)");
+check(await visible("รอคนรับงาน"), "งานช่วยยกของโพสต์แล้ว ขึ้นบอร์ดรอคนรับงาน");
 
 // 9) ขอยืมของจากหน้าฝาก → ฟอร์มขอยืม (เสนอราคา)
 await page.goto(`${base}/request/new`, { waitUntil: "networkidle" });
@@ -187,8 +200,9 @@ await page.getByRole("button", { name: /ขอยืมของ/ }).click();
 await wait(500);
 check(await visible("อยากยืมอะไร"), "เลือกขอยืมของจากหน้าฝากแล้วเปิดฟอร์มประกาศขอยืม");
 
-// 10) ฝั่งคนรับงาน: แท็บแรกคืองานรอคนรับ, แท็บขอยืมให้เสนอค่ายืม
+// 10) ฝั่งคนรับงาน: บอร์ดงานในมอมีแท็บขอยืมให้เสนอค่ายืม
 await page.goto(`${base}/ant/board`, { waitUntil: "networkidle" });
+await passModeGate(page);
 await wait(800);
 await page.getByRole("tab", { name: /ขอยืมของ/ }).click();
 await wait(500);

@@ -2,7 +2,7 @@
 // ใช้: node scripts/runner-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-runner)
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { freshStart, isNoise, slow, settleWait } from "./flow-start.mjs";
+import { freshStart, isNoise, passModeGate, slow, settleWait } from "./flow-start.mjs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
 const out = process.env.OUT ?? "artifacts/flow-runner";
@@ -45,14 +45,14 @@ await page.getByRole("button", { name: /หน้าหอสมุด/ }).first
 await wait(500);
 check(await page.locator("#home-deliver-to").getByText("หน้าหอสมุด").isVisible(), "เปลี่ยนจุด ส่งที่ จากหน้าฝากงานแล้วการ์ดแสดงชื่อใหม่");
 
-// 2) โพสต์งานส่งพัสดุ → รอคนรับ (ยังไม่ต้องจ่าย) + นับถอยหลัง
+// 2) โพสต์งานส่งพัสดุ → รอคนรับ (ยังไม่ต้องจ่าย)
 await page.goto(`${base}/parcel?mode=send`, { waitUntil: "networkidle" });
 await page.locator("#pc-what").fill("ชีทเลกเชอร์ 2 ชุด");
 // ค่าหิ้ว: ระบบ "ให้คนรับงานเสนอราคา" ถอดออกแล้ว (B-44 · D-131) → ช่องค่าหิ้วขึ้นเลย เติมราคาแนะนำให้ก่อน
 check((await page.locator("#pc-fee").inputValue()) === "15", "ช่องค่าหิ้วเติมราคาแนะนำให้ก่อน (ขนาด S ฿15)");
 await page.locator("#pc-fee").fill("3");
 await wait(250);
-check(await page.getByText("ใส่ค่าหิ้ว ฿5–500").isVisible(), "ค่าหิ้วต่ำกว่า ฿5 → เตือนทันที");
+check(await page.getByText("ค่าหิ้วขั้นต่ำ ฿10 (จำนวนเต็มบาท)").isVisible(), "ค่าหิ้วต่ำกว่า ฿10 → เตือนทันที");
 await page.locator("#pc-fee").fill("35");
 await wait(250);
 check(await page.getByRole("button", { name: /โพสต์งาน · ฿35/ }).isVisible(), "ตั้งค่าหิ้วเอง ฿35 → ยอดบนปุ่มเปลี่ยนตาม");
@@ -63,7 +63,8 @@ await wait(1200);
 check(await visible("฿35"), "งานที่โพสต์ใช้ค่าหิ้วที่คนฝากตั้งเอง (฿35)");
 await shot("tracker-open-countdown", true);
 check(await visible("รอคนรับงาน"), "งานใหม่อยู่สถานะ รอคนรับงาน (ยังไม่ต้องจ่าย)");
-check(await visible("ปิดเองใน"), "มีตัวนับถอยหลังเวลารอคนรับ");
+// งานรอคนรับไม่หมดอายุเอง (D-121) → ไม่มีตัวนับถอยหลัง
+check(!(await visible("ปิดเองใน")), "งานรอคนรับไม่มีตัวนับถอยหลัง (ไม่หมดอายุเอง · D-121)");
 const taskUrl = page.url();
 
 // 3) มีคนรับงาน → ถึงคิวจ่าย → จ่าย → พักเงิน
@@ -95,19 +96,22 @@ check(await visible("ยกเลิกงานนี้จริงไหม?"
 await page.getByRole("button", { name: "ไม่ยกเลิก" }).click();
 await wait(300);
 
-// 6) หมดเวลา → เด้งออกทันที
-await page.getByRole("button", { name: /จำลอง: หมดเวลาทันที/ }).click();
-await page.waitForURL(/\/tasks\?tab=mine&view=unclaimed$/, { timeout: 8000 }).catch(() => undefined);
-await wait(700);
-await shot("kicked-out-after-expire", true);
-check(page.url().endsWith("/tasks?tab=mine&view=unclaimed"), "หมดเวลาแล้วเด้งออกจากหน้างานทันที ไปแท็บหมดเวลา/ยกเลิก (ฝากซ้ำได้)");
+// 6) งานรอคนรับไม่หมดอายุเอง (D-121) → ไม่มีปุ่มจำลองหมดเวลา (B-137) · ยกเลิกจริง → ฝากซ้ำได้
+check((await page.getByRole("button", { name: /จำลอง: หมดเวลาทันที/ }).count()) === 0, "ไม่มีปุ่มจำลองหมดเวลาในงาน (งานไม่หมดอายุเอง · B-137)");
+await page.getByRole("button", { name: /^ยกเลิกงาน$/ }).click();
+await wait(400);
+await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: /ยกเลิกงาน|ยืนยัน/ }).last().click();
+await wait(900);
+await shot("after-cancel", true);
+check(await visible("ยกเลิกงานนี้แล้ว"), "ยกเลิกแล้วหน้างานบอกว่ายกเลิกแล้ว");
 await page.goto(taskUrl, { waitUntil: "networkidle" });
 await wait(700);
-await shot("tracker-expired", true);
-check(await visible("เพิ่มค่าหิ้วแล้วฝากซ้ำ"), "งานที่หมดเวลามีปุ่มฝากซ้ำ / เพิ่มค่าหิ้วแล้วฝากซ้ำ");
+await shot("tracker-cancelled", true);
+check(await visible("ฝากซ้ำ"), "งานที่ยกเลิกมีปุ่มฝากซ้ำ");
 
 // 7) ฝั่งคนรับงาน: รับงานต้องยืนยัน → หายจากบอร์ด → ถอนตัว → กลับขึ้นบอร์ด (บอร์ดงานในมออยู่ที่ /ant/board)
 await page.goto(`${base}/ant/board`, { waitUntil: "networkidle" });
+await passModeGate(page);
 await wait(800);
 await page.getByRole("tab", { name: /งานรอคนรับ/ }).click();
 await wait(500);
@@ -126,23 +130,26 @@ await shot("ant-awaiting-payment", true);
 check(await visible("รอคนฝากชำระเงินก่อน"), "คนรับแล้วต้องรอคนฝากจ่ายก่อนเริ่ม");
 const jobUrl = page.url();
 await page.goto(`${base}/ant/board`, { waitUntil: "networkidle" });
+await passModeGate(page);
 await page.getByRole("tab", { name: /งานรอคนรับ/ }).click();
 await wait(500);
 check(!(await page.getByRole("tabpanel").getByText(jobTitle, { exact: true }).count()), `งาน "${jobTitle}" หายจากบอร์ดหลังมีคนรับ`);
 await page.goto(`${base}/ant/jobs`, { waitUntil: "networkidle" });
-await page.getByRole("tab", { name: /รออีกฝ่าย/ }).click();
+await passModeGate(page);
+// แท็บ "รออีกฝ่าย" ถอดออกแล้ว — งานที่รับแสดงในหมวด "ทั้งหมด" (ค่าเริ่มต้น)
 await wait(500);
 check(await visible(jobTitle) && (await visible("รอคนฝากจ่ายเงินให้ระบบถือไว้")), "งานที่รับแล้วขึ้นในงานที่รับ พร้อมบอกว่ารออะไร");
 await shot("ant-home-doing");
 await page.goto(jobUrl, { waitUntil: "networkidle" });
 await wait(700);
-await page.getByRole("button", { name: /ถอนตัว \/ มีเหตุฉุกเฉิน/ }).click();
+await page.getByRole("button", { name: /ยกเลิก \/ ถอนตัวจากงาน/ }).click();
 await wait(400);
 await page.locator("label[for=wd-busy]").click();
 await shot("ant-confirm-withdraw");
-await page.getByRole("button", { name: /^ถอนตัว$/ }).click();
+await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: /^ยืนยัน$/ }).click();
 await page.waitForURL(/\/ant$/, { timeout: 8000 });
 await page.goto(`${base}/ant/board`, { waitUntil: "networkidle" });
+await passModeGate(page);
 await page.getByRole("tab", { name: /งานรอคนรับ/ }).click();
 await wait(600);
 await shot("ant-board-after-withdraw", true);

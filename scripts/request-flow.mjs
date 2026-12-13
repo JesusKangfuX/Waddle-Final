@@ -65,10 +65,13 @@ await wait(900);
 await shot("tracker-paid", true);
 
 // 4) จำลองคนรับงานเริ่มงาน → แจ้งส่งของ → คนฝากกด "ได้รับของแล้ว" (ยืนยันในกล่อง) → โอนเงินทันที → ห่านกลายร่าง
+// B-138: รอปุ่มขั้นถัดไปขึ้นก่อนกด (เดิมรอตายตัว 0.7 วิ ปุ่มยังไม่เปลี่ยน กดแล้วไม่ติด)
 await page.getByRole("button", { name: /จำลอง: คนรับงานเริ่มงาน/ }).click();
-await wait(700);
+await page.getByRole("button", { name: /จำลอง: คนรับงานกดส่งของแล้ว/ }).waitFor({ timeout: 10000 });
+await wait(300);
 await page.getByRole("button", { name: /จำลอง: คนรับงานกดส่งของแล้ว/ }).click();
-await wait(700);
+await page.getByRole("button", { name: /^ได้รับของแล้ว$/ }).waitFor({ timeout: 10000 });
+await wait(300);
 await shot("tracker-delivered", true);
 await page.getByRole("button", { name: /^ได้รับของแล้ว$/ }).click();
 await wait(500);
@@ -78,7 +81,11 @@ await wait(700);
 await shot("evolution-start");
 await wait(2400);
 await shot("evolution-done");
-await page.getByRole("button", { name: /เย้/ }).click();
+// B-138: ฉลองห่านเลเวลอัปขึ้นเฉพาะตอนเลเวลขึ้นจริง — ปกติพาไปหน้ารีวิวคนรับงานเลย
+const yay = page.getByRole("button", { name: /เย้/ });
+if (await yay.isVisible().catch(() => false)) await yay.click();
+await page.getByText("งานเสร็จแล้ว!").waitFor({ timeout: 10000 });
+await page.getByRole("link", { name: /^ไว้ทีหลัง$/ }).click();
 await wait(500);
 
 // 5) แชทกับคนรับงานที่เลือก + หน้าห่านของฉัน

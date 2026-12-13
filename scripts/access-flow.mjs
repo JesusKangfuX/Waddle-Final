@@ -77,12 +77,13 @@ await wait(600);
 await page.getByRole("radio", { name: /รับงาน/ }).click();
 // D-126: สลับโหมดทันที ไม่มีหน้าต่างยืนยันแล้ว
 await page.waitForURL(`${base}/ant`, { timeout: 10000 });
-await expectText("ลงขายของ"); // ทางลัดบนหน้าแรกโหมดรับงาน (D-095)
+await expectText("วันนี้รับงานอะไรดี"); // B-138: หน้าแรกโหมดรับงาน (ทางลัดลงขาย/เปิดร้านย้ายไปหน้า บริการ แล้ว)
 await wait(500);
 await shot("kmutt-runner-home");
 
 // 7) เปิดร้าน
-await page.getByRole("link", { name: /เปิดร้าน/ }).first().click();
+await page.goto(`${base}/services`, { waitUntil: "networkidle" });
+await page.getByRole("link", { name: /เปิดร้านขายของ/ }).first().click();
 await page.waitForURL(/\/shop\/new/, { timeout: 10000 });
 await page.locator("#shop-name").fill("คุกกี้บ้านฟ้า");
 await page.locator("#shop-tag").fill("คุกกี้เนยสด อบทุกเช้า");
@@ -109,7 +110,7 @@ await shot("shop-manage", true);
 
 // 9) กลับโหมดฝากงาน (ป้ายโหมดรับงาน → หน้า ตั้งค่า) → ร้านของนักศึกษาบนหน้าตลาด → หน้าร้าน
 await page.goto(`${base}/ant`, { waitUntil: "networkidle" });
-await page.getByRole("link", { name: "ร้านของฉัน (1)" }).waitFor({ timeout: 8000 }); // ทางลัดบอกออเดอร์รอส่ง (D-095)
+await expectText("ต้องทำตอนนี้"); // B-138: ออเดอร์ร้านรวมอยู่ในการ์ด ต้องทำตอนนี้
 // ไม่มีป้ายโหมดรับงานบนหน้าแรกแล้ว (D-102) — เปลี่ยนโหมดที่ ตั้งค่า
 await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
 await page.getByRole("radio", { name: /จ้าง\/ฝากงาน/ }).click();

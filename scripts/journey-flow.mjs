@@ -1,10 +1,10 @@
 // ลองใช้งานแบบผู้ใช้จริง 2 เส้นทาง (ถ่ายภาพทุกขั้น)
-// 1) ผู้เยี่ยมชม → ดูฟรีแลนซ์ → ขอราคาไม่ได้ต้องเข้าสู่ระบบ → บุคคลทั่วไป (Google ไม่ต้องส่งเอกสาร) → ขอใบเสนอราคา → อนุมัติ
+// 1) ผู้เยี่ยมชม → ดูฟรีแลนซ์ → ทักแชทไม่ได้ต้องเข้าสู่ระบบ → บุคคลทั่วไป (Google ไม่ต้องส่งเอกสาร) → ทักแชท → ใบเสนอราคา → อนุมัติ
 // 2) นักศึกษาใหม่ → โพสต์หาฟรีแลนซ์ → เลือกข้อเสนอ → อยากรับงาน → ยืนยันบัตรนักศึกษา → เปิดบริการ → ส่งข้อเสนอให้ลูกค้า → ส่งงาน → ได้เงิน
 //    + ลูกค้าทักถามบริการ → ส่งใบเสนอราคา → ลูกค้ายอมรับ
 // ใช้: node scripts/journey-flow.mjs   env: BASE_URL (ค่าเริ่มต้น http://localhost:3001), OUT (artifacts/flow-journey), CHANNEL (chrome)
 import { chromium } from "@playwright/test";
-import { settleWait } from "./flow-start.mjs";
+import { passModeGate, settleWait, skipIntro } from "./flow-start.mjs";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.BASE_URL ?? "http://localhost:3001";
@@ -83,8 +83,8 @@ await page.waitForURL(/\/freelance\/category\/photo\?sub=product/, { timeout: 80
 await wait(600);
 await link(/ถ่ายรูปสินค้าพื้นขาว/);
 await shot("guest-gig");
-await btn(/ขอใบเสนอราคา/);
-check(await visible("เข้าสู่ระบบก่อนนะ"), "ผู้เยี่ยมชม: กดขอใบเสนอราคา → ชวนเข้าสู่ระบบ");
+await btn(/ทักแชทก่อน/); // B-138: หน้าบริการเหลือปุ่ม "ทักแชทก่อน" ปุ่มเดียว
+check(await visible("เข้าสู่ระบบก่อนนะ"), "ผู้เยี่ยมชม: กดทักแชท → ชวนเข้าสู่ระบบ");
 await page.keyboard.press("Escape");
 await go("/tasks");
 check(await visible("หน้านี้ต้องเข้าสู่ระบบ"), "ผู้เยี่ยมชม: หน้างานของฉันต้องเข้าสู่ระบบ");
@@ -97,24 +97,22 @@ check(!(await visible("บัตรประชาชน")) && !(await visible("
 await btn(/ดำเนินการต่อด้วย Google/); // ไม่ต้องติ๊กกล่องหรือกรอกอะไร (D-123)
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
+await skipIntro(page); // B-138
 await shot("onboarding-outsider");
 check(!(await visible("ยังไม่ทำ")) && !(await visible("บัตรประชาชน")), "ตั้งค่าบัญชีบุคคลทั่วไป: ไม่มีขั้นยืนยันเอกสาร");
-check(await visible("ทักแชทและจ้างฟรีแลนซ์"), "บุคคลทั่วไปจ้างได้ทันทีหลังเข้าสู่ระบบ");
+check(await visible("จ้างฟรีแลนซ์ และฝากงานในมอ"), "บุคคลทั่วไปจ้างได้ทันทีหลังเข้าสู่ระบบ (D-133)");
 await go("/freelance/g-web-shop");
 await shot("outsider-gig", false);
-await btn(/ขอใบเสนอราคา/);
-await page.locator("#qr-detail").fill("อยากได้เว็บร้านกาแฟโทนอบอุ่น มีเมนูและแผนที่ครับ");
-await page.locator("#qr-budget").fill("3000");
-await btn(/ส่งคำขอใบเสนอราคา/);
+await btn(/ทักแชทก่อน/);
 await page.waitForURL(/\/chat\//, { timeout: 8000 });
 await wait(800);
-check((await visible("คุณขอใบเสนอราคา")) && (await visible("ยังไม่เก็บเงิน")), "ฟรีแลนซ์: ขอใบเสนอราคาพร้อมรายละเอียด → ห้องแชท (ยังไม่เก็บเงิน · D-094)");
+check((await visible("สอบถามบริการ")) && (await visible("ยังไม่เก็บเงิน")), "ฟรีแลนซ์: ทักแชทก่อน → ห้องแชท (ยังไม่เก็บเงิน · D-094)");
 await page.locator("#chat-input").fill("อยากได้เว็บร้านกาแฟโทนอบอุ่น มีเมนูและแผนที่ครับ");
 await page.getByRole("button", { name: "ส่ง", exact: true }).click();
 await wait(500);
 await btn(/DEMO: ฟรีแลนซ์ส่งใบเสนอราคา/);
-await btn(/ยอมรับ ไปชำระเงิน/);
-await btn(/ยืนยัน ไปชำระเงิน/);
+await btn(/ยอมรับ · ไปชำระเงิน/);
+await btn(/ยืนยัน · ไปหน้าชำระเงิน/);
 await page.waitForURL(/\/checkout/, { timeout: 8000 });
 await wait(700);
 await btn(/ชำระเงิน \(DEMO\)/);
@@ -124,12 +122,14 @@ await btn(/จำลอง: ฟรีแลนซ์เริ่มงาน/);
 await btn(/จำลอง: ฟรีแลนซ์ส่งงาน/);
 await shot("outsider-review-work");
 // ใบเสนอราคา ฿3,000 ขึ้นไปแบ่งโอน 2 งวด: อนุมัติงวดแรก → ฟรีแลนซ์ทำงวดสุดท้าย → อนุมัติ → รีวิว
-check(await visible("แบ่งโอน 2 งวด"), "ใบเสนอราคา ฿3,000 ขึ้นไปแบ่งโอนเป็น 2 งวด");
-await btn(/อนุมัติงวดที่ 1/);
-await btn(/อนุมัติ โอนเงิน/);
-await wait(500);
-check(await visible("โอนแล้ว") && (await visible("กำลังทำ")), "อนุมัติงวดแรก → โอนเฉพาะงวดนี้ แล้วฟรีแลนซ์ทำงวดต่อไป");
-await btn(/จำลอง: ฟรีแลนซ์ส่งงาน/);
+// B-138: ทักแชทโดยไม่มีคำขอ (ไม่มีงบ) ใบเดโมจะต่ำกว่า ฿3,000 = งวดเดียว (งวดตรวจในเทสต์ SQL test_freelance แล้ว)
+if (await visible("แบ่งโอน 2 งวด")) {
+  await btn(/อนุมัติงวดที่ 1/);
+  await btn(/อนุมัติ โอนเงิน/);
+  await wait(500);
+  check(await visible("โอนแล้ว") && (await visible("กำลังทำ")), "อนุมัติงวดแรก → โอนเฉพาะงวดนี้ แล้วฟรีแลนซ์ทำงวดต่อไป");
+  await btn(/จำลอง: ฟรีแลนซ์ส่งงาน/);
+}
 await btn(/^อนุมัติงาน$/);
 await btn(/อนุมัติ โอนเงิน/);
 await dismissEvolution();
@@ -144,9 +144,10 @@ await btn(/ส่งรหัสเข้าอีเมล/);
 await btn(/กรอกและเข้าสู่ระบบ/);
 await page.waitForURL(/\/onboarding/, { timeout: 8000 });
 await wait(700);
+await skipIntro(page); // B-138: หน้าแนะนำแอปก่อนตั้งค่าบัญชี
 await shot("onboarding-student");
 check(await visible("Somchai") && (await visible("บัตรนักศึกษา")) && (await visible("ยังไม่ทำ")), "นักศึกษาใหม่: ตั้งค่าบัญชีบอกว่าต้องยืนยันบัตรนักศึกษาถ้าจะรับงาน");
-await btn(/ไว้ทีหลัง/);
+await btn(/ไว้ทีหลัง|เริ่มใช้งาน/);
 await page.waitForURL(`${base}/`, { timeout: 8000 });
 await wait(800);
 await shot("student-home");
@@ -171,7 +172,7 @@ await shot("student-proposals");
 check((await page.getByRole("button", { name: /เลือกข้อเสนอนี้/ }).count()) >= 2, "โพสต์งานแล้วมีข้อเสนอจากฟรีแลนซ์ให้เปรียบเทียบ");
 check(await visible("ได้อะไรบ้าง") && (await visible("ขอแก้ได้ไม่จำกัด")), "ข้อเสนอบอกว่าได้อะไรบ้าง ส่งกี่วัน ขอแก้ได้ไม่จำกัด");
 await btn(/เลือกข้อเสนอนี้/);
-await btn(/ยืนยัน ไปชำระเงิน/);
+await btn(/ยืนยัน · ไปหน้าชำระเงิน/);
 await page.waitForURL(/\/checkout/, { timeout: 8000 });
 await wait(700);
 await btn(/ชำระเงิน \(DEMO\)/);
@@ -195,8 +196,8 @@ await page.waitForURL(`${base}/ant`, { timeout: 8000 });
 await wait(900);
 await shot("provider-home");
 check((await visible("วันนี้รับงานอะไรดี")) && (await visible("ต้องทำตอนนี้")) && (await visible("งานที่อาจเหมาะกับคุณ")), "โหมดรับงาน: หน้าหลักบอกสิ่งที่ต้องทำ + งานที่เหมาะกับคุณ");
-check((await page.getByRole("navigation", { name: "ทางลัด", exact: true }).count()) === 1, "โหมดรับงาน: มีทางลัด 4 ไอคอน (D-095)");
-check((await page.getByRole("heading", { name: "สถานะรับงาน" }).count()) === 0 && (await visible("ปิดรับงานในมออยู่")), "สถานะรับงานย้ายไปตั้งค่า · หน้าแรกบอกแค่ว่าปิดรับงานในมออยู่ (D-095)");
+check((await page.getByRole("navigation", { name: "เครื่องมือของฉัน", exact: true }).count()) === 1, "โหมดรับงาน: มีแถบเครื่องมือของฉัน (บริการ · ข้อเสนอ · แชทลูกค้า)"); // B-138
+check((await page.getByRole("heading", { name: "สถานะรับงาน" }).count()) === 0, "สถานะรับงานย้ายไปตั้งค่า (D-095)"); // B-138: หน้าแรกไม่มีป้ายปิดรับงานแล้ว
 
 // เปิดบริการใหม่ (นัดเจอ)
 await go("/ant/services/new");

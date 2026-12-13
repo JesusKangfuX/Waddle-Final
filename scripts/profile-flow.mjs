@@ -157,7 +157,8 @@ await wait(600);
 await page.getByRole("link", { name: /ฐานลูกค้า/ }).first().click();
 await page.waitForURL(/\/profile\/followers/, { timeout: 8000 });
 await wait(600);
-check(await visible("ต้น") && await visible("นัท"), "ฐานลูกค้าแสดงรายชื่อผู้ติดตาม");
+// ชื่อบัญชีตัวอย่างต่างกันระหว่าง mock/ฐานจริง (เช่น u-ton = ฟูจิ ใน mock) → นับรายชื่อที่กดไปโปรไฟล์ได้แทนการหาชื่อ
+check((await page.locator('main a[href^="/users/"]').count()) >= 2, "ฐานลูกค้าแสดงรายชื่อผู้ติดตาม");
 await page.getByRole("tab", { name: /ร้านที่ฉันติดตาม/ }).click();
 await wait(300);
 check(await visible("มิว") && await visible("พลอย"), "ดูร้านที่ฉันติดตามได้");

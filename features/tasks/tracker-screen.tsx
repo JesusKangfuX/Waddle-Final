@@ -3,7 +3,7 @@
 import { usePageTitle } from "@/lib/use-page-title";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Ban, EyeOff, FlaskConical, Hourglass, MapPin, MessageCircle, Navigation, PencilLine, Plus, RefreshCw, RotateCcw, Scale, ShieldCheck, UserRoundX } from "lucide-react";
 import { nextOpenLabel } from "@/lib/store-hours";
 import { data, useMutation, useQuery, type Task } from "@/lib/data";
@@ -97,7 +97,8 @@ export function TrackerScreen() {
   const cancel = useMutation(data.cancelTask);
   const replace = useMutation(data.replaceRunner);
   const repost = useRepost();
-  const simulate = useMutation(data.simulateNext);
+  // ใส่สถานะงานลงใน key ด้วย — ปุ่มจำลองขั้นถัดไปเป็นปุ่มเดิม (task.id เดิม) ถ้าไม่ใส่ ตัวกันกดซ้ำ 1.5 วิ (B-74) จะกลืนการกดขั้นถัดไปเงียบ ๆ
+  const simulate = useMutation(useCallback((id: string, _step: string) => data.simulateNext(id), []));
   const runnerLeaves = useMutation(data.demoRunnerWithdraw);
   const block = useMutation(data.blockUser);
   const { data: users } = useQuery("users", () => data.listUsers());
@@ -480,7 +481,7 @@ export function TrackerScreen() {
               <FlaskConical className="size-4" aria-hidden /> เครื่องมือเดโม (บัญชีเดียวเล่นได้ทั้งสองฝั่ง)
             </p>
             {demoSim ? (
-              <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id)}>
+              <Button variant="sky" size="sm" loading={simulate.pending} onClick={() => simulate.mutate(task.id, task.status)}>
                 {demoLabel[task.status]}
               </Button>
             ) : null}
