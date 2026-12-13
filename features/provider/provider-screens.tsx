@@ -657,7 +657,7 @@ export function ProviderJobsScreen() {
           {loading && !jobs ? (
             <ListSkeleton rows={2} />
           ) : items.length ? (
-            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">{items.map(card)}</div>
+            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start 2xl:grid-cols-3">{items.map(card)}</div>
           ) : (
             <EmptyState
               goose="empty"

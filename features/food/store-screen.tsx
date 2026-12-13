@@ -315,7 +315,7 @@ export function StoreScreen() {
             <h2 id={`sec-${section}`} className="text-lg font-bold">
               {section}
             </h2>
-            <ul className={shop ? "grid grid-cols-2 gap-3 md:grid-cols-3" : "flex flex-col divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white shadow-soft"}>
+            <ul className={shop ? "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" : "flex flex-col divide-y divide-ink/6 rounded-2xl border border-ink/5 bg-white shadow-soft"}>
               {menu
                 ?.filter((m) => m.section === section && !(m.section === "ขายดี" && bestIds.has(m.id)))
                 .map((m) => {

@@ -18,7 +18,8 @@ export function GuestTabBar({ coverAction = false }: { coverAction?: boolean }) 
       ) : (
         <div aria-hidden className="h-[var(--nav-space)]" />
       )}
-      <BottomNav role="user" guest />
+      {/* แถบซ้ายบนคอมมาจาก FlowRail ของหน้า flow แล้ว */}
+      <BottomNav role="user" guest withRail={false} />
     </>
   );
 }

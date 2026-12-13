@@ -8,7 +8,7 @@ import { TabShell } from "@/components/ui/tab-shell";
 export default function TabsLayout({ children }: LayoutProps<"/">) {
   return (
     <MobileFrame>
-      <main id="main" className="pb-nav">
+      <main id="main" className="app-content pb-nav">
         <Suspense fallback={<PageSkeleton />}>
           <RouteGate>{children}</RouteGate>
         </Suspense>

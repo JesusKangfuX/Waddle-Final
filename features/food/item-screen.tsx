@@ -206,7 +206,7 @@ export function ItemScreen() {
       <div className={cn("flex flex-col px-4 pb-action", shop ? "gap-5" : "gap-6")}>
         {shop ? (
           <div className="relative overflow-hidden rounded-[26px] bg-white shadow-soft">
-            <div className="relative aspect-[4/3] bg-cream md:aspect-[16/9]">
+            <div className="relative aspect-[4/3] bg-cream md:aspect-[16/9] lg:max-h-[440px] lg:w-full">
               {item.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าของร้าน
                 <img src={item.photo} alt={item.name} className="size-full object-cover" />

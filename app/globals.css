@@ -492,14 +492,17 @@ html[lang="en"] .keep-word {
 }
 
 /* ============================================================
-   ขนาดกรอบแอปตามจอ (D-134)
+   ขนาดกรอบแอปตามจอ (D-134 · D-135)
    มือถือ = 430px (เหมือนเดิม) · iPad (≥768px) = 720px
-   คอม (≥1024px): หน้าที่มีเมนูหลัก = 1120px โดยเมนูย้ายเป็นแถบซ้าย 240px · หน้า flow (ฟอร์ม/รายละเอียด) = 760px
-   ของที่ลอยติดจอ (ปุ่มติดล่าง แผ่นเลื่อนขึ้น แจ้งเตือน ตะกร้า) ใช้ .frame-fixed เพื่อวางตรงกับพื้นที่เนื้อหา
+   คอม (≥1024px) เมื่อมีแถบเมนูซ้าย (เข้าสู่ระบบแล้ว/หน้าที่มีเมนู): เต็มจอ (สูงสุด 1920px) · เมนูเป็นแถบซ้าย 240px
+     หน้าแท็บ (หน้าแรก งานของฉัน ...) เนื้อหากว้างเต็มพื้นที่ · หน้า flow (main[data-flow]) เนื้อหากว้างสุด 1040px อยู่กลาง
+   คอมที่ไม่มีแถบเมนู (หน้าต้อนรับ/เข้าสู่ระบบ) = 760px กลางจอ
+   ของที่ลอยติดจอ (ปุ่มติดล่าง แผ่นเลื่อนขึ้น แจ้งเตือน ตะกร้า) ใช้ .frame-fixed → ตรงกับพื้นที่เนื้อหาเสมอ
    ============================================================ */
 :root {
   --frame-w: 430px;
   --rail-w: 0px;
+  --content-max: 100000px;
 }
 @media (min-width: 768px) {
   :root {
@@ -511,21 +514,35 @@ html[lang="en"] .keep-word {
     --frame-w: 760px;
   }
   html:has([data-app-rail]) {
-    --frame-w: 1120px;
+    --frame-w: 1920px;
     --rail-w: 240px;
     /* เมนูไม่อยู่ล่างจอแล้ว → ไม่ต้องเว้นที่ให้เมนูล่าง */
     --nav-space: calc(32px + env(safe-area-inset-bottom));
   }
+  html:has([data-app-rail]):has(main[data-flow]) {
+    --content-max: 1040px;
+  }
+  /* หน้า flow ที่เป็นตารางการ์ด (อาหาร ตลาด ฟรีแลนซ์ ...) ใช้เต็มพื้นที่ — ดู WIDE_FLOW_ROUTES ใน tab-shell.tsx */
+  html:has([data-app-rail]):has(main[data-flow]):has([data-wide-page]) {
+    --content-max: 100000px;
+  }
 }
-.frame-fixed {
-  left: calc(max(0px, (100% - var(--frame-w)) / 2) + var(--rail-w));
-  width: calc(min(100%, var(--frame-w)) - var(--rail-w));
+/* พื้นที่เนื้อหาจริง (ใน .app-content) */
+.app-content {
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+.frame-fixed,
+.frame-fixed-sheet {
+  --region-w: calc(min(100%, var(--frame-w)) - var(--rail-w));
+  --inner-w: min(var(--content-max), var(--region-w));
+  --box-w: var(--inner-w);
+  width: var(--box-w);
+  left: calc(max(0px, (100% - var(--frame-w)) / 2) + var(--rail-w) + (var(--region-w) - var(--box-w)) / 2);
 }
 /* แผ่นเลื่อนขึ้นจากล่าง: บนจอใหญ่ไม่ยืดเต็มเนื้อหา กว้างสุด 560px อยู่กลางพื้นที่เนื้อหา */
 .frame-fixed-sheet {
-  --sheet-w: min(560px, calc(min(100%, var(--frame-w)) - var(--rail-w)));
-  width: var(--sheet-w);
-  left: calc(max(0px, (100% - var(--frame-w)) / 2) + var(--rail-w) + (min(100%, var(--frame-w)) - var(--rail-w) - var(--sheet-w)) / 2);
+  --box-w: min(560px, var(--inner-w));
 }
 .app-rail {
   left: max(0px, (100% - var(--frame-w)) / 2);

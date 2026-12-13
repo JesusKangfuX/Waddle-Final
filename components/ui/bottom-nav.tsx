@@ -53,11 +53,14 @@ export function BottomNav({
   role,
   guest = false,
   badges = {},
+  withRail = true,
 }: {
   role: Role;
   /** ยังไม่เข้าสู่ระบบ */
   guest?: boolean;
   badges?: Partial<Record<"chat" | "notifications" | "tasks" | "jobs" | "orders", number>>;
+  /** แถบซ้ายบนคอม (ปิดเมื่อหน้านั้นมีแถบจาก FlowRail อยู่แล้ว) */
+  withRail?: boolean;
 }) {
   const pathname = usePathname();
   const items = guest ? GUEST_ITEMS : role === "ant" ? ANT_ITEMS : role === "shop" ? SHOP_ITEMS : USER_ITEMS;
@@ -65,7 +68,7 @@ export function BottomNav({
   const label = role === "ant" ? "เมนูหลักโหมดรับงาน" : role === "shop" ? "เมนูหลักโหมดร้านค้า" : "เมนูหลัก";
   return (
     <>
-    <SideRail items={items} role={role} badges={badges} label={label} pathname={pathname} />
+    {withRail ? <SideRail role={role} guest={guest} badges={badges} /> : null}
     <nav
       aria-label={label}
       className={cn(
@@ -110,19 +113,18 @@ export function BottomNav({
  * คอม (≥1024px): เมนูหลักเป็นแถบซ้ายแทนเมนูล่าง (D-134)
  * data-app-rail = ให้ CSS ขยายกรอบแอปเป็น 1120px และเว้นที่ด้านซ้าย (ดู globals.css) · จอเล็กกว่านี้ซ่อนไว้
  */
-function SideRail({
-  items,
+export function SideRail({
   role,
-  badges,
-  label,
-  pathname,
+  guest = false,
+  badges = {},
 }: {
-  items: NavItem[];
   role: Role;
-  badges: Partial<Record<"chat" | "notifications" | "tasks" | "jobs" | "orders", number>>;
-  label: string;
-  pathname: string;
+  guest?: boolean;
+  badges?: Partial<Record<"chat" | "notifications" | "tasks" | "jobs" | "orders", number>>;
 }) {
+  const pathname = usePathname();
+  const items = guest ? GUEST_ITEMS : role === "ant" ? ANT_ITEMS : role === "shop" ? SHOP_ITEMS : USER_ITEMS;
+  const label = role === "ant" ? "เมนูหลักโหมดรับงาน" : role === "shop" ? "เมนูหลักโหมดร้านค้า" : "เมนูหลัก";
   const ant = role === "ant";
   return (
     <nav data-app-rail aria-label={label} className="app-rail fixed inset-y-0 z-40 hidden flex-col gap-1 border-r border-line bg-white px-3 pb-6 pt-5 lg:flex">

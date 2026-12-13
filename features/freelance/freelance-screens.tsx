@@ -518,7 +518,7 @@ function GigGallery({ gig }: { gig: Gig }) {
                   }}
                   className="relative block w-full text-left"
                 >
-                  <GigCover gig={p} eager className="aspect-[16/10] h-auto w-full rounded-[14px] md:aspect-[16/8]" />
+                  <GigCover gig={p} eager className="aspect-[16/10] h-auto w-full rounded-[14px] md:aspect-[16/8] lg:max-h-[440px]" />
                 </button>
               </li>
             );

@@ -232,13 +232,13 @@ export function MarketScreen() {
             </div>
           ) : null}
           {loading && !items ? (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {[0, 1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-60 rounded-[22px]" />
               ))}
             </div>
           ) : items && items.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {items.map((item) => (
                 <ProductCard key={item.id} item={item} seller={users?.find((u) => u.id === item.sellerId)} />
               ))}
@@ -498,7 +498,7 @@ export function ListingScreen() {
         <div className="relative">
           {listing.photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- รูปสินค้าตัวอย่าง
-            <img src={listing.photo} alt="" className="aspect-[4/3] w-full rounded-[22px] object-cover md:aspect-[16/9]" />
+            <img src={listing.photo} alt="" className="aspect-[4/3] w-full rounded-[22px] object-cover md:aspect-[16/9] lg:max-h-[440px]" />
           ) : (
             <Thumb emoji={cat.emoji} tone={listing.tone} className="aspect-square h-auto w-full rounded-xl p-16 md:aspect-[16/9]" />
           )}

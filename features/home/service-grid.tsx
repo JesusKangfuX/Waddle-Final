@@ -26,7 +26,7 @@ const TAG_TONE: Record<HomeService["tone"], string> = {
 
 export function ServiceGrid({ services = HOME_SERVICES }: { services?: HomeService[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 px-4 md:grid-cols-3" aria-label="บริการ">
+    <ul className="grid grid-cols-2 gap-3 px-4 md:grid-cols-3 xl:grid-cols-6" aria-label="บริการ">
       {services.map((s) => (
         <li key={s.key} id={`home-${s.key}`} className={s.key === "other" ? "h-full" : undefined}>
           <Link

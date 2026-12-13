@@ -81,7 +81,7 @@ export function ServicesScreen() {
             <h2 id={`sv-${g.id}`} className="text-lg font-semibold text-ink">
               {g.title}
             </h2>
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {g.items.map((s) => (
                 <li key={s.href}>
                   <Link href={s.href} className="press flex h-full items-center gap-3 rounded-[22px] bg-white p-3 shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">

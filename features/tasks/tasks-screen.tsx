@@ -275,7 +275,7 @@ export function TasksScreen() {
               action={view === "active" ? <Button asChild><Link href="/request/new">ฝากอะไรสักอย่าง</Link></Button> : undefined}
             />
           ) : (
-            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
+            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start 2xl:grid-cols-3">
               {items.map((t) => (
                 <TaskCard
                   key={t.id}

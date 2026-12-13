@@ -56,7 +56,7 @@ export function FavoritesScreen() {
             <h2 id="fav-goods" className="text-lg font-semibold text-ink">
               สินค้าในตลาด
             </h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {goods.map((i) => (
                 <ProductCard key={i.id} item={i} seller={users?.find((u) => u.id === i.sellerId)} />
               ))}
