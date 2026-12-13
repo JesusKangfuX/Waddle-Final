@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ClipboardList, House, LayoutDashboard, LogIn, MessageCircle, PackageCheck, Search, Store, UserRound, Wallet, type LucideIcon } from "lucide-react";
 import type { Role } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
+import { WaddleMark } from "@/components/ui/logo";
 
 type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?: "chat" | "notifications" | "tasks" | "jobs" | "orders"; primary?: boolean };
 
@@ -61,11 +62,14 @@ export function BottomNav({
   const pathname = usePathname();
   const items = guest ? GUEST_ITEMS : role === "ant" ? ANT_ITEMS : role === "shop" ? SHOP_ITEMS : USER_ITEMS;
   const activeColor = role === "ant" ? "text-grass-700" : "text-orange-600";
+  const label = role === "ant" ? "เมนูหลักโหมดรับงาน" : role === "shop" ? "เมนูหลักโหมดร้านค้า" : "เมนูหลัก";
   return (
+    <>
+    <SideRail items={items} role={role} badges={badges} label={label} pathname={pathname} />
     <nav
-      aria-label={role === "ant" ? "เมนูหลักโหมดรับงาน" : role === "shop" ? "เมนูหลักโหมดร้านค้า" : "เมนูหลัก"}
+      aria-label={label}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] rounded-t-[26px] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-18px_rgb(31_42_74/0.28)] backdrop-blur",
+        "frame-fixed fixed bottom-0 z-40 rounded-t-[26px] lg:hidden bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_-18px_rgb(31_42_74/0.28)] backdrop-blur",
         role === "ant" && "border-t border-grass-500/40",
       )}
     >
@@ -92,6 +96,63 @@ export function BottomNav({
                   ) : null}
                 </span>
                 <span className={cn("text-[11px] leading-tight", active ? "font-semibold text-ink" : "text-ink-muted")}>{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+    </>
+  );
+}
+
+/**
+ * คอม (≥1024px): เมนูหลักเป็นแถบซ้ายแทนเมนูล่าง (D-134)
+ * data-app-rail = ให้ CSS ขยายกรอบแอปเป็น 1120px และเว้นที่ด้านซ้าย (ดู globals.css) · จอเล็กกว่านี้ซ่อนไว้
+ */
+function SideRail({
+  items,
+  role,
+  badges,
+  label,
+  pathname,
+}: {
+  items: NavItem[];
+  role: Role;
+  badges: Partial<Record<"chat" | "notifications" | "tasks" | "jobs" | "orders", number>>;
+  label: string;
+  pathname: string;
+}) {
+  const ant = role === "ant";
+  return (
+    <nav data-app-rail aria-label={label} className="app-rail fixed inset-y-0 z-40 hidden flex-col gap-1 border-r border-line bg-white px-3 pb-6 pt-5 lg:flex">
+      <Link href={ant ? "/ant" : role === "shop" ? "/shop/manage" : "/"} className="mb-4 flex items-center gap-2.5 rounded-2xl px-2 py-1 outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+        <WaddleMark className="size-10" />
+        <span className="text-xl font-bold text-ink">Waddle</span>
+      </Link>
+      <ul className="flex flex-col gap-1">
+        {items.map((item) => {
+          const active = isActive(pathname, item.href);
+          const Icon = item.icon;
+          const count = item.badgeKey ? (badges[item.badgeKey] ?? 0) : 0;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "group flex h-12 items-center gap-3 rounded-2xl px-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-orange-500/40",
+                  active ? (ant ? "bg-grass-100" : "bg-orange-100") : "hover:bg-cream-deep",
+                )}
+              >
+                <Icon className={cn("size-[22px] shrink-0", active ? (ant ? "text-grass-700" : "text-orange-600") : "text-ink-muted group-hover:text-ink")} strokeWidth={active ? 2.3 : 1.9} aria-hidden />
+                <span className={cn("flex-1 text-[15px]", active ? "font-semibold text-ink" : "text-ink-soft")}>{item.label}</span>
+                {count > 0 ? (
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white">
+                    {count > 9 ? "9+" : count}
+                    <span className="sr-only"> รายการใหม่</span>
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

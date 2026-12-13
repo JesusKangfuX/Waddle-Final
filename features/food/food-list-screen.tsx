@@ -139,7 +139,7 @@ export function FoodListScreen() {
           {loading && !all ? (
             <ListSkeleton rows={4} />
           ) : shown.length ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {shown.map((s) => (
                 <StoreCard key={s.id} store={s} variant="tile" />
               ))}

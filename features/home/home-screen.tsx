@@ -54,7 +54,7 @@ export function HomeScreen() {
   return (
     <div className="flex flex-col gap-5 pb-6">
       <header className="-mb-1.5 flex items-center gap-2.5 px-4 pt-4">
-        <Link href="/" aria-label="Waddle หน้าแรก" className="shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
+        <Link href="/" aria-label="Waddle หน้าแรก" className="shrink-0 rounded-full lg:hidden outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30">
           <WaddleMark className="size-11" />
         </Link>
         {kmutt ? (

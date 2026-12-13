@@ -38,7 +38,7 @@ export function CampusScreen() {
           }}
         />
         <BoardEntry kind="campus" />
-        <ul className="grid grid-cols-2 gap-3" aria-label="งานในมอ">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3" aria-label="งานในมอ">
           {CAMPUS_PAGE_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k)).map((s) => (
             <li key={s.key}>
               <Link

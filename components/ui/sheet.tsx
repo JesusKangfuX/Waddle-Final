@@ -17,7 +17,7 @@ function SheetContent({ className, children, showClose = true, ...props }: React
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-[430px] flex-col rounded-t-[28px] bg-white shadow-float text-ink outline-none",
+          "frame-fixed-sheet fixed bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-[28px] bg-white shadow-float text-ink outline-none",
           "pb-[calc(16px+env(safe-area-inset-bottom))]",
           "data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300",
           "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=closed]:duration-200",

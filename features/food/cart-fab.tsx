@@ -40,7 +40,7 @@ export function CartFab() {
       {/* ที่ว่างท้ายหน้า ให้รายการสุดท้าย (เช่น ปุ่ม + ของเมนูแถวล่าง) ไม่ถูกตะกร้าลอยบัง */}
       <div aria-hidden className="h-20" />
     <div
-      className={`pointer-events-none fixed inset-x-0 z-40 mx-auto flex w-full max-w-[430px] justify-end px-4 ${nav ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(20px+env(safe-area-inset-bottom))]"}`}
+      className={`frame-fixed pointer-events-none fixed z-40 flex justify-end px-4 ${nav ? "bottom-[calc(96px+env(safe-area-inset-bottom))] lg:bottom-6" : "bottom-[calc(20px+env(safe-area-inset-bottom))]"}`}
     >
       <Link
         href="/cart"

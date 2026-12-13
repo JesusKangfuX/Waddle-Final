@@ -14,7 +14,7 @@ export function GuestTabBar({ coverAction = false }: { coverAction?: boolean }) 
   return (
     <>
       {coverAction ? (
-        <div aria-hidden className="fixed inset-x-0 bottom-0 z-[35] mx-auto h-[calc(84px+env(safe-area-inset-bottom))] w-full max-w-[430px] bg-cream" />
+        <div aria-hidden className="frame-fixed fixed bottom-0 z-[35] h-[calc(84px+env(safe-area-inset-bottom))] bg-cream lg:hidden" />
       ) : (
         <div aria-hidden className="h-[var(--nav-space)]" />
       )}

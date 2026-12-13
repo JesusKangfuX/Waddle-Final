@@ -196,7 +196,7 @@ export function FreelanceCategoryGrid({ id = "fl-cats", title, hint, className }
           <ChevronRight className="size-4" aria-hidden />
         </Link>
       </div>
-      <ul className="grid grid-cols-2 gap-3" aria-label="หมวดฟรีแลนซ์">
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3" aria-label="หมวดฟรีแลนซ์">
         {[
           { key: "popular", short: "ยอดนิยม", hint: "บริการที่จ้างบ่อย รีวิวดี", href: "/freelance/category/all?sort=popular", emoji: "🏆" },
           ...SKILL_CATEGORIES.map((c) => ({ key: c.key as string, short: c.short, hint: c.hint, href: `/freelance/category/${c.key}`, emoji: SKILL_EMOJI[c.key] })),
@@ -231,7 +231,7 @@ export function FreelancePopular({ id = "fl-popular", title, hint, className }: 
         </h2>
         {hint ? <p className="text-sm text-ink-muted">{hint}</p> : null}
       </div>
-      <ul className="grid grid-cols-2 gap-3">
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {(tiles ?? []).map((t) => (
           <li key={t.key} className="flex">
             <Link

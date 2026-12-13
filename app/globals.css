@@ -490,3 +490,44 @@ html.dark img:not([data-no-dim]) {
 html[lang="en"] .keep-word {
   white-space: normal;
 }
+
+/* ============================================================
+   ขนาดกรอบแอปตามจอ (D-134)
+   มือถือ = 430px (เหมือนเดิม) · iPad (≥768px) = 720px
+   คอม (≥1024px): หน้าที่มีเมนูหลัก = 1120px โดยเมนูย้ายเป็นแถบซ้าย 240px · หน้า flow (ฟอร์ม/รายละเอียด) = 760px
+   ของที่ลอยติดจอ (ปุ่มติดล่าง แผ่นเลื่อนขึ้น แจ้งเตือน ตะกร้า) ใช้ .frame-fixed เพื่อวางตรงกับพื้นที่เนื้อหา
+   ============================================================ */
+:root {
+  --frame-w: 430px;
+  --rail-w: 0px;
+}
+@media (min-width: 768px) {
+  :root {
+    --frame-w: 720px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --frame-w: 760px;
+  }
+  html:has([data-app-rail]) {
+    --frame-w: 1120px;
+    --rail-w: 240px;
+    /* เมนูไม่อยู่ล่างจอแล้ว → ไม่ต้องเว้นที่ให้เมนูล่าง */
+    --nav-space: calc(32px + env(safe-area-inset-bottom));
+  }
+}
+.frame-fixed {
+  left: calc(max(0px, (100% - var(--frame-w)) / 2) + var(--rail-w));
+  width: calc(min(100%, var(--frame-w)) - var(--rail-w));
+}
+/* แผ่นเลื่อนขึ้นจากล่าง: บนจอใหญ่ไม่ยืดเต็มเนื้อหา กว้างสุด 560px อยู่กลางพื้นที่เนื้อหา */
+.frame-fixed-sheet {
+  --sheet-w: min(560px, calc(min(100%, var(--frame-w)) - var(--rail-w)));
+  width: var(--sheet-w);
+  left: calc(max(0px, (100% - var(--frame-w)) / 2) + var(--rail-w) + (min(100%, var(--frame-w)) - var(--rail-w) - var(--sheet-w)) / 2);
+}
+.app-rail {
+  left: max(0px, (100% - var(--frame-w)) / 2);
+  width: var(--rail-w);
+}

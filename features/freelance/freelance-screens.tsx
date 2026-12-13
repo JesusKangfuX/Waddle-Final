@@ -518,7 +518,7 @@ function GigGallery({ gig }: { gig: Gig }) {
                   }}
                   className="relative block w-full text-left"
                 >
-                  <GigCover gig={p} eager className="aspect-[16/10] h-auto w-full rounded-[14px]" />
+                  <GigCover gig={p} eager className="aspect-[16/10] h-auto w-full rounded-[14px] md:aspect-[16/8]" />
                 </button>
               </li>
             );
@@ -561,7 +561,7 @@ function GigGallery({ gig }: { gig: Gig }) {
       >
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90" />
-          <Dialog.Content aria-describedby={undefined} className="fixed inset-x-0 inset-y-0 z-50 mx-auto flex w-full max-w-[430px] flex-col text-white outline-none">
+          <Dialog.Content aria-describedby={undefined} className="frame-fixed fixed inset-y-0 z-50 flex flex-col text-white outline-none">
             <Dialog.Title className="sr-only">ภาพผลงาน {gig.title}</Dialog.Title>
             <div className="flex items-center justify-between px-4 pb-2 pt-[calc(12px+env(safe-area-inset-top))]">
               <span className="rounded-full bg-[rgb(255_255_255/0.15)] px-3 py-1 text-sm font-semibold tabular-nums">
@@ -600,7 +600,7 @@ function GigGallery({ gig }: { gig: Gig }) {
 
 function Stars({ value }: { value: number }) {
   return (
-    <p className="flex items-center gap-0.5">
+    <p className="relative flex items-center gap-0.5">
       <span className="sr-only">{`${value} ดาว`}</span>
       {Array.from({ length: 5 }, (_, i) => (
         <StarGlyph key={i} on={i < value} className="text-[12px]" aria-hidden />
