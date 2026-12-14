@@ -7561,7 +7561,9 @@
     "บัญชีที่ถูกระงับ (แอดมิน)": "Suspended accounts (admin)",
     "ใส่เวลาแบบ 09:00–20:00 (เวลาเปิด–เวลาปิด)": "Enter hours like 09:00–20:00 (opens–closes)",
     "เวลาไม่ถูกต้อง · ชั่วโมง 00–24 นาที 00–59": "Invalid time · hours 00–24, minutes 00–59",
-    "ไม่ได้ชำระเงินภายใน 15 นาที ออเดอร์ยกเลิกอัตโนมัติ": "Not paid within 15 minutes · Order cancelled automatically"
+    "ไม่ได้ชำระเงินภายใน 15 นาที ออเดอร์ยกเลิกอัตโนมัติ": "Not paid within 15 minutes · Order cancelled automatically",
+    "บริการในมอ": "Campus services",
+    "ฝากงานด่วน คนในมอรับทำให้": "Quick errands, done by students on campus"
   },
   "patterns": {
     "\"{0}\" {1} ถ้าไม่มีใครรับภายใน {2} งานจะปิดเอง": "\"{0}\" {1}. If nobody takes it within {2}, it closes automatically",

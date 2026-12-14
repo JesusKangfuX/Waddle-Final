@@ -21,6 +21,8 @@ import { WalletCard } from "@/features/home/wallet-card";
 import { HOME_SERVICES, ServiceGrid } from "@/features/home/service-grid";
 import { BrandRow } from "@/features/home/brand-row";
 import { CompactProductCard } from "@/features/market/market-cards";
+import { ArtIcon } from "@/components/ui/art-icon";
+import { CAMPUS_SERVICES } from "@/lib/campus";
 
 /**
  * H1 หน้าแรก (D-114 ออกแบบใหม่ ตามบรีฟ)
@@ -168,6 +170,7 @@ export function HomeScreen() {
       ) : kmutt ? (
         <>
           <ServiceGrid />
+          <CampusServices />
           <section aria-labelledby="home-brands" className="flex flex-col gap-3 px-4">
             <div className="flex items-end justify-between gap-3">
               <h2 id="home-brands" className="text-lg font-semibold text-ink">
@@ -216,6 +219,43 @@ export function HomeScreen() {
         <ChevronRight className="size-5 shrink-0" aria-hidden />
       </Link>
     </div>
+  );
+}
+
+/** บริการในมอ: ฝากงานด่วนแต่ละแบบ (เลื่อนซ้ายขวา) — เดิมต้องกด “อื่น ๆ” ถึงจะเห็น · อาหารมีช่องของตัวเองแล้วจึงไม่ซ้ำ */
+const HOME_CAMPUS_KEYS = ["parcel", "buy", "print", "deliver", "carry", "queue", "borrow", "laundry", "gift", "library", "other"];
+const homeCampus = HOME_CAMPUS_KEYS.flatMap((k) => CAMPUS_SERVICES.filter((s) => s.key === k));
+
+function CampusServices() {
+  return (
+    <section aria-labelledby="home-campus-services" className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-3 px-4">
+        <div className="min-w-0">
+          <h2 id="home-campus-services" className="text-lg font-semibold text-ink">
+            บริการในมอ
+          </h2>
+          <p className="text-sm text-ink-muted">ฝากงานด่วน คนในมอรับทำให้</p>
+        </div>
+        <Link href="/campus" className="inline-flex min-h-8 shrink-0 items-center text-sm font-semibold text-orange-700 hover:underline">
+          ดูทั้งหมด
+          <ChevronRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+      <ul className="no-scrollbar flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 pt-0.5">
+        {homeCampus.map((s) => (
+          <li key={s.key} className="flex snap-start">
+            <Link
+              href={s.href}
+              className="press flex w-[104px] flex-col items-center gap-1.5 rounded-[22px] bg-white px-2 pb-3 pt-3.5 text-center shadow-soft outline-none focus-visible:ring-4 focus-visible:ring-orange-500/30"
+            >
+              <ArtIcon emoji={s.emoji} className="size-11" />
+              <span className="text-sm font-semibold leading-tight text-ink">{s.short}</span>
+              <span className="line-clamp-2 text-[11px] leading-snug text-ink-muted">{s.hint}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
